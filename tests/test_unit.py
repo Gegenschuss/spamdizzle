@@ -15,7 +15,7 @@ import time
 import unittest
 from unittest import mock
 
-from spamshizzle import bayes, cli, config, corpus, engine, evaluate, imapbox, service, tokenizer, web
+from spamshizzle import bayes, cli, config, corpus, engine, evaluate, imapbox, model, service, tokenizer, web
 from spamshizzle.store import CORPUS, FORMER, LIVE, Store
 from tests.mails import mail
 
@@ -358,6 +358,138 @@ class BayesTest(unittest.TestCase):
         self.assertTrue(0.99 < value <= 1)
         value, _ = bayes.score({"a": (5, 0)}, 0, 0)
         self.assertTrue(0 <= value <= 1)
+
+
+class ModelTest(TempCase):
+    def sample(self, count=60, start=0):
+        return [(kind == "spam", tokenizer.tokenize(tokenizer.parse(mail(kind, n))))
+                for n in range(start, start + count) for kind in ("spam", "ham")]
+
+    def test_separates_unseen_mails(self):
+        known = model.train(self.sample())
+        for is_spam, tokens in self.sample(20, 500):
+            value, clues = model.score(known, tokens, .5)
+            self.assertEqual(value > .5, is_spam)
+            self.assertTrue(all(0 < p < 1 for _, p in clues) and len(clues) <= model.MAX_CLUES)
+            self.assertAlmostEqual(max(abs(p - .5) for _, p in clues), .49, places=3)   # das stärkste gibt das Maß vor
+
+    def test_solves_the_stated_problem(self):
+        """An einer Handvoll Mails nachgerechnet: Ein besseres Ergebnis darf auch eine viel längere Suche nicht finden."""
+        mails = self.sample(12) + [(True, {"from:a", "x"}), (False, {"from:a", "y"}), (True, set()), (False, {"x"})]
+
+        def loss(known):
+            total, spam = 0.0, sum(s for s, _ in mails)
+            for is_spam, tokens in mails:
+                parts = [[t for t in tokens if (":" in t) == sign] for sign in (True, False)]
+                margin = sum(known.rows[t][0] / len(part) ** .5 for part in parts for t in part)
+                share = len(mails) / 2 / (spam if is_spam else len(mails) - spam)
+                total += model.STRICTNESS * share * max(0, 1 - (margin if is_spam else -margin)) ** 2
+            return total + sum(weight ** 2 for weight, _ in known.rows.values()) / 2
+        quick = loss(model.train(mails))
+        with mock.patch.object(model, "PRECISION", 1e-9), mock.patch.object(model, "MAX_ROUNDS", 5000):
+            best = loss(model.train(mails))
+        self.assertLess(best, quick + 1e-9)
+        self.assertLess(quick, best * 1.01)
+        with mock.patch.object(model, "PRECISION", 1e-9), mock.patch.object(model, "MAX_ROUNDS", 5000):
+            exact = model.train(mails)
+        for token in sorted(exact.rows)[::9]:   # am Tiefpunkt verschlechtert jede Änderung das Ergebnis
+            weight, places = exact.rows[token]
+            for step in (-.01, .01):
+                exact.rows[token] = weight + step, places
+                self.assertGreater(loss(exact), best)
+            exact.rows[token] = weight, places
+
+    def test_similar_mail_counts(self):
+        """Eine Welle: Die Wörter allein sagen nichts, die Zusammenstellung kennt der Filter schon."""
+        words = ["w%d" % i for i in range(200)]
+        rnd = random.Random(3)
+        mails = [(bool(n % 2), set(rnd.sample(words, 12))) for n in range(200)]
+        wave = set(rnd.sample(words, 12))
+        known = model.train(mails + [(True, wave | {"neu%d" % n}) for n in range(5)] + [(False, {"neu%d" % n}) for n in range(9)])
+        copy = set(sorted(wave)[:-2]) | {"ganz-neu"}
+        rows = {t: known.rows[t] for t in copy if t in known.rows}
+        self.assertGreater(model._nearness(known, rows), .5)
+        self.assertIn("like:spam", [t for t, _ in model.score(known, copy, .5)[1]])
+        self.assertEqual(model._nearness(known, {}), 0)
+
+    def test_nothing_known_stays_in_the_middle(self):
+        known = model.train(self.sample())
+        value, clues = model.score(known, {"voellig", "unbekannt"}, .5)
+        self.assertTrue(.2 < value < .5, value)
+        self.assertEqual(clues, [])
+        for tokens in (set(), {"voellig"}):
+            for estimate in (0.0, 1.0):
+                self.assertTrue(0 <= model.score(known, tokens, estimate)[0] <= 1)
+
+    def test_more_careful_when_little_ham_is_known(self):
+        mails = self.sample(80)
+        few = [m for m in mails if m[0]] + [m for m in mails if not m[0]][:10]
+        tokens = tokenizer.tokenize(tokenizer.parse(mail("spam", 900)))
+        known = model.train(few)
+        careful = model.score(known, tokens, .5)[0]
+        with mock.patch.object(model, "CAUTION", 0):
+            self.assertLess(careful, model.score(known, tokens, .5)[0])
+            even = model.score(model.train(mails), tokens, .5)[0]
+        self.assertEqual(model.score(model.train(mails), tokens, .5)[0], even)
+
+    def test_needs_both_kinds(self):
+        self.assertIsNone(model.train([]))
+        self.assertIsNone(model.train([(True, {"a"})] * 5))
+        self.assertIsNotNone(model.train([(True, {"a"}), (False, set())]))
+
+    def learn(self, store, mails):
+        store.learn_all([("k%d-%s" % (n, is_spam), tokens, "spam" if is_spam else "ham") for n, (is_spam, tokens) in enumerate(mails)])
+
+    def test_store_returns_what_was_trained(self):
+        mails = self.sample()
+        store, other = self.store(), Store(os.path.join(self.dir, "zweite", "a.db"), "1")
+        self.addCleanup(other.close)
+        self.assertIsNone(store.model({"a"}))
+        self.assertFalse(store.renew_model())   # nichts gelernt
+        self.learn(store, mails)
+        self.assertTrue(store.renew_model())
+        for one in reversed(mails):             # andere Reihenfolge, einzeln: dasselbe Modell
+            other.learn("k%d-%s" % (mails.index(one), one[0]), one[1], "spam" if one[0] else "ham")
+        other.renew_model()
+        for _, tokens in self.sample(5, 700):
+            values = [model.score(s.model(tokens), tokens, .3) for s in (store, other)]
+            self.assertAlmostEqual(values[0][0], values[1][0], places=9)
+            self.assertEqual(values[0][1], values[1][1])
+        self.assertEqual(sorted(store.model({"casino", "nie-gesehen"}).rows), ["casino"])
+
+    def test_renewed_only_after_changes_and_not_all_the_time(self):
+        store, mails = self.store(), self.sample()
+        self.learn(store, mails)
+        self.assertTrue(store.renew_model())
+        self.learn(store, mails)                # schon bekannt
+        self.assertFalse(store.renew_model())
+        store.learn("neu", {"casino"}, "ham")
+        self.assertFalse(store.renew_model())   # eben erst gerechnet
+        with mock.patch("spamshizzle.store.MODEL_PAUSE", 0):
+            before = store.model({"casino"}).rows["casino"][0]
+            self.assertTrue(store.renew_model())
+            self.assertNotEqual(store.model({"casino"}).rows["casino"][0], before)
+            self.assertFalse(store.renew_model())
+            store.reset(LIVE)
+            self.assertFalse(store.renew_model())
+            self.assertIsNone(store.model({"casino"}))   # alles vergessen heißt alles vergessen
+
+    def test_model_changes_under_the_reader(self):
+        """Ein anderer Prozess rechnet neu, während dieser urteilt: Gewichte und Nachbarn müssen zusammenpassen."""
+        store, mails = self.store(), self.sample()
+        self.learn(store, mails)
+        store.renew_model()
+        other = Store(os.path.join(self.dir, "state", "a.db"), "1")
+        self.addCleanup(other.close)
+        store.model({"casino"})
+        for n in range(3):
+            other.learn("m%d" % n, {"casino", "nur-hier%d" % n}, "spam")
+            with mock.patch("spamshizzle.store.MODEL_PAUSE", 0):
+                other.renew_model()
+            known = store.model({"casino", "nur-hier%d" % n})
+            self.assertEqual(len(known.spam), len(mails) + n + 1)
+            self.assertLess(max(known.rows["casino"][1]), len(known.spam))
+            self.assertIn("nur-hier%d" % n, known.rows)
 
 
 class StoreTest(TempCase):

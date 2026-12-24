@@ -268,7 +268,7 @@ function clue([text, p]) {
   const bar = el("i", { className: p < .5 ? "ham" : "spam" });
   bar.style.width = Math.abs(p - .5) * 100 + "%";
   return el("div", { className: "clue" },
-    el("div", { className: "what" }, el("span", { textContent: text }), el("span", { textContent: Math.round(p * 100) + " %" })),
+    el("div", { className: "what" }, el("span", { textContent: text }), el("span", { textContent: Math.abs(p - .5) > .3 ? "stark" : Math.abs(p - .5) > .12 ? "mittel" : "schwach" })),
     el("div", { className: "scale" }, bar));
 }
 

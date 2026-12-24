@@ -11,7 +11,10 @@ import sqlite3
 import threading
 import time
 import zlib
+from array import array
 from contextlib import contextmanager
+
+from . import model
 
 LIVE = 0     # aus den eigenen Postfächern gelernt
 CORPUS = 1   # importierter Fremdbestand, einzeln ersetz- und löschbar
@@ -32,16 +35,22 @@ CREATE TABLE IF NOT EXISTS contacts(address TEXT PRIMARY KEY) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS verdicts(id INTEGER PRIMARY KEY, ts REAL, account TEXT,
     sender TEXT, subject TEXT, label TEXT, score REAL, reason TEXT, action TEXT, clues TEXT,
     key TEXT, received TEXT, fixed TEXT);
+CREATE TABLE IF NOT EXISTS model(token TEXT PRIMARY KEY, weight REAL NOT NULL, mails BLOB NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS model_head(changes INT, ts REAL, seconds REAL, spam BLOB, norms BLOB);
 """
 
 _CHUNK = 100   # immer gleich viele Platzhalter: so bereitet SQLite die Abfrage nur einmal vor
 _COUNTS = "SELECT token, spam, ham FROM tokens WHERE token IN (%s)" % ",".join("?" * _CHUNK)
+_MODEL = "SELECT token, weight, mails FROM model WHERE token IN (%s)" % ",".join("?" * _CHUNK)
+MODEL_MAILS = 10_000   # so viele der neuesten je Sorte gehen ins Modell ein, damit es auch auf dem NAS schnell bleibt
+MODEL_PAUSE = 20       # Neu gerechnet wird höchstens ein Zwanzigstel der Zeit
 
 
 class Store:
     def __init__(self, path, signature):
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-        self.lock = threading.RLock()
+        self.lock, self.training = threading.RLock(), threading.Lock()
+        self.head = None   # Kopf des zuletzt gelesenen Modells
         self.db = sqlite3.connect(path, timeout=60, isolation_level=None, check_same_thread=False)
         os.chmod(path, 0o600)
         self.db.execute("PRAGMA journal_mode=WAL")
@@ -168,7 +177,60 @@ class Store:
                 results.append("new" if not row else "same" if row[0] == label else "changed")
             if any(total):
                 self._count(db, counts, total, layer)
+            if set(results) - {"same"}:
+                self._changed(db)
         return results
+
+    @staticmethod
+    def _changed(db):
+        db.execute("INSERT INTO meta VALUES('changes', 1) ON CONFLICT(key) DO UPDATE SET value=value+1")
+
+    # --- Das Modell aus allem Gelernten ---
+
+    def renew_model(self):
+        """Neu rechnen, falls seither gelernt wurde. -> ob es neu ist"""
+        if not self.training.acquire(blocking=False):   # ein anderer Worker rechnet schon
+            return False
+        try:
+            changes, began = int(self.get("changes", 0)), time.time()
+            last = self._rows("SELECT changes, ts, seconds FROM model_head")
+            if last and (last[0][0] == changes or 0 <= began - last[0][1] < MODEL_PAUSE * last[0][2]):
+                return False
+            rows = [row for label in ("spam", "ham") for row in self._rows(
+                "SELECT key, label, tokens FROM learned WHERE label=? ORDER BY rowid DESC LIMIT ?", (label, MODEL_MAILS))]
+            rows.sort()
+            new = model.train((label == "spam", json.loads(zlib.decompress(blob).decode("utf-8"))) for _, label, blob in rows)
+            with self.transaction() as db:
+                db.execute("DELETE FROM model")
+                db.execute("DELETE FROM model_head")
+                if new:
+                    db.executemany("INSERT INTO model VALUES(?,?,?)",
+                                   ((t, w, places.tobytes()) for t, (w, places) in sorted(new.rows.items())))
+                    db.execute("INSERT INTO model_head VALUES(?,?,?,?,?)",
+                               (changes, began, time.time() - began, new.spam, new.norms.tobytes()))
+            return bool(new)
+        finally:
+            self.training.release()
+
+    def model(self, tokens):
+        """-> Model mit den Zeilen dieser Merkmale, oder None, solange es keines gibt"""
+        rows, tokens = {}, list(tokens)
+        with self.lock:
+            self.db.execute("BEGIN")   # Kopf und Zeilen aus demselben Modell, auch wenn ein anderer Prozess gerade eines schreibt
+            try:
+                stamp = self.db.execute("SELECT ts, changes FROM model_head").fetchone()
+                if not stamp:
+                    return None
+                if not self.head or self.head[0] != stamp:
+                    spam, norms = self.db.execute("SELECT spam, norms FROM model_head").fetchone()
+                    self.head = stamp, spam, array("f", norms)
+                for i in range(0, len(tokens), _CHUNK):
+                    part = tokens[i:i + _CHUNK]
+                    for token, weight, mails in self.db.execute(_MODEL, part + [None] * (_CHUNK - len(part))):
+                        rows[token] = weight, array("I", mails)
+            finally:
+                self.db.execute("COMMIT")
+            return model.Model(self.head[1], self.head[2], rows)
 
     def add_senders(self, addresses):
         """Absender, von denen schon Erwünschtes kam, ohne die Mails dazu. Liegen in der Importschicht;
@@ -216,6 +278,7 @@ class Store:
 
     def reset(self, layer):
         with self.transaction() as db:
+            self._changed(db)
             for table in ("tokens", "totals", "learned"):
                 db.execute("DELETE FROM %s WHERE layer=?" % table, (layer,))
             if layer == LIVE:

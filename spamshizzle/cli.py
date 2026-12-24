@@ -189,8 +189,10 @@ def cmd_password(args, cfg, store):
 
 
 def _print_clues(clues):
+    if clues:
+        print("  + spricht für Spam, - für erwünscht, das stärkste Merkmal zählt 100")
     for token, p in clues:
-        print("  %5.1f%%  %s" % (100 * p, engine.clean(token)))
+        print("  %+5.0f  %s" % (200 * (p - 0.5) / 0.98, engine.clean(token)))
 
 
 def cmd_explain(args, cfg, store):

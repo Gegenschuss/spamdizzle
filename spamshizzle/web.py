@@ -54,6 +54,7 @@ class Problem(Exception):
 # --- Merkmale in Worten ---
 
 _FIXED = {
+    "like:spam": "ähnelt gelerntem Spam", "like:ham": "ähnelt gelernten erwünschten Mails",
     "s:!empty": "Betreff fehlt", "s:!caps": "Betreff in Großbuchstaben", "s:!symbol": "Symbol oder Emoji im Betreff",
     "name:!other-address": "Absendername nennt eine fremde Adresse", "from:missing": "Absender fehlt",
     "replyto:same": "Antworten gehen an dieselbe Domain", "replyto:other": "Antworten gehen an eine andere Domain",

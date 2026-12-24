@@ -34,7 +34,7 @@ import threading
 import time
 from dataclasses import dataclass, field, replace
 
-from . import bayes, tokenizer
+from . import bayes, model, tokenizer
 from .config import ConfigError
 from .imapbox import LoginError, Mailbox, MailboxError, imap_date, imap_day, pause
 from .store import CORPUS
@@ -328,6 +328,8 @@ class Filter:
             self.store.forget_handled(name, folder, box.validity, present)
             if first and not self.stop.is_set() and not self.refused:
                 self.store.set(boot, 1)
+        if not self.stop.is_set():
+            self.store.renew_model()
         if self.marks and self.trained() and not self.stop.is_set():
             self.catch_up(box)
         if any(done.values()):
@@ -510,6 +512,9 @@ class Filter:
         if genuine and spam <= ham and self.store.is_contact(address):
             return Verdict("ham", 0.0, "bekannter Kontakt")
         value, clues = bayes.score(counts, *self.store.totals())
+        known = self.store.model(tokens)
+        if known:   # fehlt nur vor dem ersten Lernen
+            value, clues = model.score(known, tokens, value)
         if genuine and bayes.familiar(counts, tokens, address, value):
             return Verdict("ham", 0.0, "bekannter Absender")
         label = "spam" if value >= cfg.spam_threshold else "unsure" if value >= cfg.unsure_threshold else "ham"

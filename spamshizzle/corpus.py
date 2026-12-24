@@ -118,6 +118,8 @@ def import_corpus(store, spam_paths, ham_paths, replace=False, dry_run=False, se
                 ready = []
     if ready:
         store.learn_all(ready, CORPUS)
+    if not dry_run:
+        store.renew_model()
     if sender_files:   # zuletzt: was die Mails über einen Absender sagen, hat Vorrang
         report["Absender"] = len(senders) if dry_run else store.add_senders(senders)
     return report

@@ -1391,7 +1391,7 @@ class CliTest(ImapCase):
         self.assertIn("verschoben", out)
         code, out = self.run_cli("explain", "1")
         self.assertEqual(code, 0)
-        self.assertIn("%", out)
+        self.assertRegex(out, r"\+\d+  casino")
         path = os.path.join(self._dir.name, "x.eml")
         with open(path, "wb") as f:
             f.write(mail("spam", 5))

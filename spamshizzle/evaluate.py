@@ -2,7 +2,7 @@
 
 from collections import Counter
 
-from . import bayes, tokenizer
+from . import bayes, model, tokenizer
 
 FOLDS = 5
 
@@ -39,10 +39,13 @@ def cross_validate(samples):
         others = [f for f in range(FOLDS) if f != fold]
         train = {label: sum((counts.get((f, label), empty) for f in others), Counter()) for label in ("spam", "ham")}
         total = {label: sum(sizes[f, label] for f in others) for label in ("spam", "ham")}
+        known = model.train((s[0] == "spam", s[2]) for f, s in zip(fold_of, samples) if f != fold)
         for own, (label, _, tokens, address, subject) in zip(fold_of, samples):
             if own == fold:
                 pairs = {t: (train["spam"][t], train["ham"][t]) for t in tokens}
                 value = bayes.score(pairs, total["spam"], total["ham"])[0]
+                if known:
+                    value = model.score(known, tokens, value)[0]
                 if bayes.familiar(pairs, tokens, address, value):
                     value = 0.0
                 results.append((value, label, address, subject))

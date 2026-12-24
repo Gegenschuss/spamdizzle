@@ -1,0 +1,142 @@
+"""Das eigentliche Urteil: drei Verfahren, die sich verschieden irren, zu einem Wert vereint.
+
+1. Eine lineare Stützvektormaschine gewichtet alle Merkmale gemeinsam: Was nur zusammen mit einem stärkeren Hinweis
+   vorkommt, zählt nicht doppelt. Das ist der größte Unterschied zur reinen Wortstatistik.
+2. Der Vergleich mit den ähnlichsten schon gelernten Mails erkennt Wellen und Serien, auch in leicht geänderter Fassung.
+3. Die Wortstatistik aus bayes.py kennt auch, was gerade eben erst gelernt wurde.
+
+An 3.700 echten Mails, Tag für Tag beurteilt und erst danach gelernt, fangen sie zusammen 81 % statt 67 % des Spams, und das
+mit 1 statt 10 falsch aussortierten von 2.538 erwünschten. Gelernt wird aus den Merkmalen, die der Speicher ohnehin zu jeder
+Mail aufhebt. Gleicher Bestand ergibt auf jeder Maschine praktisch dasselbe Modell.
+"""
+
+import math
+import random
+from array import array
+
+STRICTNESS = 3.0     # wie sehr sich die Maschine an einzelne Ausreißer anpasst (C)
+PRECISION = 0.1      # so genau wird gerechnet, mehr ändert an den Urteilen nichts
+MAX_ROUNDS = 60
+NEIGHBOURS = 5
+NEAR_WEIGHT = 1.2    # Gewichte der drei Verfahren, die SVM hat 1
+BAYES_WEIGHT = 1 / 14
+MIDDLE, SLOPE = 0.25, 2.93   # Umrechnung in 0 bis 1: 0,5 bei 0,25 und 0,9 bei 1
+CAUTION = 0.15       # Aufschlag auf die Hürde, sooft sich der gelernte Spam gegenüber dem Erwünschten verdoppelt
+MAX_CLUES = 25
+
+
+class Model:
+    """rows: {merkmal: (gewicht, nummern der mails, in denen es vorkommt)}; spam und norms gelten je Mail.
+    Zum Beurteilen einer Mail genügen die Zeilen ihrer eigenen Merkmale."""
+
+    def __init__(self, spam, norms, rows):
+        self.spam, self.norms, self.rows = spam, norms, rows
+
+
+def _split(tokens):
+    """Kopfzeilen, Aufbau und Links zählen getrennt von den Wörtern, sonst gingen sie in langen Texten unter."""
+    signs, words = [], []
+    for token in sorted(tokens):
+        (signs if ":" in token else words).append(token)
+    return signs, words
+
+
+def train(mails):
+    """mails: [(ist es Spam?, merkmale)] in fester Reihenfolge -> Model oder None, wenn eine Sorte fehlt"""
+    numbers, places, data, spam = {}, [], [], bytearray()
+    for is_spam, tokens in mails:
+        row = len(spam)
+        spam.append(1 if is_spam else 0)
+        parts = []
+        for part in _split(tokens):
+            ids = array("I")
+            for token in part:
+                number = numbers.setdefault(token, len(places))
+                if number == len(places):
+                    places.append(array("I"))
+                places[number].append(row)
+                ids.append(number)
+            parts.append(ids)
+        data.append(parts)
+    many = sum(spam)
+    if not many or many == len(spam):
+        return None
+    weights = _separate(data, spam, len(places))
+    rare = [math.log(len(spam) / len(p)) ** 2 if len(p) > 1 else 0.0 for p in places]
+    norms = array("f", (math.sqrt(sum(rare[i] for ids in parts for i in ids)) or 1.0 for parts in data))
+    return Model(bytes(spam), norms, {token: (weights[i], places[i]) for token, i in numbers.items()})
+
+
+def _separate(data, spam, size):
+    """Duale Koordinatensuche (Hsieh u. a. 2008): L2-Verlust, beide Sorten zählen gleich viel."""
+    weights = [0.0] * size
+    get, total, many = weights.__getitem__, len(spam), sum(spam)
+    rows = []
+    for (signs, words), is_spam in zip(data, spam):
+        slack = (many if is_spam else total - many) / (STRICTNESS * total)
+        rows.append([1 if is_spam else -1, signs, words, 1 / math.sqrt(len(signs) or 1), 1 / math.sqrt(len(words) or 1),
+                     slack, bool(signs) + bool(words) + slack, 0.0])
+    shuffle = random.Random(1).shuffle
+    for _ in range(MAX_ROUNDS):
+        shuffle(rows)
+        worst = 0.0
+        for row in rows:
+            side, signs, words, a, b, slack, curve, before = row
+            slope = side * (a * sum(map(get, signs)) + b * sum(map(get, words))) - 1 + slack * before
+            if slope >= 0 and not before:
+                continue
+            worst = max(worst, abs(slope))
+            row[7] = after = max(before - slope / curve, 0.0)
+            step = (after - before) * side
+            if step:
+                for i in signs:
+                    weights[i] += step * a
+                for i in words:
+                    weights[i] += step * b
+        if worst < PRECISION:
+            break
+    return weights
+
+
+def _nearness(model, rows):
+    """Von -1, die ähnlichsten Mails sind erwünscht, bis 1, sie sind Spam. Ohne ähnliche nahe 0."""
+    alike, total, length = {}, len(model.spam), 0.0
+    for _, places in rows.values():
+        if len(places) < total:
+            rare = math.log(total / len(places)) ** 2
+            length += rare
+            for row in places:
+                alike[row] = alike.get(row, 0.0) + rare
+    if not length:
+        return 0.0
+    norms, sides = model.norms, ([], [])
+    for row, product in alike.items():
+        sides[model.spam[row]].append(product * product / (norms[row] * norms[row]))
+    ham, spam = (sum(sorted(side)[-NEIGHBOURS:]) / length for side in sides)
+    return (spam - ham) / (spam + ham + 0.02 * NEIGHBOURS)
+
+
+def score(model, tokens, estimate):
+    """estimate: Wert der Wortstatistik -> (Wert von 0 bis 1, [(merkmal, richtung), ...])
+
+    Die Richtung reicht von 0, spricht für erwünscht, bis 1, spricht für Spam.
+    """
+    rows, clues, margin = {t: model.rows[t] for t in sorted(tokens) if t in model.rows}, [], 0.0
+    for part in _split(tokens):
+        for token in part:
+            if token in rows:
+                pull = rows[token][0] / math.sqrt(len(part))
+                margin += pull
+                clues.append((token, pull))
+    near = _nearness(model, rows)
+    estimate = min(max(estimate, 1e-6), 1 - 1e-6)
+    total = margin + NEAR_WEIGHT * near + BAYES_WEIGHT * math.log(estimate / (1 - estimate))
+    # Kennt der Filter wenig Erwünschtes, hält er Neues zu leicht für Spam. An echter Post sinken die Fehlalarme bei
+    # 1400 zu 200 dadurch von 0,5 auf 0,1 %.
+    many = sum(model.spam)
+    total -= CAUTION * max(0.0, math.log2(many / (len(model.spam) - many)))
+    value = 1 / (1 + math.exp(-SLOPE * (total - MIDDLE)))
+    clues.sort(key=lambda c: (-abs(c[1]), c[0]))
+    most = max((abs(pull) for _, pull in clues), default=0) or 1.0   # das stärkste Merkmal gibt das Maß vor
+    alike = [("like:spam" if near > 0 else "like:ham", near)] if abs(near) >= 0.05 else []
+    return value, [(t, round(0.5 + 0.49 * part, 3)) for t, part in alike + [(t, p / most) for t, p in clues[:MAX_CLUES - 1]]]

@@ -27,7 +27,8 @@ Inhalt: [Einrichten](#einrichten) · [Weboberfläche](#weboberfläche) · [Befeh
 1. Neue, ungelesene Mail holen, sofern sie noch keine Maschine beurteilt hat.
 2. Steht der Absender in `block`, ist es Spam. Steht er in `allow`, ist er ein Kontakt oder ein bekannter,
    nachweislich echter Absender, bleibt sie. Eine einzelne Adresse in `allow` sticht ihre Domain in `block`.
-3. Sonst entscheidet der Wert aus den gelernten Wörtern und Merkmalen, von 0 bis 1:
+3. Sonst entscheidet ein Wert von 0 bis 1, zu dem drei Verfahren beitragen: eine Stützvektormaschine über alle
+   Wörter und Merkmale, der Vergleich mit den ähnlichsten schon gelernten Mails und die klassische Wortstatistik:
 
 | Wert | Folge |
 | --- | --- |
@@ -156,12 +157,12 @@ lernen gemeinsam, auch Kontakte und bekannte Absender gelten überall. Gemessen 
 
 | Postfach | gemeinsam: erkannt, falsch | getrennt: erkannt, falsch |
 | --- | --- | --- |
-| groß, viel Spam | 226 von 264, 1 von 295 | 233 von 264, 1 von 295 |
-| mittel, wenig Gelerntes | 47 von 93, **1 von 128** | 70 von 93, **5 von 128** |
-| klein | 8 von 17, 0 von 186 | 3 von 17, 0 von 186 |
+| groß, viel Spam | 252 von 264, 0 von 295 | 245 von 264, 1 von 295 |
+| mittel, wenig Gelerntes | 70 von 93, 1 von 128 | 66 von 93, 3 von 128 |
+| klein | 10 von 17, 0 von 186 | 8 von 17, 0 von 186 |
 
-Getrennt findet er teils mehr Spam, sortiert aber dort, wo er wenig kennt, mehr Erwünschtes aus. Das wiegt schwerer. Wer Postfächer trotzdem trennen will, etwa für verschiedene Personen, startet den Filter mit `--config` und
-`--state` ein zweites Mal.
+Gemeinsam findet er also in jedem Postfach mehr Spam und irrt sich seltener. Wer Postfächer trotzdem trennen will, etwa
+für verschiedene Personen, startet den Filter mit `--config` und `--state` ein zweites Mal.
 
 ## Mehrere Maschinen, ein Postfach
 
@@ -209,31 +210,36 @@ ohne Docker und mehrere Maschinen gleichzeitig.
 
 ## Trefferquote
 
-Gemessen an echter Post mehrerer Geschäftspostfächer, 9. bis 24. Dezember 2026. Der Filter kannte nur ältere
-Mails und hat im Lauf der Tage dazugelernt, wie im Betrieb:
+Gemessen an echter Post mehrerer Geschäftspostfächer. Der Filter kannte jeweils nur die Mails der Vortage und hat
+dazugelernt, wie im Betrieb:
 
-| `spam_threshold` | erkannter Spam | fälschlich verschoben |
+| `spam_threshold` | 9. bis 24. Dezember 2026: erkannt, falsch | Februar bis Dezember 2026: erkannt, falsch |
 | --- | --- | --- |
-| 0.80 | 70,5 % (201 von 285) | 1 von 955 |
-| **0.90** | **65,3 % (186 von 285)** | **0 von 955** |
-| 0.95 | 62,8 % (179 von 285) | 0 von 955 |
+| 0.80 | 87,7 %, 1 von 955 | 85,3 %, 6 von 2.538 |
+| **0.90** | **84,2 %, 0 von 955** | **80,8 %, 1 von 2.538** |
+| 0.95 | 76,5 %, 0 von 955 | 75,1 %, 1 von 2.538 |
 
-Das gilt mit gut 4.000 gelernten Mails. Mit je 200 waren es 0,13 % Fehlalarme und 44 % erkannter Spam, und wenn
-viel mehr Spam als Erwünschtes gelernt ist (1.400 zu 100), 1,5 % Fehlalarme. Deshalb wartet der Filter auf
-`min_trained`, und deshalb lohnt sich ein Startbestand.
+Die Wortstatistik allein, wie sie die meisten lernenden Filter verwenden, kam bei 0.90 auf 67,3 % und 10 von 2.538.
+
+Das gilt mit einigen tausend gelernten Mails. Mit je 200 sind es 58 % erkannter Spam und 0,05 % Fehlalarme. Deshalb
+wartet der Filter auf `min_trained`, und deshalb lohnt sich ein Startbestand. Ist viel mehr Spam als Erwünschtes
+gelernt, wird er von selbst vorsichtiger.
 
 Was durchrutscht, ist überwiegend Werbung und Kaltakquise von neuen Absendern. Als Spam oder erwünscht gelten
 die Einstufungen aus dem laufenden Betrieb, nachgebessert und ohne unklare Fälle. Beim Nachbessern halfen auch die
 Ausreißer dieses Filters, die Quote ist also eher etwas zu günstig.
 
 Zum Vergleich der öffentliche SpamAssassin-Bestand (6.046 Mails, frühe 2000er, englisch, fünffache
-Kreuzvalidierung): bei 0.90 werden 91,6 % erkannt und 3 von 4.150 fälschlich verschoben.
+Kreuzvalidierung): bei 0.90 werden 95,1 % erkannt und 1 von 4.150 fälschlich verschoben.
 
 Was für dein Postfach gilt, misst `evaluate`.
 
 ## Technik
 
-Bewertet wird mit Robinson-Schätzung und Fisher/Chi-Quadrat wie in SpamBayes (`spamshizzle/bayes.py`).
+Drei Verfahren urteilen gemeinsam (`spamshizzle/model.py`): eine lineare Stützvektormaschine, der Vergleich mit den fünf
+ähnlichsten gelernten Mails je Sorte und die Wortstatistik nach Robinson und Fisher wie in SpamBayes
+(`spamshizzle/bayes.py`). Alles ist selbst geschrieben und braucht keine Rechenbibliothek: 5.000 Mails sind auf einem
+aktuellen Rechner in gut einer Sekunde gelernt. Nach jedem Lernen wird neu gerechnet, höchstens ein Zwanzigstel der Zeit.
 Auffälligkeiten wie fehlgeschlagenes DMARC, versteckter Text, abweichende Linkziele, der Zustellweg oder das
 Urteil des Anbieters (`X-Spam-Flag`, `X-Spamd-Bar` und ähnliche) sind normale Merkmale, deren Gewicht gelernt
 wird (`spamshizzle/tokenizer.py`).
