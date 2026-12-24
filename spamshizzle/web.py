@@ -17,13 +17,16 @@ import os
 import re
 import secrets
 import socket
+import shutil
 import socketserver
+import sqlite3
+import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, addressbook, config, engine, tokenizer
+from . import __version__, addressbook, config, engine, tokenizer, transfer
 from .imapbox import Mailbox
 
 LOG = logging.getLogger("spamshizzle")
@@ -244,7 +247,7 @@ class Site:
             "general": dict({key: getattr(cfg, key) for key in GENERAL}, serious=cfg.web.serious),
             "accounts": [dict({key: getattr(a, key) for key in ("name", "inbox") + MAILBOX},
                               command=bool(a.password_command)) for a in cfg.accounts],
-            "books": self.books(),
+            "books": self.books(), "moving": self.brought(),
             "address": "%s Port %d" % (cfg.web.listen, cfg.web.port), "file": self.service.path,
         }
 
@@ -330,12 +333,15 @@ class Site:
         old = next((a for a in self.cfg.accounts if a.name == name), None)
         if not old and not (isinstance(name, str) and re.fullmatch(r"[^\W_][\w .@+-]{0,39}", name) and name == name.strip()):
             raise Problem(400, "Die Bezeichnung darf aus Buchstaben, Ziffern, Leerzeichen und . - _ @ + bestehen.")
-        base = old or config.Account(name=name, host="", user="", section="account:" + name)
+        section = "account:" + name
+        packed = {} if old else transfer.waiting(self.store, self.cfg).get(section, {})   # beim Umzug mitgebracht
+        base = old or config.unpack(section, packed)
         texts = {key: _text(config.Account, key, data[key]) for key in MAILBOX if key in data}
         changed = {key: value for key, value in texts.items()
                    if value != _text(config.Account, key, getattr(base, key))}
+        changed = dict(packed, **changed)
         if not old or "security" in changed:   # sonst nähme die Datei den üblichen Port, nicht den geprüften
-            changed["port"] = texts.get("port") or ("993" if texts.get("security", base.security) == "ssl" else "143")
+            changed["port"] = texts.get("port") or packed.get("port") or ("993" if texts.get("security", base.security) == "ssl" else "143")
         password = data.get("password") or ""
         if not isinstance(password, str):
             raise Problem(400, "Ungültiges Passwort.")
@@ -346,7 +352,7 @@ class Site:
         elif set(changed) & set(CONNECTION):   # sonst ließe sich das gespeicherte an einen fremden Server schicken
             raise Problem(400, "Server oder Benutzer sind neu. Bitte dazu das Passwort eingeben.")
         values = {"port": int(changed["port"])} if "port" in changed else {}
-        for key in (set(changed) & set(MAILBOX)) - {"port"}:
+        for key in (set(changed) & set(texts)) - {"port"}:
             value = data[key]
             values[key] = (value.strip() if isinstance(value, str) else
                            [v.strip() for v in value if v.strip()] if isinstance(value, list) else value)
@@ -392,11 +398,16 @@ class Site:
                 raise Problem(409, "Das Postfach wurde gerade anderswo geändert. Bitte noch einmal speichern.")
             if changed:
                 self.save({account.section: changed})
+            transfer.forget(self.store, account.section)
         LOG.info("Weboberfläche: Postfach %s gespeichert", account.name)
         return self.settings()
 
     def delete_account(self, data):
         with self.saving:
+            packed = "account:%s" % data.get("name")
+            if packed in transfer.waiting(self.store, self.cfg):   # mitgebracht, soll aber nicht einziehen
+                transfer.forget(self.store, packed)
+                return self.settings()
             account = self.account(data.get("name"))
             self.save({account.section: None})
         LOG.info("Weboberfläche: Postfach %s aus der Konfiguration entfernt", account.name)
@@ -430,6 +441,9 @@ class Site:
                 raise Problem(409, "Gerade wurde anderswo ein Adressbuch abonniert. Bitte noch einmal versuchen.")
             self.store.set_book(name, book.source(), found, "")
             self.save({"addressbook:" + name: {"url": book.url, "user": book.user, "password": password}})
+            for section, values in transfer.waiting(self.store, self.cfg).items():
+                if (values.get("url"), values.get("user")) == (book.url, book.user):
+                    transfer.forget(self.store, section)
         LOG.info("Weboberfläche: Adressbuch %s abonniert, %d Adressen", name, len(found))
         return self.settings()
 
@@ -460,6 +474,33 @@ class Site:
         LOG.info("Weboberfläche: Adressbuch %s abbestellt", book.name)
         return self.settings()
 
+    # --- Umzug ---
+
+    def brought(self):
+        """Mitgebrachte Postfächer und Adressbücher, denen noch das Passwort fehlt"""
+        out = {"accounts": [], "books": []}
+        for section, values in sorted(transfer.waiting(self.store, self.cfg).items()):
+            try:
+                one = config.unpack(section, values)
+            except config.ConfigError:
+                continue
+            keys = ("name",) + MAILBOX if section.startswith("account:") else ("name", "url", "user")
+            out["accounts" if section.startswith("account:") else "books"].append({key: getattr(one, key) for key in keys})
+        return out
+
+    def temporary(self):
+        return tempfile.TemporaryDirectory(prefix=".umzug-", dir=os.path.dirname(self.store.path))
+
+    def restore(self, path):
+        try:
+            with self.saving:
+                report = transfer.restore(self.store, self.service.path, path, lambda _, changes: self.save(changes))
+        except transfer.TransferError as e:
+            raise Problem(400, str(e))
+        self.service.renew()
+        LOG.info("Weboberfläche: Umzugsdatei eingespielt")
+        return dict(report, learned=dict(zip(("spam", "ham"), self.store.totals())), settings=self.settings())
+
     def new_password(self, data):
         self.login(data.get("old"))
         password = data.get("new")
@@ -480,15 +521,21 @@ class Handler(BaseHTTPRequestHandler):
         LOG.debug("Weboberfläche: " + text, *args)
 
     def reply(self, status, body, kind="application/json; charset=utf-8", **headers):
-        if not isinstance(body, bytes):
+        size = None
+        if hasattr(body, "fileno"):   # eine offene Datei
+            size = os.fstat(body.fileno()).st_size
+        elif not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=False).encode("utf-8", "replace")
         self.send_response(status)
         for name, value in dict(HEADERS, **{k.replace("_", "-"): v for k, v in headers.items()}).items():
             self.send_header(name, value)
         self.send_header("Content-Type", kind)
-        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Length", str(len(body) if size is None else size))
         self.end_headers()
-        self.wfile.write(body)
+        if size is None:
+            self.wfile.write(body)
+        else:
+            shutil.copyfileobj(body, self.wfile, 2**20)
 
     def session(self):
         m = re.search(r"(?:^|;\s*)spamshizzle=([0-9a-f.]{1,100})(?:;|$)", self.headers.get("Cookie", ""))
@@ -516,14 +563,57 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, {"error": "Diese Seite gibt es nicht."})
         if not site.known(self.session()):
             return self.reply(401, {"error": "Bitte anmelden."})
+        if url.path == "/api/export":
+            return self.export()
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
         one = re.fullmatch(r"/api/mails/([0-9]{1,15})", url.path)
         work = {"/api/overview": site.overview, "/api/dots": site.dots, "/api/settings": site.settings,
                 "/api/mails": lambda: site.mails(query)}.get(url.path) or (one and (lambda: site.mail(int(one.group(1)))))
         return self.answer(work) if work else self.reply(404, {"error": "Diese Seite gibt es nicht."})
 
+    def export(self):
+        site = self.server.site
+        try:
+            with site.temporary() as folder:
+                path = os.path.join(folder, "umzug.zip")
+                transfer.export(site.store, site.service.path, path)
+                with open(path, "rb") as f:
+                    self.reply(200, f, "application/zip", Content_Disposition='attachment; filename="spamshizzle-umzug-%s.zip"'
+                               % time.strftime("%Y-%m-%d"))
+        except ConnectionError:
+            self.close_connection = True
+        except (OSError, sqlite3.Error) as e:
+            LOG.error("Weboberfläche: Export gescheitert: %s", e)
+            self.reply(500, {"error": "Export gescheitert: %s" % (getattr(e, "strerror", None) or e)})
+
+    def restore(self, length):
+        """Nimmt eine Umzugsdatei entgegen. Sie darf groß sein und landet deshalb auf der Platte, nicht im Speicher."""
+        site = self.server.site
+
+        def work():
+            if length > transfer.MAX_BYTES:
+                raise Problem(413, "Die Datei ist zu groß.")
+            with site.temporary() as folder:
+                path, left = os.path.join(folder, "umzug.zip"), length
+                with open(path, "wb") as f:
+                    while left:
+                        part = self.rfile.read(min(left, 2**20))
+                        if not part:
+                            raise ConnectionError
+                        f.write(part)
+                        left -= len(part)
+                return site.restore(path)
+        self.close_connection = True   # bei einem Fehler steht der Rest der Datei noch in der Leitung
+        return self.answer(work)
+
     def do_POST(self):
         site, length = self.server.site, self.headers.get("Content-Length", "")
+        if self.path == "/api/restore" and re.fullmatch(r"[0-9]{1,12}", length):
+            # Auch diesen Inhaltstyp schickt der Browser für fremde Seiten nicht ungefragt
+            if self.headers.get("Content-Type") == "application/zip" and site.known(self.session()):
+                return self.restore(int(length))
+            self.close_connection = True
+            return self.reply(401, {"error": "Bitte anmelden."})
         if not re.fullmatch(r"[0-9]{1,6}", length) or int(length) > MAX_BODY:
             self.close_connection = True
             return self.reply(413, {"error": "Die Anfrage ist zu groß."})

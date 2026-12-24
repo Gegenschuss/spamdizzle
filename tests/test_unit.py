@@ -15,10 +15,11 @@ import tempfile
 import threading
 import time
 import unittest
+import zipfile
 from unittest import mock
 
 from spamshizzle import (addressbook, bayes, cli, config, corpus, engine, evaluate, imapbox, model, service, tokenizer,
-                         web)
+                         transfer, web)
 from spamshizzle.store import CORPUS, FORMER, LIVE, Store
 from tests.mails import mail
 
@@ -1056,6 +1057,107 @@ class CorpusTest(TempCase):
         self.assertRaises(corpus.CorpusError, corpus.import_corpus, s, [self.dir + "/x.plist"], [])
 
 
+class TransferTest(TempCase):
+    """Umzug: von self.old nach self.new"""
+
+    def setUp(self):
+        super().setUp()
+        self.old, self.new, self.box = (os.path.join(self.dir, n) for n in ("alt.ini", "neu.ini", "umzug.zip"))
+        self.write(self.old, "[filter]\nactive = yes\nspam_threshold = 0.95\nallow = kunde.example,\n  bank.example\n[web]\nport = 9000\n"
+                   "password = altes-passwort\nserious = yes\n[account:studio]\nhost = imap.x.example\nuser = u@x.example\npassword = geheim-1\n"
+                   "inbox = Eingang\n[addressbook:b]\nurl = https://x.example\nuser = u\npassword = geheim-2\n")
+        self.write(self.new, "[filter]\nactive = no\n[web]\npassword = neues-passwort\n")
+        self.here = self.store()
+        self.there = Store(os.path.join(self.dir, "drueben", "x.db"), self.here.signature)
+        self.addCleanup(self.there.close)
+        for i in range(30):
+            self.here.learn("s%d" % i, {"casino", "bonus", "x%d" % i}, "spam")
+            self.here.learn("h%d" % i, {"drehplan", "termin", "y%d" % i}, "ham")
+        self.here.renew_model()
+        self.here.add_contacts(["anna@kunde.example"])
+        self.here.set("web-secret", "alt")
+        self.there.set("web-secret", "neu")
+        self.there.learn("weg", {"alt"}, "spam")
+
+    @staticmethod
+    def write(path, text):
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.chmod(path, 0o600)
+
+    def test_moves_everything_but_passwords(self):
+        transfer.export(self.here, self.old, self.box)
+        self.assertEqual(os.stat(self.box).st_mode & 0o777, 0o600)
+        with zipfile.ZipFile(self.box) as z:
+            for name in z.namelist():
+                for secret in (b"geheim", b"passwort", b"web-secret"):
+                    self.assertNotIn(secret, z.read(name), name)
+        report = transfer.restore(self.there, self.new, self.box)
+        self.assertEqual(report, {"added": [], "missing": ["account:studio", "addressbook:b"]})
+        cfg = config.load(self.new)
+        self.assertEqual((cfg.active, cfg.spam_threshold, cfg.allow, cfg.web.serious, cfg.web.port, cfg.web.password),
+                         (False, 0.95, ["kunde.example", "bank.example"], True, 8377, "neues-passwort"))
+        self.assertEqual((self.there.totals(), self.there.is_contact("anna@kunde.example"), self.there.get("web-secret")), ((30, 30), True, "neu"))
+        self.assertEqual(self.there.counts(["alt", "casino"]), {"casino": (30, 0)})
+        tokens = {"casino", "bonus"}
+        self.assertEqual(model.score(self.there.model(tokens), tokens, .5), model.score(self.here.model(tokens), tokens, .5))
+        self.assertEqual(transfer.waiting(self.there, cfg)["account:studio"],
+                         {"host": "imap.x.example", "user": "u@x.example", "inbox": "Eingang"})
+        self.assertEqual(sorted(os.listdir(os.path.join(self.dir, "drueben"))), ["vorher.db", "x.db", "x.db-shm", "x.db-wal"])
+
+    def test_with_passwords_it_is_ready_at_once(self):
+        transfer.export(self.here, self.old, self.box, secrets=True)
+        self.write(self.new, "[web]\npassword = neues-passwort\n[account:hier]\nhost = h\nuser = u\npassword = p\n")
+        self.assertEqual(transfer.restore(self.there, self.new, self.box), {"added": ["account:studio", "addressbook:b"], "missing": []})
+        cfg = config.load(self.new)
+        self.assertEqual([(a.name, a.password, a.inbox) for a in cfg.accounts], [("hier", "p", "INBOX"), ("studio", "geheim-1", "Eingang")])
+        self.assertEqual((cfg.books[0].password, cfg.active), ("geheim-2", False))
+        with zipfile.ZipFile(self.box) as z:
+            about, learned = json.loads(z.read("umzug.json")), z.read("gelernt.db")
+        about["sections"]["account:boese"] = {"host": "h", "user": "u", "password": "p", "password_command": "touch /tmp/x"}
+        with zipfile.ZipFile(self.box, "w") as z:
+            z.writestr("umzug.json", json.dumps(about))
+            z.writestr("gelernt.db", learned)
+        transfer.restore(self.there, self.new, self.box)
+        self.assertNotIn("touch", open(self.new).read())   # aus einer fremden Datei kommt kein Befehl
+        self.write(self.new, "[account:studio]\nhost = anderer\nuser = u\npassword = p\n")
+        self.assertEqual(transfer.restore(self.there, self.new, self.box)["added"], ["account:boese", "addressbook:b"])
+        self.assertEqual(config.load(self.new).accounts[0].host, "anderer")   # was hier schon steht, bleibt
+
+    def test_a_bad_file_changes_nothing(self):
+        transfer.export(self.here, self.old, self.box)
+        with zipfile.ZipFile(self.box) as z:
+            about, learned = z.read("umzug.json"), z.read("gelernt.db")
+        fake = os.path.join(self.dir, "fake.db")
+        with contextlib.closing(sqlite3.connect(fake)) as db:
+            db.execute("CREATE VIEW learned AS SELECT 1 AS key, 2 AS label, 3 AS layer, 4 AS tokens")
+        with open(fake, "rb") as f:
+            view = f.read()
+        before = [self.there.totals(), open(self.new).read()]
+        other = json.loads(about)
+        bad = [b"", b"kein zip", {}, {"umzug.json": b"{", "gelernt.db": learned}, {"umzug.json": about},
+               {"umzug.json": about, "gelernt.db": b"unsinn" * 1000}, {"umzug.json": about, "gelernt.db": learned[:len(learned) // 2]},
+               {"umzug.json": json.dumps(dict(other, signature="99")).encode(), "gelernt.db": learned},
+               {"umzug.json": json.dumps(dict(other, sections={"filter": {"spam_threshold": "7"}})).encode(), "gelernt.db": learned},
+               {"umzug.json": json.dumps(dict(other, sections={"filter": 5})).encode(), "gelernt.db": learned}]
+        for i, content in enumerate(bad):
+            with open(self.box, "wb") as f:
+                if isinstance(content, bytes):
+                    f.write(content)
+                else:
+                    with zipfile.ZipFile(f, "w") as z:
+                        for name, data in content.items():
+                            z.writestr(name, data)
+            with self.assertRaises((transfer.TransferError, config.ConfigError), msg=i):
+                transfer.restore(self.there, self.new, self.box)
+            self.assertEqual([self.there.totals(), open(self.new).read()], before, i)
+        with zipfile.ZipFile(self.box, "w") as z:   # eine Sicht statt einer Tabelle wird nicht gelesen
+            z.writestr("umzug.json", about)
+            z.writestr("gelernt.db", view)
+        transfer.restore(self.there, self.new, self.box)
+        self.assertEqual(self.there.totals(), before[0])
+
+
 class FakeDav(http.server.BaseHTTPRequestHandler):
     """Ein CardDAV-Server, der sich so umständlich gibt wie die echten: Umleitung, Benutzer, Sammlung, Buch"""
     protocol_version = "HTTP/1.1"
@@ -1297,7 +1399,7 @@ class WebTest(TempCase):
         answer, page = self.ask("/")
         self.assertEqual((answer.status, answer.getheader("Content-Type")), (200, "text/html; charset=utf-8"))
         for path in re.findall(r'(?:href|src)="([^"#]+)"', page.decode()):
-            self.assertEqual(self.ask(path)[0].status, 200, path)
+            self.assertEqual(self.ask(path)[0].status, 401 if path.startswith("/api/") else 200, path)
         self.assertEqual(self.ask("/", headers={"If-None-Match": answer.getheader("ETag")})[0].status, 304)
         for path in ("/../config.py", "/%2e%2e/config.py", "/static/app.js", "/barlow-OFL.txt", "/web.py"):
             self.assertEqual(self.ask(path)[0].status, 404, path)
@@ -1354,6 +1456,38 @@ class WebTest(TempCase):
         self.assertEqual(self.ask("/api/books/sync", {"name": "x"})[0].status, 404)
         answer, body = self.ask("/api/books/delete", {"name": "127.0.0.1"})
         self.assertEqual((answer.status, body["books"], self.db.contact_count(), config.load(self.config).books), (200, [], 0, []))
+
+    def test_move(self):
+        self.assertEqual(self.ask("/api/export")[0].status, 401)
+        self.assertEqual(self.ask("/api/restore", b"x", kind="application/zip")[0].status, 401)
+        self.login()
+        for i in range(5):
+            self.db.learn("s%d" % i, {"casino"}, "spam")
+        answer, box = self.ask("/api/export")
+        self.assertEqual((answer.status, answer.getheader("Content-Type")), (200, "application/zip"))
+        self.assertIn("attachment", answer.getheader("Content-Disposition"))
+        self.assertNotIn(b"geheim", box)
+        self.write(extra="spam_threshold = 0.95\n")
+        with open(self.config, encoding="utf-8") as f:
+            text = f.read()
+        with open(self.config, "w", encoding="utf-8") as f:   # die neue Maschine kennt das Postfach noch nicht
+            f.write(text[:text.index("[account:t]")])
+        self.service = self.site.service = service.Service(self.config, self.db)
+        self.db.learn("zuviel", {"casino"}, "spam")
+        self.assertEqual(self.ask("/api/restore", box)[0].status, 401)   # nur mit dem richtigen Inhaltstyp
+        self.assertEqual(self.ask("/api/restore", b"kaputt", kind="application/zip")[0].status, 400)
+        answer, report = self.ask("/api/restore", box, kind="application/zip")
+        self.assertEqual((answer.status, report["missing"], report["learned"]), (200, ["account:t"], {"spam": 5, "ham": 0}))
+        self.assertEqual([(a["name"], a["host"], a["port"]) for a in report["settings"]["moving"]["accounts"]], [("t", "localhost", 993)])
+        self.assertTrue(self.service.again)
+        self.assertEqual(self.ask("/api/accounts", {"name": "t", "new": True})[0].status, 400)   # ohne Passwort geht es nicht
+        with mock.patch.object(web.Site, "look", return_value={"problem": ""}):
+            answer, settings = self.ask("/api/accounts", {"name": "t", "new": True, "password": "geheim", "port": 993})
+        self.assertEqual((answer.status, settings["moving"]["accounts"], settings["accounts"][0]["host"]), (200, [], "localhost"))
+        self.ask("/api/accounts/delete", {"name": "t"})
+        self.assertEqual(self.ask("/api/restore", box, kind="application/zip")[1]["missing"], ["account:t"])
+        self.assertEqual(self.ask("/api/accounts/delete", {"name": "t"})[1]["moving"]["accounts"], [])   # nicht übernehmen
+        self.assertEqual([n for n in os.listdir(os.path.dirname(self.db.path)) if n.startswith(".umzug")], [])
 
     def test_lists_and_search(self):
         self.login()

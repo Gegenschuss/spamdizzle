@@ -86,6 +86,7 @@ class Web:
     port: int = 8377
     password: str = ""
     serious: bool = False
+    imprint: str = ""   # Zeilen mit | getrennt
 
 
 @dataclass
@@ -200,6 +201,17 @@ def _trouble(e):
 
 def _has_password(cfg):
     return bool(cfg.web.password or any(a.password for a in cfg.accounts + cfg.books))
+
+
+def unpack(section, values):
+    """Ein Postfach oder Adressbuch aus dem Text seiner Einstellungen, auch wenn noch etwas fehlt"""
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.read_dict({section: values})
+    kind, _, name = section.partition(":")
+    if kind == "account":
+        return Account(**dict({"name": name, "host": "", "user": "", "section": section},
+                              **_fill(parser[section], Account, skip=("name", "section"))))
+    return Book(**dict({"name": name, "url": "", "user": ""}, **_fill(parser[section], Book, skip=("name",))))
 
 
 def check_book(book):
@@ -330,7 +342,8 @@ def _change(lines, section, values):
             lines.insert(place, "%s = %s" % (key, value))
 
 
-def _raw(text):
+def raw(text):
+    """{abschnitt: {schlüssel: text}}"""
     parser = configparser.ConfigParser(interpolation=None)
     parser.read_string(text.lstrip("\ufeff"))
     return {name: dict(parser[name]) for name in parser.sections()}
@@ -346,7 +359,7 @@ def edit(path, changes):
         with open(path, encoding="utf-8", newline="") as f:
             text = f.read()
         end = "\r\n" if "\r\n" in text else "\n"
-        lines, wanted = text.replace("\r\n", "\n").split("\n"), _raw(text)
+        lines, wanted = text.replace("\r\n", "\n").split("\n"), raw(text)
         for section, values in changes.items():
             if re.search(r"[\[\]\x00-\x1f\x7f]", section):
                 raise ConfigError("Eckige Klammern und Steuerzeichen gehen in einer Bezeichnung nicht")
@@ -360,7 +373,7 @@ def edit(path, changes):
                 wanted.setdefault(section, {}).update(values)
                 wanted[section] = {k: v for k, v in wanted[section].items() if v is not None}
         text = "\n".join(lines).rstrip("\n") + "\n"
-        if _raw(text) != wanted:
+        if raw(text) != wanted:
             raise ConfigError("Das lässt sich nicht automatisch eintragen, bitte in der Datei selbst ändern: %s" % path)
         fd, temp = tempfile.mkstemp(prefix=".config-", dir=os.path.dirname(path))
         try:

@@ -26,12 +26,15 @@ export function drawMailboxes(entering) {
     history.replaceState(null, "", "#postfaecher");
     open(wanted === "neu" && !byName("neu") ? "" : decodeURIComponent(wanted));
   } else if (entering && editing === null) {
-    if (state.settings.accounts.length) drawHint(); else open("");
+    if (state.settings.moving.accounts.length) open(state.settings.moving.accounts[0].name);
+    else if (state.settings.accounts.length) drawHint();
+    else open("");
   }
   drawList();
 }
 
 const byName = name => state.settings.accounts.find(a => a.name === name);
+const packed = name => state.settings.moving.accounts.find(a => a.name === name);   // vom Umzug mitgebracht, ohne Passwort
 
 function drawList() {
   const status = new Map(state.overview.accounts.map(a => [a.name, a]));
@@ -43,8 +46,11 @@ function drawList() {
       el("button", { className: "open-account", type: "button", on: { click: () => open(account.name) } },
         el("strong", { textContent: account.name }), el("span", { textContent: `${account.user} auf ${account.host}` }), el("p", { textContent: text })),
       el("div", { className: "switch-box" }, toggle, el("span", { textContent: account.active ? "filtert mit" : tone("nur schnuppern", "nur Probelauf") })));
-  }));
-  $("accounts").hidden = !state.settings.accounts.length;
+  }), ...state.settings.moving.accounts.map(account => el("li", { className: "bad" + (editing === account.name ? " picked" : "") },
+    el("button", { className: "open-account", type: "button", on: { click: () => open(account.name) } },
+      el("strong", { textContent: account.name }), el("span", { textContent: `${account.user} auf ${account.host}` }),
+      el("p", { textContent: "Mitgebracht vom Umzug, es fehlt noch das Passwort." })))));
+  $("accounts").hidden = !$("accounts").children.length;
 }
 
 function drawHint() {
@@ -62,12 +68,12 @@ function close() {
 }
 
 function open(name) {
-  editing = name && !byName(name) ? null : name;
+  editing = name && !byName(name) && !packed(name) ? null : name;
   found = null;
   if (editing === null) return close();
   drawEditor();
   drawList();
-  if (editing) look();   // die Ordner zum Auswählen, mit den gespeicherten Zugangsdaten
+  if (byName(editing)) look();   // die Ordner zum Auswählen, mit den gespeicherten Zugangsdaten
 }
 
 // --- Das Formular ---
@@ -79,12 +85,12 @@ const options = (name, value, list) => el("select", { name }, ...list.map(([key,
   el("option", { value: key, textContent: label, selected: key === value })));
 
 function drawEditor() {
-  const old = byName(editing), a = old || { name: "", host: "", user: "", port: 993, security: "ssl", spam_folder: "auto", sent_folder: "auto",
+  const old = byName(editing), moved = !old && packed(editing), a = old || moved || { name: "", host: "", user: "", port: 993, security: "ssl", spam_folder: "auto", sent_folder: "auto",
     ham_folders: ["auto"], addresses: [], auth_server: "", active: true };
   const form = el("form", { id: "account-form", on: { submit: submit, input: changed } },
     el("button", { className: "plain close", type: "button", textContent: "Schließen", on: { click: close } }),
-    el("h2", { textContent: old ? old.name : "Neues Postfach" }),
-    old ? null : field("Bezeichnung", text("name", "", { required: true, maxLength: 40 }), "Kurz, etwa „studio“. Sie lässt sich später nicht ändern."),
+    el("h2", { textContent: a.name || "Neues Postfach" }),
+    a.name ? null : field("Bezeichnung", text("name", "", { required: true, maxLength: 40 }), "Kurz, etwa „studio“. Sie lässt sich später nicht ändern."),
     field("Benutzer", text("user", a.user, { required: true, autocomplete: "off" }), "Meist die Mailadresse"),
     field("Passwort", el("input", { name: "password", type: "password", autocomplete: "new-password", required: !old,
       placeholder: old ? (old.command ? "kommt aus einem Befehl" : "gespeichert") : "" }), old ? "Leer lassen, um es zu behalten" : "Bei Gmail ein App-Passwort"),
@@ -98,13 +104,13 @@ function drawEditor() {
     el("div", { id: "auth" }),
     el("div", { className: "actions" },
       el("button", { className: "solid", id: "account-save", textContent: old ? "Speichern" : "Prüfen und speichern", "data-busy": "Wird geprüft …" }),
-      old ? el("button", { className: "plain", type: "button", textContent: "Postfach entfernen", on: { click: remove } }) : null));
+      a.name ? el("button", { className: "plain", type: "button", textContent: moved ? "Nicht übernehmen" : "Postfach entfernen", on: { click: remove } }) : null));
   $("editor").replaceChildren(form);
   $("editor").classList.add("shown");
   $("editor").scrollTop = 0;
   drawFolders(a);
   drawAuth(a);
-  if (!old) form.elements.name.focus({ preventScroll: true });
+  if (!old) form.elements[moved ? "password" : "name"].focus({ preventScroll: true });
 }
 
 function changed(event) {
@@ -190,7 +196,7 @@ async function submit(event) {
         if (result.problem) {
           found = result;
           drawLook();
-          drawFolders({ spam_folder: "auto", sent_folder: "auto", ham_folders: ["auto"] });
+          drawFolders(packed(editing) || { spam_folder: "auto", sent_folder: "auto", ham_folders: ["auto"] });
           throw new Error("Bitte die Ordner auswählen und noch einmal speichern.");
         }
       }

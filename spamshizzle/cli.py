@@ -11,7 +11,7 @@ import secrets
 import sys
 import time
 
-from . import __version__, addressbook, config, corpus, engine, evaluate, service, tokenizer
+from . import __version__, addressbook, config, corpus, engine, evaluate, service, tokenizer, transfer
 from .imapbox import Mailbox
 from .store import CORPUS, FORMER, LIVE, Store
 
@@ -241,6 +241,30 @@ def cmd_import(args, cfg, store):
     return 0
 
 
+def cmd_export(args, cfg, store):
+    transfer.export(store, args.config, args.file, args.with_passwords)
+    print("Geschrieben: %s (%.1f MB)" % (args.file, os.path.getsize(args.file) / 1e6))
+    print("Darin: alles Gelernte, die Einstellungen und das Protokoll mit Absendern und Betreffzeilen.")
+    print("Und die Passwörter deiner Postfächer. Die Datei nach dem Umzug löschen." if args.with_passwords else
+          "Die Passwörter der Postfächer fehlen, die neue Maschine fragt danach.")
+    return 0
+
+
+def cmd_restore(args, cfg, store):
+    lock = engine.lock(args.state)
+    if not lock:
+        print("Der Filter läuft gerade. Bitte zuerst anhalten, oder die Datei in der Weboberfläche einspielen.")
+        return 1
+    report = transfer.restore(store, args.config, args.file)
+    print("Übernommen: %d Spam, %d erwünscht, %d Kontakte" % (store.totals() + (store.contact_count(),)))
+    if report["added"]:
+        print("Eingerichtet: %s" % ", ".join(report["added"]))
+    if report["missing"]:
+        print("Es fehlt noch das Passwort, in der Weboberfläche unter Postfächer eingeben: %s" % ", ".join(report["missing"]))
+    print("Der Filter steht hier auf Probelauf, bis du ihn aktivierst." if not cfg.active else "Der Filter ist hier aktiv.")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="spamshizzle", description="Lernender Spamfilter für IMAP-Postfächer")
     parser.add_argument("--version", action="version", version=__version__)
@@ -278,6 +302,11 @@ def main(argv=None):
                    help="Textdatei mit erwünschten Absendern, eine Adresse je Zeile")
     p.add_argument("--replace", action="store_true", help="früheren Import vorher entfernen")
     p.add_argument("--dry-run", action="store_true", help="nur zählen")
+    p = command("export", cmd_export, "alles Gelernte und die Einstellungen für einen Umzug in eine Datei schreiben", account=False)
+    p.add_argument("file", metavar="DATEI")
+    p.add_argument("--with-passwords", action="store_true", help="auch die Passwörter der Postfächer mitnehmen")
+    p = command("restore", cmd_restore, "eine solche Datei hier einspielen; ersetzt, was hier gelernt ist", account=False)
+    p.add_argument("file", metavar="DATEI")
     args = parser.parse_args(argv)
 
     os.umask(0o077)   # Lerndaten und Protokoll enthalten Absender und Betreffzeilen
@@ -306,7 +335,7 @@ def main(argv=None):
     except config.ConfigError as e:
         print("Fehler: %s" % e, file=sys.stderr)
         return 2   # hilft kein Neustart; der systemd-Dienst bleibt dann stehen
-    except (corpus.CorpusError,) + engine.ERRORS as e:
+    except (corpus.CorpusError, transfer.TransferError) + engine.ERRORS as e:
         print("Fehler: %s" % e, file=sys.stderr)
         return 1
     finally:

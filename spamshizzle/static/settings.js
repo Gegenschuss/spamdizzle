@@ -67,7 +67,16 @@ function drawSettings() {
 // --- Adressbücher ---
 
 function drawBooks() {
-  $("book-list").replaceChildren(...state.settings.books.map(book => {
+  const packed = state.settings.moving.books.map(book => el("li", {}, el("strong", { textContent: book.name }),
+    el("p", { textContent: `${book.user}. Mitgebracht, es fehlt noch das Passwort.` }),
+    el("div", { className: "actions" }, el("button", { className: "plain", type: "button", textContent: "Eingeben", on: { click: () => {
+      const form = $("book-new");
+      form.closest("details").open = true;
+      form.elements.url.value = book.url;
+      form.elements.user.value = book.user;
+      form.elements.password.focus();
+    } } }))));
+  $("book-list").replaceChildren(...packed, ...state.settings.books.map(book => {
     const act = (path, done) => event => busy(event.target, async () => {
       try {
         state.settings = await api(path, { name: book.name });
@@ -103,6 +112,28 @@ $("book-new").addEventListener("submit", async event => {
     const { count } = state.settings.books.at(-1);
     toast(tone(`${plural(count, "Stammgast steht", "Stammgäste stehen")} jetzt auf der Liste.`, `Abonniert, ${plural(count, "Adresse", "Adressen")} übernommen.`));
     await refresh();
+  } catch (error) {
+    complain(error);
+  }
+});
+
+// --- Umzug ---
+
+$("restore").addEventListener("click", () => $("restore-file").click());
+$("restore-file").addEventListener("change", async event => {
+  const [file] = event.target.files, { learned } = state.overview;
+  event.target.value = "";
+  if (!file || !await ask(tone("Kiste auspacken?", "Umzugsdatei einspielen?"),
+    `Sie ersetzt, was hier gelernt ist: ${number.format(learned.spam)} Spam-Mails und ${number.format(learned.ham)} erwünschte. ` +
+    "Postfächer von hier bleiben, mitgebrachte kommen dazu.", tone("Auspacken", "Einspielen"))) return;
+  try {
+    const report = await busy($("restore"), () => api("restore", file));
+    state.settings = report.settings;
+    await refresh();
+    drawSettings();
+    toast(tone("Angekommen! ", "Eingespielt. ") + `Der Filter kennt jetzt ${number.format(report.learned.spam)} Spam-Mails und ${number.format(report.learned.ham)} erwünschte.` +
+      (report.missing.length ? " Bitte noch die Passwörter der Postfächer eingeben." : ""));
+    if (state.settings.moving.accounts.length) location.hash = "postfaecher";
   } catch (error) {
     complain(error);
   }

@@ -51,7 +51,7 @@ MODEL_PAUSE = 20       # Neu gerechnet wird höchstens ein Zwanzigstel der Zeit
 class Store:
     def __init__(self, path, signature):
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-        self.lock, self.training = threading.RLock(), threading.Lock()
+        self.path, self.lock, self.training = path, threading.RLock(), threading.Lock()
         self.head = None   # Kopf des zuletzt gelesenen Modells
         self.db = sqlite3.connect(path, timeout=60, isolation_level=None, check_same_thread=False)
         os.chmod(path, 0o600)
@@ -86,6 +86,46 @@ class Store:
                 if self.db.in_transaction:   # bei voller Platte hat SQLite schon selbst zurückgerollt
                     self.db.execute("ROLLBACK")
                 raise
+
+    # --- Umzug ---
+
+    def copy_to(self, path):
+        """Vollständige Kopie, auch im laufenden Betrieb. Ohne das Geheimnis der Weboberfläche: Anmeldungen ziehen nicht mit."""
+        if os.path.exists(path):
+            os.unlink(path)
+        os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+        copy = sqlite3.connect(path, isolation_level=None)
+        try:
+            with self.lock:
+                self.db.backup(copy)
+            copy.execute("PRAGMA journal_mode=DELETE")
+            copy.execute("DELETE FROM meta WHERE key IN ('web-secret', 'moving')")
+            copy.execute("VACUUM")
+        finally:
+            copy.close()
+
+    def take(self, path):
+        """Ersetzt alles hier Gespeicherte durch eine solche Kopie, ganz oder gar nicht"""
+        tables = re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)", _SCHEMA)
+        with self.training, self.lock:   # sonst schriebe eine laufende Berechnung ein Modell aus alten Daten dazwischen
+            self.db.execute("ATTACH ? AS other", (path,))
+            try:
+                if self._rows("PRAGMA other.quick_check(1)") != [("ok",)]:
+                    raise sqlite3.DatabaseError("beschädigt")
+                there = dict(self._rows("SELECT name, sql FROM other.sqlite_master WHERE type='table'"))
+                with self.transaction() as db:
+                    for table in tables:
+                        if table not in there:   # kannte die andere Version noch nicht
+                            continue
+                        if not there[table].startswith("CREATE TABLE"):
+                            raise sqlite3.DatabaseError("unerwartete Tabelle")
+                        columns = ",".join(row[1] for row in db.execute("PRAGMA main.table_info(%s)" % table))
+                        keep = " WHERE key NOT IN ('web-secret', 'moving')" if table == "meta" else ""
+                        db.execute("DELETE FROM main.%s%s" % (table, keep))
+                        db.execute("INSERT INTO main.%s(%s) SELECT %s FROM other.%s%s" % (table, columns, columns, table, keep))
+                self.head = None
+            finally:
+                self.db.execute("DETACH other")
 
     def _rows(self, sql, args=()):
         with self.lock:

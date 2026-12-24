@@ -69,6 +69,7 @@ export async function api(path, body) {
   let response;
   try {
     response = await fetch("/api/" + path, body === undefined ? {} :
+      body instanceof File ? { method: "POST", headers: { "Content-Type": "application/zip" }, body } :
       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   } catch {
     throw new Error("Der Filter antwortet nicht.");

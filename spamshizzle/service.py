@@ -30,6 +30,7 @@ class Service:
         self.trouble = ""       # warum die Weboberfläche nicht startet
         self.syncing = None     # gleicht gerade Adressbücher ab
         self.saved = False      # die Weboberfläche hat gerade gespeichert
+        self.again = False      # alle Postfächer neu verbinden, weil sich die Lerndaten geändert haben
 
     @property
     def cfg(self):
@@ -39,6 +40,10 @@ class Service:
         """Konfiguration ändern und gleich übernehmen"""
         self.watch.edit(changes)
         self.saved = True
+        self.signal.wake()
+
+    def renew(self):
+        self.again = self.saved = True
         self.signal.wake()
 
     def worker(self, name):
@@ -73,7 +78,8 @@ class Service:
 
         def shared(c):   # die eigenen Adressen aller Postfächer kennt jeder Worker
             return dataclasses.replace(c, web=None, accounts=[], books=[]), {a for one in c.accounts for a in one.own_addresses()}
-        keep = [w for w in self.workers if w.account in cfg.accounts and shared(w.basis) == shared(cfg)]
+        keep = [w for w in self.workers if w.account in cfg.accounts and shared(w.basis) == shared(cfg) and not self.again]
+        self.again = False
         if not self.finish([w for w in self.workers if w not in keep]):
             return False
         self.workers = keep

@@ -193,6 +193,16 @@
         </form>
       </details>
     </section>
+    <section id="move" class="group">
+      <h2>{{Dieter zieht um|Umzug}}</h2>
+      <p class="help">{{Eine Kiste für alles: was er gelernt hat, die Einstellungen und das Protokoll.|Eine Datei enthält alles Gelernte, die Einstellungen und das Protokoll.}}
+        Auf der neuen Maschine einspielen, dann geht es dort weiter, wo es hier aufgehört hat. Passwörter sind nicht darin, danach fragt die neue Maschine.</p>
+      <div class="actions">
+        <a class="verdict" id="export" href="/api/export" download>{{Kiste packen|Exportieren}}</a>
+        <button class="verdict" id="restore" type="button" data-busy="{{Wird ausgepackt …|Wird eingespielt …}}">{{Kiste auspacken|Einspielen}}</button>
+        <input id="restore-file" type="file" accept=".zip,application/zip" aria-label="Umzugsdatei" hidden>
+      </div>
+    </section>
     <form id="secret" class="group"></form>
     <p class="help" id="about"></p>
     <button id="logout" class="plain" type="button">Abmelden</button>

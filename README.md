@@ -10,8 +10,9 @@ Mailserver, und braucht nur Python ab 3.8: kein Docker, kein Datenbankserver, ke
 - **Reagiert sofort:** Neue Post meldet der Server per IDLE.
 - **Mehrere Maschinen** dürfen dasselbe Postfach gleichzeitig filtern.
 - **Schützt Kontakte:** Wem du selbst geschrieben hast oder wer in deinem [Adressbuch](#adressbuch) steht, der landet
-  nicht im Spam, außer der Absender ist nachweislich gefälscht. Dafür `auth_server` setzen, wenn `check` einen Wert empfiehlt. Der Schutz endet, wenn du
-  mehr Mails des Kontakts in den Spamordner gezogen als gelesen behalten hast, oder sofort mit `block`.
+  nicht im Spam, außer der Absender ist nachweislich gefälscht. Dafür `auth_server` setzen, wenn `check` einen Wert
+  empfiehlt. Der Schutz endet, wenn du mehr Mails des Kontakts in den Spamordner gezogen als gelesen behalten hast,
+  oder sofort mit `block`.
 - **Merkt sich Absender:** Von wem schon Erwünschtes und noch nie Spam kam, der bleibt im Posteingang, sofern
   der Server die Echtheit bestätigt. Ist der Inhalt fast sicher Spam (ab 0,99), müssen es zwei erwünschte Mails
   gewesen sein. Eine Mail dieses Absenders in den Spamordner ziehen beendet das, bloßes Löschen nicht.
@@ -21,7 +22,7 @@ Mailserver, und braucht nur Python ab 3.8: kein Docker, kein Datenbankserver, ke
 Inhalt: [Einrichten](#einrichten) · [Weboberfläche](#weboberfläche) · [Adressbuch](#adressbuch) ·
 [Befehle](#befehle) · [Woraus gelernt wird](#woraus-gelernt-wird) ·
 [Startbestand](#startbestand-importieren) · [Mehrere Postfächer](#mehrere-postfächer-ein-filter) ·
-[Mehrere Maschinen](#mehrere-maschinen-ein-postfach) ·
+[Mehrere Maschinen](#mehrere-maschinen-ein-postfach) · [Umzug](#umzug-auf-eine-andere-maschine) ·
 [Grenzen](#grenzen) · [Alternativen](#alternativen) · [Technik](#technik)
 
 ## So arbeitet er
@@ -122,6 +123,8 @@ Konfiguration `ca_file` im Abschnitt `[addressbook:NAME]` angeben.
 | `status` | Lernstand und letzte Entscheidungen |
 | `explain NR` | eine Entscheidung aus `status` begründen, alternativ eine `.eml`-Datei |
 | `password` | neues Passwort für die Weboberfläche setzen und anzeigen |
+| `export DATEI` | alles Gelernte und die Einstellungen für einen [Umzug](#umzug-auf-eine-andere-maschine) in eine Datei schreiben |
+| `restore DATEI` | eine solche Datei hier einspielen |
 | `import` | Rohmails als Startbestand einlernen (`--spam PFAD --ham PFAD`), dazu bekannte Absender (`--senders DATEI`) |
 
 ## Woraus gelernt wird
@@ -196,6 +199,24 @@ zeigt dann bei der anderen „andere Maschine". Das genaue Zusammenspiel steht o
 
 Beide Konfigurationen sollten gleich sein, vor allem `active`, `allow` und `block`. Die Weboberfläche ändert nur die der
 eigenen Maschine.
+
+## Umzug auf eine andere Maschine
+
+Eine Datei enthält alles Gelernte, die Einstellungen und das Protokoll. So spart sich auch eine zweite Maschine das
+Lernen und den Startbestand. Am einfachsten in der Weboberfläche unter Einstellungen: hier exportieren, dort einspielen,
+Passwörter der Postfächer eingeben, fertig. Auf der Kommandozeile:
+
+```sh
+spamshizzle export umzug.zip          # alte Maschine, auch im laufenden Betrieb
+spamshizzle restore umzug.zip         # neue Maschine, Filter vorher anhalten
+```
+
+- **Passwörter** sind nicht darin. `export --with-passwords` nimmt sie mit, dann ist die Datei so vertraulich wie die
+  Postfächer selbst. Auch ohne sie enthält sie Absender und Betreffzeilen, also nach dem Umzug löschen.
+- **Einspielen ersetzt**, was die neue Maschine schon gelernt hat. Der alte Stand bleibt daneben als `vorher.db` liegen.
+  Postfächer, die dort schon eingerichtet sind, bleiben unverändert.
+- **Gefiltert wird erst**, wenn du es auf der neuen Maschine einschaltest.
+- Beide Maschinen brauchen eine Version, die Mails gleich auswertet, sonst lehnt `restore` die Datei ab.
 
 ## Grenzen
 
