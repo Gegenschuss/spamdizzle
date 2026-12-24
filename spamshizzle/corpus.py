@@ -25,7 +25,7 @@ def iter_raw(path):
     if os.path.isfile(path) and not path.lower().endswith((".eml", ".emlx")):
         if path.lower().endswith(".plist"):
             raise CorpusError("%s: Wortzählungen (.plist) lassen sich nicht übernehmen, "
-                              "nur Rohmails (.eml, .emlx, mbox, Maildir)" % path)
+                              "nur die Mails selbst (.eml, .emlx, mbox, Maildir)" % path)
         with open(path, "rb") as f:
             if f.read(5) != b"From ":
                 raise CorpusError("%s: weder mbox noch .eml/.emlx" % path)

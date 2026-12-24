@@ -153,7 +153,7 @@ Vier Dinge halten die Lerndaten sauber:
   woanders ablegst, lernt der Filter nie kennen und hält sie leicht für Werbung. `check` nennt die Ordner, die
   er nicht nutzt: Wo nur Erwünschtes liegt, gehört der Name in `ham_folders`. Im Probelauf zeigt `status`, was
   er verschoben hätte.
-- **Spamfilter im Mailprogramm abschalten**, etwa den Werbefilter von Apple Mail. Was sie
+- **Spamfilter im Mailprogramm abschalten**, etwa den Werbefilter von Apple Mail oder Thunderbird. Was sie
   verschieben, hält der Filter für deine Entscheidung und lernt es sofort, auch ihre Fehler.
 
 ## Startbestand importieren
