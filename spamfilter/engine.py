@@ -56,6 +56,17 @@ class Verdict:
     clues: list = field(default_factory=list)
 
 
+@dataclass
+class Judged:
+    uid: int
+    key: str
+    received: str
+    state: tuple
+    address: str
+    title: str
+    verdict: Verdict
+
+
 def clean(text, limit=80):
     """Für Protokoll und Terminal: keine Steuerzeichen aus fremden Mails durchlassen."""
     text = re.sub("[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2066-\u2069]+", " ", text)
@@ -241,7 +252,7 @@ class Filter:
         """passive: vom Filter verschoben und bloß unwidersprochen, also ein schwächerer Hinweis."""
         name, count = self.account.name, 0
         for batch, messages in self.load(box, uids, WHOLE, "learn", tokenizer.MAX_BYTES):
-            waiting = set()
+            waiting, ready = set(), []
             for message in messages:
                 parsed = self.read(message, box.folder)
                 if not parsed:
@@ -255,7 +266,8 @@ class Filter:
                         continue
                     if message.uid in passive and self.store.learned_as(parsed[0]) == ("ham", LIVE):
                         continue   # eine zweite Zustellung derselben Mail wurde zurückgeholt, das zählt mehr
-                count += self.store.learn(parsed[0], parsed[1], label) != "same"
+                ready.append((parsed[0], parsed[1], label))
+            count += sum(result != "same" for result in self.store.learn_all(ready))
             self.store.mark_handled("learn", name, box.folder, box.validity, [u for u in batch if u not in waiting])
         return count
 
@@ -366,7 +378,10 @@ class Filter:
             return Verdict("ham", 0.0, "Freigabeliste")
         if genuine and self.store.is_contact(address):
             return Verdict("ham", 0.0, "bekannter Kontakt")
-        counts = self.store.counts(tokenizer.tokenize(msg, account.auth_server) if tokens is None else tokens)
+        tokens = tokenizer.tokenize(msg, account.auth_server) if tokens is None else tokens
+        counts = self.store.counts(tokens)
+        if genuine and bayes.familiar(counts, tokens, address):
+            return Verdict("ham", 0.0, "bekannter Absender")
         value, clues = bayes.score(counts, *self.store.totals())
         label = "spam" if value >= cfg.spam_threshold else "unsure" if value >= cfg.unsure_threshold else "ham"
         return Verdict(label, value, "gelernt", clues)
@@ -394,62 +409,78 @@ class Filter:
             # Beide Maschinen werden im selben Moment geweckt. Ohne unteilbares Reservieren hilft nur Versatz.
             pause(random.uniform(0, 3), self.stop.fd)
         moved = False
-        for batch, messages in self.load(box, uids, WHOLE, "check", tokenizer.MAX_BYTES, step=10):
-            for message in messages:
-                moved = self.check_message(box, message) or moved
+        item = "FLAGS MODSEQ " + WHOLE if self.cfg.active and self.marks and "CONDSTORE" in box.caps else WHOLE
+        for batch, messages in self.load(box, uids, item, "check", tokenizer.MAX_BYTES, step=10):
+            judged = [j for j in (self.judge(box, message) for message in messages) if j]
+            # Erst alles, was bleibt, mit einem Befehl markieren: das gilt sofort auch für die andere Maschine.
+            self.keep(box, [j for j in judged if j.verdict.label != "spam" or not self.cfg.active])
+            for mail in judged:
+                if mail.verdict.label == "spam" and self.cfg.active:
+                    moved = self.remove(box, mail) or moved
         if moved and self.marks:
             box.select(self.spam_folder, readonly=False)
             self.confirm_moves(box)
         return len(uids)
 
-    def check_message(self, box, message):
-        """-> wurde verschoben"""
-        name, active, uid = self.account.name, self.cfg.active, message.uid
-        where = name, box.folder, box.validity
+    def judge(self, box, message):
+        """-> Judged oder None, wenn die Mail nicht auswertbar ist"""
+        name, uid = self.account.name, message.uid
         parsed = self.read(message, box.folder)
         if not parsed:
-            self.store.mark_handled("check", *where, [uid])
-            return False
+            self.store.mark_handled("check", name, box.folder, box.validity, [uid])
+            return None
         key, tokens, msg = parsed
-        title, address = clean(tokenizer.subject(msg)), clean(tokenizer.sender(msg)[1])
         if self.was_junked(key, message.received, box):
             self.store.learn(key, tokens, "ham")
-            self.store.mark_handled("learn", *where, [uid])
-            verdict, action = Verdict("ham", 0.0, "zurückgeholt"), "behalten"
+            self.store.mark_handled("learn", name, box.folder, box.validity, [uid])
+            verdict = Verdict("ham", 0.0, "zurückgeholt")
         else:
-            verdict, action = self.classify(msg, tokens), "behalten"
-        moved = False
-        if not active:
-            action = "Probelauf"
-        elif verdict.label != "spam":
-            if self.marks:
-                box.mark([uid], add=HAM if verdict.label == "ham" else UNSURE)
-        elif self.marks and not box.claim(uid, CLAIM, MARKS):
+            verdict = self.classify(msg, tokens)
+        return Judged(uid, key, message.received, message.state,
+                      clean(tokenizer.sender(msg)[1]), clean(tokenizer.subject(msg)), verdict)
+
+    def record(self, box, mails, action):
+        """Entscheidungen festhalten und die Mails als erledigt merken."""
+        self.store.add_verdicts(self.account.name, [(m.address, m.title, m.verdict, action) for m in mails])
+        self.store.mark_handled("check", self.account.name, box.folder, box.validity, [m.uid for m in mails])
+        for m in mails:
+            self.log.log(logging.INFO if m.verdict.label != "ham" else logging.DEBUG, "%s %.3f (%s) %s: %s | %s",
+                         m.verdict.label, m.verdict.score, m.verdict.reason, action, m.address, m.title)
+
+    def keep(self, box, mails):
+        if self.cfg.active and self.marks:
+            for label, keyword in (("ham", HAM), ("unsure", UNSURE)):
+                box.mark([m.uid for m in mails if m.verdict.label == label], add=keyword)
+        if mails:
+            self.record(box, mails, "behalten" if self.cfg.active else "Probelauf")
+
+    def remove(self, box, mail):
+        """Verschiebt in den Spamordner. -> hat geklappt"""
+        name, uid = self.account.name, mail.uid
+        where = name, box.folder, box.validity
+        if self.marks and not box.claim(uid, CLAIM, MARKS, mail.state):
             # Nicht als erledigt merken: bleibt die Reservierung stecken, wird später neu beurteilt.
-            self.store.add_verdict(name, address, title, verdict, "andere Maschine")
+            self.store.add_verdict(name, mail.address, mail.title, mail.verdict, "andere Maschine")
             return False
-        else:
-            try:
-                target = box.move(uid, self.spam_folder)
-                moved = target is not None
-                action = "verschoben" if moved else "war schon weg"
-            except MailboxError as e:   # z. B. Speicherplatz voll: die übrigen Mails trotzdem prüfen
-                self.log.warning("Verschieben abgelehnt: %s", e)
-                action = "nicht verschiebbar"
-                if self.marks:
-                    box.mark([uid], remove=CLAIM)
-            except (imaplib.IMAP4.abort, OSError):
-                # Beim nächsten Mal zuletzt versuchen. Reißt die Verbindung wieder bei dieser Mail ab: lassen.
-                twice = uid in self.store.handled("unmovable", *where)
-                self.store.mark_handled("check" if twice else "unmovable", *where, [uid])
-                self.store.mark_handled("suspect", *where, [uid])
-                raise
-            if moved:
-                self.store.add_junked(name, target[0], [(key, message.received, target[1])], moved=True)
-        self.store.add_verdict(name, address, title, verdict, action)
-        self.store.mark_handled("check", *where, [uid])
-        self.log.log(logging.INFO if verdict.label != "ham" else logging.DEBUG, "%s %.3f (%s) %s: %s | %s",
-                     verdict.label, verdict.score, verdict.reason, action, address, title)
+        moved = False
+        try:
+            target = box.move(uid, self.spam_folder)
+            moved = target is not None
+            action = "verschoben" if moved else "war schon weg"
+        except MailboxError as e:   # z. B. Speicherplatz voll: die übrigen Mails trotzdem prüfen
+            self.log.warning("Verschieben abgelehnt: %s", e)
+            action = "nicht verschiebbar"
+            if self.marks:
+                box.mark([uid], remove=CLAIM)
+        except (imaplib.IMAP4.abort, OSError):
+            # Beim nächsten Mal zuletzt versuchen. Reißt die Verbindung wieder bei dieser Mail ab: lassen.
+            twice = uid in self.store.handled("unmovable", *where)
+            self.store.mark_handled("check" if twice else "unmovable", *where, [uid])
+            self.store.mark_handled("suspect", *where, [uid])
+            raise
+        if moved:
+            self.store.add_junked(name, target[0], [(mail.key, mail.received, target[1])], moved=True)
+        self.record(box, [mail], action)
         return moved
 
 

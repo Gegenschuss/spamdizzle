@@ -30,6 +30,9 @@ CREATE TABLE IF NOT EXISTS verdicts(id INTEGER PRIMARY KEY, ts REAL, account TEX
     sender TEXT, subject TEXT, label TEXT, score REAL, reason TEXT, action TEXT, clues TEXT);
 """
 
+_CHUNK = 100   # immer gleich viele Platzhalter: so bereitet SQLite die Abfrage nur einmal vor
+_COUNTS = "SELECT token, spam, ham FROM tokens WHERE token IN (%s)" % ",".join("?" * _CHUNK)
+
 
 class Store:
     def __init__(self, path, signature):
@@ -84,43 +87,72 @@ class Store:
 
     def counts(self, tokens):
         out, tokens = {}, list(tokens)
-        for i in range(0, len(tokens), 500):
-            part = tokens[i:i + 500]
-            marks = ",".join("?" * len(part))
-            for token, spam, ham in self._rows(
-                    "SELECT token, sum(spam), sum(ham) FROM tokens WHERE token IN (%s) GROUP BY token" % marks, part):
-                out[token] = (spam, ham)
+        for i in range(0, len(tokens), _CHUNK):
+            part = tokens[i:i + _CHUNK]
+            for token, spam, ham in self._rows(_COUNTS, part + [None] * (_CHUNK - len(part))):
+                other = out.get(token)   # dasselbe Merkmal in der anderen Schicht
+                out[token] = (spam + other[0], ham + other[1]) if other else (spam, ham)
         return out
 
-    def _bump(self, db, tokens, label, layer, sign):
-        spam, ham = (sign, 0) if label == "spam" else (0, sign)
-        if sign > 0:
-            db.executemany("INSERT INTO tokens VALUES(?,?,?,?) ON CONFLICT(token, layer) "
-                           "DO UPDATE SET spam=spam+excluded.spam, ham=ham+excluded.ham",
-                           [(t, layer, spam, ham) for t in tokens])
-        else:
-            db.executemany("UPDATE tokens SET spam=max(0,spam+?), ham=max(0,ham+?) WHERE token=? AND layer=?",
-                           [(spam, ham, t, layer) for t in tokens])
-            db.executemany("DELETE FROM tokens WHERE token=? AND layer=? AND spam=0 AND ham=0",
-                           [(t, layer) for t in tokens])
+    def _count(self, db, counts, total, layer):
+        """counts {token: [spam, ham]} und die Anzahl Mails total [spam, ham] dazuzählen und auf null setzen."""
+        db.executemany("INSERT INTO tokens VALUES(?,?,?,?) ON CONFLICT(token, layer) "
+                       "DO UPDATE SET spam=spam+excluded.spam, ham=ham+excluded.ham",
+                       [(t, layer, n[0], n[1]) for t, n in counts.items()])
         db.execute("INSERT INTO totals VALUES(?,?,?) ON CONFLICT(layer) DO UPDATE SET "
-                   "spam=max(0,spam+?), ham=max(0,ham+?)", (layer, max(0, spam), max(0, ham), spam, ham))
+                   "spam=spam+excluded.spam, ham=ham+excluded.ham", (layer, total[0], total[1]))
+        counts.clear()
+        total[:] = 0, 0
+
+    def _uncount(self, db, tokens, label, layer):
+        spam, ham = (1, 0) if label == "spam" else (0, 1)
+        db.executemany("UPDATE tokens SET spam=max(0,spam-?), ham=max(0,ham-?) WHERE token=? AND layer=?",
+                       [(spam, ham, t, layer) for t in tokens])
+        db.executemany("DELETE FROM tokens WHERE token=? AND layer=? AND spam=0 AND ham=0",
+                       [(t, layer) for t in tokens])
+        db.execute("UPDATE totals SET spam=max(0,spam-?), ham=max(0,ham-?) WHERE layer=?", (spam, ham, layer))
 
     def learn(self, key, tokens, label, layer=LIVE):
-        """-> 'new', 'same' oder 'changed' (war bisher andersherum gelernt).
+        """-> 'new', 'same' oder 'changed' (war bisher andersherum gelernt)."""
+        return self.learn_all([(key, tokens, label)], layer)[0]
 
+    def learn_all(self, mails, layer=LIVE):
+        """[(key, tokens, label)] ganz oder gar nicht lernen. -> je Mail 'new', 'same' oder 'changed'
+
+        Ein Stapel geht viel schneller als einzelne Mails, weil sich die meisten Merkmale wiederholen.
         Die Tokens werden mitgespeichert, damit Umlernen genau das zurücknimmt, was gezählt wurde.
         """
+        results, counts, total = [], {}, [0, 0]
         with self.transaction() as db:
-            row = db.execute("SELECT label, layer, tokens FROM learned WHERE key=?", (key,)).fetchone()
-            if row and row[0] == label and (row[1] == layer or layer == CORPUS):
-                return "same"
-            if row:   # auch bei gleichem Urteil: Import wird zu selbst Gelerntem und übersteht dessen Austausch
-                self._bump(db, json.loads(zlib.decompress(row[2]).decode("utf-8")), row[0], row[1], -1)
-            self._bump(db, tokens, label, layer, +1)
-            blob = zlib.compress(json.dumps(sorted(tokens), ensure_ascii=False).encode("utf-8"))
-            db.execute("INSERT OR REPLACE INTO learned VALUES(?,?,?,?)", (key, label, layer, blob))
-            return "new" if not row else "same" if row[0] == label else "changed"
+            for key, tokens, label in mails:
+                row = db.execute("SELECT label, layer, tokens FROM learned WHERE key=?", (key,)).fetchone()
+                if row and row[0] == label and (row[1] == layer or layer == CORPUS):
+                    results.append("same")
+                    continue
+                if row:   # auch bei gleichem Urteil: Import wird zu selbst Gelerntem und übersteht dessen Austausch
+                    self._count(db, counts, total, layer)   # erst Gezähltes kann zurückgenommen werden
+                    self._uncount(db, json.loads(zlib.decompress(row[2]).decode("utf-8")), row[0], row[1])
+                column = 0 if label == "spam" else 1
+                for token in tokens:
+                    if token not in counts:
+                        counts[token] = [0, 0]
+                    counts[token][column] += 1
+                total[column] += 1
+                blob = zlib.compress(json.dumps(sorted(tokens), ensure_ascii=False).encode("utf-8"), 1)
+                db.execute("INSERT OR REPLACE INTO learned VALUES(?,?,?,?)", (key, label, layer, blob))
+                results.append("new" if not row else "same" if row[0] == label else "changed")
+            if any(total):
+                self._count(db, counts, total, layer)
+        return results
+
+    def add_senders(self, addresses):
+        """Absender, von denen schon Erwünschtes kam, ohne die Mails dazu. Liegen in der Importschicht;
+        was über einen Absender bereits gelernt ist, hat Vorrang. -> Anzahl neuer"""
+        with self.transaction() as db:
+            before = db.total_changes
+            db.executemany("INSERT OR IGNORE INTO tokens VALUES(?,?,0,1)",
+                           [("from:" + a, CORPUS) for a in addresses if len(a) <= 115])
+            return db.total_changes - before
 
     def learned_as(self, key):
         """(label, layer) oder None"""
@@ -202,11 +234,16 @@ class Store:
         return self._rows("SELECT count(*) FROM contacts")[0][0]
 
     def add_verdict(self, account, sender, subject, verdict, action):
+        self.add_verdicts(account, [(sender, subject, verdict, action)])
+
+    def add_verdicts(self, account, rows):
+        """rows: [(sender, subject, verdict, action)]"""
         with self.transaction() as db:
-            db.execute("INSERT INTO verdicts(ts,account,sender,subject,label,score,reason,action,clues) "
-                       "VALUES(?,?,?,?,?,?,?,?,?)",
-                       (time.time(), account, sender, subject[:300], verdict.label, verdict.score,
-                        verdict.reason, action, json.dumps(verdict.clues[:25], ensure_ascii=False)))
+            db.executemany("INSERT INTO verdicts(ts,account,sender,subject,label,score,reason,action,clues) "
+                           "VALUES(?,?,?,?,?,?,?,?,?)",
+                           [(time.time(), account, sender, subject[:300], verdict.label, verdict.score,
+                             verdict.reason, action, json.dumps(verdict.clues[:25], ensure_ascii=False))
+                            for sender, subject, verdict, action in rows])
             db.execute("DELETE FROM verdicts WHERE ts<?", (time.time() - 90 * 86400,))
 
     def verdicts(self, limit=20, only=None):

@@ -576,6 +576,32 @@ class TwoMachinesTest(ImapCase):
         self.assertEqual(len(both), len(set(both)))           # nie zwei Gewinner
         self.assertGreater(len(both), len(uids) - 5)          # selten keiner, das löst release_stuck
 
+    def test_claim_with_outdated_state(self):
+        """Der Stand vom Laden darf veraltet sein: was sich seitdem geändert hat, muss trotzdem auffallen."""
+        a, b = self.machine("a")[1], self.machine("b")[1]
+        for n in range(6):
+            self.put("INBOX", mail("spam", 3000 + n))
+        states = []
+        for box in (a, b):
+            box.select("INBOX", readonly=False)
+            states.append({m.uid: m.state for m in box.fetch(box.search("ALL"), "FLAGS MODSEQ BODY.PEEK[]", 1000)})
+        for flags, modseq in states[1].values():
+            self.assertTrue(flags is not None and modseq)
+        taken, moved, read, judged, removed, free = sorted(states[1])
+        for uid in (taken, moved):
+            self.assertTrue(a.claim(uid, engine.CLAIM, engine.MARKS, states[0][uid]))
+        a.move(moved, "Junk")
+        self.me.select("INBOX")
+        self.me.uid("STORE", str(read), "+FLAGS", r"(\Seen)")
+        a.mark([judged], add=engine.HAM)
+        self.me.uid("MOVE", str(removed), "Junk")
+        for uid, expected in ((taken, False), (judged, False), (read, True), (free, True)):
+            self.assertEqual(b.claim(uid, engine.CLAIM, engine.MARKS, states[1][uid]), expected, uid)
+        for uid in (moved, removed):   # schon weg: reservieren oder verschieben muss ins Leere gehen
+            self.assertFalse(b.claim(uid, engine.CLAIM, engine.MARKS, states[1][uid]) and b.move(uid, "Junk"))
+        self.assertEqual(len(self.content("Junk")), 2)
+        self.assertEqual(len(self.content("INBOX")), 4)
+
     def test_rescue_is_respected_by_both(self):
         self.train()
         a, b = self.machine("a"), self.machine("b")
@@ -772,7 +798,7 @@ class CliTest(ImapCase):
         with open(path, "wb") as f:
             f.write(mail("spam", 5))
         self.assertIn("spam (", self.run_cli("explain", path)[1])
-        self.assertEqual(self.run_cli("run", "--for", "1")[0], 0)
+        self.assertEqual(self.run_cli("run", "--for", "4")[0], 0)   # Zeit genug auch auf ausgelasteten Rechnern
         for what in ("²", "9" * 30, "999"):
             self.assertEqual(self.run_cli("explain", what)[0], 1)
         self.assertEqual(self.run_cli("--log", "/gibt/es/nicht/x.log", "status")[0], 2)

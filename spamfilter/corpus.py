@@ -6,6 +6,8 @@ import os
 from . import tokenizer
 from .store import CORPUS, LIVE
 
+BATCH = 200   # Mails je Transaktion
+
 
 class CorpusError(Exception):
     pass
@@ -55,9 +57,23 @@ def iter_raw(path):
                 yield f.read(tokenizer.MAX_BYTES)
 
 
-def import_corpus(store, spam_paths, ham_paths, replace=False, dry_run=False):
+def read_senders(path):
+    """Textdatei mit einer Adresse je Zeile, # leitet einen Kommentar ein."""
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            lines = [line.split("#")[0].strip() for line in f]
+    except (OSError, UnicodeDecodeError) as e:
+        raise CorpusError("%s: nicht lesbar (%s)" % (path, e))
+    for line in lines:
+        if line and tokenizer.addresses(line) != [line.lower()]:
+            raise CorpusError("%s: keine E-Mail-Adresse: %s" % (path, line[:80]))
+    return {line.lower() for line in lines if line}
+
+
+def import_corpus(store, spam_paths, ham_paths, replace=False, dry_run=False, sender_files=()):
     """Bereinigt und lernt. Verworfen wird, was dem Filter schaden würde."""
     report = dict.fromkeys(("spam", "ham", "doppelt", "widersprüchlich", "unbrauchbar", "schon bekannt"), 0)
+    senders = set().union(*map(read_senders, sender_files))
     sources = [("spam", p) for p in spam_paths] + [("ham", p) for p in ham_paths]
 
     labels = {}
@@ -65,12 +81,12 @@ def import_corpus(store, spam_paths, ham_paths, replace=False, dry_run=False):
         found = 0
         for raw in iter_raw(path):
             found += 1
-            labels.setdefault(tokenizer.message_key(tokenizer.parse(raw)), set()).add(label)
+            labels.setdefault(tokenizer.message_key(tokenizer.parse(raw, headers_only=True)), set()).add(label)
         if not found:
             raise CorpusError("%s: keine Mails gefunden, nichts geändert" % path)
     if replace and not dry_run:
         store.reset(CORPUS)
-    done = set()
+    done, ready = set(), []
     for label, path in sources:
         for raw in iter_raw(path):
             msg = tokenizer.parse(raw)
@@ -83,8 +99,8 @@ def import_corpus(store, spam_paths, ham_paths, replace=False, dry_run=False):
                 continue
             done.add(key)
             try:
-                usable = tokenizer.sender(msg)[1] and not tokenizer.is_empty(msg)
                 tokens = tokenizer.tokenize(msg)
+                usable = tokenizer.sender(msg)[1] and tokenizer.EMPTY not in tokens
             except Exception:
                 usable = False
             if not usable:
@@ -96,5 +112,12 @@ def import_corpus(store, spam_paths, ham_paths, replace=False, dry_run=False):
                 continue
             report[label] += 1
             if not dry_run:
-                store.learn(key, tokens, label, CORPUS)
+                ready.append((key, tokens, label))
+            if len(ready) == BATCH:
+                store.learn_all(ready, CORPUS)
+                ready = []
+    if ready:
+        store.learn_all(ready, CORPUS)
+    if sender_files:   # zuletzt: was die Mails über einen Absender sagen, hat Vorrang
+        report["Absender"] = len(senders) if dry_run else store.add_senders(senders)
     return report

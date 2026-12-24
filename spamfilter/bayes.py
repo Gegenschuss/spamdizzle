@@ -1,16 +1,17 @@
 """Bewertung: Robinson-Schätzung je Token, Fisher/Chi-Quadrat zum Zusammenfassen.
 
-Verfahren und Voreinstellungen entsprechen dem, was das SpamBayes-Projekt über viele
-Testbestände ermittelt hat (Options.py: 0.5 / 0.45 / 0.1 / 150). Ergebnis ist 0 (erwünscht)
-bis 1 (Spam); widersprüchliche oder fehlende Hinweise landen in der Mitte statt außen.
+Das Verfahren stammt aus dem SpamBayes-Projekt. Dessen Voreinstellung (0.1 / 150) lässt viele
+schwache Hinweise zu; an echter Post von 2026 trennen wenige starke deutlich besser (0.3 / 60).
+Ergebnis ist 0 (erwünscht) bis 1 (Spam); widersprüchliche oder fehlende Hinweise landen in der
+Mitte statt außen.
 """
 
 import math
 
 UNKNOWN_PROB = 0.5       # Annahme für nie gesehene Tokens
 UNKNOWN_STRENGTH = 0.45  # Gewicht dieser Annahme gegen die Zählung
-MIN_STRENGTH = 0.1       # Tokens näher an 0.5 sagen nichts aus und werden ignoriert
-MAX_CLUES = 150
+MIN_STRENGTH = 0.3       # Tokens näher an 0.5 sagen nichts aus und werden ignoriert
+MAX_CLUES = 60
 
 
 def token_probability(spam, ham, total_spam, total_ham):
@@ -35,9 +36,11 @@ def _chi2q(x, v):
 
 def score(counts, total_spam, total_ham):
     """counts: {token: (spam, ham)} -> (Wert, [(token, wahrscheinlichkeit), ...])."""
-    clues = []
-    for token, (spam, ham) in counts.items():
-        p = token_probability(spam, ham, total_spam, total_ham)
+    clues, known = [], {}   # die meisten Merkmale sind selten und haben dieselben paar Zählerstände
+    for token, pair in counts.items():
+        p = known.get(pair)
+        if p is None:
+            p = known[pair] = token_probability(pair[0], pair[1], total_spam, total_ham)
         if abs(p - 0.5) >= MIN_STRENGTH:
             clues.append((token, p))
     clues.sort(key=lambda c: (-abs(c[1] - 0.5), c[0]))
@@ -48,3 +51,13 @@ def score(counts, total_spam, total_ham):
     spamminess = 1.0 - _chi2q(-2.0 * sum(math.log(1.0 - p) for _, p in clues), n)
     hamminess = 1.0 - _chi2q(-2.0 * sum(math.log(p) for _, p in clues), n)
     return (spamminess - hamminess + 1.0) / 2.0, clues
+
+
+def familiar(counts, tokens, address):
+    """Von dieser Adresse kam schon Erwünschtes, noch nie Spam, und sie ist nachweislich echt.
+
+    Ohne Nachweis zählt sie nur als ein Hinweis unter vielen: Mails im Namen bekannter Banken und
+    Versandhäuser sind der Normalfall bei Phishing.
+    """
+    spam, ham = counts.get("from:" + address, (0, 0))
+    return ham > 0 and spam == 0 and "auth:pass" in tokens

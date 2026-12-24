@@ -107,7 +107,7 @@ def cmd_evaluate(args, cfg, store):
     results = evaluate.cross_validate(samples)
     print("Jede Mail wurde bewertet, ohne dass der Filter sie kannte (%d-fache Kreuzvalidierung)." % evaluate.FOLDS)
     print("%-22s %-24s %s" % ("Schwelle", "Spam erkannt", "Erwünschtes verschoben"))
-    for threshold in sorted({0.9, 0.95, 0.99, cfg.spam_threshold}):
+    for threshold in sorted({0.8, 0.9, 0.95, 0.99, cfg.spam_threshold}):
         hit, spam, wrong, ham = evaluate.rates(results, threshold)
         print("%-22s %5d von %5d (%5.1f%%)   %3d von %5d (%.2f%%)" % (
             "%.3f%s" % (threshold, " <- eingestellt" if threshold == cfg.spam_threshold else ""),
@@ -181,10 +181,10 @@ def cmd_explain(args, cfg, store):
 
 
 def cmd_import(args, cfg, store):
-    if not args.spam and not args.ham and not args.replace:
-        print("Nichts zu tun: --spam und/oder --ham angeben")
+    if not (args.spam or args.ham or args.senders or args.replace):
+        print("Nichts zu tun: --spam, --ham oder --senders angeben")
         return 1
-    report = corpus.import_corpus(store, args.spam, args.ham, args.replace, args.dry_run)
+    report = corpus.import_corpus(store, args.spam, args.ham, args.replace, args.dry_run, args.senders)
     print("Probelauf, nichts gespeichert." if args.dry_run else "Importiert.")
     for key, count in report.items():
         print("  %6d %s" % (count, key))
@@ -223,6 +223,8 @@ def main(argv=None):
     p = command("import", cmd_import, "Rohmails als Startbestand einlernen (.eml, .emlx, mbox, Maildir)", account=False)
     p.add_argument("--spam", action="append", default=[], metavar="PFAD")
     p.add_argument("--ham", action="append", default=[], metavar="PFAD")
+    p.add_argument("--senders", action="append", default=[], metavar="DATEI",
+                   help="Textdatei mit erwünschten Absendern, eine Adresse je Zeile")
     p.add_argument("--replace", action="store_true", help="früheren Import vorher entfernen")
     p.add_argument("--dry-run", action="store_true", help="nur zählen")
     args = parser.parse_args(argv)

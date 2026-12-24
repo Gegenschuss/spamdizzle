@@ -39,6 +39,7 @@ class Message:
     uid: int
     received: str
     raw: bytes
+    state: tuple = (None, None)   # (Flags, MODSEQ) beim Laden, falls mit angefordert
 
 
 def encode_folder(name):
@@ -218,7 +219,8 @@ class Mailbox:
             uid = re.search(rb"\bUID (\d+)", meta)
             received = re.search(rb'INTERNALDATE "([^"]*)"', meta)
             if uid and int(uid.group(1)) in wanted:
-                yield Message(int(uid.group(1)), received.group(1).decode("ascii", "replace") if received else "", raw)
+                yield Message(int(uid.group(1)), received.group(1).decode("ascii", "replace") if received else "", raw,
+                              self._state([meta], int(uid.group(1))))
 
     def mark(self, uids, add="", remove=""):
         if uids and self.can_mark:
@@ -226,20 +228,24 @@ class Mailbox:
                 if keyword:
                     self._ok(self.imap.uid("STORE", _ranges(uids), sign + "FLAGS.SILENT", "(%s)" % keyword), "STORE")
 
-    def claim(self, uid, keyword, others):
+    def claim(self, uid, keyword, others, state=(None, None)):
         """Reserviert eine Mail, indem sie die Markierung setzt. False: die andere Maschine war schneller.
 
         MOVE allein genügt nicht: verschieben zwei Verbindungen dieselbe Mail gleichzeitig, kopieren
         manche Server (z. B. Dovecot) sie zweimal. Bedingtes Setzen (CONDSTORE, RFC 7162) verhindert das.
         Ohne CONDSTORE bleibt ein kurzes Zeitfenster; schlimmstenfalls liegt ein Spam dann doppelt.
         In seltenen Fällen verlieren beide; die liegengebliebene Reservierung löst der Ablauf später.
+
+        state ist der Stand vom Laden der Mail und erspart die Rückfrage. Dass er veraltet sein kann, macht
+        nichts: hat sich seitdem etwas geändert, lehnt der Server ab und es wird frisch nachgesehen.
         """
         taken = {k.lower().encode("ascii") for k in others}
         atomic = "CONDSTORE" in self.caps
+        flags, modseq = state
+        early = atomic and flags is not None and bool(modseq)
         for _ in range(5):
-            self.imap.response("FETCH")
-            data = self._ok(self.imap.uid("FETCH", str(uid), "(FLAGS MODSEQ)" if atomic else "(FLAGS)"), "FETCH")
-            flags, modseq = self._state(data, uid)
+            if not early:
+                flags, modseq = self._look(uid, atomic)
             if flags is None or taken & flags:
                 return False
             if not atomic or not modseq:
@@ -252,9 +258,18 @@ class Mailbox:
             if self.imap.response("MODIFIED")[1] == [None]:
                 # Dovecot lässt bei weniger als einer Millisekunde Abstand beide gewinnen, meldet dem
                 # Zweiten aber trotz .SILENT die fremde Änderung: die Markierung war also schon da.
-                return keyword.lower().encode("ascii") not in (self._state(data, uid)[0] or ())
+                reported = self._state(data, uid)
+                if early and reported == (None, None):   # keine Bestätigung: gibt es die Mail überhaupt noch?
+                    return self._look(uid, atomic)[0] is not None
+                return keyword.lower().encode("ascii") not in (reported[0] or ())
             # Etwas hat sich inzwischen geändert (vielleicht nur "gelesen"): noch einmal nachsehen.
+            early = False
         return False
+
+    def _look(self, uid, atomic):
+        self.imap.response("FETCH")
+        return self._state(self._ok(self.imap.uid("FETCH", str(uid), "(FLAGS MODSEQ)" if atomic else "(FLAGS)"),
+                                    "FETCH"), uid)
 
     @staticmethod
     def _state(data, uid):

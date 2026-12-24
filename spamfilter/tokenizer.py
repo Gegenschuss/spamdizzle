@@ -16,23 +16,27 @@ import html
 import re
 import unicodedata
 from email.header import decode_header
+from email.feedparser import FeedParser
 from email.parser import BytesParser
 from email.policy import compat32
 
 # Erhöhen, sobald sich die erzeugten Tokens ändern: der Speicher lernt dann neu.
-VERSION = 2
+VERSION = 3
 MAX_BYTES = 200_000   # so viel wird pro Mail geladen, große Anhänge bleiben auf dem Server
 MAX_TEXT = 40_000     # so viele Zeichen Text werden ausgewertet
+EMPTY = "body:empty"  # Merkmal einer Mail ohne Text, Anhang und Links
 
 _WORD = re.compile(r"[^\W_][\w'’-]*")
-_URL = re.compile(r"\b(?:https?://|www\.)([^\s/\"'<>()?#,;]{1,255})", re.I)
+# Die drei beginnen mit einer Zeichenauswahl und prüfen erst danach zurück, was davor steht. Das liest sich
+# umständlicher als \b am Anfang, ist aber mehrfach schneller, weil Python dann direkt zu diesen Zeichen springt.
+_URL = re.compile(r"[hHwW](?<!\w[hHwW])(?:(?<=[hH])[tT][tT][pP][sS\u017f]?://|(?<=[wW])[wW][wW]\.)"
+                  r"([^\s/\"'<>()?#,;]{1,255})")
+_AMOUNT = re.compile(r"([$€£\d])(?:(?<=\d)\s?([$€£%])|(?<=[$€£])\s?\d)")
+_BTC = re.compile(r"[b13](?<!\w[b13])(?:(?<=b)c1[a-z0-9]{25,60}|(?<=[13])[a-km-zA-HJ-NP-Z1-9]{25,34})\b")
 _ADDR = re.compile(r"[^\s<>\"',;:()\[\]@]{1,64}@[^\s<>\"',;:()\[\]@]{1,253}")
 _ANGLE = re.compile(r"<\s*([^\s<>@]{1,64}@[^\s<>@]{1,253})\s*>")
 _DOMAIN_TEXT = re.compile(r"\b((?:[a-z0-9-]{1,63}\.){1,5}[a-z]{2,18})\b", re.I)
 _IPV4 = re.compile(r"(?<![\d.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\d.])")
-_BTC = re.compile(r"\b(?:bc1[a-z0-9]{25,60}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})\b")
-_RUN = re.compile(r"([!?$€*])\1")
-_AMOUNT = re.compile(r"([$€£])\s?\d|\d\s?([$€£%])")
 _ZERO_WIDTH = re.compile("[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]")
 _QUOTED = re.compile(r'"(?:[^"\\]|\\.){0,300}"')
 _COMMENT = re.compile(r"\([^()]{0,500}\)")
@@ -40,6 +44,8 @@ _COMMENT = re.compile(r"\([^()]{0,500}\)")
 _COMMENT_END = re.compile(r"--!?>")
 _TAG = re.compile(r"<(/?)([a-zA-Z][a-zA-Z0-9:]{0,20})([^<>]*)>|<[!?][^<>]*>")
 _ATTR = re.compile(r"([a-zA-Z-]{1,30})\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s\"'>]+))")
+_FOLD = re.compile(r"[\r\n]+[ \t]*")
+_MAYBE_HIDDEN = ("display:none", "visibility:hidden", "font-size:0", "max-height:0", "opacity:0")
 _HIDDEN = re.compile(
     r"display:none|visibility:hidden|font-size:0(?![.\d])|max-height:0(?![.\d])|opacity:0(?![.\d])", re.I)
 _AUTOCLOSE = frozenset("p li td th tr dt dd".split())
@@ -47,14 +53,24 @@ _VOID = frozenset("area base br col embed hr img input link meta source track wb
 _INLINE = frozenset("a abbr b big code em font i s small span strike strong sub sup tt u wbr".split())
 _SKIP = frozenset("style script title head".split())
 
+_NOT_BASE64 = bytes(set(range(256)) - set(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/="))
 _SECOND_LEVEL = frozenset("ac co com edu gov ne net or org".split())
-_PROVIDER_HEADERS = ("x-spam", "x-spam-flag", "x-spam-status", "x-spamd-bar", "x-spam-level",
-                     "x-rspamd-action", "x-gmx-antispam", "x-ui-filterresults")
+# Urteile, die der Anbieter in die Kopfzeilen schreibt (X-Spam-Flag, X-Spamd-Bar, X-SPF-Fail ...).
+# Wie sie heißen und was sie taugen, ist überall anders: das lernt der Filter selbst.
+_VERDICT_HEADER = re.compile(r"x-(?!.*(?:report|microsoft|exchange)).*(?:spam|spf|dkim|dmarc|virus|abuse|ui-filter)")
+_COMMON_HEADERS = frozenset(
+    "from to cc bcc subject date message-id received return-path delivered-to mime-version content-type "
+    "content-transfer-encoding reply-to dkim-signature authentication-results list-id list-unsubscribe".split())
 
 
-def parse(raw):
+def parse(raw, headers_only=False):
     try:
-        return BytesParser(policy=compat32).parsebytes(raw)
+        if headers_only:
+            return BytesParser(policy=compat32).parsebytes(raw, headersonly=True)
+        # Dasselbe wie BytesParser, nur ohne den Umweg über viele kleine Häppchen.
+        parser = FeedParser(policy=compat32)
+        parser.feed(raw.decode("ascii", "surrogateescape"))
+        return parser.close()
     except Exception:   # kaputte MIME-Parameter, endlose Verschachtelung
         return BytesParser(policy=compat32).parsebytes(raw, headersonly=True)
 
@@ -63,6 +79,8 @@ def parse(raw):
 
 def _text(value):
     """Rohe Kopfzeile -> str, auch wenn dort verbotenerweise 8-Bit-Zeichen stehen."""
+    if isinstance(value, str) and value.isascii():
+        return value
     data = value.encode("ascii", "surrogateescape") if isinstance(value, str) else bytes(value)
     try:
         return data.decode("utf-8")
@@ -75,15 +93,19 @@ def _storable(text):
 
 
 def raw_headers(msg, name):
-    name = name.lower()
-    out = []
-    for key, value in msg.raw_items():
-        if key.lower() == name:
+    """Alle Werte einer Kopfzeile. Das Verzeichnis wird beim ersten Zugriff angelegt und an der Mail gemerkt."""
+    index = getattr(msg, "header_index", None)
+    if index is None:
+        index = msg.header_index = {}
+        for key, value in msg.raw_items():
             try:
-                out.append(re.sub(r"[\r\n]+[ \t]*", " ", _text(value)).strip())
+                value = _text(value)
             except UnicodeEncodeError:
-                out.append(_storable(re.sub(r"[\r\n]+[ \t]*", " ", str(value)).strip()))
-    return out
+                value = _storable(str(value))
+            if "\n" in value or "\r" in value:
+                value = _FOLD.sub(" ", value)
+            index.setdefault(key.lower(), []).append(value.strip())
+    return index.get(name, [])
 
 
 def header(msg, name):
@@ -136,7 +158,9 @@ def _decode_bytes(data, charset):
 
 
 def addresses(value):
-    return [a.lower().rstrip(".") for a in _ADDR.findall(value)]
+    if "@" not in value:
+        return []
+    return [a.lower().rstrip(".") for piece in value.split() if "@" in piece for a in _ADDR.findall(piece)]
 
 
 def sender(msg):
@@ -226,6 +250,65 @@ def auth_verdict(msg, auth_server=""):
     return "fail" if bad else "none"
 
 
+def _verdict_token(field, value):
+    """"X-Spamd-Bar: ++++++" -> "x-spamd-bar:+2": Stufen statt Einzelwerte, sonst wiederholt sich nichts."""
+    value = value.strip().lower()
+    if re.fullmatch(r"([-+*/])\1*", value):
+        value = "%s%d" % (value[0], min(len(value) // 3, 8))
+    elif re.fullmatch(r"-?[0-9]{1,6}(?:\.[0-9]{1,6})?", value):
+        value = "score%d" % max(-9, min(9, int(float(value)) // 3))
+    elif len(value) < 60:
+        value = re.sub(r"[0-9]+", "#", value)[:30]
+    else:
+        value = re.split(r"[\s,;:]", value, maxsplit=1)[0][:20]
+    return "%s:%s" % (field, value)
+
+
+def _shape(text, length):
+    """Bauart einer Kennung: "20261224.AbC" -> "9.AaA". Versandprogramme verraten sich dadurch."""
+    text = re.sub(r"[a-z]+", "a", re.sub(r"[A-Z]+", "A", re.sub(r"[0-9]+", "9", text[:200])))
+    return re.sub(r"(.)\1+", r"\1", text)[:length]
+
+
+def _origin_tokens(msg, address):
+    """Woher und womit verschickt wurde."""
+    add = set()
+    for field in {key.lower() for key in msg.keys()} - _COMMON_HEADERS:
+        if len(field) < 40:
+            add.add("hdr:" + field)
+            if _VERDICT_HEADER.match(field):
+                add.add(_verdict_token(field, header(msg, field)))
+    received = raw_headers(msg, "received")
+    add.add("hops:%d" % min(len(received), 9))
+    for value in received[:5]:
+        source = value.split(" by ", 1)[0]
+        add.update("relay:" + base_domain(host) for host in _DOMAIN_TEXT.findall(source)[:4])
+        if "unknown" in source.lower():
+            add.add("relay:unknown")
+        for m in _IPV4.finditer(source):
+            octets = [int(x) for x in m.groups()]
+            if max(octets) > 255 or octets[0] in (0, 10, 127) or octets[:2] == [192, 168] \
+                    or (octets[0] == 172 and 16 <= octets[1] <= 31) \
+                    or (octets[0] == 100 and 64 <= octets[1] <= 127):
+                continue
+            add.add("ip:%d.%d.%d" % tuple(octets[:3]))
+            add.add("ip:%d.%d" % tuple(octets[:2]))
+    add.add("mid:form:" + _shape(header(msg, "message-id").strip("<> ").split("@")[0], 24))
+    zone = re.search(r"([+-][0-9]{4})\s*(?:\(|$)", header(msg, "date"))
+    add.add("date:zone:" + (zone.group(1) if zone else "none"))
+    kind = header(msg, "content-type")
+    add.add("mime:" + re.split(r"[\s;]", kind.lower() or "none", maxsplit=1)[0][:40])
+    boundary = re.search(r"boundary\s*=\s*\"?([^\";\s]{1,80})", kind, re.I)
+    if boundary:
+        add.add("mime:form:" + _shape(boundary.group(1).lower(), 16))
+    if address:
+        local, _, host = address.rpartition("@")
+        add.add("from:tld:" + host.rpartition(".")[2])
+        add.add("from:local:" + re.sub(r"[0-9]+", "#", local)[:24])
+        add.add("from:labels:%d" % min(host.count(".") + 1, 5))
+    return add
+
+
 def _header_tokens(msg, auth_server):
     add = set()
     name, address = sender(msg)
@@ -250,7 +333,8 @@ def _header_tokens(msg, auth_server):
     letters = [c for c in title if c.isalpha()]
     if len(letters) > 8 and sum(c.isupper() for c in letters) > 0.7 * len(letters):
         add.add("s:caps")
-    if any(unicodedata.category(c) == "So" for c in title):
+    # Der feste Bereich, weil ältere Python-Versionen neue Emojis noch nicht kennen.
+    if any(0x1F000 <= ord(c) < 0x1FC00 or unicodedata.category(c) == "So" for c in title):
         add.add("s:symbol")
 
     for field, label in (("reply-to", "replyto"), ("return-path", "rpath")):
@@ -272,10 +356,6 @@ def _header_tokens(msg, auth_server):
             add.add("auth:%s=%s" % (method, result))
     add.add("auth:" + auth_verdict(msg, auth_server))
 
-    for field in _PROVIDER_HEADERS:
-        value = header(msg, field)
-        if value:
-            add.add("%s:%s" % (field, re.split(r"[\s,;:]", value.lower(), 1)[0][:20]))
     listid = header(msg, "list-id")
     if listid:
         found = _DOMAIN_TEXT.findall(listid)
@@ -291,23 +371,17 @@ def _header_tokens(msg, auth_server):
             "mid:same" if from_base and base_domain(mid_host) == from_base else "mid:other")
     if not header(msg, "date"):
         add.add("date:missing")
-
-    for value in raw_headers(msg, "received")[:4]:
-        for m in _IPV4.finditer(value.split(" by ", 1)[0]):
-            octets = [int(x) for x in m.groups()]
-            if max(octets) > 255 or octets[0] in (0, 10, 127) or octets[:2] == [192, 168] \
-                    or (octets[0] == 172 and 16 <= octets[1] <= 31) \
-                    or (octets[0] == 100 and 64 <= octets[1] <= 127):
-                continue
-            add.add("ip:%d.%d.%d" % tuple(octets[:3]))
-    return add
+    return add | _origin_tokens(msg, address)
 
 
 # --- Inhalt -----------------------------------------------------------------
 
-def _words(text):
-    out = []
-    for word in _WORD.findall(unicodedata.normalize("NFKC", _ZERO_WIDTH.sub("", text)).casefold()):
+def _words(text, unique=False):
+    """Wörter in ihrer Reihenfolge; unique: jedes nur einmal, dafür ungeordnet und schneller."""
+    if not text.isascii():
+        text = unicodedata.normalize("NFKC", _ZERO_WIDTH.sub("", text))
+    out, found = [], _WORD.findall(text.casefold())
+    for word in set(found) if unique else found:
         word = word.rstrip("'’-")
         if len(word) > 30:
             out.append("long:%s:%d" % (word[0], min(len(word) // 10, 20) * 10))
@@ -337,8 +411,40 @@ def _url_tokens(host, prefix="url"):
 
 
 def _unescape(text):
-    text = re.sub(r"(&#[xX]?)0+(?=[0-9a-fA-F])", r"\1", text)
-    return html.unescape(re.sub(r"&#(?:[0-9]{8,}|[xX][0-9a-fA-F]{8,});?", "\ufffd", text))
+    if "&" not in text:
+        return text
+    if "&#" in text:
+        text = re.sub(r"(&#[xX]?)0+(?=[0-9a-fA-F])", r"\1", text)
+        text = re.sub(r"&#(?:[0-9]{8,}|[xX][0-9a-fA-F]{8,});?", "\ufffd", text)
+    return html.unescape(text)
+
+
+def _attributes(attrs):
+    return {k.lower(): a or b or c for k, a, b, c in _ATTR.findall(attrs)}
+
+
+def _value(values, name):
+    return _unescape(values.get(name, "")).replace("\t", "").replace("\r", "").replace("\n", "")
+
+
+def _hides(attrs):
+    """Macht das style-Attribut den Inhalt unsichtbar? -> gefundene Angabe oder None
+
+    Die Vorprüfung am rohen Text ist nur für die Geschwindigkeit da und darf nie etwas übersehen:
+    bei Entities und Sonderzeichen wird deshalb immer genau nachgesehen.
+    """
+    lower = attrs.lower()
+    if "style" not in lower:
+        return None
+    if attrs.isascii() and "&" not in attrs:
+        packed = "".join(lower.split())
+        for sign in _MAYBE_HIDDEN:
+            if sign in packed:
+                break
+        else:
+            return None
+    found = _HIDDEN.search(re.sub(r"\s+", "", _value(_attributes(attrs), "style")))
+    return found.group().lower() if found else None
 
 
 def _strip_comments(source):
@@ -361,37 +467,41 @@ def _strip_comments(source):
 def html_to_text(source):
     """-> (sichtbarer Text, Tokens über Aufbau und Links)."""
     source = _strip_comments(source)
-    tokens, out = set(), []
+    tokens, out, hosts, harmless = set(), [], set(), set()
     skip = hidden = None
     hidden_depth = images = 0
     hidden_by_size = False
     link_host, link_text = "", []
-    pos = 0
-
-    def text(chunk):
-        if skip or not chunk:
-            return
-        if hidden:
-            if chunk.strip():
-                tokens.add("html:hidden-text")
-            return
-        out.append(chunk)
-        if link_host:
-            link_text.append(chunk)
 
     def end_link():
         nonlocal link_host, link_text
-        shown = _DOMAIN_TEXT.search(_unescape("".join(link_text))[:300])
-        if link_host and shown and base_domain(shown.group(1)) != base_domain(link_host):
-            tokens.add("html:link-mismatch")
-        link_host, link_text = "", []
+        if link_host:
+            shown = _DOMAIN_TEXT.search(_unescape("".join(link_text))[:300])
+            if shown and base_domain(shown.group(1)) != base_domain(link_host):
+                tokens.add("html:link-mismatch")
+            link_host, link_text = "", []
 
-    for m in _TAG.finditer(source):
-        text(source[pos:m.start()])
-        pos = m.end()
-        if not m.group(2):
+    def link(attrs, name, prefix="url"):
+        url = _URL.match(_value(_attributes(attrs), name).strip())
+        if not url:
+            return ""
+        if (prefix, url.group(1)) not in hosts:   # Newsletter verlinken hundertmal denselben Server
+            hosts.add((prefix, url.group(1)))
+            tokens.update(_url_tokens(url.group(1), prefix))
+        return url.group(1)
+
+    pieces = _TAG.split(source)   # Text, "/" oder "", Name, Attribute, Text, ...
+    for chunk, closing, name, attrs in zip(pieces[::4], pieces[1::4], pieces[2::4], pieces[3::4]):
+        if chunk and not skip:
+            if not hidden:
+                out.append(chunk)
+                if link_host:
+                    link_text.append(chunk)
+            elif chunk.strip():
+                tokens.add("html:hidden-text")
+        if not name:
             continue
-        closing, name, attrs = m.group(1), m.group(2).lower(), m.group(3)
+        name = name.lower()
         if skip:
             if closing and name == skip:
                 skip = None
@@ -402,44 +512,45 @@ def html_to_text(source):
             if not closing and name != "head" and not attrs.endswith("/"):
                 skip = name
             continue
-        if hidden and not closing and hidden_by_size and re.search(r"font-size:\s*(?!0)[\d.]*[1-9a-z]", attrs, re.I):
-            hidden = None    # innen wieder lesbar gross (MJML und viele Newsletter)
-        if hidden and hidden in _AUTOCLOSE and not closing and name in (hidden, "div", "table"):
-            hidden = None
-        if hidden and name == hidden:
-            hidden_depth += -1 if closing else 1
-            if hidden_depth == 0:
+        if hidden:
+            if not closing and hidden_by_size and re.search(r"font-size:\s*(?!0)[\d.]*[1-9a-z]", attrs, re.I):
+                hidden = None    # innen wieder lesbar gross (MJML und viele Newsletter)
+            if hidden in _AUTOCLOSE and not closing and name in (hidden, "div", "table"):
                 hidden = None
-            continue
-        if name not in _INLINE:
-            text(" ")
+            if name == hidden:
+                hidden_depth += -1 if closing else 1
+                if hidden_depth == 0:
+                    hidden = None
+                continue
+        if not hidden and name not in _INLINE:
+            out.append(" ")
+            if link_host:
+                link_text.append(" ")
         if closing:
             if name == "a":
                 end_link()
             continue
-        values = {k.lower(): re.sub(r"[\t\r\n]", "", _unescape(a or b or c)) for k, a, b, c in _ATTR.findall(attrs)}
-        if not hidden and name not in _VOID and not attrs.endswith("/") \
-                and _HIDDEN.search(re.sub(r"\s+", "", values.get("style", ""))):
-            hidden, hidden_depth = name, 1
-            hidden_by_size = _HIDDEN.search(re.sub(r"\s+", "", values["style"])).group().lower().startswith("font")
-            continue
+        if not hidden and attrs not in harmless and name not in _VOID and not attrs.endswith("/"):
+            sign = _hides(attrs)
+            if sign:
+                hidden, hidden_depth, hidden_by_size = name, 1, sign.startswith("font")
+                continue
+            harmless.add(attrs)
         if name == "a":
             end_link()
-            url = _URL.match(values.get("href", "").strip())
-            if url:
-                link_host = url.group(1)
-                tokens.update(_url_tokens(link_host))
+            link_host = link(attrs, "href")
         elif name == "img":
             images += 1
-            url = _URL.match(values.get("src", "").strip())
-            if url:
-                tokens.update(_url_tokens(url.group(1), "img"))
+            link(attrs, "src", "img")
         elif name == "form":
             tokens.add("html:form")
-            url = _URL.match(values.get("action", "").strip())
-            if url:
-                tokens.update(_url_tokens(url.group(1)))
-    text(source[pos:])
+            link(attrs, "action")
+    chunk = pieces[-1]
+    if chunk and not skip:
+        if not hidden:
+            out.append(chunk)
+        elif chunk.strip():
+            tokens.add("html:hidden-text")
     plain = _unescape("".join(out))
     if images and len(plain.split()) < 15:
         tokens.add("html:image-only")
@@ -453,9 +564,9 @@ def _payload(part):
         if encoding:
             part.replace_header("content-transfer-encoding", encoding)   # Leerzeichen dahinter stören Python
         return part.get_payload(decode=True) or b""
-    data = re.sub(r"[^A-Za-z0-9+/=]", "", part.get_payload()).split("=")
+    data = part.get_payload().encode("ascii", "ignore").translate(None, _NOT_BASE64).split(b"=")
     data = [d[:-1] if len(d) % 4 == 1 else d for d in data]
-    return b"".join(base64.b64decode(d + "=" * (-len(d) % 4)) for d in data)
+    return b"".join(base64.b64decode(d + b"=" * (-len(d) % 4)) for d in data)
 
 
 def _body_tokens(msg):
@@ -504,23 +615,32 @@ def _body_tokens(msg):
         add.add("mime:no-text")
 
     text = "\n".join(texts)
-    if len(_ZERO_WIDTH.findall(text)) > 5:
+    plain = text.isascii()
+    if not plain and len(_ZERO_WIDTH.findall(text)) > 5:
         add.add("text:zero-width")
-    add.update("text:" + run * 2 for run in _RUN.findall(text))
-    add.update("text:amount:" + (a or b) for a, b in _AMOUNT.findall(text))
+    add.update("text:" + c * 2 for c in "!?$€*" if c * 2 in text)
+    if "€" in text or "$" in text or "%" in text or "£" in text:
+        add.update("text:amount:" + (b or a) for a, b in set(_AMOUNT.findall(text)))
     if _BTC.search(text):
         add.add("text:crypto-wallet")
-    for host in _URL.findall(text):
+    hosts = set()
+    without_links = _URL.sub(lambda m: hosts.add(m.group(1)) or " ", text)
+    for host in hosts:
         add.update(_url_tokens(host))
     for address in addresses(text)[:50]:
         add.add("mail:@" + base_domain(domain_of(address)))
-    words = set(_words(_URL.sub(" ", text)))
-    for word in words:
+    words = set(_words(without_links, unique=True))
+    for word in () if plain else words:
+        if word.isascii():
+            continue
         scripts = {unicodedata.name(c, "?").split()[0] for c in word if ord(c) > 127 and c.isalpha()}
         if scripts & {"CYRILLIC", "GREEK"} and any("a" <= c <= "z" for c in word):
             add.add("text:mixed-script")
             break
-    return add | words
+    add |= words
+    if all(t.startswith("mime:") for t in add):
+        add.add(EMPTY)
+    return add
 
 
 def tokenize(msg, auth_server=""):
@@ -530,7 +650,3 @@ def tokenize(msg, auth_server=""):
         return tokens
     except UnicodeEncodeError:   # halbe Zeichen aus kaputten Angaben kann SQLite nicht speichern
         return {_storable(t) for t in tokens}
-
-
-def is_empty(msg):
-    return not any(t for t in _body_tokens(msg) if not t.startswith("mime:"))

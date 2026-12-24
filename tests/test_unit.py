@@ -81,6 +81,23 @@ class TokenizerTest(unittest.TestCase):
         self.assertEqual(verdict(["mx.me; dmarc=fail", "fake; dmarc=pass"]), "fail")
         self.assertEqual(verdict(["fake; dmarc=pass", "mx.me; dmarc=fail"], server="mx.me"), "fail")
 
+    def test_new_emoji_on_every_python(self):
+        for char, expected in (("\U0001fa77", True), ("\U0001f525", True), ("\u2764", True), ("\u00e4", False)):
+            self.assertEqual("s:symbol" in tokens(mail("ham", 1, subject="Neu " + char)), expected, ascii(char))
+
+    def test_origin(self):
+        t = tokenizer.tokenize(tokenizer.parse(
+            b"Received: from evil.mail.example.net (unknown [203.0.113.9]) by mx.de; x\r\nReceived: from [10.0.0.1] by y; z\r\n"
+            b"From: info123@shop.example.co.uk\r\nMessage-ID: <20261224.AbC99@x>\r\nDate: Thu, 24 Dec 2026 10:00:00 +0300 (MSK)\r\n"
+            b"X-Spamd-Bar: +++++++\r\nX-Af-Spam-Score: -7.5\r\nX-SPF-Fail: Yes\r\nX-Spam-Status: Yes, score=9 " + b"x" * 80 + b"\r\n"
+            b"X-Spam-Report: viel Text\r\nX-MS-Exchange-AntiSpam: 1\r\nX-Campaign: 7\r\n"
+            b"Content-Type: multipart/mixed; boundary=\"--=_Next123\"\r\n\r\n"))
+        self.assertEqual(set(), {"relay:example.net", "relay:unknown", "ip:203.0.113", "ip:203.0", "hops:2", "mid:form:9.AaA9",
+                              "date:zone:+0300", "x-spamd-bar:+2", "x-af-spam-score:score-3", "x-spf-fail:yes",
+                              "x-spam-status:yes", "hdr:x-campaign", "hdr:x-spam-report", "mime:multipart/mixed",
+                              "mime:form:-=_a9", "from:tld:uk", "from:local:info#", "from:labels:4"} - t)
+        self.assertFalse([x for x in t if x.startswith(("x-spam-report", "x-ms-", "ip:10", "hdr:received"))])
+
     def test_forged_proof_is_rejected(self):
         """Befunde aus dem Audit: Wege, sich als bekannter Kontakt auszugeben."""
         def verdict(head):
@@ -178,6 +195,13 @@ class BayesTest(unittest.TestCase):
     def test_imbalance_uses_rates(self):
         self.assertAlmostEqual(bayes.token_probability(10, 100, 100, 1000), 0.5)
 
+    def test_familiar_needs_proof(self):
+        counts = {"from:a@b.de": (0, 1), "from:c@d.de": (1, 5)}
+        self.assertTrue(bayes.familiar(counts, {"auth:pass"}, "a@b.de"))
+        for tokens, address in (({"auth:none", "auth:missing"}, "a@b.de"), ({"auth:fail"}, "a@b.de"),
+                                ({"auth:pass"}, "c@d.de"), ({"auth:pass"}, "neu@b.de"), ({"auth:pass"}, "")):
+            self.assertFalse(bayes.familiar(counts, tokens, address))
+
     def test_extremes_are_finite(self):
         value, _ = bayes.score({str(i): (10**9, 0) for i in range(500)}, 10**9, 10**9)
         self.assertTrue(0.99 < value <= 1)
@@ -205,6 +229,20 @@ class StoreTest(TempCase):
         s.learn("k", {"a", "alias1"}, "ham")
         s.learn("k", {"a", "alias2"}, "spam")   # dieselbe Mail, an eine andere Adresse zugestellt
         self.assertEqual(s.counts({"a", "alias1", "alias2"}), {"a": (1, 0), "alias2": (1, 0)})
+
+    def test_batch_equals_single_steps(self):
+        rnd = random.Random(1)
+        batch, single = self.store(name="stapel.db"), self.store(name="einzeln.db")
+        for step in range(150):
+            layer = rnd.choice((LIVE, LIVE, CORPUS))
+            mails = [("k%d" % rnd.randrange(9), {"t%d" % rnd.randrange(12) for _ in range(rnd.randrange(6))},
+                      rnd.choice(("spam", "ham"))) for _ in range(rnd.randrange(8))]
+            self.assertEqual(batch.learn_all(mails, layer), [single.learn(*m, layer) for m in mails])
+            for sql in ("SELECT * FROM tokens ORDER BY token, layer", "SELECT * FROM totals WHERE spam+ham>0 ORDER BY layer",
+                        "SELECT key, label, layer FROM learned ORDER BY key"):
+                self.assertEqual(batch._rows(sql), single._rows(sql), (step, sql))
+            if rnd.random() < 0.05:
+                batch.reset(layer), single.reset(layer)
 
     def test_junked(self):
         s = self.store()
@@ -352,6 +390,43 @@ class EngineHelperTest(unittest.TestCase):
         self.assertEqual(engine.clean("a\r\nb\x1b[31mc\u202e"), "a b [31mc ")
 
 
+class ClassifyTest(TempCase):
+    def test_who_is_trusted(self):
+        """Spamtypischer Inhalt bleibt nur liegen, wenn der Absender bekannt und nachweislich echt ist."""
+        store = self.store()
+        for n in range(60):
+            for kind in ("spam", "ham"):
+                msg = tokenizer.parse(mail(kind, n))
+                store.learn(tokenizer.message_key(msg), tokenizer.tokenize(msg), kind)
+        store.add_senders(["shop@laden.example", "promo1@win-1.example"])
+        store.add_contacts(["freund@post.example"])
+        account = config.Account(name="t", host="h", user="ich@studio.example", password="x")
+        cfg = config.Config(accounts=[account], allow=["frei.example"], block=["sperre.example"])
+        worker = engine.Filter(cfg, account, store)
+
+        def label(sender, result, n=[500]):
+            n[0] += 1
+            headers = "" if result is None else (
+                "Authentication-Results: mx; dmarc=%s header.from=%s\r\n" % (result, sender.split("@")[1]))
+            verdict = worker.classify(tokenizer.parse(mail("spam", n[0], sender=sender, headers=headers)))
+            return verdict.label, verdict.reason
+
+        for sender, result, expected in (
+                ("shop@laden.example", "pass", ("ham", "bekannter Absender")),
+                ("shop@laden.example", None, ("spam", "gelernt")),          # kann jeder behaupten
+                ("shop@laden.example", "fail", ("spam", "gelernt")),
+                ("fremd@laden.example", "pass", ("spam", "gelernt")),
+                ("promo1@win-1.example", "pass", ("spam", "gelernt")),      # Gelerntes schlägt die Liste
+                ("freund@post.example", None, ("ham", "bekannter Kontakt")),
+                ("freund@post.example", "fail", ("spam", "gelernt")),
+                ("a@frei.example", None, ("ham", "Freigabeliste")),
+                ("shop@sperre.example", "pass", ("spam", "Sperrliste")),
+                ("ich@studio.example", "pass", ("spam", "gelernt"))):       # eigene Adresse ohne auth_server
+            self.assertEqual(label(sender, result), expected, (sender, result))
+        store.learn("korrektur", tokens(mail("spam", 900, sender="shop@laden.example")), "spam")
+        self.assertEqual(label("shop@laden.example", "pass"), ("spam", "gelernt"))
+
+
 class CorpusTest(TempCase):
     def write(self, name, data):
         path = os.path.join(self.dir, name)
@@ -386,6 +461,20 @@ class CorpusTest(TempCase):
         self.assertEqual(corpus.import_corpus(s, [], [self.dir + "/Export.mbox", self.dir + "/ham/cur/"], dry_run=True)["ham"], 2)
         corpus.import_corpus(s, *args, replace=True)
         self.assertEqual(s.totals(), (11, 11))
+        self.write("absender.txt", b"\xef\xbb\xbf# gute\r\nNeu@Example.org\r\n\r\nneu@example.org # doppelt\nspammer@x.example\n")
+        store_tokens = {"from:spammer@x.example", "wort"}
+        s.learn("k", store_tokens, "spam", CORPUS)
+        files = [self.dir + "/absender.txt"]
+        self.assertEqual(corpus.import_corpus(s, [], [], dry_run=True, sender_files=files)["Absender"], 2)
+        self.assertEqual(s.counts(["from:neu@example.org"]), {})
+        self.assertEqual(corpus.import_corpus(s, [], [], sender_files=files)["Absender"], 1)
+        self.assertEqual(corpus.import_corpus(s, [], [], sender_files=files)["Absender"], 0)
+        self.assertEqual(s.counts(["from:neu@example.org", "from:spammer@x.example"]),
+                         {"from:neu@example.org": (0, 1), "from:spammer@x.example": (1, 0)})
+        self.assertEqual(s.totals(), (12, 11))
+        self.write("falsch.txt", b"kein Absender\n")
+        self.assertRaises(corpus.CorpusError, corpus.import_corpus, s, [], [], replace=True, sender_files=[self.dir + "/falsch.txt"])
+        self.assertEqual(s.totals(), (12, 11))
         self.write("x.plist", b"")
         self.assertRaises(corpus.CorpusError, corpus.import_corpus, s, [self.dir + "/x.plist"], [])
 

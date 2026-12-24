@@ -53,7 +53,7 @@ class Account:
 @dataclass
 class Config:
     active: bool = False
-    spam_threshold: float = 0.95
+    spam_threshold: float = 0.9
     unsure_threshold: float = 0.5
     min_trained: int = 100
     max_age_days: int = 3

@@ -1,14 +1,38 @@
 # imap-spamfilter
 
-Lernender Spamfilter für IMAP-Postfächer. Läuft auf Linux, auch auf einer Synology, braucht nur
-Python ab 3.8 und keine Zusatzpakete. Mehrere Maschinen dürfen dasselbe Postfach gleichzeitig filtern.
+Lernender Spamfilter für IMAP-Postfächer. Er läuft auf dem NAS oder der Workstation, nicht auf dem
+Mailserver, und braucht nur Python ab 3.8: kein Docker, kein Datenbankserver, keine Zusatzpakete.
 
-- Lernt aus den eigenen Ordnern, was Spam ist und was nicht. Es gibt keine mitgelieferten Regeln.
-- Neue Post wird per IDLE sofort beurteilt. Spam wandert in den Spamordner, gelöscht wird nie.
-- Korrigieren heißt verschieben: Mail in den Spamordner ziehen oder von dort zurück in den Posteingang.
-- Wem du selbst geschrieben hast, der landet nie im Spam, außer der Absender ist nachweislich gefälscht.
-  Dafür `auth_server` setzen, `check` zeigt den Wert an.
-- Es verlassen keine Daten die Maschine, außer zum eigenen IMAP-Server.
+- **Lernt aus deinen Ordnern**, was Spam ist und was nicht. Es gibt keine mitgelieferten Regeln.
+- **Korrigieren heißt verschieben:** Mail in den Spamordner ziehen oder von dort zurück in den Posteingang.
+- **Löscht nie.** Spam wandert in den Spamordner, und das erst, wenn du den Probelauf beendest.
+- **Reagiert sofort:** Neue Post meldet der Server per IDLE.
+- **Mehrere Maschinen** dürfen dasselbe Postfach gleichzeitig filtern.
+- **Schützt Kontakte:** Wem du selbst geschrieben hast, der landet nie im Spam, außer der Absender ist
+  nachweislich gefälscht. Dafür `auth_server` setzen, `check` zeigt den Wert an.
+- **Merkt sich Absender:** Von wem schon Erwünschtes und noch nie Spam kam, der bleibt im Posteingang, sofern
+  der Server die Echtheit bestätigt. Eine Mail dieses Absenders in den Spamordner ziehen beendet das.
+- **Bleibt privat:** Es verlassen keine Daten die Maschine, außer zum eigenen IMAP-Server.
+
+Inhalt: [Einrichten](#einrichten) · [Befehle](#befehle) · [Woraus gelernt wird](#woraus-gelernt-wird) ·
+[Startbestand](#startbestand-importieren) · [Mehrere Maschinen](#mehrere-maschinen-ein-postfach) ·
+[Grenzen](#grenzen) · [Alternativen](#alternativen) · [Technik](#technik)
+
+## So arbeitet er
+
+1. Neue, ungelesene Mail holen, sofern sie noch keine Maschine beurteilt hat.
+2. Steht der Absender in `block`, ist es Spam. Steht er in `allow`, ist er ein Kontakt oder ein bekannter,
+   nachweislich echter Absender, bleibt sie.
+3. Sonst entscheidet der Wert aus den gelernten Wörtern und Merkmalen, von 0 bis 1:
+
+| Wert | Folge |
+| --- | --- |
+| ab 0,9 (`spam_threshold`) | in den Spamordner |
+| ab 0,5 (`unsure_threshold`) | bleibt im Posteingang, steht in `status` als unentschieden |
+| darunter | bleibt im Posteingang |
+
+Gefiltert wird erst, wenn je 100 Mails beider Sorten gelernt sind. `explain` zeigt zu jeder Entscheidung,
+welche Merkmale den Ausschlag gaben.
 
 ## Einrichten
 
@@ -45,7 +69,7 @@ Aktualisieren: `deploy/install.sh` erneut ausführen. Konfiguration und Lerndate
 | `run` | filtern und laufend lernen (`--once` ein Durchgang, `--for S` nach S Sekunden beenden) |
 | `status` | Lernstand und letzte Entscheidungen |
 | `explain NR` | eine Entscheidung aus `status` begründen, alternativ eine `.eml`-Datei |
-| `import` | Rohmails als Startbestand einlernen (`--spam PFAD --ham PFAD`) |
+| `import` | Rohmails als Startbestand einlernen (`--spam PFAD --ham PFAD`), dazu bekannte Absender (`--senders DATEI`) |
 
 ## Woraus gelernt wird
 
@@ -65,6 +89,20 @@ Korrekturen wirken beim nächsten Lerndurchgang, also spätestens nach 15 Minute
 Doppelte, widersprüchlich einsortierte und leere Mails werden aussortiert, `--dry-run` zählt nur. Der Import
 liegt in einer eigenen Schicht und lässt sich mit `--replace` austauschen, ohne das selbst Gelernte zu
 verlieren. Er ist auf jeder Maschine einmal nötig.
+
+`--senders` nimmt eine Textdatei mit einer Adresse je Zeile: Absender, die schon früher erwünscht waren.
+Was über sie aus Mails gelernt wurde, hat Vorrang.
+
+```sh
+imap-spamfilter import --spam privat/training/spam --ham privat/training/erwuenscht \
+                       --senders privat/training/absender.txt
+```
+
+Eigene Trainingsmails gehören nach `privat`, das ignoriert Git. Wird der Repo-Ordner auf eine gemeinsame
+Freigabe gespiegelt, `privat` als Verweis auf einen geschützten Ordner außerhalb anlegen.
+
+**Auf saubere Einstufungen achten.** Wenige falsche genügen, um die Erkennung zu halbieren. `evaluate` und
+`explain` helfen, sie zu finden: Was als erwünscht geführt wird und trotzdem weit über 0,9 liegt, ist oft Spam.
 
 **Aus einem anderen Filter umsteigen:** Gebraucht werden die Mails selbst, je Sorte ein Ordner. Exporte, die nur
 Wortzählungen enthalten, lassen sich nicht übernehmen.
@@ -93,11 +131,47 @@ Beide Konfigurationen sollten gleich sein, vor allem `active`, `allow` und `bloc
   verschieben. Beim zweiten Zurückholen bleibt sie.
 - Lehnt der Server das Verschieben ab (etwa Speicherplatz voll), bleibt der Spam im Posteingang liegen.
 
+## Alternativen
+
+Stand Dezember 2026, nach den Angaben der Projekte. Wann etwas anderes besser passt:
+
+| Bedarf | Passt besser | Preis dafür |
+| --- | --- | --- |
+| Outlook.com, Gmail per OAuth | [spamd](https://github.com/pulbhaba/spamd) (C), [mailguard](https://github.com/thomasbeckert-mab/mailguard) | sehr junge Projekte, mailguard braucht Docker |
+| Online-Sperrlisten, Fuzzy-Prüfsummen | Rspamd über [imap-spamfilter](https://github.com/marcelverdult/imap-spamfilter) oder [rspamd-iscan](https://github.com/fho/rspamd-iscan) | eigener Rspamd-Server, beim ersten vier Container |
+| Weboberfläche, mehrere Nutzer | mailguard | Docker, Regeln und Listen statt Wortstatistik |
+| Eigener Mailserver | Rspamd direkt auf dem Server | Zugriff auf den Server nötig |
+| SpamAssassin-Regeln | [isbg](https://gitlab.com/isbg/isbg) | SpamAssassin nötig, letzte Version von 2020 |
+
+Dieser Filter ist für den Fall dazwischen gebaut: ein normales IMAP-Postfach beim Anbieter, eigene Technik
+ohne Docker und mehrere Maschinen gleichzeitig.
+
+## Trefferquote
+
+Gemessen an echter Post mehrerer Geschäftspostfächer, 9. bis 24. Dezember 2026. Der Filter kannte nur ältere
+Mails und hat im Lauf der Tage dazugelernt, wie im Betrieb:
+
+| `spam_threshold` | erkannter Spam | fälschlich verschoben |
+| --- | --- | --- |
+| 0.80 | 72,5 % (192 von 265) | 1 von 888 |
+| **0.90** | **66,8 % (177 von 265)** | **0 von 888** |
+| 0.95 | 62,6 % (166 von 265) | 0 von 888 |
+
+Was durchrutscht, ist überwiegend Werbung und Kaltakquise von neuen Absendern. Als Spam oder erwünscht gelten
+die Einstufungen aus dem laufenden Betrieb, nachgebessert und ohne unklare Fälle. Beim Nachbessern halfen auch die
+Ausreißer dieses Filters, die Quote ist also eher etwas zu günstig.
+
+Zum Vergleich der öffentliche SpamAssassin-Bestand (6.046 Mails, frühe 2000er, englisch, fünffache
+Kreuzvalidierung): bei 0.90 werden 91,6 % erkannt und 3 von 4.150 fälschlich verschoben.
+
+Was für dein Postfach gilt, misst `evaluate`.
+
 ## Technik
 
-Bewertet wird mit Robinson-Schätzung und Fisher/Chi-Quadrat, Parameter aus SpamBayes (`spamfilter/bayes.py`).
-Auffälligkeiten wie fehlgeschlagenes DMARC, versteckter Text oder abweichende Linkziele sind normale
-Merkmale, deren Gewicht gelernt wird (`spamfilter/tokenizer.py`).
+Bewertet wird mit Robinson-Schätzung und Fisher/Chi-Quadrat wie in SpamBayes (`spamfilter/bayes.py`).
+Auffälligkeiten wie fehlgeschlagenes DMARC, versteckter Text, abweichende Linkziele, der Zustellweg oder das
+Urteil des Anbieters (`X-Spam-Flag`, `X-Spamd-Bar` und ähnliche) sind normale Merkmale, deren Gewicht gelernt
+wird (`spamfilter/tokenizer.py`).
 
 Dateien: Konfiguration in `~/.config/imap-spamfilter/`, Lerndaten in `~/.local/state/imap-spamfilter/`.
 Beide sind nur für den eigenen Nutzer lesbar. Die Datenbank enthält die gelernten Wörter und Absender,
