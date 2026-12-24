@@ -1,5 +1,7 @@
 # spamshizzle
 
+[English](README.en.md)
+
 Lernender Spamfilter für IMAP-Postfächer. Er läuft auf dem NAS oder der Workstation, nicht auf dem
 Mailserver, und braucht nur Python ab 3.8: kein Docker, kein Datenbankserver, keine Zusatzpakete.
 

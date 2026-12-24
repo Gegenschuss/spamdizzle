@@ -1,0 +1,334 @@
+# spamshizzle
+
+[Deutsch](README.md)
+
+A learning spam filter for IMAP mailboxes. It runs on your NAS or workstation, not on the mail server, and needs nothing
+but Python 3.8 or later: no Docker, no database server, no extra packages.
+
+- **Learns from your folders** what is spam and what isn't. There are no built-in rules.
+- **Correcting means moving:** drag an email into the spam folder, or from there back to the inbox.
+- **Web interface** with an overview, the reasons behind every decision, mailboxes and settings, on your phone too.
+  In English, German, Spanish, French and Portuguese.
+- **Never deletes.** Spam goes to the spam folder, and only once you end the trial run.
+- **Reacts at once:** the server announces new mail via IDLE.
+- **Several machines** may filter the same mailbox at the same time.
+- **Protects contacts:** anyone you have written to, or who is in your [address book](#address-book), does not end up in
+  spam unless the sender is provably forged. Set `auth_server` for this if `check` recommends a value. The protection
+  ends once you have dragged more of that contact's emails into the spam folder than you kept after reading, or
+  immediately with `block`.
+- **Remembers senders:** if someone has sent you wanted mail and never spam, their mail stays in the inbox, provided the
+  server confirms the sender is genuine. If the content is almost certainly spam (0.99 or more), it takes two wanted
+  emails. Dragging one email from that sender into the spam folder ends this, merely deleting it does not.
+- **Stays private:** no data leaves the machine, except to your own IMAP server. A subscribed address book is only read.
+
+The web interface speaks five languages. The command line, the log and the comments in the code are in German.
+
+Contents: [Setup](#setup) · [Web interface](#web-interface) · [Address book](#address-book) · [Commands](#commands) ·
+[What it learns from](#what-it-learns-from) · [Importing mail](#importing-mail-to-start-with) ·
+[Several mailboxes](#several-mailboxes-one-filter) · [Several machines](#several-machines-one-mailbox) ·
+[Moving](#moving-to-another-machine) · [Limits](#limits) · [Alternatives](#alternatives) ·
+[Accuracy](#accuracy) · [Internals](#internals) · [License](#license)
+
+## How it works
+
+1. Fetch a new, unread email, unless one of the machines has already judged it.
+2. If the sender is in `block`, or has sent spam several times and never anything wanted, it is spam. If the sender is in
+   `allow`, is a contact, or is a known and provably genuine sender, the email stays. A single address in `allow` beats
+   its domain in `block`.
+3. Otherwise a value from 0 to 1 decides. Three methods contribute to it: a support vector machine over all words and
+   features, a comparison with the most similar emails learned so far, and classic word statistics:
+
+| Value | Result |
+| --- | --- |
+| 0.9 or more (`spam_threshold`) | goes to the spam folder |
+| 0.5 or more (`unsure_threshold`) | stays in the inbox, counts as unsure and waits for you in the web interface |
+| below that | stays in the inbox |
+
+Filtering only starts once 200 emails of each kind have been learned (`min_trained`), including at least 100 wanted ones
+from the mailbox in question. A mailbox you add later therefore waits until the filter knows it.
+
+## Setup
+
+On each machine, as a normal user:
+
+1. Run `deploy/install.sh`. It shows the address and password of the web interface. With `--serious` the interface is plain.
+2. Start the filter:
+   - **Workstation:** `systemctl --user enable --now spamshizzle`, plus `loginctl enable-linger` so that it runs without
+     anyone being logged in. Log: `journalctl --user -u spamshizzle`.
+   - **Synology:** create a task in the DSM Task Scheduler, `install.sh` shows the values. It starts the filter every
+     15 minutes for 895 seconds. That way it comes back by itself after a restart, a crash or a DSM update, and DSM reports
+     problems by email. During the handover it is away for a few seconds.
+3. Add your mailboxes in the web interface. It checks the connection and shows what the filter will learn from.
+4. Watch the trial run for a few days. The mailbox is not changed during that time, and the overview shows what the filter
+   would have sorted out. If you are happy with it, switch from “Just sniff” to “Eat” at the top right (in Serious Mode
+   from “Trial run” to “Active”).
+
+It works without a browser too: edit `~/.config/spamshizzle/config.ini`, then run `check`, `learn` and `evaluate`, none of
+which change anything in the mailbox. After the trial run, set `active = yes`.
+
+Changes take effect immediately when made in the web interface, and after about ten seconds when the file was edited by
+hand. If it contains a mistake, the filter keeps running with the old values and says so.
+
+To update, run `deploy/install.sh` again. Configuration and learned data are kept. If the new version evaluates emails
+differently, `status` and the log say so: it learns the folders again and keeps what is no longer there. Repeat an import
+with `import --replace` in that case.
+
+## Web interface
+
+The landlord is Dieter, a tin of canned meat. He eats the spam, comments on the situation and doesn't mind being poked. What
+the filter actually did is always stated next to it in plain words. If that is too colourful for you: **Serious Mode** shows
+the same interface without Dieter and without jokes. You find it in the settings, or right at installation:
+`deploy/install.sh --serious`.
+
+- **Overview:** every email of the last 30 days between wanted (letter), unsure (egg) and spam (meat), plus mail per day,
+  the state of the mailboxes and where the spam comes from.
+- **Emails:** list and search, with the reasons in words. “Spam” and “Wanted” move the email in the mailbox, and both machines
+  learn from it. The arrow keys, `S` and `E` make it faster. If a learned email does not fit its kind, the filter asks about
+  it under “Tummy rumbles” (plain: “Doubts”). That is how you find what your provider or an earlier filter sorted wrongly.
+  The “Sniff test” (plain: “Check an email”) judges a single email you drop in, without keeping it.
+- **Mailboxes:** add, check, change, remove. The switch keeps a single one in trial run. If you like, a weekly report is
+  waiting in that inbox every Monday: figures and the closest calls. Nothing is sent for this, the filter puts the email
+  there itself, and only once even with two machines.
+- **Settings:** strictness, with a preview of what it would have changed for your recent mail, block and allow lists,
+  timing, colour (seven suggestions or your own; light, dark or like the device), language, address book, moving, legal notice.
+- **Help, privacy, legal notice:** how everything works, what is stored and who runs this installation. These three pages are
+  available without signing in.
+
+The interface is only accessible with a password, loads nothing from the internet and never shows stored passwords.
+`spamshizzle password` sets a new password. Without a password in the configuration it does not start.
+
+At first it only answers on the machine itself, at `http://127.0.0.1:8377/`. From other devices:
+
+- **SSH:** `ssh -L 8377:127.0.0.1:8377 NAS`, then open the same address.
+- **Tailscale on a Synology:** works without any setup, `http://NAS:8377/`. The package passes requests from the tailnet on
+  to the machine itself, so the interface is visible to all devices in the tailnet there, with a password of course.
+- **Tailscale on a workstation:** set `listen` to its Tailscale address (`tailscale ip -4`), the connection is encrypted. Or
+  `tailscale serve --bg 8377`, then via HTTPS.
+- **Synology:** Control Panel > Login Portal > Advanced > Reverse Proxy, source HTTPS, destination `http://localhost:8377`.
+- **On the home network:** set `listen` to the address of the machine. The password then travels unencrypted.
+
+Do not make it reachable from the internet: anyone with the password can see the senders and subjects of your mail. For other
+people's mailboxes this can be restricted, see [below](#mailboxes-of-family-and-colleagues).
+
+## Address book
+
+In the settings you can subscribe to an address book via CardDAV. Anyone in it counts as a contact, even if you have never
+written to them. The filter syncs once a day, read-only, and remembers nothing but the email addresses. If the server is down,
+the last state remains valid.
+
+| Provider | Address | Password |
+| --- | --- | --- |
+| Synology Contacts | shown there under “CardDAV account” | that of the DSM account |
+| iCloud | `contacts.icloud.com` | app-specific, created at account.apple.com |
+| Nextcloud | that of the server | app password from the security settings |
+
+Google requires its own app sign-in for address books, which is not supported here. Encryption is mandatory unless the server
+runs on the same machine (`http://localhost:...`). For a self-signed certificate, set `ca_file` in the section
+`[addressbook:NAME]` of the configuration.
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `check` | show the connection, folders and capabilities of the server |
+| `learn` | learn from the folders once |
+| `evaluate` | cross-validation: detected spam and false alarms for each threshold |
+| `run` | continuous operation with the web interface: filter and keep learning (`--once` one pass, `--for S` stop after S seconds) |
+| `status` | what has been learned, and the latest decisions |
+| `explain NO` | give the reasons for a decision from `status`, or for an `.eml` file |
+| `password` | set and show a new password for the web interface |
+| `export FILE` | write everything learned and the settings to a file, for [moving](#moving-to-another-machine) |
+| `restore FILE` | load such a file here |
+| `import` | learn raw emails to start with (`--spam PATH --ham PATH`), plus known senders (`--senders FILE`) |
+
+## What it learns from
+
+| Folder | counts as |
+| --- | --- |
+| Spam folder, put there by you or your provider | spam, at once |
+| Spam folder, put there by the filter | spam, after `confirm_days` without objection at the earliest |
+| Inbox, read for `ham_days` | wanted |
+| Archive and your own `ham_folders` | wanted |
+| Inbox, taken back from the spam folder | wanted, at once |
+
+Corrections in the web interface are learned immediately, those made in a mail program within 15 minutes.
+
+Four things keep the learned data clean:
+
+- **Drag missed spam into the spam folder**, or delete it. If it stays in the inbox after being read, it counts as wanted
+  after `ham_days`.
+- **Look into the spam folder once a week.** What the filter moved there and nobody takes back is learned as spam after
+  `confirm_days`.
+- **List your filing folders.** The filter never gets to know newsletters, receipts and notifications that you delete after
+  reading or file elsewhere, and easily takes them for advertising. `check` names the folders it does not use: if a folder
+  holds only wanted mail, add its name to `ham_folders`. During the trial run, `status` shows what would have been moved.
+- **Turn off the spam filter in your mail program**, such as the junk filter in Apple Mail or Thunderbird. The filter takes
+  whatever they move for your decision and learns it at once, including their mistakes.
+
+## Importing mail to start with
+
+`import` reads folders with `.eml` or `.emlx` files, Maildir and mbox, including mailboxes exported from Apple Mail.
+Duplicate, contradictory and empty emails are dropped, `--dry-run` only counts. The import is kept in a layer of its own and
+can be exchanged with `--replace` without losing what the filter learned by itself. It is needed once on each machine.
+
+`--senders` takes a text file with one address per line: senders that were wanted in the past. Whatever was learned about
+them from emails takes precedence.
+
+```sh
+spamshizzle import --spam privat/training/TrainSpam --ham privat/training/TrainGood \
+                   --senders privat/training/absender.txt
+```
+
+Your own training emails belong in `privat`, which Git ignores. If the folder of the repository is mirrored to a shared drive,
+make `privat` a link to a protected folder outside of it.
+
+**Make sure the classification is clean.** A few wrong ones are enough to halve detection. The filter looks for them itself
+and asks in the web interface, the most conspicuous first. In tests with one percent of the emails deliberately swapped,
+83 to 92% of those were among the first 60 questions.
+
+**Switching from another filter:** what you need are the emails themselves, one folder for each kind. Exports that contain only
+word counts cannot be used.
+
+## Several mailboxes, one filter
+
+All mailboxes run in one process, each with its own connection: if one fails, the others keep running. They learn together, and
+contacts and known senders apply everywhere. Measured on four weeks of real mail:
+
+| Mailbox | together: detected, wrong | separate: detected, wrong |
+| --- | --- | --- |
+| large, lots of spam | 252 of 264, 0 of 295 | 245 of 264, 1 of 295 |
+| medium, little learned | 70 of 93, 1 of 128 | 66 of 93, 3 of 128 |
+| small | 10 of 17, 0 of 186 | 8 of 17, 0 of 186 |
+
+So learning together finds more spam in every mailbox, with fewer mistakes. If you want to keep mailboxes separate anyway,
+start the filter a second time with `--config` and `--state`.
+
+### Mailboxes of family and colleagues
+
+So that you don't see other people's mail when you filter for them, there are two settings per mailbox:
+
+- **Belongs to someone else** (`private = yes`): the web interface shows only figures for it. Senders and subjects of wanted
+  mail are not recorded, not even in the system log, and what is already there is deleted.
+- **Separate login** (`web_password`): a second password for the same address. It shows only this mailbox, and emails can be marked
+  as spam or wanted there. Everything else stays hidden. The password is shown once.
+
+This applies per machine, so set it on both. Technically, whoever runs the machine can always get into the mailboxes, because
+their passwords are stored there. The privacy page of the web interface has more on this.
+
+## Several machines, one mailbox
+
+Each machine has its own learned data but learns from the same folders. What has been judged is recorded on the email as an
+IMAP keyword (`sf-ham`, `sf-unsure`, `sf-claim`, `sf-spam`) and applies to all of them. Before moving an email, a machine
+reserves it so that it doesn't end up in the spam folder twice. `status` then shows “andere Maschine” (other machine) on the
+other one. The exact interplay is described at the top of `spamshizzle/engine.py`.
+
+Both configurations should be the same, above all `active`, `allow` and `block`. The web interface only changes that of its own
+machine.
+
+## Moving to another machine
+
+One file contains everything learned, the settings and the log. It also saves a second machine the learning and the import. The
+easiest way is the settings page of the web interface: export here, load there, enter the mailbox passwords, done. On the
+command line:
+
+```sh
+spamshizzle export move.zip          # old machine, even while it is running
+spamshizzle restore move.zip         # new machine, stop the filter first
+```
+
+- **Passwords** are not included. `export --with-passwords` adds them, and the file is then as confidential as the mailboxes
+  themselves. Even without them it contains senders and subjects, so delete it after moving.
+- **Loading replaces** what the new machine has learned so far. The old state is kept next to it as `vorher.db`. Mailboxes
+  already set up there remain unchanged.
+- **Filtering only starts** when you switch it on on the new machine.
+- Both machines need a version that evaluates emails the same way, otherwise `restore` rejects the file.
+
+## Limits
+
+- Sign-in only with user name and password or app password. Microsoft 365 and Outlook.com require OAuth and therefore don't
+  work, Gmail only works with an app password.
+- If the server cannot store custom keywords (`check` shows this), each machine remembers for itself what is done. Spam may
+  then occasionally end up in the spam folder twice, the spam folder is only learned from after `confirm_days`, and an email
+  you take back at once may be moved again by the second machine.
+- If the spam folder is emptied faster than `confirm_days`, the filter learns nothing from its own hits, but still learns from
+  your corrections.
+- Only unread emails that are at most `max_age_days` old are touched.
+- If you take back an email your provider has only just sorted out, the filter may move it once more. It stays the second time.
+- If the server can only copy and delete instead of moving (`check` shows “MOVE: nein”), the same spam may be in the spam folder
+  twice after a crash at the wrong moment.
+- Some programs upload an email again when you take it back instead of moving it, for example between two accounts. The filter
+  then doesn't recognise it and may move it again as long as it is unread.
+- If the server refuses to move an email (when storage is full, for example), the spam stays in the inbox.
+
+## Alternatives
+
+As of December 2026, based on information from the projects. When something else suits you better:
+
+| Need | Better choice | The price |
+| --- | --- | --- |
+| Outlook.com, Gmail via OAuth | [spamd](https://github.com/pulbhaba/spamd) (C), [mailguard](https://github.com/thomasbeckert-mab/mailguard) | very young projects, mailguard needs Docker |
+| Online blocklists, fuzzy checksums | Rspamd via [imap-spamfilter](https://github.com/marcelverdult/imap-spamfilter) or [rspamd-iscan](https://github.com/fho/rspamd-iscan) | your own Rspamd server, four containers for the first one |
+| Several users with their own sign-in | mailguard | Docker, rules and lists instead of word statistics |
+| Your own mail server | Rspamd directly on the server | requires access to the server |
+| SpamAssassin rules | [isbg](https://gitlab.com/isbg/isbg) | needs SpamAssassin, last version from 2020 |
+
+This filter is made for the case in between: a normal IMAP mailbox at a provider, your own hardware without Docker, and several
+machines at the same time.
+
+## Accuracy
+
+Measured on real mail from several business mailboxes. For each day the filter only knew the emails of the days before and
+kept learning, just as in operation:
+
+| `spam_threshold` | 9 to 24 December 2026: detected, wrong | February to December 2026: detected, wrong |
+| --- | --- | --- |
+| 0.80 | 90.9%, 1 of 955 | 87.5%, 3 of 2,538 |
+| **0.90** | **85.6%, 0 of 955** | **83.5%, 1 of 2,538** |
+| 0.95 | 79.6%, 0 of 955 | 77.7%, 1 of 2,538 |
+
+Word statistics alone, as used by most learning filters, reached 67.3% and 10 of 2,538 at 0.90.
+
+This applies with a few thousand learned emails. With 200 of each kind it is 58% of spam detected and 0.14% false alarms.
+That is why the filter waits for `min_trained`, and why it pays to import mail to start with. If far more spam than wanted
+mail has been learned, it becomes more careful by itself.
+
+What slips through is mostly advertising and cold calls from new senders. What counts as spam or wanted is the classification
+from daily use, corrected and without unclear cases. The outliers of this very filter helped with the corrections, and which
+features are any good was tried out on the same mail. So the figures are probably a little too favourable.
+
+For comparison, the public SpamAssassin corpus (6,046 emails, early 2000s, English, five-fold cross-validation): at 0.90,
+95.6% are detected and 2 of 4,150 moved by mistake.
+
+`evaluate` measures what applies to your own mailbox.
+
+## Internals
+
+Three methods judge together (`spamshizzle/model.py`): a linear support vector machine, a comparison with the five most similar
+learned emails of each kind, and the word statistics by Robinson and Fisher as in SpamBayes (`spamshizzle/bayes.py`). All of it is
+written from scratch and needs no maths library: 5,000 emails are learned in little more than a second on a current computer.
+The model is recalculated after learning, using at most a twentieth of the time. Peculiarities such as a failed DMARC check,
+hidden text, mismatched link targets, the delivery route or the provider's verdict (`X-Spam-Flag`, `X-Spamd-Bar` and the like)
+are normal features whose weight is learned (`spamshizzle/tokenizer.py`). In addition there is the way an email is built: the
+order of the headers, template and fonts, the shape of the links, the salutation, a faked reply or your own name as the
+sender. Anyone can rewrite a text in seconds these days, but hardly anyone changes their mailing software.
+
+One process per machine (`spamshizzle/service.py`) runs the mailboxes and the web interface (`spamshizzle/web.py`,
+`spamshizzle/static/`).
+
+The interface is written in German, and every German text is the key to its translation in `spamshizzle/static/en.json` and so
+on. Another language needs such a file, the three long pages and an entry in `spamshizzle/language.py`.
+`python3 tests/test_language.py en` names what a language is still missing.
+
+Files: configuration in `~/.config/spamshizzle/`, learned data in `~/.local/state/spamshizzle/`. Both are readable only by your
+own user. The database contains the learned words and senders, all addresses you have written to, and the log of the last
+90 days including subjects.
+
+Tests: `DOVECOT=/usr/sbin/dovecot tests/run.sh` (Dovecot 2.3, started as a normal user in `/tmp`). Without `DOVECOT`, only the
+unit tests run.
+
+## License
+
+[MIT](LICENSE). The fonts Barlow and Shrikhand are under the SIL Open Font License, the texts are next to the fonts.
+
+SPAM® is a registered trademark of Hormel Foods Corporation for canned meat. This project has nothing to do with Hormel Foods,
+“spam” here means unwanted email. Dieter is entirely made up.
