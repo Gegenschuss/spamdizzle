@@ -287,16 +287,16 @@ machines at the same time.
 ## Accuracy
 
 Measured on real mail from several business mailboxes. For each day the filter only knew the emails of the days before and
-kept learning, just as in operation:
+kept learning, with the same waiting times as in operation (`confirm_days`, `ham_days`):
 
 | `spam_threshold` | 9 to 24 December 2026: detected, wrong | February to December 2026: detected, wrong |
 | --- | --- | --- |
-| 0.80 | 90.9%, 1 of 955 | 87.5%, 3 of 2,538 |
-| **0.90** | **85.6%, 0 of 955** | **83.5%, 1 of 2,538** |
-| 0.95 | 79.6%, 0 of 955 | 77.7%, 1 of 2,538 |
+| 0.80 | 91.2%, 1 of 955 | 87.3%, 3 of 2,538 |
+| **0.90** | **84.9%, 0 of 955** | **83.0%, 1 of 2,538** |
+| 0.95 | 79.6%, 0 of 955 | 77.5%, 1 of 2,538 |
 
-That is the first verdict. The second look at mail that is still unread raises detection over the eleven months to 86% on the same
-day and 87% after three days, still with 1 of 2,538.
+That is the first verdict. The second look at mail that is still unread raises detection over the eleven months to 86% after one
+day and 87% after three, still with 1 of 2,538.
 
 Word statistics alone, as used by most learning filters, reached 67.3% and 10 of 2,538 at 0.90.
 

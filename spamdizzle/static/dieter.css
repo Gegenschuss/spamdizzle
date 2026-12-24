@@ -141,7 +141,7 @@ body:has(#login:not([hidden])) { background: var(--band) url(muster.svg); }
   .stage { grid-template-columns: minmax(0, 1fr) minmax(130px, 34%); }
   .say { margin-bottom: 24px; font-size: 16px; }
   .opening { grid-template-columns: minmax(0, 1fr) 104px; gap: 16px; align-items: start; }
-  .opening h1 { font-size: min(36px, 8vw); }
+  .opening h1 { font-size: min(36px, 7.5vw); }
   .sheet { border-top: 3px solid var(--deep); box-shadow: none; }
 }
 @media (max-width: 420px) { .opening { grid-template-columns: minmax(0, 1fr) 84px; gap: 12px; } }

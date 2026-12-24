@@ -289,16 +289,16 @@ ohne Docker und mehrere Maschinen gleichzeitig.
 ## Trefferquote
 
 Gemessen an echter Post mehrerer Geschäftspostfächer. Der Filter kannte jeweils nur die Mails der Vortage und hat
-dazugelernt, wie im Betrieb:
+dazugelernt, mit denselben Wartezeiten wie im Betrieb (`confirm_days`, `ham_days`):
 
 | `spam_threshold` | 9. bis 24. Dezember 2026: erkannt, falsch | Februar bis Dezember 2026: erkannt, falsch |
 | --- | --- | --- |
-| 0.80 | 90,9 %, 1 von 955 | 87,5 %, 3 von 2.538 |
-| **0.90** | **85,6 %, 0 von 955** | **83,5 %, 1 von 2.538** |
-| 0.95 | 79,6 %, 0 von 955 | 77,7 %, 1 von 2.538 |
+| 0.80 | 91,2 %, 1 von 955 | 87,3 %, 3 von 2.538 |
+| **0.90** | **84,9 %, 0 von 955** | **83,0 %, 1 von 2.538** |
+| 0.95 | 79,6 %, 0 von 955 | 77,5 %, 1 von 2.538 |
 
-Das ist das erste Urteil. Der zweite Blick auf noch Ungelesenes hebt die Erkennung über elf Monate auf 86 % am selben Tag und
-87 % nach drei Tagen, bei weiterhin 1 von 2.538.
+Das ist das erste Urteil. Der zweite Blick auf noch Ungelesenes hebt die Erkennung über elf Monate auf 86 % nach einem Tag und
+87 % nach dreien, bei weiterhin 1 von 2.538.
 
 Die Wortstatistik allein, wie sie die meisten lernenden Filter verwenden, kam bei 0.90 auf 67,3 % und 10 von 2.538.
 
