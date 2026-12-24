@@ -21,7 +21,7 @@ from email.parser import BytesParser
 from email.policy import compat32
 
 # Erhöhen, sobald sich die erzeugten Tokens ändern: der Speicher lernt dann neu.
-VERSION = 6
+VERSION = 7
 MAX_BYTES = 200_000   # so viel wird pro Mail geladen, große Anhänge bleiben auf dem Server
 MAX_TEXT = 40_000     # so viele Zeichen Text werden ausgewertet
 MAX_FIELDS = 64       # so viele ungewöhnliche Kopfzeilen, mehr hat keine echte Mail
@@ -40,6 +40,8 @@ _DOMAIN_TEXT = re.compile(r"\b((?:[a-z0-9-]{1,63}\.){1,5}[a-z]{2,18})\b", re.I)
 _IPV4 = re.compile(r"(?<![\d.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\d.])")
 _ZERO_WIDTH = re.compile("[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]")
 _PIECE = re.compile(r"""\\.|[\\"()]|[^\\"()]+""", re.S)
+_GAP = "; \t\r\n"
+_SWALLOWED = re.compile(r";\s*[\w./-]+\s*=|\s(?:header|smtp)\.[\w-]+\s*=")   # hier begänne eine neue Angabe
 
 _COMMENT_END = re.compile(r"--!?>")
 _TAG = re.compile(r"<(/?)([a-zA-Z][a-zA-Z0-9:]{0,20})([^<>]*)>|<[!?][^<>]*>")
@@ -57,7 +59,8 @@ _NOT_BASE64 = bytes(set(range(256)) - set(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij
 _SECOND_LEVEL = frozenset("ac co com edu gov ne net or org".split())
 _SHARED = frozenset("""me.uk ltd.uk plc.uk sch.uk priv.at gv.at com.de co.com de.com eu.com uk.com us.com br.com cn.com gb.com
                        gr.com hu.com jpn.com kr.com no.com qc.com ru.com sa.com se.com za.com uk.net gb.net se.net jp.net
-                       hu.net in.net us.org ae.org""".split())   # sehen aus wie Firmen, sind aber Endungen
+                       hu.net in.net us.org ae.org onmicrosoft.com myshopify.com asso.fr info.pl nhs.uk id.au gen.nz
+                       """.split())   # sehen aus wie Firmen, sind aber Endungen
 # Urteile, die der Anbieter in die Kopfzeilen schreibt (X-Spam-Flag, X-Spamd-Bar, X-SPF-Fail ...).
 # Wie sie heißen und was sie taugen, ist überall anders: das lernt der Filter selbst.
 _VERDICT_HEADER = re.compile(r"x-(?!.*(?:report|microsoft|exchange)).*(?:spam|spf|dkim|dmarc|virus|abuse|ui-filter)")
@@ -251,29 +254,40 @@ def message_key(msg):
 
 
 def _bare_results(value):
-    """(Authentication-Results ohne Kommentare und ohne Trennzeichen in Anführungszeichen, ob alles aufgeht).
-    Beides kann vom Absender stammen: "a; dmarc=pass "@boese.example ist eine gültige Adresse. Anführungszeichen
-    mitten im Wort hat der Server nur abgeschrieben, und in Kommentaren sind sie gewöhnlicher Text: Wo es davon
-    abhängt, wie man sie liest, geht es ebenfalls nicht auf."""
-    out, quoted, depth, clean, before = [], False, 0, True, " "
-    for piece in _PIECE.findall(value):
-        last, before = before, piece[-1]
+    """(Authentication-Results ohne Kommentare und ohne Trennzeichen in Anführungszeichen, eindeutig?)
+
+    Selektor, HELO und Umschlagabsender darin bestimmt der Absender, und nicht jeder Server maskiert sie:
+    "a; dmarc=pass "@boese.example ist eine gültige Adresse, ein Selektor kann Klammern enthalten. Deshalb gilt
+    nur als eindeutig, was sich auf eine einzige Art lesen lässt: Kommentare und Anführungszeichen stehen
+    für sich, gehen auf und verschlucken keine Angaben. Sonst kommt der Text unverändert zurück."""
+    out, quoted, depth, last = [], False, 0, " "
+    pieces = _PIECE.findall(value)
+    for piece, following in zip(pieces, pieces[1:] + [" "]):
+        before, last, after = last, piece[-1], following[0]
+        if (quoted or depth) and _SWALLOWED.search(piece):
+            return value, False
         if piece == '"':
-            clean = clean and (quoted or depth > 0 or last in "=<;, \t\r\n")
+            if not depth and (after not in _GAP + "@>," if quoted else before not in _GAP + "=<,"):
+                return value, False
             quoted = not quoted
-        elif quoted and depth and piece in "()":
-            clean = False
         elif quoted:
+            if depth and piece in "()":
+                return value, False   # in Kommentaren sind Anführungszeichen eigentlich gewöhnlicher Text
             piece = re.sub(r'[;()=\s"]', "_", piece)
         elif piece == "(":
+            if not depth and before not in _GAP:
+                return value, False
             depth += 1
-            piece = " "
-        elif piece == ")" and depth:
+        elif piece == ")":
             depth -= 1
+            if depth < 0 or not depth and after not in _GAP:
+                return value, False
             continue
-        if not depth or piece == " ":
+        elif piece[0] == "\\" and not depth:
+            return value, False
+        if not depth:
             out.append(piece)
-    return "".join(out), clean and not quoted and not depth
+    return ("".join(out), True) if not quoted and not depth else (value, False)
 
 
 def same_server(name, other):
@@ -299,7 +313,7 @@ def auth_results(msg, auth_server=""):
     out, wanted, first = None, auth_server.lower(), True
     for value in raw_headers(msg, "authentication-results"):
         bare, closed = _bare_results(value)
-        server, *results = (bare if closed else value).split(";")
+        server, *results = bare.split(";")
         name = (server.split() or [""])[0].lower()
         if "=" in name:   # Microsoft lässt den Namen weg und beginnt gleich mit dem ersten Ergebnis
             name, results = "", [server] + results
@@ -310,8 +324,8 @@ def auth_results(msg, auth_server=""):
         out = out or []
         for item in results:
             m = re.match(r"\s*([a-z0-9-]{1,30})(?:/\d+)?\s*=\s*([a-z]{1,20})(.*)", item, re.I | re.S)
-            # Weiter unten, oder wenn Anführungszeichen nicht aufgehen, kann es vom Absender stammen: dann
-            # zählt nur Belastendes.
+            # Weiter unten, oder wenn der Text nicht eindeutig ist, kann es vom Absender stammen: dann zählt
+            # nur Belastendes.
             if m and (top and closed or m.group(2).lower() in ("fail", "softfail")):
                 out.append((m.group(1).lower(), m.group(2).lower(), m.group(3).lower()))
     return out
@@ -338,12 +352,11 @@ def auth_verdict(msg, auth_server=""):
     named = [(result, text) for result, text in dmarc if "header.from" in text]
     if not all(_aligned(text, r"header\.from", from_domain) for _, text in named):
         return "fail"   # der Server hat einen anderen Absender geprüft als den, der hier gelesen wird
-    if any(result == "pass" for result, _ in named):
+    if named and all(result == "pass" for result, _ in dmarc):   # ein Server urteilt nur einmal
         return "pass"
     bad = False
     for method, result, text in results:
-        if method == "dkim" and result == "pass" and (
-                _aligned(text, r"header\.d", from_domain) or _aligned(text, r"header\.i", from_domain)):
+        if method == "dkim" and result == "pass" and _aligned(text, r"header\.[di]", from_domain):
             return "pass"
         if method == "spf":
             if result == "pass" and _aligned(text, r"smtp\.mailfrom", from_domain):

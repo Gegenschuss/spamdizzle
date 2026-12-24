@@ -141,6 +141,22 @@ class TokenizerTest(unittest.TestCase):
                  'dkim=none header.s=x"y', "fail"),
                 ("mx.me; dkim=pass header.d=evil.example header.s=x,header.i=@firma.example header.b=abc", "none"),
                 ("mx.me; dkim=pass header.d=evil.example header.s=x/header.d=firma.example", "none"),
+                # Klammern in einem Selektor oder HELO sind kein Kommentar
+                ("mx.me; dkim=pass header.i=@evil.example header.s=a()header.d=firma.example header.b=x", "none"),
+                ("mx.me; dkim=pass header.s=a()header.d=firma.example header.b=x", "none"),
+                ("mx.me; spf=pass smtp.helo=x)smtp.mailfrom=firma.example", "none"),
+                ("mx.me; dkim=pass header.i=@evil.example header.s=a( header.b=x; dmarc=fail (p=reject) header.from=firma.example; "
+                 "spf=pass smtp.helo=x)header.d=firma.example", "fail"),
+                ('mx.me; dkim=pass header.i=@evil.example header.s="a header.b=x; dmarc=fail header.from=firma.example; '
+                 'spf=pass smtp.helo=x" header.d=firma.example', "fail"),
+                ('mx.me; dkim=pass header.s="a header.d=evil.example header.a=x" header.i=@firma.example', "none"),
+                ("mx.me; spf=pass smtp.helo=a\\( smtp.mailfrom=firma.example", "none"),
+                ('mx.me; dkim=pass header.s="a"header.x=1 header.d=firma.example', "none"),
+                ("mx.me; dkim=pass header.d=evil.example header.i=@firma.example", "none"),   # beide müssen passen
+                ("mx.me; dkim=pass header.d=firma.example header.i=@evil.example", "none"),
+                ("mx.me; dkim=pass header.i=@firma.example header.s=x", "pass"),
+                ("mx.me; dmarc=none header.from=firma.example; dmarc=pass header.from=firma.example", "none"),
+                ('mx.me; dkim=pass reason="2048-bit key; unprotected" (ok; fine) header.d=firma.example', "pass"),
                 # rspamd schreibt den Grund in Anführungszeichen, das ist eindeutig und kein Grund für Misstrauen
                 ('mx.me; dkim=fail ("body hash did not verify") header.d=liste.example; '
                  'dkim=pass header.d=firma.example; dmarc=pass (policy=none) header.from=firma.example', "pass"),
@@ -156,6 +172,14 @@ class TokenizerTest(unittest.TestCase):
         self.assertEqual(verdict("mx; dmarc=pass header.from=xn--mller-kva.example", sender="k@müller.example"), "pass")
         self.assertEqual(verdict("mx; dmarc=pass header.from=müller.example", sender="k@xn--mller-kva.example"), "pass")
         self.assertEqual(verdict("mx; dmarc=pass header.from=boese.de.com", sender="k@firma.de.com"), "fail")
+
+    def test_only_one_way_to_read_it(self):
+        for value in ("a=pass (x) b=c", "a=pass (x (y)) b=c (z); d=e", 'a=pass b="x (;) y" c=d', 'a=pass ("x y") b="z"@h', "a=pass",
+                      "a=pass b=<x@y>;(z)", 'a=pass (b\\) c) d="e\\"f"', "a=pass (i=1 spf=pass dkim=pass)"):
+            self.assertTrue(tokenizer._bare_results(value)[1], value)
+        for value in ("a=pass b=c() d=e", "a=pass (x)b=c", "a=pass x) b=c (y", "a=pass x) b=c", "a=pass (x", 'a=pass (x ")" y) b=c',
+                      'a=pass b="x', 'a=pass b=x"y"', 'a=pass b="x"y', "a=pass b=\\x", "a=pass (x; b=c) d=e", 'a=pass b="x header.d=y"'):
+            self.assertEqual(tokenizer._bare_results(value), (value, False))
 
     def test_auth_server_advice(self):
         def name(*values):
@@ -421,7 +445,13 @@ class StoreTest(TempCase):
         s.mark_handled("learn", "k", "Junk", 1, [1])
         s.mark_handled("check", "k", "INBOX", 1, [1])
         s = self.store("2")
-        self.assertTrue(s.relearn)
+        self.assertTrue(s.outdated)
+        self.assertEqual(s.totals(LIVE), (1, 0))   # bloßes Nachsehen mit der neuen Version ändert nichts
+        s.add_wanted("k", ["a", "b"])
+        s.adopt()
+        s.add_wanted("k", ["b", "c"])
+        self.assertEqual((s.wanted("k"), s.wanted("anderes")), (3, 0))   # jede Mail zählt einmal, auch nach einem Neulernen
+        self.assertFalse(s.outdated or self.store("2").outdated)
         self.assertEqual((s.totals(LIVE), s.totals(CORPUS), s.totals(FORMER)), ((0, 0), (1, 0), (1, 0)))
         self.assertEqual(s.counts({"x", "y"}), {"x": (1, 0), "y": (1, 0)})   # bis zum Neulernen zählt das Alte weiter
         self.assertEqual([set(s.handled(*w)) for w in (("learn", "k", "Junk", 1), ("check", "k", "INBOX", 1))], [set(), {1}])
@@ -431,9 +461,11 @@ class StoreTest(TempCase):
         for key, tokens, label in (("weg", {"a", "alt"}, "ham"), ("da", {"a", "b"}, "spam"), ("um", {"c"}, "spam")):
             s.learn(key, tokens, label)
         s = self.store("2")
+        s.adopt()
         self.assertEqual(s.learn("da", {"a", "neu"}, "spam"), "same")
         self.assertEqual(s.learn("um", {"c"}, "ham"), "changed")
         s = self.store("3")   # noch eine Version, ohne dass dazwischen alles neu gelernt wurde
+        s.adopt()
         self.assertEqual((s.totals(LIVE), s.totals(FORMER)), ((0, 0), (1, 2)))
         s.learn("da", {"a", "neu"}, "spam")
         self.assertEqual((s.totals(LIVE), s.totals(FORMER), s.totals()), ((1, 0), (0, 2), (1, 2)))

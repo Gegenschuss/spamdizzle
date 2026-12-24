@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS junked(account TEXT, key TEXT, received TEXT, validit
     PRIMARY KEY(account, key, received, validity, uid)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS handled(purpose TEXT, account TEXT, folder TEXT, validity INT, uid INT, ts REAL,
     PRIMARY KEY(purpose, account, folder, validity, uid)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS wanted(account TEXT, key TEXT, PRIMARY KEY(account, key)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS contacts(address TEXT PRIMARY KEY) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS verdicts(id INTEGER PRIMARY KEY, ts REAL, account TEXT,
     sender TEXT, subject TEXT, label TEXT, score REAL, reason TEXT, action TEXT, clues TEXT);
@@ -44,13 +45,10 @@ class Store:
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=NORMAL")
         self.db.executescript(_SCHEMA)
-        self.relearn = False
-        old = self.get("signature")
-        if old != signature:
-            if old is not None:
-                self.retire()
-                self.relearn = True
+        self.signature = signature
+        if self.get("signature") is None:
             self.set("signature", signature)
+        self.outdated = self.get("signature") != signature
 
     def close(self):
         with self.lock:
@@ -157,10 +155,26 @@ class Store:
                            [("from:" + a, CORPUS) for a in addresses if len(a) <= 115])
             return db.total_changes - before
 
+    def add_wanted(self, account, keys):
+        """Merken, aus welchem Postfach Erwünschtes kam. Jede Mail zählt je Postfach einmal, wo sie auch liegt."""
+        with self.transaction() as db:
+            db.executemany("INSERT OR IGNORE INTO wanted VALUES(?,?)", [(account, k) for k in keys])
+
+    def wanted(self, account):
+        return self._rows("SELECT count(*) FROM wanted WHERE account=?", (account,))[0][0]
+
     def learned_as(self, key):
         """(label, layer) oder None"""
         rows = self._rows("SELECT label, layer FROM learned WHERE key=?", (key,))
         return rows[0] if rows else None
+
+    def adopt(self):
+        """Nur für Befehle, die auch lernen: Sonst stünde nach einem bloßen "status" der neuen Version ihr Name
+        an den Merkmalen, die ein noch laufender alter Prozess weiter einträgt."""
+        if self.outdated:
+            self.retire()
+            self.set("signature", self.signature)
+            self.outdated = False
 
     def retire(self):
         """Neue Merkmale: die Ordner noch einmal lernen, aber behalten, was dort nicht mehr liegt. Was wieder

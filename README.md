@@ -61,7 +61,8 @@ Dauerbetrieb:
   selbst wieder, und DSM meldet Störungen per E-Mail.
 
 Aktualisieren: `deploy/install.sh` erneut ausführen. Konfiguration und Lerndaten bleiben erhalten. Wertet die
-neue Version Mails anders aus, lernt sie die Ordner noch einmal und behält, was dort nicht mehr liegt.
+neue Version Mails anders aus, steht das in `status` und im Protokoll: Sie lernt die Ordner noch einmal und behält,
+was dort nicht mehr liegt. Einen Import dann mit `import --replace` wiederholen.
 
 ## Befehle
 

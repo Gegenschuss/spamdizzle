@@ -94,7 +94,7 @@ def cmd_check(args, cfg, store):
             print("   Erwünscht aus:   %s" % ", ".join([account.inbox + " (gelesen)"] + worker.ham_folders))
             if worker.unused_folders:
                 print("   Nicht genutzt:   %s  (liegt dort nur Erwünschtes: als ham_folders eintragen)"
-                      % engine.clean(", ".join(worker.unused_folders), 300))
+                      % engine.clean(", ".join(worker.unused_folders), 2000))
             print("   Markierungen:    %s" % ("ja" if worker.marks else "nein (jede Maschine merkt sich selbst, was erledigt ist)"))
             print("   Eigene Adressen: %s" % (", ".join(sorted(account.own_addresses())) or
                                               "keine bekannt, bitte addresses setzen (Schutz vor Fälschungen)"))
@@ -118,11 +118,13 @@ def cmd_check(args, cfg, store):
 def cmd_learn(args, cfg, store):
     cfg = dataclasses.replace(cfg, active=False)   # nur lesen, auch wenn der Filter schon aktiv ist
     short = []
+    store.adopt()
 
     def work(worker, box):
         worker.learn(box)
-        if worker.wanted_here() < cfg.min_trained // 2:
-            short.append("%s (%d)" % (worker.account.name, worker.wanted_here()))
+        wanted = store.wanted(worker.account.name)
+        if wanted < cfg.min_trained // 2:
+            short.append("%s (%d)" % (worker.account.name, wanted))
     failed = _each(cfg, args, store, work)
     print("Gelernt: %d Spam, %d erwünscht, %d Kontakte" % (store.totals() + (store.contact_count(),)))
     if min(store.totals()) < cfg.min_trained:
@@ -160,8 +162,10 @@ def cmd_run(args, cfg, store):
     if not lock:
         LOG.info("läuft auf dieser Maschine bereits")
         return 0
-    if store.relearn:
-        LOG.warning("Merkmale haben sich mit dieser Version geändert: lerne aus den Ordnern neu")
+    if store.outdated:
+        LOG.warning("Mails werden mit dieser Version anders ausgewertet: lerne aus den Ordnern neu. Einen Import bitte "
+                    "mit --replace wiederholen")
+        store.adopt()
     return engine.run_once(cfg, store) if args.once else engine.run_forever(cfg, store, args.seconds)
 
 
@@ -175,11 +179,18 @@ def cmd_status(args, cfg, store):
         print("           %d Spam, %d erwünscht aus der Zeit vor der letzten Aktualisierung" % store.totals(FORMER))
     if any(store.totals(CORPUS)):
         print("           %d Spam, %d erwünscht aus dem Import" % store.totals(CORPUS))
+    if min(store.totals()) < cfg.min_trained:
+        print("           filtert noch nicht: nötig sind je %d (min_trained)" % cfg.min_trained)
+    if store.outdated:
+        print("           wird mit dieser Version beim nächsten Lauf neu gelernt")
     print("Kontakte:  %d" % store.contact_count())
     for account in cfg.accounts:
         last = store.get("ok:" + account.name)
         print("Konto:     %s, zuletzt in Ordnung: %s" % (
             account.name, time.strftime("%d.%m.%Y %H:%M", time.localtime(float(last))) if last else "noch nie"))
+        if store.wanted(account.name) < cfg.min_trained // 2:
+            print("           filtert noch nicht: erst %d von %d erwünschten Mails aus diesem Postfach gelernt"
+                  % (store.wanted(account.name), cfg.min_trained // 2))
     for label, action, count in store.verdict_summary():
         print("30 Tage:   %5d x %s, %s" % (count, label, action))
     rows = store.verdicts(args.last)

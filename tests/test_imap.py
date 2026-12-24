@@ -158,6 +158,26 @@ class FlowTest(ImapCase):
         self.assertRaisesRegex(imapbox.MailboxError, "ham_folders", self.machine,
                                account=self.account(ham_folders=["auto", "INBOX"]))
 
+    def test_folders_that_show_everything(self):
+        """Gmail: „Alle Nachrichten“ enthält auch Ungelesenes und den Posteingang."""
+        real = imapbox.Mailbox.folders
+        more = [([rb"\all"], "Alles"), ([rb"\flagged"], "Markiert"), ([rb"\trash"], "Müll"), ([rb"\noselect"], "x"), ([], "Kunden")]
+        with mock.patch.object(imapbox.Mailbox, "folders", lambda box: real(box) + more):
+            self.assertEqual(self.machine()[0].unused_folders, ["Kunden"])
+            self.assertRaisesRegex(imapbox.MailboxError, "Alles", self.machine, account=self.account(ham_folders=["Alles"]))
+
+    def test_old_process_makes_room_after_an_update(self):
+        """Es darf nichts mehr mit den Merkmalen der alten Version eintragen."""
+        self.train()
+        worker, box = self.machine()
+        new = Store(os.path.join(self._dir.name, "a", "db"), "neu")
+        self.addCleanup(new.close)
+        self.assertTrue(new.outdated)
+        new.adopt()
+        self.assertEqual(worker.learn(box), {"spam": 0, "ham": 0})
+        self.assertTrue(worker.stop.is_set())
+        self.assertEqual(new.totals(), (0, 0))
+
     def test_what_is_not_learned(self):
         self.train()
         self.put("INBOX", mail("ham", 700), "", OLD)                      # ungelesen
@@ -180,7 +200,7 @@ class FlowTest(ImapCase):
         self.assertEqual(fresh.check(box), 0)
         self.assertIn(spam, self.content("INBOX"))
         fresh.learn(box)   # schon Bekanntes zählt für das neue Postfach ebenso
-        self.assertEqual(fresh.wanted_here(), 30)
+        self.assertEqual(fresh.store.wanted("neu"), 30)
         self.assertEqual(fresh.check(box), 1)
         self.assertIn(spam, self.content("Junk"))
 
@@ -1002,6 +1022,8 @@ class CliTest(ImapCase):
         self.assertIn("FEHLER bei kaputt", out)
         self.assertIn("30 Spam, 31 erwünscht", out)
         self.assertEqual(before, {f: self.content(f) for f in before})
+        out = self.run_cli("status")[1]
+        self.assertRegex(out, r"kaputt, zuletzt.*\n +filtert noch nicht: erst 0 von 10 .*\n.* t, zuletzt.*\n(?! +filtert)")
         code, out = self.run_cli("evaluate")
         self.assertEqual(code, 1)
         self.assertIn("eingestellt", out)
@@ -1019,6 +1041,11 @@ class CliTest(ImapCase):
         self.assertEqual(code, 0, out)
         self.assertIn("eingestellt", out)
         self.assertIn("60 Spam, 60 erwünscht", self.run_cli("learn")[1])
+        with mock.patch.object(engine, "SIGNATURE", "neu"):   # wie nach einer Aktualisierung
+            for _ in range(2):   # nachsehen allein stellt noch nichts um
+                self.assertIn("neu gelernt", self.run_cli("status")[1])
+            self.assertIn("60 Spam, 60 erwünscht", self.run_cli("learn")[1])
+            self.assertNotIn("neu gelernt", self.run_cli("status")[1])
         spam = self.new("spam")
         code, out = self.run_cli("run", "--once")
         self.assertEqual(code, 0, out)

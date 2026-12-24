@@ -121,7 +121,7 @@ class Filter:
 
     def prepare(self, box):
         account, listing = self.account, box.folders()
-        names = {name for _, name in listing}
+        names = {name: flags for flags, name in listing}
         own = box.own_folders(listing)
 
         def resolve(setting, kind):
@@ -143,8 +143,12 @@ class Filter:
             raise MailboxError("ham_folders darf den Posteingang nicht enthalten, aus ihm wird ohnehin gelernt")
         # Ob dort nur Erwünschtes liegt, weiß nur der Nutzer. check zeigt sie an.
         special = {f for kind in ("junk", "sent", "trash", "drafts") for f in [box.find_special(kind, own)] if f}
-        self.unused_folders = sorted({name for flags, name in own if rb"\noselect" not in flags} - special
+        views = {rb"\noselect", rb"\all", rb"\flagged", rb"\important"}
+        self.unused_folders = sorted({name for flags, name in own if not views.intersection(flags)} - special
                                      - {self.spam_folder, self.sent_folder, account.inbox} - set(self.ham_folders))
+        for folder in self.ham_folders:
+            if rb"\all" in names[folder]:   # Gmail: „Alle Nachrichten“ enthält auch Ungelesenes
+                raise MailboxError("%s enthält auch den Posteingang und taugt nicht für ham_folders" % folder)
         self.marks = time.time() - float(self.store.get("nomarks:" + account.name, 0)) > NO_MARKS_SECONDS
         # Nur schreibbar geöffnet nennt der Server, ob es geht. Das löscht allenfalls das veraltete \Recent.
         for folder in (self.spam_folder, account.inbox):
@@ -239,6 +243,10 @@ class Filter:
         name, inbox = self.account.name, self.account.inbox
         done = {"spam": 0, "ham": 0}
         self.refused = False
+        if self.store.get("signature") != self.store.signature:
+            self.log.warning("das Programm wurde aktualisiert, dieser ältere Prozess beendet sich")
+            self.stop()
+            return done
         self.learn_contacts(box)
         for folder, label, criteria in self.training_sets(box):
             if self.stop.is_set():
@@ -293,7 +301,7 @@ class Filter:
                 ready.append((parsed[0], parsed[1], label))
             count += sum(result != "same" for result in self.store.learn_all(ready))
             if label == "ham":   # auch, was schon aus einem Import bekannt ist
-                self.store.set("wanted:" + name, self.wanted_here() + len(ready))
+                self.store.add_wanted(name, [key for key, _, _ in ready])
             self.store.mark_handled("learn", name, box.folder, box.validity, batch)
         return count
 
@@ -401,10 +409,7 @@ class Filter:
         """Genug gelernt, und auch genug Erwünschtes aus diesem Postfach? Ein neu hinzugekommenes kennt der
         Filter sonst nur aus dessen Spamordner, dann spricht schon die Empfängeradresse gegen jede Mail."""
         return (min(self.store.totals()) >= self.cfg.min_trained
-                and self.wanted_here() >= self.cfg.min_trained // 2)
-
-    def wanted_here(self):
-        return int(self.store.get("wanted:" + self.account.name, 0))
+                and self.store.wanted(self.account.name) >= self.cfg.min_trained // 2)
 
     def classify(self, msg, tokens=None):
         cfg, account = self.cfg, self.account
@@ -439,7 +444,8 @@ class Filter:
             if not self.warned_untrained:
                 self.log.warning("noch zu wenig gelernt (%d Spam / %d erwünscht, nötig je %d; davon %d erwünscht aus "
                                  "diesem Postfach, nötig %d): filtere noch nicht", *self.store.totals(),
-                                 self.cfg.min_trained, self.wanted_here(), self.cfg.min_trained // 2)
+                                 self.cfg.min_trained, self.store.wanted(self.account.name),
+                                 self.cfg.min_trained // 2)
                 self.warned_untrained = True
             return 0
         name, inbox = self.account.name, self.account.inbox
