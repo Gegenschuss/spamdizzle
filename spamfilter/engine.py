@@ -44,7 +44,8 @@ TWIN_SECONDS = 10      # so schnell holt niemand eine Mail zurück: dann ist es 
 GIVE_UP_SECONDS = 2 * 86400   # so lange darf der Server eine Mail verweigern, bis sie übersprungen wird
 DAY = 86400
 WHOLE = "BODY.PEEK[]"
-CONTACT_FIELDS = "BODY.PEEK[HEADER.FIELDS (TO CC BCC)]"
+CONTACT_FIELDS = "BODY.PEEK[HEADER.FIELDS (FROM TO CC BCC)]"
+NO_MARKS_SECONDS = 30 * DAY   # so lange geht es ohne Markierungen weiter, wenn der Server sie ablehnt
 KEY_FIELDS = "BODY.PEEK[HEADER.FIELDS (MESSAGE-ID DATE FROM SUBJECT)]"
 ERRORS = (MailboxError, ConfigError, OSError, imaplib.IMAP4.error, sqlite3.Error)
 
@@ -120,10 +121,11 @@ class Filter:
     def prepare(self, box):
         account, listing = self.account, box.folders()
         names = {name for _, name in listing}
+        own = box.own_folders(listing)
 
         def resolve(setting, kind):
             if setting.lower() == "auto":
-                return box.find_special(kind, listing)
+                return box.find_special(kind, own)
             if setting not in names:
                 raise MailboxError("Ordner %r gibt es nicht. Vorhanden: %s" % (setting, ", ".join(sorted(names))))
             return setting
@@ -136,11 +138,26 @@ class Filter:
                                % ", ".join(sorted(names)))
         if self.spam_folder in self.ham_folders + [account.inbox]:
             raise MailboxError("spam_folder darf nicht zugleich Posteingang oder ham_folder sein")
-        self.marks = True
+        self.marks = time.time() - float(self.store.get("nomarks:" + account.name, 0)) > NO_MARKS_SECONDS
         for folder in (self.spam_folder, account.inbox):   # nur schreibbar geöffnet nennt der Server, ob es geht
             box.select(folder, readonly=False)
             self.marks = self.marks and box.can_mark
         return self
+
+    def mark(self, box, uids, add="", remove=""):
+        try:
+            box.mark(uids, add, remove)
+        except MailboxError as e:
+            self.do_without_marks(e)
+
+    def do_without_marks(self, error):
+        """Der Server bietet eigene Markierungen an, nimmt aber keine mehr (Cyrus: höchstens 128 je Ordner).
+        Dann lieber ohne weiterarbeiten als gar nicht. Vorübergehende Störungen zählen nicht."""
+        if re.search(r"INUSE|UNAVAILABLE|SERVERBUG|QUOTA|EXPUNGEISSUED|try again|later", str(error), re.I):
+            raise error
+        self.log.warning("Server lehnt Markierungen ab, es geht ohne sie weiter: %s", error)
+        self.marks = False
+        self.store.set("nomarks:" + self.account.name, time.time())
 
     def load(self, box, uids, item, purpose, size=0, step=25):
         """Lädt stapelweise und liefert (uids, mails).
@@ -233,7 +250,7 @@ class Filter:
                 done["ham"] += self.learn_messages(box, rescued, "ham")
                 if writable:
                     learned = self.store.handled("learn", name, folder, box.validity)
-                    box.mark([u for u in rescued if u in learned], add=HAM)
+                    self.mark(box, [u for u in rescued if u in learned], add=HAM)
                     self.release_stuck(box)
             uids = box.search(*criteria)
             if folder == inbox:
@@ -252,24 +269,21 @@ class Filter:
     def learn_messages(self, box, uids, label, passive=()):
         """passive: vom Filter verschoben und bloß unwidersprochen, also ein schwächerer Hinweis."""
         name, count = self.account.name, 0
+        if label == "spam":
+            # Selbst verschoben, aber der Server hat die Markierung dabei verloren: noch abwarten.
+            waiting = self.store.just_moved(name, box.validity, time.time() - self.cfg.confirm_days * DAY)
+            uids = [u for u in uids if u in passive or u not in waiting]
         for batch, messages in self.load(box, uids, WHOLE, "learn", tokenizer.MAX_BYTES):
-            waiting, ready = set(), []
+            ready = []
             for message in messages:
                 parsed = self.read(message, box.folder)
                 if not parsed:
                     continue
-                if label == "spam":
-                    moved, since = self.store.junked(name, parsed[0], message.received).get(
-                        (box.validity, message.uid), (0, 0))
-                    if moved and message.uid not in passive and time.time() - since < self.cfg.confirm_days * DAY:
-                        # Selbst verschoben, aber der Server hat die Markierung dabei verloren: noch abwarten.
-                        waiting.add(message.uid)
-                        continue
-                    if message.uid in passive and self.store.learned_as(parsed[0]) == ("ham", LIVE):
-                        continue   # eine zweite Zustellung derselben Mail wurde zurückgeholt, das zählt mehr
+                if message.uid in passive and self.store.learned_as(parsed[0]) == ("ham", LIVE):
+                    continue   # eine zweite Zustellung derselben Mail wurde zurückgeholt, das zählt mehr
                 ready.append((parsed[0], parsed[1], label))
             count += sum(result != "same" for result in self.store.learn_all(ready))
-            self.store.mark_handled("learn", name, box.folder, box.validity, [u for u in batch if u not in waiting])
+            self.store.mark_handled("learn", name, box.folder, box.validity, batch)
         return count
 
     def confirm_moves(self, box):
@@ -278,8 +292,9 @@ class Filter:
             arrived = box.search("KEYWORD", CLAIM, "UNKEYWORD", SPAM)
             # Hielt die andere Maschine die Mail im selben Moment für erwünscht, hat sie das noch vor dem
             # Verschieben vermerkt. Hier sähe es so aus, als hätte der Nutzer die Mail hergelegt.
-            box.mark(arrived, remove="%s %s" % (HAM, UNSURE))
-            box.mark(arrived, add=SPAM)
+            self.mark(box, arrived, remove="%s %s" % (HAM, UNSURE))
+            if self.marks:
+                self.mark(box, arrived, add=SPAM)
 
     def release_stuck(self, box):
         """Reservierungen lösen, deren Verschieben nie stattfand. Danach wird neu beurteilt."""
@@ -288,7 +303,7 @@ class Filter:
         stuck = box.search("KEYWORD", CLAIM, "UNKEYWORD", SPAM)
         since = self.store.handled("stuck", *where)
         old = [u for u in stuck if time.time() - since.get(u, time.time()) >= STUCK_SECONDS]
-        box.mark(old, remove=CLAIM)
+        self.mark(box, old, remove=CLAIM)
         self.store.unmark_handled("stuck", *where, (set(since) - set(stuck)).union(old))
         self.store.mark_handled("stuck", *where, set(stuck) - set(old))
 
@@ -328,7 +343,11 @@ class Filter:
         if box:
             folder, readonly = box.folder, box.readonly
             box.select(self.spam_folder)
-            self.junk_uids = {(box.validity, u) for u in box.search("ALL")}
+            present = box.search("ALL")
+            self.junk_uids = {(box.validity, u) for u in present}
+            if any(not uid for _, uid in entries):   # der Server hat die neue UID nicht genannt: selbst suchen
+                self.remember_junked(box, present)
+                entries = self.store.junked(self.account.name, key, received)
             box.select(folder, readonly)
         return any(place not in self.junk_uids if place[1] else time.time() - since > TWIN_SECONDS
                    for place, (_, since) in entries.items())
@@ -355,9 +374,9 @@ class Filter:
             found = set()
             for message in messages:
                 msg = tokenizer.parse(message.raw)
-                for header in ("to", "cc", "bcc"):
-                    for value in tokenizer.raw_headers(msg, header):
-                        found.update(tokenizer.addresses(value))
+                to = {a for header in ("to", "cc", "bcc") for value in tokenizer.raw_headers(msg, header)
+                      for a in tokenizer.addresses(value)}
+                found |= to - {tokenizer.sender(msg)[1]}   # Kopie an sich selbst: die eigene Adresse ist kein Kontakt
             self.store.add_contacts(found)
             self.store.mark_handled("contacts", name, self.sent_folder, box.validity, batch)
         self.store.forget_handled(name, self.sent_folder, box.validity, present)
@@ -458,15 +477,23 @@ class Filter:
     def keep(self, box, mails):
         if self.cfg.active and self.marks:
             for label, keyword in (("ham", HAM), ("unsure", UNSURE)):
-                box.mark([m.uid for m in mails if m.verdict.label == label], add=keyword)
+                if self.marks:
+                    self.mark(box, [m.uid for m in mails if m.verdict.label == label], add=keyword)
         if mails:
             self.record(box, mails, "behalten" if self.cfg.active else "Probelauf")
+
+    def claim(self, box, mail):
+        try:
+            return box.claim(mail.uid, CLAIM, MARKS, mail.state)
+        except MailboxError as e:
+            self.do_without_marks(e)
+            return True
 
     def remove(self, box, mail):
         """Verschiebt in den Spamordner. -> hat geklappt"""
         name, uid = self.account.name, mail.uid
         where = name, box.folder, box.validity
-        if self.marks and not box.claim(uid, CLAIM, MARKS, mail.state):
+        if self.marks and not self.claim(box, mail):
             # Nicht als erledigt merken: bleibt die Reservierung stecken, wird später neu beurteilt.
             self.store.add_verdict(name, mail.address, mail.title, mail.verdict, "andere Maschine")
             return False
@@ -479,7 +506,7 @@ class Filter:
             self.log.warning("Verschieben abgelehnt: %s", e)
             action = "nicht verschiebbar"
             if self.marks:
-                box.mark([uid], remove=CLAIM)
+                self.mark(box, [uid], remove=CLAIM)
         except (imaplib.IMAP4.abort, OSError):
             # Beim nächsten Mal zuletzt versuchen. Reißt die Verbindung wieder bei dieser Mail ab: lassen.
             twice = uid in self.store.handled("unmovable", *where)

@@ -78,7 +78,7 @@ Aktualisieren: `deploy/install.sh` erneut ausführen. Konfiguration und Lerndate
 | Ordner | gilt als |
 | --- | --- |
 | Spamordner, vom Nutzer oder Anbieter dorthin gelegt | Spam, sofort |
-| Spamordner, vom Filter dorthin gelegt | Spam, erst nach `confirm_days` ohne Widerspruch |
+| Spamordner, vom Filter dorthin gelegt | Spam, frühestens nach `confirm_days` ohne Widerspruch |
 | Posteingang, seit `ham_days` gelesen | erwünscht |
 | Archiv und eigene `ham_folders` | erwünscht |
 | Posteingang, aus dem Spamordner zurückgeholt | erwünscht, sofort |
@@ -138,6 +138,8 @@ Beide Konfigurationen sollten gleich sein, vor allem `active`, `allow` und `bloc
 - Angefasst werden nur ungelesene Mails, die höchstens `max_age_days` alt sind.
 - Holst du eine Mail zurück, die der Anbieter eben erst aussortiert hat, kann der Filter sie einmal erneut
   verschieben. Beim zweiten Zurückholen bleibt sie.
+- Kann der Server Mails nur kopieren und löschen statt verschieben (`check` zeigt „MOVE: nein"), kann nach
+  einem Absturz mittendrin derselbe Spam doppelt im Spamordner liegen.
 - Manche Programme laden eine Mail beim Zurückholen neu hoch, statt sie zu verschieben, etwa zwischen zwei
   Konten. Der Filter erkennt sie dann nicht wieder und kann sie erneut verschieben, solange sie ungelesen ist.
 - Lehnt der Server das Verschieben ab (etwa Speicherplatz voll), bleibt der Spam im Posteingang liegen.

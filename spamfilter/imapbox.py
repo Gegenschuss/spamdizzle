@@ -17,6 +17,9 @@ TIMEOUT = 90
 _MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 _LIST = re.compile(rb'\((?P<flags>[^)]*)\) (?:"(?:\\.|[^"])*"|NIL) (?P<name>.*)', re.S)
 
+# NAMESPACE (("" "/")) (("Other Users/" "/")) NIL: eigene, fremde und gemeinsame Ordner
+_NAMESPACES = re.compile(rb'NIL|\((?:\s*\((?:"(?:[^"\\]|\\.)*"|[^()"])*(?:\([^()]*\)[^()"]*)*\))+\s*\)', re.I)
+_PREFIX = re.compile(rb'\(\s*"((?:[^"\\]|\\.)*)"\s+(?:"|NIL)', re.I)
 _SPECIAL = {
     "junk": (rb"\junk", ("junk", "spam", "junk e-mail", "junk-e-mail", "junk email", "spamverdacht", "bulk mail",
                          "unerwünscht", "unerwünschte werbung")),
@@ -174,9 +177,26 @@ class Mailbox:
             out.append((m.group("flags").lower().split(), decode_folder(name.decode("utf-8", "replace"))))
         return out
 
+    def own_folders(self, folders):
+        """Ohne Ordner anderer Nutzer und Freigaben (RFC 2342): dort hat der Filter von sich aus nichts zu suchen."""
+        if "NAMESPACE" not in self.caps:
+            return folders
+        try:
+            groups = _NAMESPACES.findall(b" ".join(self._ok(self.imap.namespace(), "NAMESPACE")))
+        except imaplib.IMAP4.abort:
+            raise
+        except (MailboxError, imaplib.IMAP4.error, TypeError):
+            return folders
+        own, other = ([decode_folder(re.sub(rb"\\(.)", rb"\1", p).decode("utf-8", "replace"))
+                       for group in part for p in _PREFIX.findall(group)] for part in (groups[:1], groups[1:]))
+        other = tuple(p for p in other if p and p not in own)
+        return [f for f in folders if not f[1].startswith(other)] if other else folders
+
     def find_special(self, kind, folders):
+        """folders ohne fremde Postfächer (own_folders). Bei mehreren gewinnt der oberste."""
         flag, names = _SPECIAL[kind]
-        usable = [(flags, name) for flags, name in folders if rb"\noselect" not in flags]
+        usable = sorted(((flags, name) for flags, name in folders if rb"\noselect" not in flags),
+                        key=lambda f: len(re.findall(r"[/.]", f[1])))
         for flags, name in usable:
             if flag in flags:
                 return name
@@ -300,6 +320,7 @@ class Mailbox:
         """Verschiebt. -> (uidvalidity, uid) am Ziel, (0, 0) wenn der Server das nicht verrät, oder
         None, wenn die Mail schon weg war (z. B. war die andere Maschine schneller)."""
         self.imap.response("COPYUID")
+        self.imap.response("EXPUNGE")
         if "MOVE" in self.caps:
             self._ok(self.imap.uid("MOVE", str(uid), _quote(target)), "MOVE")
         else:
@@ -314,7 +335,9 @@ class Mailbox:
         copied = re.fullmatch(rb"(\d+) \d+ (\d+)", self.imap.response("COPYUID")[1][-1] or b"")
         if copied:
             return int(copied.group(1)), int(copied.group(2))
-        return None if "MOVE" in self.caps and "UIDPLUS" in self.caps else (0, 0)
+        # COPYUID ist nur empfohlen (RFC 4315). Hat der Server dabei etwas entfernt, war die Mail noch da.
+        gone = "MOVE" in self.caps and "UIDPLUS" in self.caps and self.imap.response("EXPUNGE")[1] == [None]
+        return None if gone else (0, 0)
 
     # --- Warten auf neue Post ---
 

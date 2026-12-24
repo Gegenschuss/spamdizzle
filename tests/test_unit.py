@@ -1,3 +1,6 @@
+import argparse
+import contextlib
+import io
 import os
 import random
 import re
@@ -8,7 +11,7 @@ import time
 import unittest
 from unittest import mock
 
-from spamfilter import bayes, config, corpus, engine, evaluate, imapbox, tokenizer
+from spamfilter import bayes, cli, config, corpus, engine, evaluate, imapbox, tokenizer
 from spamfilter.store import CORPUS, LIVE, Store
 from tests.mails import mail
 
@@ -123,12 +126,17 @@ class TokenizerTest(unittest.TestCase):
                       '"K <k@firma.example>" <x@evil.example>', '<x@evil.example> "<k@firma.example>"',
                       '"K \\" <k@firma.example>" <x@evil.example>', "X (a (b) <k@firma.example>) <x@evil.example>",
                       "k@firma.example <x@evil.example>", "Muster, Hans <x@evil.example>", '"Muster, Hans" <x@evil.example>',
-                      "X (GmbH) <x@evil.example>", '"X <x@evil.example>', "X :-) <x@evil.example>"):
+                      "X (GmbH) <x@evil.example>", '"X <x@evil.example>', "X :-) <x@evil.example>",
+                      "<x@evil.example.>", "x@evil.example."):
             self.assertEqual(read(value), ("x@evil.example", False), value)
         for values in (("x@evil.example, K <k@firma.example>",), ("<x@evil.example> <k@firma.example>",),
                        ("x@evil.example k@firma.example",), ('"x"@evil.example, k@firma.example',),
                        ("< x @evil.example> <k@firma.example>",), ("<k@firma.example> (<x@evil.example>",),
-                       ("k@firma.example", "x@evil.example"), ("k@firma.example", "k@firma.example")):
+                       ("k@firma.example", "x@evil.example"), ("k@firma.example", "k@firma.example"),
+                       ("k@firma.example <x @evil.example>",), ("k@firma.example <x@ evil.example>",),
+                       ('k@firma.example <"x"@evil.example>',), ("<k@firma.example@evil.example>",),
+                       ("k@firma.example@evil.example",), ("k@firma.example .evil.example",),
+                       ("<k@firma.example .evil.example>",), ("<k@firma.example> x@evil.example",)):
             self.assertTrue(read(*values)[1], values)
         self.assertEqual(read(), ("", False))
         self.assertEqual(read(""), ("", False))
@@ -435,6 +443,23 @@ class ImapHelperTest(unittest.TestCase):
         self.assertEqual(find("junk", [([], "INBOX.Spam")]), "INBOX.Spam")
         self.assertEqual(find("junk", [([rb"\noselect"], "Junk"), ([], "x/Unerwünscht")]), "x/Unerwünscht")
         self.assertIsNone(find("junk", [([], "INBOX")]))
+        self.assertEqual(find("junk", [([], "Kunden/Alt/Spam"), ([], "Spam")]), "Spam")
+
+    def test_folders_of_other_users_are_left_alone(self):
+        class Box(imapbox.Mailbox):
+            def __init__(self, *answer):
+                self.caps, self.imap = {"NAMESPACE"}, mock.Mock()
+                self.imap.namespace.return_value = answer
+        folders = [([], n) for n in ("Other Users/chef/Junk", "Freigaben (alle)/Spam", "INBOX", "Spamverdacht")]
+        own = folders[2:]
+        for answer, expected in (
+                (("OK", [b'(("" "/")) (("Other Users/" "/")) (("Freigaben (alle)/" "/"))']), own),
+                (("OK", [b'(("" "/")("#mh/" "/" "X-PARAM" ("a" "b"))) (("Other Users/" "/")) (("Freigaben (alle)/" "/")("#x/" NIL))']), own),
+                (("OK", [b'(("INBOX." ".")) NIL NIL']), folders), (("OK", [b'(("" "/")) (("" "/")) NIL']), folders),
+                (("OK", [b'(("Other Users/" "/")) (("Other Users/" "/")) (("Freigaben (alle)/" "/"))']), [folders[0]] + own),
+                (("OK", [None]), folders), (("OK", [b"Unfug (((("]), folders), (("NO", [b"nein"]), folders)):
+            self.assertEqual(Box(*answer).own_folders(folders), expected, answer)
+        self.assertEqual(Box("OK", [b"(" * 5000]).own_folders(folders), folders)
 
 
 class EngineHelperTest(unittest.TestCase):
@@ -448,6 +473,22 @@ class EngineHelperTest(unittest.TestCase):
 
     def test_clean(self):
         self.assertEqual(engine.clean("a\r\nb\x1b[31mc\u202e"), "a b [31mc ")
+
+
+class StatusTest(TempCase):
+    def test_status_does_not_block_the_filter(self):
+        store, free = self.store(), []
+        totals = store.totals
+
+        def look(*args):
+            lock = cli._lock(self.dir)
+            free.append(bool(lock))
+            lock and lock.close()
+            return totals(*args)
+        store.totals = look
+        with contextlib.redirect_stdout(io.StringIO()):
+            cli.cmd_status(argparse.Namespace(state=self.dir, last=1), config.Config(), store)
+        self.assertTrue(free and all(free))
 
 
 class ClassifyTest(TempCase):

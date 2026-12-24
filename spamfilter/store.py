@@ -217,6 +217,11 @@ class Store:
                            (account, key, received, validity, uid, flag, since))
             db.execute("DELETE FROM junked WHERE ts<?", (now - 180 * 86400,))
 
+    def just_moved(self, account, validity, since):
+        """UIDs im Spamordner, die dieser Filter nach dem Zeitpunkt since selbst dorthin verschoben hat"""
+        return {uid for uid, in self._rows(
+            "SELECT uid FROM junked WHERE account=? AND validity=? AND moved=1 AND ts>?", (account, validity, since))}
+
     def junked(self, account, key, received):
         """{(uidvalidity, uid) im Spamordner: (vom Filter verschoben, Zeitpunkt)} für diese Zustellung"""
         return {(validity, uid): (moved, ts) for validity, uid, moved, ts in self._rows(

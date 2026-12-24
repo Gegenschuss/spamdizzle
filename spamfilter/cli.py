@@ -60,6 +60,8 @@ def cmd_check(args, cfg, store):
             print("   Gesendet:        %s" % (worker.sent_folder or "nicht gefunden (Kontakte werden nicht erkannt)"))
             print("   Erwünscht aus:   %s" % ", ".join([account.inbox + " (gelesen)"] + worker.ham_folders))
             print("   Markierungen:    %s" % ("ja" if worker.marks else "nein (jede Maschine merkt sich selbst, was erledigt ist)"))
+            print("   Eigene Adressen: %s" % (", ".join(sorted(account.own_addresses())) or
+                                              "keine bekannt, bitte addresses setzen (Schutz vor Fälschungen)"))
             print("   MOVE / IDLE:     %s / %s" % tuple("ja" if c in box.caps else "nein" for c in ("MOVE", "IDLE")))
             for folder, label, criteria in worker.training_sets(box):
                 box.select(folder)
@@ -132,6 +134,8 @@ def cmd_run(args, cfg, store):
 
 def cmd_status(args, cfg, store):
     lock = _lock(args.state)
+    if lock:
+        lock.close()   # nur nachgesehen: solange die Ausgabe in einem Pager steht, soll "run" starten können
     print("Zustand:   %s, %s" % ("steht" if lock else "läuft", "aktiv" if cfg.active else "Probelauf (ändert nichts)"))
     print("Gelernt:   %d Spam, %d erwünscht aus den Ordnern" % store.totals(LIVE))
     if any(store.totals(CORPUS)):

@@ -186,8 +186,12 @@ def _authors(value):
     """(Adressen, die in dieser From-Zeile als Absender infrage kommen, ob es genau eine ist)"""
     found, clear = [], True
     for part in _without_remarks(value).split(","):
-        here = [a.lower() for a in _ANGLE.findall(part)] or addresses(part)
-        clear = clear and part.count("<") < 2 and bool(here or "@" not in part)
+        here = [a.lower().rstrip(".") for a in _ANGLE.findall(part)]
+        if here:
+            clear = clear and part.count("<") == 1 and "@" not in part.rpartition(">")[2]
+        elif "@" in part:   # nur allein stehend ist sie eindeutig: "k@firma.de <x @evil.de>" stammt von evil.de
+            here = addresses(part)
+            clear = clear and part.strip().lower().rstrip(".") == "".join(here)
         found += here
     return found, clear and len(set(found)) < 2
 
@@ -201,7 +205,7 @@ def sender(msg):
         return "", ""
     name = ""
     for m in _ANGLE.finditer(value):
-        if m.group(1).lower() == found[0]:
+        if m.group(1).lower().rstrip(".") == found[0]:
             name = value[:m.start()]
     return decoded(name.strip().strip('"')).strip().strip('"'), found[0]
 

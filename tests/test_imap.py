@@ -629,6 +629,72 @@ class TwoMachinesTest(ImapCase):
         a.learn(box_a), b.learn(box_b)
         self.assertEqual((a.store.totals(), b.store.totals()), ((30, 30), (30, 30)))   # erst nach confirm_days
 
+    def test_server_refuses_more_markings(self):
+        """Cyrus nimmt je Ordner nur eine begrenzte Zahl eigener Markierungen an."""
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        uid = box.imap.uid
+
+        def refuse(command, *args):
+            if command == "STORE" and "sf-" in args[-1]:
+                return "NO", [answer]
+            return uid(command, *args)
+        spam, ham = self.new("spam"), self.new("ham")
+        with mock.patch.object(box.imap, "uid", refuse), mock.patch.object(engine, "pause"):
+            answer = b"[INUSE] try again"
+            self.assertRaises(imapbox.MailboxError, worker.check, box)   # vorübergehend: später noch einmal
+            self.assertTrue(worker.marks)
+            answer = b"Too many user flags in mailbox"
+            self.assertEqual(worker.check(box), 2)
+            self.assertIn(spam, self.content("Junk"))
+            self.assertIn(ham, self.content("INBOX"))
+            self.assertEqual((worker.check(box), worker.learn(box)), (0, {"spam": 0, "ham": 0}))
+        self.assertFalse(engine.Filter(worker.cfg, worker.account, worker.store).prepare(box).marks)   # auch nach Neustart
+        self.user_move(spam, "Junk", "INBOX")
+        self.assertEqual(worker.learn(box), {"spam": 0, "ham": 1})
+
+    def test_marking_lost_while_moving(self):
+        """Dann sieht es aus, als hätte der Nutzer sie hergelegt. Weder lernen noch dauernd neu laden."""
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        self.new("spam")
+        worker.check(box)
+        self.me.select("Junk")
+        self.me.uid("STORE", "1:*", "-FLAGS.SILENT", "(sf-claim sf-spam)")
+        with mock.patch.object(box, "fetch", wraps=box.fetch) as fetch:
+            self.assertEqual(worker.learn(box), {"spam": 0, "ham": 0})
+            self.assertEqual(worker.learn(box), {"spam": 0, "ham": 0})
+        self.assertFalse([c for c in fetch.call_args_list if engine.WHOLE in c[0]])
+
+    def test_server_hides_new_uid(self):
+        """COPYUID ist nur empfohlen: verschoben ist trotzdem verschoben, und eine zweite Zustellung nicht zurückgeholt."""
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        real = box.imap.response
+
+        def without_copyuid(code):
+            answer = real(code)
+            return (code, [None]) if code == "COPYUID" else answer
+        when, raw = '"%s"' % time.strftime("%d-%b-%Y %H:%M:%S +0000", time.gmtime()), mail("spam", 4000)
+        with mock.patch.object(box.imap, "response", without_copyuid), mock.patch.object(engine, "TWIN_SECONDS", 0):
+            for _ in range(2):
+                self.put("INBOX", raw, when=when)
+                worker.check(box)
+                self.assertEqual([r[8] for r in worker.store.verdicts(1)], ["verschoben"])
+            self.assertEqual(worker.learn(box), {"spam": 0, "ham": 0})
+        self.me.select("Junk")
+        self.assertEqual(len(self.me.uid("SEARCH", "HEADER", "MESSAGE-ID", "spam-4000@")[1][0].split()), 2)
+
+    def test_copy_to_myself_makes_no_contact(self):
+        self.put(SENT, b"From: Ich <ich@studio.example>\r\nTo: kunde@firma.example\r\nBcc: ich@studio.example\r\n\r\nHallo")
+        worker, box = self.machine()
+        worker.learn(box)
+        self.assertTrue(worker.store.is_contact("kunde@firma.example"))
+        self.assertFalse(worker.store.is_contact("ich@studio.example"))
+
     def test_folder_without_modseq(self):
         """RFC 7162, 3.1.2.2: Der Server kann CONDSTORE anbieten und es für einen Ordner trotzdem ablehnen."""
         self.train()
