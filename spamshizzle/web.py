@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlsplit
 from . import __version__, config, engine, tokenizer
 from .imapbox import Mailbox
 
-LOG = logging.getLogger("spamfilter")
+LOG = logging.getLogger("spamshizzle")
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 TYPES = {"html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8", "js": "text/javascript; charset=utf-8",
          "woff2": "font/woff2", "svg": "image/svg+xml"}
@@ -381,7 +381,7 @@ class Site:
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server_version, sys_version = "imap-spamfilter", ""
+    server_version, sys_version = "spamshizzle", ""
     timeout = 60
 
     def log_message(self, text, *args):
@@ -399,7 +399,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def session(self):
-        m = re.search(r"(?:^|;\s*)spamfilter=([0-9a-f.]{1,100})(?:;|$)", self.headers.get("Cookie", ""))
+        m = re.search(r"(?:^|;\s*)spamshizzle=([0-9a-f.]{1,100})(?:;|$)", self.headers.get("Cookie", ""))
         return m.group(1) if m else ""
 
     def answer(self, work):
@@ -469,7 +469,7 @@ class Handler(BaseHTTPRequestHandler):
         except Problem as e:
             return self.reply(e.status, {"error": str(e)})
         secure = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
-        self.reply(200, {}, Set_Cookie="spamfilter=%s; Max-Age=%d; Path=/; HttpOnly; SameSite=Strict%s"
+        self.reply(200, {}, Set_Cookie="spamshizzle=%s; Max-Age=%d; Path=/; HttpOnly; SameSite=Strict%s"
                    % (session, SESSION_SECONDS if session else 0, secure))
 
 

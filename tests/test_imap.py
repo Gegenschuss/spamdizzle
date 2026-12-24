@@ -16,9 +16,9 @@ import time
 import unittest
 from unittest import mock
 
-from spamfilter import cli, config, engine, imapbox, service, tokenizer, web
-from spamfilter.config import Account, Config
-from spamfilter.store import Store
+from spamshizzle import cli, config, engine, imapbox, service, tokenizer, web
+from spamshizzle.config import Account, Config
+from spamshizzle.store import Store
 from tests.mails import mail
 
 OLD = '"01-Dec-2025 10:00:00 +0100"'
@@ -542,7 +542,7 @@ class FlowTest(ImapCase):
             if "Gift" in engine.tokenizer.subject(msg):
                 raise ValueError("kaputt")
             return original(msg, *args)
-        with mock.patch.object(engine.tokenizer, "tokenize", tokenize), self.assertLogs("spamfilter", "ERROR"):
+        with mock.patch.object(engine.tokenizer, "tokenize", tokenize), self.assertLogs("spamshizzle", "ERROR"):
             worker, box = self.machine()
             self.assertEqual(worker.learn(box), {"spam": 30, "ham": 30})
             poison, spam = self.new("spam", subject="Gift"), self.new("spam")

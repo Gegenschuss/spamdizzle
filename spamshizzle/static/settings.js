@@ -39,7 +39,7 @@ export function drawSettings() {
   const password = (id, label, complete) => el("label", { className: "field" }, el("span", { textContent: label }),
     el("input", { id, type: "password", autocomplete: complete, required: true, minLength: id === "secret-new" ? 8 : undefined }));
   $("secret").replaceChildren(el("h2", { textContent: "Passwort dieser Oberfläche" }),
-    el("input", { type: "text", autocomplete: "username", value: "spamfilter", hidden: true }),   // für Passwortverwalter
+    el("input", { type: "text", autocomplete: "username", value: "spamshizzle", hidden: true }),   // für Passwortverwalter
     el("div", { className: "pair" }, password("secret-old", "Bisheriges", "current-password"), password("secret-new", "Neues, mindestens 8 Zeichen", "new-password")),
     el("button", { className: "verdict", textContent: "Passwort ändern" }));
   $("about").textContent = `Version ${state.overview.version}. Erreichbar unter ${state.settings.address}, Konfiguration in ${state.settings.file}.`;

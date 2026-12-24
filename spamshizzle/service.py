@@ -14,7 +14,7 @@ import time
 
 from . import config, engine, web
 
-LOG = logging.getLogger("spamfilter")
+LOG = logging.getLogger("spamshizzle")
 WATCH_SECONDS = 5     # so oft nachsehen, ob die Konfiguration geändert wurde
 STOP_SECONDS = 20     # so lange warten alle Postfächer zusammen auf hängende Verbindungen
 SETTLE_SECONDS = 60   # so lange nach einer Änderung gilt ein noch nicht verbundenes Postfach nicht als gestört
@@ -49,7 +49,7 @@ class Service:
             signal.signal(number, self.signal)
         end = float("inf") if seconds is None else time.monotonic() + seconds
         if not self.cfg.accounts and not self.cfg.web.password:
-            raise config.ConfigError("Weder ein Postfach noch ein Passwort für die Weboberfläche in %s; \"imap-spamfilter password\" "
+            raise config.ConfigError("Weder ein Postfach noch ein Passwort für die Weboberfläche in %s; \"spamshizzle password\" "
                                      "setzt eines" % self.path)
         self.adapt(patience=0)
         while self.wait(end):

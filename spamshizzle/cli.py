@@ -15,7 +15,7 @@ from . import __version__, config, corpus, engine, evaluate, service, tokenizer
 from .imapbox import Mailbox
 from .store import CORPUS, FORMER, LIVE, Store
 
-LOG = logging.getLogger("spamfilter")
+LOG = logging.getLogger("spamshizzle")
 HANDOVER_SECONDS = 60   # so lange wartet run --for darauf, dass der vorige Lauf endet
 
 
@@ -228,7 +228,7 @@ def cmd_import(args, cfg, store):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="imap-spamfilter", description="Lernender Spamfilter für IMAP-Postfächer")
+    parser = argparse.ArgumentParser(prog="spamshizzle", description="Lernender Spamfilter für IMAP-Postfächer")
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("--config", default=config.default_config_path(), help="Konfigurationsdatei (%(default)s)")
     parser.add_argument("--state", default=config.default_state_dir(), help="Ordner für Lerndaten (%(default)s)")
@@ -282,7 +282,7 @@ def main(argv=None):
     store = None
     try:
         cfg = config.load(args.config)
-        store = Store(os.path.join(args.state, "spamfilter.db"), engine.SIGNATURE)
+        store = Store(os.path.join(args.state, "spamshizzle.db"), engine.SIGNATURE)
         code = args.func(args, cfg, store)
         sys.stdout.flush()
         return code

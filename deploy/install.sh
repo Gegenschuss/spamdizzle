@@ -4,9 +4,9 @@
 set -eu
 
 here=$(cd "$(dirname "$0")/.." && pwd)
-app="$HOME/.local/share/imap-spamfilter"
-bin="$HOME/.local/bin/imap-spamfilter"
-config="$HOME/.config/imap-spamfilter/config.ini"
+app="$HOME/.local/share/spamshizzle"
+bin="$HOME/.local/bin/spamshizzle"
+config="$HOME/.config/spamshizzle/config.ini"
 
 [ "$(id -u)" -ne 0 ] || { echo "Bitte als normaler Nutzer ausführen, nicht als root." >&2; exit 1; }
 [ -w "$HOME" ] || { echo "Kein beschreibbares Home-Verzeichnis ($HOME). Synology: Systemsteuerung > Benutzer und
@@ -15,10 +15,10 @@ python3 -c 'import sys, sqlite3, ssl; sys.exit(sys.version_info < (3, 8) or sqli
   { echo "Python 3.8 oder neuer (mit sqlite3 und ssl) wird gebraucht." >&2; exit 1; }
 
 mkdir -p "$app" "$HOME/.local/bin" "$(dirname "$config")"
-rm -rf "$app/spamfilter"
-cp -R "$here/spamfilter" "$here/imap-spamfilter" "$here/config.example.ini" "$app/"
-chmod 755 "$app/imap-spamfilter"
-ln -sf "$app/imap-spamfilter" "$bin"
+rm -rf "$app/spamshizzle"
+cp -R "$here/spamshizzle" "$here/bin" "$here/config.example.ini" "$app/"
+chmod 755 "$app/bin/spamshizzle"
+ln -sf "$app/bin/spamshizzle" "$bin"
 new=
 if [ ! -e "$config" ]; then
   new=1
@@ -48,13 +48,13 @@ Synology: in DSM unter Systemsteuerung > Aufgabenplaner anlegen
 TEXT
 elif command -v systemctl >/dev/null && systemctl --user show-environment >/dev/null 2>&1; then
   mkdir -p "$HOME/.config/systemd/user"
-  cp "$here/deploy/imap-spamfilter.service" "$HOME/.config/systemd/user/"
+  cp "$here/deploy/spamshizzle.service" "$HOME/.config/systemd/user/"
   systemctl --user daemon-reload
-  if systemctl --user is-active --quiet imap-spamfilter; then
-    systemctl --user restart imap-spamfilter
+  if systemctl --user is-active --quiet spamshizzle; then
+    systemctl --user restart spamshizzle
     echo "Dienst neu gestartet."
   else
-    echo "Starten:                            systemctl --user enable --now imap-spamfilter"
+    echo "Starten:                            systemctl --user enable --now spamshizzle"
     echo "Auch ohne Anmeldung laufen lassen:  loginctl enable-linger"
   fi
 fi

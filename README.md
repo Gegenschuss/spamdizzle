@@ -1,4 +1,4 @@
-# imap-spamfilter
+# spamshizzle
 
 Lernender Spamfilter für IMAP-Postfächer. Er läuft auf dem NAS oder der Workstation, nicht auf dem
 Mailserver, und braucht nur Python ab 3.8: kein Docker, kein Datenbankserver, keine Zusatzpakete.
@@ -44,8 +44,8 @@ Auf jeder Maschine, als normaler Nutzer:
 
 1. `deploy/install.sh` ausführen. Es zeigt Adresse und Passwort der Weboberfläche an.
 2. Den Filter starten:
-   - **Workstation:** `systemctl --user enable --now imap-spamfilter`, dazu `loginctl enable-linger`,
-     damit er auch ohne Anmeldung läuft. Protokoll: `journalctl --user -u imap-spamfilter`.
+   - **Workstation:** `systemctl --user enable --now spamshizzle`, dazu `loginctl enable-linger`,
+     damit er auch ohne Anmeldung läuft. Protokoll: `journalctl --user -u spamshizzle`.
    - **Synology:** Aufgabe im DSM-Aufgabenplaner anlegen, `install.sh` zeigt die Werte an. Sie startet den
      Filter alle 15 Minuten für 895 Sekunden. So kommt er nach Neustart, Absturz oder DSM-Update von
      selbst wieder, und DSM meldet Störungen per E-Mail. Beim Wechsel ist er ein paar Sekunden lang weg.
@@ -53,7 +53,7 @@ Auf jeder Maschine, als normaler Nutzer:
 4. Ein paar Tage im Probelauf zusehen. Dabei ändert er am Postfach nichts, und die Übersicht zeigt, was er aussortiert
    hätte. Passt das, oben rechts auf „Aktiv" stellen.
 
-Ohne Browser geht es genauso: `~/.config/imap-spamfilter/config.ini` bearbeiten, dann `check`, `learn` und `evaluate`
+Ohne Browser geht es genauso: `~/.config/spamshizzle/config.ini` bearbeiten, dann `check`, `learn` und `evaluate`
 aufrufen, die am Postfach nichts ändern. Nach dem Probelauf `active = yes` setzen.
 
 Änderungen gelten sofort, wenn sie aus der Weboberfläche kommen, und nach etwa zehn Sekunden, wenn die Datei von Hand
@@ -73,7 +73,7 @@ was dort nicht mehr liegt. Einen Import dann mit `import --replace` wiederholen.
 - **Einstellungen:** Strenge mit Vorschau, was sie an der letzten Post geändert hätte, Sperr- und Freigabeliste, Fristen.
 
 Sie ist nur mit Passwort erreichbar, holt nichts aus dem Netz und zeigt gespeicherte Passwörter nie an. Ein neues
-Passwort setzt `imap-spamfilter password`. Ohne Passwort in der Konfiguration startet sie nicht.
+Passwort setzt `spamshizzle password`. Ohne Passwort in der Konfiguration startet sie nicht.
 
 Zunächst antwortet sie nur auf der Maschine selbst, unter `http://127.0.0.1:8377/`. Von anderen Geräten aus:
 
@@ -136,7 +136,7 @@ verlieren. Er ist auf jeder Maschine einmal nötig.
 Was über sie aus Mails gelernt wurde, hat Vorrang.
 
 ```sh
-imap-spamfilter import --spam privat/training/TrainSpam --ham privat/training/TrainGood \
+spamshizzle import --spam privat/training/TrainSpam --ham privat/training/TrainGood \
                        --senders privat/training/absender.txt
 ```
 
@@ -168,7 +168,7 @@ Getrennt findet er teils mehr Spam, sortiert aber dort, wo er wenig kennt, mehr 
 Jede Maschine hat eigene Lerndaten, lernt aber aus denselben Ordnern. Was beurteilt ist, steht als
 IMAP-Markierung (`sf-ham`, `sf-unsure`, `sf-claim`, `sf-spam`) an der Mail und gilt für alle. Vor dem
 Verschieben reserviert eine Maschine die Mail, damit sie nicht doppelt im Spamordner landet. `status`
-zeigt dann bei der anderen „andere Maschine". Das genaue Zusammenspiel steht oben in `spamfilter/engine.py`.
+zeigt dann bei der anderen „andere Maschine". Das genaue Zusammenspiel steht oben in `spamshizzle/engine.py`.
 
 Beide Konfigurationen sollten gleich sein, vor allem `active`, `allow` und `block`. Die Weboberfläche ändert nur die der
 eigenen Maschine.
@@ -233,15 +233,15 @@ Was für dein Postfach gilt, misst `evaluate`.
 
 ## Technik
 
-Bewertet wird mit Robinson-Schätzung und Fisher/Chi-Quadrat wie in SpamBayes (`spamfilter/bayes.py`).
+Bewertet wird mit Robinson-Schätzung und Fisher/Chi-Quadrat wie in SpamBayes (`spamshizzle/bayes.py`).
 Auffälligkeiten wie fehlgeschlagenes DMARC, versteckter Text, abweichende Linkziele, der Zustellweg oder das
 Urteil des Anbieters (`X-Spam-Flag`, `X-Spamd-Bar` und ähnliche) sind normale Merkmale, deren Gewicht gelernt
-wird (`spamfilter/tokenizer.py`).
+wird (`spamshizzle/tokenizer.py`).
 
-Ein Prozess je Maschine (`spamfilter/service.py`) betreibt die Postfächer und die Weboberfläche (`spamfilter/web.py`,
-`spamfilter/static/`). Die Schrift Barlow steht unter der SIL Open Font License.
+Ein Prozess je Maschine (`spamshizzle/service.py`) betreibt die Postfächer und die Weboberfläche (`spamshizzle/web.py`,
+`spamshizzle/static/`). Die Schrift Barlow steht unter der SIL Open Font License.
 
-Dateien: Konfiguration in `~/.config/imap-spamfilter/`, Lerndaten in `~/.local/state/imap-spamfilter/`.
+Dateien: Konfiguration in `~/.config/spamshizzle/`, Lerndaten in `~/.local/state/spamshizzle/`.
 Beide sind nur für den eigenen Nutzer lesbar. Die Datenbank enthält die gelernten Wörter und Absender,
 alle Adressen, an die du geschrieben hast, und das Protokoll der letzten 90 Tage mit Betreffzeilen.
 

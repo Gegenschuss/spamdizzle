@@ -15,8 +15,8 @@ import time
 import unittest
 from unittest import mock
 
-from spamfilter import bayes, cli, config, corpus, engine, evaluate, imapbox, service, tokenizer, web
-from spamfilter.store import CORPUS, FORMER, LIVE, Store
+from spamshizzle import bayes, cli, config, corpus, engine, evaluate, imapbox, service, tokenizer, web
+from spamshizzle.store import CORPUS, FORMER, LIVE, Store
 from tests.mails import mail
 
 
@@ -584,7 +584,7 @@ class ConfigTest(TempCase):
         write(good % "no")
         self.assertEqual([watch.changed() for _ in range(3)], [False, True, False])   # erst, wenn fertig gespeichert ist
         write("[filter]\nactive = vielleicht\n")
-        with self.assertLogs("spamfilter", "ERROR") as log:
+        with self.assertLogs("spamshizzle", "ERROR") as log:
             self.assertEqual([watch.changed() for _ in range(3)], [False] * 3)
         self.assertEqual(len(log.output), 1)
         os.remove(path)
@@ -939,8 +939,8 @@ class WebTest(TempCase):
         future = "%d." % (time.time() + 1000)
         self.login()
         good = self.cookie
-        for bad in ("", "spamfilter=", "spamfilter=" + future + "0" * 64, "spamfilter=%s" % good.partition(".")[2],
-                    good[:-1] + ("0" if good[-1] != "0" else "1"), "spamfilter=9" + good.partition("=")[2]):
+        for bad in ("", "spamshizzle=", "spamshizzle=" + future + "0" * 64, "spamshizzle=%s" % good.partition(".")[2],
+                    good[:-1] + ("0" if good[-1] != "0" else "1"), "spamshizzle=9" + good.partition("=")[2]):
             self.cookie = bad
             for path in paths:
                 self.assertEqual(self.ask(path)[0].status, 401, (bad, path))
@@ -1200,7 +1200,7 @@ class WebTest(TempCase):
             self.write(extra="")
             config.edit(self.config, {"web": {"port": str(other.getsockname()[1])}, "account:t": None})
             running = service.Service(self.config, self.db)
-            with self.assertLogs("spamfilter", "ERROR") as log, mock.patch.object(service, "WATCH_SECONDS", .05):
+            with self.assertLogs("spamshizzle", "ERROR") as log, mock.patch.object(service, "WATCH_SECONDS", .05):
                 self.assertEqual(running.run(.3), 0)
             self.assertEqual(len(log.output), 1)
             self.assertIn("schon belegt", log.output[0])

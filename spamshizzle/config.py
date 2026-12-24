@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 from dataclasses import dataclass, field
 
-LOG = logging.getLogger("spamfilter")
+LOG = logging.getLogger("spamshizzle")
 
 
 class ConfigError(Exception):
@@ -17,11 +17,11 @@ class ConfigError(Exception):
 
 
 def default_config_path():
-    return os.path.expanduser("~/.config/imap-spamfilter/config.ini")
+    return os.path.expanduser("~/.config/spamshizzle/config.ini")
 
 
 def default_state_dir():
-    return os.path.expanduser("~/.local/state/imap-spamfilter")
+    return os.path.expanduser("~/.local/state/spamshizzle")
 
 
 @dataclass

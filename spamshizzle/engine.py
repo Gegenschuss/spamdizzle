@@ -39,7 +39,7 @@ from .config import ConfigError
 from .imapbox import LoginError, Mailbox, MailboxError, imap_date, imap_day, pause
 from .store import CORPUS
 
-LOG = logging.getLogger("spamfilter")
+LOG = logging.getLogger("spamshizzle")
 SIGNATURE = "%d:%d:%d" % (tokenizer.VERSION, tokenizer.MAX_BYTES, tokenizer.MAX_TEXT)
 
 HAM, UNSURE, CLAIM, SPAM = MARKS = ("sf-ham", "sf-unsure", "sf-claim", "sf-spam")
