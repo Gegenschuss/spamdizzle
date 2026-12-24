@@ -37,13 +37,20 @@ fi
 chmod 600 "$config"
 [ -z "$serious" ] || PYTHONPATH="$app" python3 -B -c 'import sys; from spamdizzle import config
 config.edit(sys.argv[1], {"web": {"serious": "yes"}})' "$config"
-echo "Installiert: $bin ($("$bin" --version))"
+# Manche Laufwerke führen keine Programme aus, dann springt Python ein.
+if "$bin" --version >/dev/null 2>&1; then
+  run=$bin; start() { "$bin" "$@"; }
+else
+  run="python3 $bin"; start() { python3 "$bin" "$@"; }
+fi
+version=$(start --version) || { echo "$bin lässt sich nicht starten." >&2; exit 1; }
+echo "Installiert: $bin ($version)"
 if [ "$new" ]; then
   echo
-  "$bin" password
+  start password
   echo "Dort richtest du die Postfächer ein, sobald der Filter läuft."
 elif ! awk '/^\[/ { web = /^\[web\]/ } web && /^password *[=:] *[^ ]/ { found = 1 } END { exit !found }' "$config"; then
-  echo "Weboberfläche einschalten: $bin password"
+  echo "Weboberfläche einschalten: $run password"
 fi
 
 if [ -e /etc/synoinfo.conf ]; then
@@ -55,7 +62,7 @@ Synology: in DSM unter Systemsteuerung > Aufgabenplaner anlegen
   Zeitplan:   täglich, alle 15 Minuten, erste Ausführung 00:00, letzte 23:45
   Einstellungen: Ausführungsdetails nur bei abnormaler Beendigung per E-Mail senden
   Skript:
-    $bin --log $app/filter.log run --for 895
+    $run --log $app/filter.log run --for 895
 TEXT
 elif command -v systemctl >/dev/null && systemctl --user show-environment >/dev/null 2>&1; then
   mkdir -p "$HOME/.config/systemd/user"
