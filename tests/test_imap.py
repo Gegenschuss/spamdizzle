@@ -874,6 +874,89 @@ class TwoMachinesTest(ImapCase):
             self.assertEqual(worker.store.totals(), (30, 31))   # beide haben die Korrektur gelernt
 
 
+class SecondLookTest(ImapCase):
+    """Schwankte der Filter, urteilt er noch einmal, sobald er Ähnliches gelernt hat"""
+    WAVE = "webinar einladung dachsanierung foerderung hallenbau solarpark kontingent exklusiv rohschnitt termin bitte antwort"
+
+    def setUp(self):
+        super().setUp()
+        patch = mock.patch("spamshizzle.store.MODEL_PAUSE", 0)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.train()
+        self.worker, self.box = self.machine()
+        self.worker.learn(self.box)
+        self.mail = self.new("ham", sender="info@neu.example", subject="einladung hallenbau", body=self.WAVE)
+        self.worker.check(self.box)
+        self.assertTrue(engine.WAVERED < self.row()["score"] < .9, self.row()["score"])
+        self.assertIn("sf-ham" if self.row()["label"] == "ham" else "sf-unsure", self.content("INBOX")[self.mail])
+
+    def row(self, worker=None):
+        rows = [r for r in (worker or self.worker).store.mails(limit=99) if r["subject"] == "einladung hallenbau"]
+        self.assertEqual(len(rows), 1)
+        return rows[0]
+
+    def more_of_it(self, worker=None, box=None):
+        for i in range(6):
+            self.put("Junk", mail("spam", 700 + i, sender="info@neu%d.example" % i, subject="einladung hallenbau", body=self.WAVE), when=OLD)
+        (worker or self.worker).learn(box or self.box)
+
+    def test_moved_once_it_knows_better(self):
+        self.assertEqual(self.worker.check(self.box), 0)
+        self.assertIn(self.mail, self.content("INBOX"))   # nichts Neues gelernt
+        b, box_b = self.machine("b")
+        b.learn(box_b)
+        self.assertEqual(self.row(b)["action"], "andere Maschine")
+        self.more_of_it()
+        self.worker.check(self.box)
+        self.assertNotIn(self.mail, self.content("INBOX"))
+        self.assertEqual(self.content("Junk")[self.mail], ["sf-claim", "sf-spam"])
+        self.assertEqual((self.row()["label"], self.row()["reason"], self.row()["action"]), ("spam", "nachträglich", "verschoben"))
+        for worker, box in ((self.worker, self.box), (b, box_b)):   # der eigene Fund gilt noch nicht als bestätigt
+            worker.learn(box)
+            self.assertEqual(self.row(worker)["label"], "spam")
+        before = [w.store.totals() for w in (self.worker, b)]
+        self.user_move(self.mail, "Junk", "INBOX")
+        for worker, box in ((self.worker, self.box), (b, box_b)) * 2:
+            worker.learn(box)
+            worker.check(box)
+        self.assertIn(self.mail, self.content("INBOX"))
+        self.assertEqual([w.store.totals()[1] - n[1] for w, n in zip((self.worker, b), before)], [1, 1])
+
+    def test_read_once_stays(self):
+        self.me.select("INBOX")
+        uid = self.me.uid("SEARCH", "HEADER", "MESSAGE-ID", self.mail)[1][0]
+        self.me.uid("STORE", uid, "+FLAGS", r"(\Seen)")
+        self.worker.check(self.box)
+        self.me.uid("STORE", uid, "-FLAGS", r"(\Seen)")   # als ungelesen gemerkt
+        self.more_of_it()
+        self.worker.check(self.box)
+        self.assertIn(self.mail, self.content("INBOX"))
+
+    def test_decided_or_flagged_stays(self):
+        key = self.worker.store.mail(self.row()["id"])["key"]
+        other = self.new("ham", sender="info@neu.example", subject="einladung hallenbau zwei", body=self.WAVE)
+        self.worker.check(self.box)
+        self.me.select("INBOX")
+        self.me.uid("STORE", self.me.uid("SEARCH", "HEADER", "MESSAGE-ID", other)[1][0], "+FLAGS", r"(\Flagged)")
+        self.worker.store.learn(key, ["hallenbau"], "ham")
+        self.more_of_it()
+        self.worker.check(self.box)
+        self.assertLessEqual({self.mail, other}, set(self.content("INBOX")))
+
+    def test_trial_run_only_notes_it(self):
+        worker, box = self.machine("probe", active=False)
+        worker.learn(box)
+        fresh = self.new("ham", sender="info@neu.example", subject="einladung hallenbau", body=self.WAVE)
+        worker.check(box)
+        noted = lambda: [(r["label"], r["reason"]) for r in worker.store.mails(limit=99) if r["action"] == "Probelauf"]
+        self.assertNotEqual(noted()[0][0], "spam")
+        self.more_of_it(worker, box)
+        worker.check(box)
+        self.assertEqual(self.content("INBOX")[fresh], [])
+        self.assertEqual(noted(), [("spam", "nachträglich")])
+
+
 class ReportTest(ImapCase):
     """Der Wochenbericht: einer je Woche, auch bei zwei Maschinen, und er selbst zählt nicht als Mail"""
 

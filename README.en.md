@@ -44,6 +44,9 @@ Contents: [Setup](#setup) · [Web interface](#web-interface) · [Address book](#
 | 0.5 or more (`unsure_threshold`) | stays in the inbox, counts as unsure and waits for you in the web interface |
 | below that | stays in the inbox |
 
+If the filter was undecided about an email and learns something similar as spam later on, it judges the email again as long as
+it is unread. The bar is higher then, 0.95 instead of 0.9. That is how it also catches the first emails of a wave.
+
 Filtering only starts once 200 emails of each kind have been learned (`min_trained`), including at least 100 wanted ones
 from the mailbox in question. A mailbox you add later therefore waits until the filter knows it.
 
@@ -285,6 +288,9 @@ kept learning, just as in operation:
 | 0.80 | 90.9%, 1 of 955 | 87.5%, 3 of 2,538 |
 | **0.90** | **85.6%, 0 of 955** | **83.5%, 1 of 2,538** |
 | 0.95 | 79.6%, 0 of 955 | 77.7%, 1 of 2,538 |
+
+That is the first verdict. The second look at mail that is still unread raises detection over the eleven months to 86% on the same
+day and 87% after three days, still with 1 of 2,538.
 
 Word statistics alone, as used by most learning filters, reached 67.3% and 10 of 2,538 at 0.90.
 

@@ -322,6 +322,11 @@ class Store:
         if not self.doubts():   # alle beantwortet, also beim nächsten Rechnen gleich noch einmal nachsehen
             self.set("doubts", "0 0")
 
+    def model_time(self):
+        """Seit wann das jetzige Modell gilt"""
+        rows = self._rows("SELECT ts + seconds FROM model_head")
+        return rows[0][0] if rows else 0
+
     def model(self, tokens):
         """-> Model mit den Zeilen dieser Merkmale, oder None, solange es keines gibt"""
         rows, tokens = {}, list(tokens)
@@ -510,9 +515,15 @@ class Store:
             db.executemany("UPDATE verdicts SET sender='', subject='', clues='[]' WHERE account=? AND label=? AND (sender<>'' OR subject<>'')",
                            [(account, label) for label in labels])
 
-    def has_verdict(self, account, key, received):
-        return bool(self._rows("SELECT 1 FROM verdicts WHERE account=? AND key=? AND received=? LIMIT 1",
-                               (account, key, received)))
+    def verdict_label(self, account, key, received):
+        """Das letzte Urteil über diese Zustellung, oder None"""
+        rows = self._rows("SELECT label FROM verdicts WHERE account=? AND key=? AND received=? ORDER BY id DESC LIMIT 1", (account, key, received))
+        return rows[0][0] if rows else None
+
+    def forget_verdicts(self, account, mails):
+        """Über diese Zustellungen [(key, received)] gibt es gleich ein neues Urteil"""
+        with self.transaction() as db:
+            db.executemany("DELETE FROM verdicts WHERE account=? AND key=? AND received=?", [(account, *mail) for mail in mails])
 
     def verdicts(self, limit=20, only=None):
         where, args = ("WHERE id=?", (only,)) if only is not None else ("", ())

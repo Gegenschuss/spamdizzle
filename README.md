@@ -42,6 +42,9 @@ Inhalt: [Einrichten](#einrichten) · [Weboberfläche](#weboberfläche) · [Adres
 | ab 0,5 (`unsure_threshold`) | bleibt im Posteingang, gilt als unsicher und wartet in der Weboberfläche auf dich |
 | darunter | bleibt im Posteingang |
 
+Schwankte der Filter bei einer Mail und lernt er danach Ähnliches als Spam, urteilt er noch einmal, solange sie ungelesen
+ist. Die Hürde liegt dann höher, bei 0,95 statt 0,9. So erwischt er auch die ersten Mails einer Welle.
+
 Gefiltert wird erst, wenn je 200 Mails beider Sorten gelernt sind (`min_trained`), davon mindestens 100
 erwünschte aus dem jeweiligen Postfach. Ein später hinzugefügtes wartet also, bis der Filter es kennt.
 
@@ -287,6 +290,9 @@ dazugelernt, wie im Betrieb:
 | 0.80 | 90,9 %, 1 von 955 | 87,5 %, 3 von 2.538 |
 | **0.90** | **85,6 %, 0 von 955** | **83,5 %, 1 von 2.538** |
 | 0.95 | 79,6 %, 0 von 955 | 77,7 %, 1 von 2.538 |
+
+Das ist das erste Urteil. Der zweite Blick auf noch Ungelesenes hebt die Erkennung über elf Monate auf 86 % am selben Tag und
+87 % nach drei Tagen, bei weiterhin 1 von 2.538.
 
 Die Wortstatistik allein, wie sie die meisten lernenden Filter verwenden, kam bei 0.90 auf 67,3 % und 10 von 2.538.
 

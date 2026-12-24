@@ -169,7 +169,7 @@ function settle(doubt, spam) {
 function note(mail) {
   const truth = mail.fixed || mail.truth;
   if (truth && truth !== mail.label) return truth === "spam" ? t("war Spam") : t("war erwünscht");
-  return mail.reason === "gelernt" ? score.format(mail.score) : mail.reason;
+  return mail.reason === "gelernt" ? score.format(mail.score) : BRIEF[mail.reason] || mail.reason;
 }
 
 /** Bei einem Postfach, das jemand anderem gehört, stehen erwünschte Mails ohne Absender und Betreff im Protokoll. */
@@ -265,7 +265,13 @@ function decide(mail, spam) {
 
 // --- Begründung ---
 
+/** Kurz für die Liste */
+const BRIEF = {
+  "Sperrliste": t("Sperrliste"), "Freigabeliste": t("Freigabeliste"), "bekannter Kontakt": t("bekannter Kontakt"), "bekannter Absender": t("bekannter Absender"),
+  "bekannter Spam-Absender": t("bekannter Spam-Absender"), "zurückgeholt": t("zurückgeholt"), "nachträglich": t("nachträglich erkannt"),
+};
 const REASONS = {
+  "nachträglich": t("Nachträglich erkannt: Zuerst schien diese Mail unverdächtig, dann lernte der Filter Ähnliches als Spam."),
   "Sperrliste": t("Dieser Absender steht auf deiner Sperrliste."),
   "Freigabeliste": t("Dieser Absender steht auf deiner Freigabeliste."),
   "bekannter Kontakt": t("Du hast dieser Adresse schon geschrieben, deshalb bleibt ihre Post im Posteingang."),
