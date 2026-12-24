@@ -17,7 +17,7 @@ import time
 import unittest
 from unittest import mock
 
-from spamshizzle import cli, config, engine, imapbox, report, service, tokenizer, web
+from spamshizzle import cli, config, engine, imapbox, model, report, service, tokenizer, web
 from spamshizzle.config import Account, Config
 from spamshizzle.store import Store
 from tests.mails import mail
@@ -536,10 +536,15 @@ class FlowTest(ImapCase):
         self.train()
         worker, box = self.machine()
         worker.learn(box)
-        for days, expected in ((9, 0), (11, 1)):
+        for days, expected in ((2, 0), (5, 1)):
             when = imapbox.imaplib.Time2Internaldate(time.time() - days * 86400)
             self.put("Junk", mail("spam", 980 + days), "(sf-claim sf-spam)", when)
             self.assertEqual(worker.learn(box)["spam"], expected, days)
+        self.later(worker, "junked", .9 * 86400)
+        self.assertEqual(worker.learn(box)["spam"], 0)
+        self.later(worker, "junked", .2 * 86400)   # seit gut einem Tag dort, und niemand hat widersprochen
+        self.assertEqual(worker.learn(box)["spam"], 1)
+        self.assertEqual(worker.learn(box)["spam"], 0)
 
     def test_contacts_and_lists(self):
         self.train()
@@ -1047,7 +1052,55 @@ class ReportTest(ImapCase):
         with mock.patch.object(worker, "reported", lambda *_: worker.stop()):
             worker.report(box)
         self.assertEqual(self.reports(), [])
-        self.assertIsNone(worker.store.get("report:t"))
+        self.assertFalse(worker.store.get("report:t"))
+
+    def test_put_away_while_the_other_machine_was_off(self):
+        def expunge():
+            self.me.uid("STORE", self.reports()[0], "+FLAGS", r"(\Deleted)")
+            self.me.expunge()
+        self.me.create("Berichte")
+        monday = report.span(report.week())[1]
+        for n, act in enumerate((expunge, lambda: self.me.uid("STORE", self.reports()[0], "+FLAGS", r"(\Deleted)"),
+                                 lambda: self.user_move("week.", "INBOX", "Junk"), lambda: self.user_move("week.", "INBOX", "Berichte"))):
+            (a, box_a), (b, box_b) = self.machine("a%d" % n), self.machine("b%d" % n)
+            b.store.add_verdicts("t", [engine.Judged(1, "k", "", (), "x@y.example", "z", engine.Verdict("ham", .1, "gelernt", []))], "andere Maschine")
+            with mock.patch.object(engine.time, "time", lambda: monday + 8 * 3600):
+                a.report(box_a)
+            before = len(self.reports())
+            self.assertEqual(before, 1, n)
+            act()
+            left = len(self.reports())
+            with mock.patch.object(engine.time, "time", lambda: monday + 2.5 * 86400), mock.patch.object(b.store, "helped", lambda *_: n in (0, 3)):
+                b.report(box_b)
+            self.assertEqual(len(self.reports()), left, n)
+            self.me.select("INBOX")
+            for uid in self.reports():
+                self.me.uid("STORE", uid, "+FLAGS", r"(\Deleted)")
+            self.me.expunge()
+            for folder in ("Junk", "Berichte"):
+                for uid in self.reports(folder):
+                    self.me.uid("STORE", uid, "+FLAGS", r"(\Deleted)")
+                self.me.expunge()
+
+    def test_folder_that_cannot_be_searched(self):
+        self.me.create("Trash")
+        real, tried = imapbox.Mailbox.search, []
+        for error, lands in ((imapbox.MailboxError("SEARCH: NO"), 1), (socket.timeout("timed out"), 0)):
+            worker, box = self.machine("s%d" % lands)
+
+            def search(box, *criteria):
+                if "HEADER" in criteria and box.folder != "INBOX":
+                    tried.append(box.folder)
+                    raise error
+                return real(box, *criteria)
+            with mock.patch.object(imapbox.Mailbox, "search", search):
+                for _ in range(3):
+                    try:
+                        worker.report(box)
+                    except OSError:
+                        pass
+            self.assertEqual(len(self.reports()), 1)
+        self.assertEqual(len(tried), len({"Trash", "Junk", "Archive"}) + 1)
 
     def test_nothing_about_a_former_mailbox(self):
         worker, box = self.machine()
@@ -1417,6 +1470,44 @@ class ServiceTest(ImapCase):
             self.assertLess(time.time(), end, "Zeit abgelaufen")
             time.sleep(0.05)
 
+    def one(self, extra="", active="no"):
+        path = os.path.join(self._dir.name, "eins.ini")
+        with open(path, "w") as f:
+            f.write("[filter]\nactive = %s\nmin_trained = 20\n[account:t]\nhost = localhost\nport = %d\nuser = %s\npassword = geheim\nca_file = %s\n%s"
+                    % (active, self.server.port, self.user, self.server.ca, extra))
+        os.chmod(path, 0o600)
+        store = Store(os.path.join(self._dir.name, "eins", "x.db"), engine.SIGNATURE)
+        self.addCleanup(store.close)
+        one = service.Service(path, store)
+        self.addCleanup(lambda: one.finish(one.workers))
+        return one
+
+    def test_settings_may_change_while_it_calculates(self):
+        self.train()
+        real, begun = model.train, threading.Event()
+
+        def slow(mails):
+            begun.set()
+            time.sleep(2.5)
+            return real(mails)
+        with mock.patch.object(service, "STOP_SECONDS", 1), mock.patch.object(model, "train", slow):
+            one = self.one()
+            one.adapt(0)
+            self.assertTrue(begun.wait(15))
+            one.edit({"filter": {"spam_threshold": "0.95"}})
+            self.assertTrue(one.adapt(60))
+            self.assertEqual([w.basis.spam_threshold for w in one.workers], [.95])
+            self.wait(lambda: not one.store.training.locked())
+
+    def test_look_reaches_the_weekly_report_at_once(self):
+        one = self.one("report = de\n")
+        one.adapt(0)
+        worker = one.worker("t")
+        one.edit({"web": {"serious": "yes"}})
+        one.adapt(60)
+        self.assertIs(one.worker("t"), worker)
+        self.assertTrue(worker.filter.cfg.web.serious)
+
     def test_frozen_server_does_not_stop_everything(self):
         """Der Server friert mitten in der Verbindung ein, und jemand ändert etwas: Der Dienst muss weiterlaufen."""
         path = os.path.join(self._dir.name, "c.ini")
@@ -1540,6 +1631,26 @@ class CliTest(ImapCase):
             f.write("[filter]\nactive = %s\nmin_trained = 20\n[account:t]\nhost = localhost\nport = %d\nuser = %s\n"
                     "password = %s\nca_file = %s\n" % (active, self.server.port, self.user, password, self.server.ca))
         os.chmod(self.config, 0o600)
+
+    def test_someone_elses_mail_is_not_shown(self):
+        self.train()
+        self.put("INBOX", mail("spam", 990, sender="praxis@arzt.example", subject="Gewinn Casino Befund"), r"(\Seen)", OLD)
+        self.write_config()
+        self.run_cli("learn")
+        self.new("ham", sender="freund@privat.example", subject="Treffen heute")
+        self.new("spam", sender="x@gewinn.example")
+        self.run_cli("run", "--once")
+        self.assertIn("freund@privat.example", self.run_cli("status")[1])
+        self.assertIn("praxis@arzt.example", self.run_cli("evaluate")[1])
+        with open(self.config, "a") as f:
+            f.write("private = yes\nweb_password = nur-fuer-anna\n")
+        self.run_cli("run", "--once")
+        for command in ("status", "evaluate"):
+            code, out = self.run_cli(command)
+            self.assertEqual(code, 0)
+            self.assertIn("(diskret)", out, command)
+            for word in ("freund@", "praxis@", "x@gewinn", "Treffen", "Befund"):
+                self.assertNotIn(word, out, command)
 
     def test_one_broken_account_and_no_changes(self):
         """learn und evaluate arbeiten die übrigen Konten ab, und learn ändert auch bei active = yes nichts."""

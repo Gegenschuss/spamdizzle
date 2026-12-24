@@ -165,7 +165,7 @@ Vier Dinge halten die Lerndaten sauber:
 - **Durchgerutschten Spam in den Spamordner ziehen** oder löschen. Gelesen im Posteingang gilt er nach
   `ham_days` als erwünscht.
 - **Einmal pro Woche in den Spamordner sehen.** Was der Filter dorthin verschoben hat und niemand zurückholt,
-  lernt er nach `confirm_days` als Spam.
+  lernt er nach `confirm_days` als Spam. Holst du es später zurück, lernt er um.
 - **Ablageordner eintragen.** Newsletter, Belege und Benachrichtigungen, die du nach dem Lesen löschst oder
   woanders ablegst, lernt der Filter nie kennen und hält sie leicht für Werbung. `check` nennt die Ordner, die
   er nicht nutzt: Wo nur Erwünschtes liegt, gehört der Name in `ham_folders`. Im Probelauf zeigt `status`, was

@@ -33,7 +33,7 @@ def span(monday):
 
 
 def message_id(account, monday):
-    owner = hashlib.sha256(("%s\n%s" % (account.user, account.host.lower())).encode()).hexdigest()[:12]
+    owner = hashlib.sha256(account.owner().encode()).hexdigest()[:12]
     return "<week.%s.%s@spamshizzle.invalid>" % (monday.strftime("%Y%m%d"), owner)
 
 

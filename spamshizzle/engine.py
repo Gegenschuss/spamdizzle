@@ -300,7 +300,7 @@ class Filter:
         name, inbox = self.account.name, self.account.inbox
         done = {"spam": 0, "ham": 0}
         self.refused = False
-        self.store.settle(name, "%s\n%s" % (self.account.user, self.account.host.lower()))
+        self.store.admit(self.account)
         if self.store.get("signature") != self.store.signature:
             self.log.warning("das Programm wurde aktualisiert, dieser ältere Prozess beendet sich")
             self.stop()
@@ -330,6 +330,9 @@ class Filter:
             uids = box.search(*criteria)
             if folder == inbox:
                 uids = self.long_read(box, uids, first)
+            elif folder == self.spam_folder:   # auch eigene Funde, sobald sie lange genug unwidersprochen dort lagen
+                rested = self.store.rested(name, box.validity, time.time() - self.cfg.confirm_days * DAY).difference(uids)
+                uids = sorted(rested.intersection(box.search("UNDELETED")).union(uids)) if rested else uids
             known = self.store.handled("learn", name, folder, box.validity)
             uids = [u for u in uids[-self.cfg.learn_max:] if u not in known]
             done[label] += self.learn_messages(box, uids, label, passive, decided)
@@ -702,16 +705,17 @@ class Filter:
             return
         raw = report.write(account, language.catalog(account.report), self.cfg.web.serious, monday,
                            self.store.period(account.name, *report.span(monday)))
+        self.store.set(done, monday)   # schon vorher: Reißt die Verbindung dabei ab, soll das nicht bei jedem Versuch passieren
         there = not raw or self.reported(box, monday)
         if self.stop.is_set():
+            self.store.set(done, "")
             return
-        self.store.set(done, monday)   # schon vorher: Reißt die Verbindung dabei ab, soll das nicht bei jedem Versuch passieren
         if there:
             return
         try:
             box.put(account.inbox, raw)
             box.select(account.inbox, readonly=False)
-            for uid in self.find_report(box, monday)[1:]:   # beide im selben Moment: der erste bleibt
+            for uid in self.find_report(box, monday, "UNDELETED")[1:]:   # beide im selben Moment: der erste bleibt
                 box.drop(uid)
             self.log.info("Wochenbericht abgelegt")
         except imaplib.IMAP4.abort:
@@ -719,16 +723,24 @@ class Filter:
         except (MailboxError, imaplib.IMAP4.error) as e:   # z. B. Postfach voll: nächste Woche wieder
             self.log.warning("Wochenbericht abgelehnt: %s", e)
 
-    def find_report(self, box, monday):
-        return box.search("UNDELETED", "HEADER", "Message-ID", '"%s"' % report.message_id(self.account, monday))
+    def find_report(self, box, monday, *criteria):
+        return box.search(*criteria, "HEADER", "Message-ID", '"%s"' % report.message_id(self.account, monday))
 
     def reported(self, box, monday):
-        """Hat die andere Maschine ihn schon abgelegt? Auch gelöscht oder archiviert gilt das."""
+        """Hat die andere Maschine ihn schon abgelegt? Auch gelöscht oder weggeräumt gilt das."""
+        since = report.span(monday)[1]
+        if time.time() - since > DAY and self.store.helped(self.account.name, since):
+            return True   # sie war die ganze Woche da, und wo der Nutzer ihn inzwischen hingelegt hat, ist egal
         pause(random.uniform(0, 3), self.stop.fd)   # beide wachen mit derselben Mail auf
-        for folder in [f for f in [self.trash] + self.ham_folders if f] + [self.account.inbox]:
-            box.select(folder)
-            if self.find_report(box, monday):
-                return True
+        for folder in [f for f in [self.trash, self.spam_folder] + self.ham_folders if f] + [self.account.inbox]:
+            try:
+                box.select(folder)
+                if self.find_report(box, monday):
+                    return True
+            except imaplib.IMAP4.abort:
+                raise
+            except (MailboxError, imaplib.IMAP4.error) as e:   # dieser Ordner lässt sich nicht durchsuchen
+                self.log.info("%s beim Wochenbericht übergangen: %s", folder, e)
         return False
 
     # --- Vom Nutzer in der Weboberfläche entschieden ---

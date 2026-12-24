@@ -58,7 +58,7 @@ NO_IMPRINT = ("Hier ist kein Impressum hinterlegt. Wer den Filter nur für sich 
 
 def _remembered(tokens):
     """(Absender, Betreff) einer gelernten Mail, soweit sie sich aus den Merkmalen wieder zusammensetzen lassen"""
-    sender = next((t[5:] for t in sorted(tokens) if t.startswith("from:") and "@" in t[6:]), "")
+    sender = next((address for kind, _, address in (t.partition(":") for t in sorted(tokens)) if kind in ("from", "forged") and "@" in address[1:]), "")
     after = {}
     for pair in sorted(t[3:] for t in tokens if t.startswith("s2:")):
         first, _, second = pair.partition("_")
@@ -133,7 +133,7 @@ _PATTERNS = [(re.compile(p, re.S), text) for p, text in (
     (r"s2:([^_]*)_(.*)", "Betreff: „%s %s“"), (r"s:(.*)", "Betreff: „%s“"), (r"name:(.*)", "Absendername: „%s“"),
     (r"from:@(.*)", "Absender-Domain %s"), (r"from:tld:(.*)", "Absender-Domain endet auf .%s"),
     (r"from:local:(.*)", "Adresse beginnt mit „%s“"), (r"from:labels:(.*)", "Absender-Domain aus %s Teilen"),
-    (r"from:(.*)", "Absender %s"), (r"to:(.*)", "Empfänger %s"), (r"replyto:@(.*)", "Antworten gehen an %s"),
+    (r"from:(.*)", "Absender %s"), (r"forged:@(.*)", "gefälscht im Namen von %s"), (r"forged:(.*)", "gefälscht im Namen von %s"), (r"to:(.*)", "Empfänger %s"), (r"replyto:@(.*)", "Antworten gehen an %s"),
     (r"rpath:@(.*)", "Rücksendeadresse bei %s"), (r"auth:(\w+)=(.*)", "Echtheitsprüfung %s: %s"),
     (r"list:(.*)", "Verteiler %s"), (r"hdr:(.*)", "Kopfzeile %s"), (r"mailer:(.*)", "Versandprogramm „%s“"),
     (r"mid:form:(.*)", "Bauart der Mail-Kennung: %s"), (r"date:zone:(.*)", "Zeitzone %s"),
@@ -311,7 +311,10 @@ class Site:
 
     def _hidden(self, who):
         """Postfächer, deren Absender und Betreffzeilen wer nicht sehen darf"""
-        return [a.name for a in self.cfg.accounts if (a.name != who if who else a.private)]
+        here = {a.name: a.private for a in self.cfg.accounts}
+        if who:
+            return [name for name in here if name != who]
+        return [name for name, private in here.items() if private] + sorted(self.store.private() - set(here))
 
     # --- Auskünfte ---
 
@@ -517,10 +520,11 @@ class Site:
         """-> (bisheriges Konto oder None, neues Konto, was sich daran ändert)"""
         name = data.get("name")
         old = next((a for a in self.cfg.accounts if a.name == name), None)
-        if not old and not (isinstance(name, str) and re.fullmatch(r"[^\W_][\w .@+-]{0,39}", name) and name == name.strip()):
+        section = "account:%s" % name
+        waiting = {} if old else transfer.waiting(self.store, self.cfg)   # beim Umzug mitgebracht
+        packed = waiting.get(section, {})
+        if not old and section not in waiting and not (isinstance(name, str) and re.fullmatch(r"[^\W_][\w .@+-]{0,39}", name) and name == name.strip()):
             raise Problem(400, "Die Bezeichnung darf aus Buchstaben, Ziffern, Leerzeichen und . - _ @ + bestehen.")
-        section = "account:" + name
-        packed = {} if old else transfer.waiting(self.store, self.cfg).get(section, {})   # beim Umzug mitgebracht
         base = old or config.unpack(section, packed)
         texts = {key: _text(config.Account, key, data[key]) for key in MAILBOX if key in data}
         changed = {key: value for key, value in texts.items()
@@ -545,6 +549,9 @@ class Site:
         account = dataclasses.replace(base, **values)
         if password:
             account = dataclasses.replace(account, password=password, password_command="")
+        if old and old.web_password and account.owner() != old.owner():   # sonst öffnete der bisherige Zugang ein fremdes Postfach
+            changed["web_password"] = None
+            account = dataclasses.replace(account, web_password="")
         if not account.host or not account.user:
             raise Problem(400, "Bitte Server und Benutzer angeben.")
         return old, account, changed

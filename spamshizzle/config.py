@@ -64,6 +64,10 @@ class Account:
     def secret(self):
         return _secret("account:" + self.name, self.password, self.password_command)
 
+    def owner(self):
+        """Woran sich erkennen lässt, ob unter derselben Bezeichnung noch dasselbe Postfach steht"""
+        return "%s\n%s" % (self.user, self.host.lower())
+
     def hushed(self):
         """Urteile, zu denen Absender und Betreff nicht aufgeschrieben werden. Gibt es einen eigenen Zugang, braucht der
         dort Angemeldete die von Spam und Unsicherem, sonst sähe sie ohnehin niemand."""
@@ -109,7 +113,7 @@ class Config:
     unsure_threshold: float = 0.5
     min_trained: int = 200
     max_age_days: int = 3
-    confirm_days: int = 7
+    confirm_days: int = 1
     ham_days: int = 3
     learn_max: int = 3000
     check_interval: int = 300
@@ -370,7 +374,10 @@ def _change(lines, section, values):
 def raw(text):
     """{abschnitt: {schlüssel: text}}"""
     parser = configparser.ConfigParser(interpolation=None)
-    parser.read_string(text.lstrip("\ufeff"))
+    try:
+        parser.read_string(text.lstrip("\ufeff"))
+    except configparser.Error as e:   # nicht durchreichen, in der Meldung stünde die ganze Zeile
+        raise ConfigError("Konfiguration nicht lesbar: %s" % _trouble(e)) from None
     return {name: dict(parser[name]) for name in parser.sections()}
 
 

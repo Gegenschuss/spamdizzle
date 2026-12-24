@@ -1,6 +1,7 @@
 import argparse
 import base64
 import contextlib
+import dataclasses
 import datetime
 import email
 import email.policy
@@ -351,6 +352,22 @@ class TokenizerTest(unittest.TestCase):
                 self.assertLess(time.process_time() - start, 3, (head, part[:12]))
 
 
+    def test_forged_mail_is_not_held_against_the_sender(self):
+        mail_ = b"From: Bank <service@bank.example>\r\nAuthentication-Results: mx; dmarc=%s header.from=bank.example\r\n\r\nx"
+        forged, genuine = tokens(mail_ % b"fail"), tokens(mail_ % b"pass")
+        self.assertLessEqual({"forged:service@bank.example", "forged:@bank.example"}, forged)
+        self.assertLessEqual({"from:service@bank.example", "from:@bank.example"}, genuine)
+        self.assertFalse({t for t in forged & genuine if "bank" in t and t.startswith(("from:", "forged:"))})
+
+    def test_one_mail_cannot_flood_the_memory(self):
+        many = range(20000)
+        style = " ".join("#%06x" % n for n in many) + "".join("<i style='font-family:f%d'>" % n for n in many[:3000])
+        head = b"From: a@x.example\r\nContent-Type: text/html\r\nSubject: " + b" ".join(b"w%d" % n for n in many) + b"\r\n\r\n"
+        for body in (style, "".join("<a href=https://h%d.example/p%d?q%d=1>" % (n, n, n) for n in many[:4000]), " ".join("wort%d" % n for n in many)):
+            self.assertLess(len(tokens(head + body.encode())), 5000)
+        self.assertEqual(tokens(head + style.encode()), tokens(head + style.encode()))
+
+
 class BayesTest(unittest.TestCase):
     def test_direction_and_neutrality(self):
         self.assertEqual(bayes.score({}, 100, 100), (0.5, []))
@@ -401,7 +418,7 @@ class ModelTest(TempCase):
 
     def test_solves_the_stated_problem(self):
         """An einer Handvoll Mails nachgerechnet: Ein besseres Ergebnis darf auch eine viel längere Suche nicht finden."""
-        mails = self.sample(12) + [(True, {"from:a", "x"}), (False, {"from:a", "y"}), (True, set()), (False, {"x"})]
+        mails = self.sample(12) + [(True, {"from:a", "x", "+an:ask0"}), (False, {"from:a", "y", "+an:ask0"}), (True, set()), (False, {"x", "+an:ask0"})]
 
         def loss(known):
             total, spam = 0.0, sum(s for s, _ in mails)
@@ -423,6 +440,17 @@ class ModelTest(TempCase):
                 exact.rows[token] = weight + step, places
                 self.assertGreater(loss(exact), best)
             exact.rows[token] = weight, places
+
+    def test_manner_waits_until_nearly_all_have_it(self):
+        """Nach einem Update tragen erst die neu gelernten Mails diese Merkmale, und das sind anfangs fast nur erwünschte."""
+        mails = [(spam, tokens if n > 90 or not spam else {t for t in tokens if t[0] != "+"}) for n, (spam, tokens) in enumerate(self.sample(60))]
+        known = model.train(mails)
+        self.assertFalse([t for t, (weight, _) in known.rows.items() if t[0] == "+" and weight])
+        for spam, tokens in self.sample(20, 500):
+            value, clues = model.score(known, tokens, .5)
+            self.assertEqual(value > .5, spam)
+            self.assertFalse([t for t, _ in clues if t[0] == "+"])
+        self.assertTrue([t for t, (weight, _) in model.train(self.sample(60)).rows.items() if t[0] == "+" and weight])
 
     def test_similar_mail_counts(self):
         """Eine Welle: Die Wörter allein sagen nichts, die Zusammenstellung kennt der Filter schon."""
@@ -553,6 +581,37 @@ class ModelTest(TempCase):
             self.assertTrue(store.renew_model())
         self.assertEqual(store.doubts(), [])      # einmal bestätigt, nie wieder gefragt
 
+    def test_answers_outlast_a_new_import_and_an_update(self):
+        s = self.store()
+        s.learn_all([("a", {"x"}, "spam"), ("b", {"y"}, "spam")], CORPUS)
+        s.settle_doubt("a", "ham")
+        s.reset(CORPUS)
+        s.learn_all([("a", {"x"}, "spam"), ("b", {"y"}, "spam")], CORPUS)
+        self.assertEqual((s.learned_as("a")[0], s.learned_as("b")[0]), ("ham", "spam"))
+        s.learn("c", {"z"}, "spam")
+        s.settle_doubt("c", "ham")
+        s.retire()
+        s.learn("c", {"z", "neu"}, "spam")   # liegt noch dort, wo sie immer lag
+        self.assertEqual((s.learned_as("c"), s.learned_tokens("c")), (("ham", LIVE), ["neu", "z"]))
+        s.learn("c", {"z", "neu"}, "spam")   # erst danach hat der Nutzer sie in den Spamordner gezogen
+        s.retire()
+        s.learn("c", {"z"}, "ham")
+        self.assertEqual(s.learned_as("c"), ("spam", LIVE))
+
+    def test_mail_changes_sides_while_the_model_is_made(self):
+        s, real, hit = self.store(), Store._rows, []
+        s.learn_all([("%d-%d" % (n, spam), tokens, "spam" if spam else "ham") for n, (spam, tokens) in enumerate(self.sample())])
+        s.learn("quer", {"x"}, "spam")
+
+        def rows(store, sql, args=()):
+            out = real(store, sql, args)
+            if "FROM learned" in sql and "LIMIT" in sql and not hit:
+                hit.append(s.learn("quer", {"y"}, "ham"))
+            return out
+        with mock.patch.object(Store, "_rows", rows):
+            self.assertTrue(s.renew_model())
+        self.assertEqual(hit, ["changed"])
+
     def test_doubts_are_not_searched_all_the_time(self):
         store = self.store()
         with mock.patch("spamshizzle.store.MODEL_PAUSE", 0), mock.patch.object(model, "misfits", wraps=model.misfits) as search:
@@ -609,6 +668,8 @@ class StoreTest(TempCase):
             s.add_wanted("t", ["a"]), s.add_wanted("u", ["a"])
             s.mark_handled("check", "t", "INBOX", 1, [5]), s.mark_handled("check", "u", "INBOX", 1, [5])
             s.set("boot:t:INBOX:1", 1), s.set("boot:u:INBOX:1", 1)
+            for name in "tu":
+                s.add_verdicts(name, [engine.Judged(1, "k", "", (), "a@x.example", "Befund", engine.Verdict("ham", .1, "gelernt", []))], "behalten")
             return state()
 
         def state():
@@ -619,6 +680,7 @@ class StoreTest(TempCase):
         self.assertEqual(state(), full)
         s.settle("t", "ich@neu")
         self.assertEqual(state(), [(0, False, None), full[1]])
+        self.assertEqual([m["account"] for m in s.mails()], ["u"])   # auch das Protokoll des Vorgängers geht den neuen nichts an
         self.assertEqual(fill(), full)
         s.settle("t", "ich@neu")
         self.assertEqual(state(), full)
@@ -1189,6 +1251,32 @@ class TransferTest(TempCase):
             f.write(text)
         os.chmod(path, 0o600)
 
+    def test_passwords_arrive_unchanged(self):
+        for password in ("geheim,", ",geheim", "ge,heim", "a ,"):
+            self.write(self.old, "[web]\npassword = altes-passwort\n[account:s]\nhost = h\nuser = u\npassword = %s\n" % password)
+            self.write(self.new, "[web]\npassword = neues-passwort\n")
+            transfer.export(self.here, self.old, self.box, secrets=True)
+            transfer.restore(self.there, self.new, self.box)
+            self.assertEqual(config.load(self.new).accounts[0].password, password)
+
+    def test_broken_files_are_named_without_their_secrets(self):
+        transfer.export(self.here, self.old, self.box)
+        with open(self.box, "rb") as f:
+            good = f.read()
+        with zipfile.ZipFile(self.box) as z:
+            start = z.getinfo(transfer.LEARNED).header_offset + 60
+        for place in range(start, start + 400, 40):
+            with open(self.box, "wb") as f:
+                f.write(good[:place] + bytes(b ^ 0x5a for b in good[place:place + 3]) + good[place + 3:])
+            self.assertRaises(transfer.TransferError, transfer.restore, self.there, self.new, self.box)
+        self.assertEqual(self.there.totals(), (1, 0))
+        with open(self.old, "a", encoding="utf-8") as f:
+            f.write("[account:x]\npassword mein-geheimnis\n")
+        with self.assertRaises(transfer.TransferError) as caught:
+            transfer.export(self.here, self.old, self.box)
+        self.assertNotIn("geheimnis", str(caught.exception))
+        self.assertIn("Zeile", str(caught.exception))
+
     def test_moves_everything_but_passwords(self):
         transfer.export(self.here, self.old, self.box)
         self.assertEqual(os.stat(self.box).st_mode & 0o777, 0o600)
@@ -1404,6 +1492,21 @@ class AddressbookTest(TempCase):
         for url in (self.url, self.url + "dav/anna/", self.url + "books/a%20b/"):
             self.assertEqual(addressbook.fetch(self.book(url=url)), found, url)
         self.assertEqual({command for command, _, _ in FakeDav.seen}, {"PROPFIND", "REPORT"})   # nur lesend
+
+    def test_useless_address_from_the_server(self):
+        real = addressbook.Client.ask
+
+        def ask(client, method, url, *args):
+            at, answers = real(client, method, url, *args)
+            for _, props in answers:
+                for prop in props.values():
+                    for href in prop.iter("{DAV:}href"):
+                        href.text = "http://[kaputt/"
+            return at, answers
+        store = self.store()
+        with mock.patch.object(addressbook.Client, "ask", ask):
+            self.assertEqual(addressbook.sync(store, self.book(), str), "Der Server nennt eine unbrauchbare Adresse.")
+        self.assertEqual(store.books()["b"]["problem"], "Der Server nennt eine unbrauchbare Adresse.")
 
     def test_password_stays_with_its_server(self):
         other = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeDav)
@@ -1706,6 +1809,60 @@ class WebTest(TempCase):
         self.assertEqual(self.ask("/api/books/sync", {"name": "x"})[0].status, 404)
         answer, body = self.ask("/api/books/delete", {"name": "127.0.0.1"})
         self.assertEqual((answer.status, body["books"], self.db.contact_count(), config.load(self.config).books), (200, [], 0, []))
+
+    def test_someone_elses_mailbox_stays_private_after_it_is_gone(self):
+        def secrets_(kept=()):
+            text = json.dumps([self.ask(path)[1] for path in ("/api/mails", "/api/doubts", "/api/dots")])
+            return [word for word in ("Diagnose", "arzt@praxis.example", "befund", "geheim.example") if word in text and word not in kept]
+        with open(self.config, "a", encoding="utf-8") as f:
+            f.write("private = yes\nweb_password = nur-fuer-t\n")
+        self.reload()
+        self.login()
+        account = self.site.account("t")
+        self.db.admit(account)
+        for label in ("ham", "unsure", "spam"):
+            self.db.add_verdicts("t", [engine.Judged(1, "k" + label, "", (), label + "@geheim.example", "Diagnose",
+                                                     engine.Verdict(label, .5, "gelernt", []))], "behalten", account.hushed())
+        for key in "pq":
+            self.db.learn(key * 40, tokenizer.tokenize(tokenizer.parse(mail("ham", 3, sender="arzt@praxis.example", subject="Befund"))), "ham")
+            with self.db.transaction() as db:
+                db.execute("INSERT INTO doubts VALUES(?,?,.95)", (key * 40, "ham"))
+        self.db.add_wanted("t", ["p" * 40])
+        self.assertEqual(secrets_(), [])
+        self.assertEqual(self.ask("/api/accounts/delete", {"name": "t"})[0].status, 200)
+        self.reload()
+        self.assertEqual((self.service.cfg.accounts, secrets_()), ([], []))
+        self.service.adapt(0)
+        self.assertEqual([m["subject"] for m in self.db.mails()], ["", "", ""])
+        # Dann heißt ein eigenes so
+        self.write()
+        self.reload()
+        self.db.admit(dataclasses.replace(self.site.account("t"), user="ich@y.example"))
+        self.assertEqual((self.db.mails(), self.db.private(), secrets_()), ([], {""}, []))
+
+    def test_new_owner_new_access(self):
+        with open(self.config, "a", encoding="utf-8") as f:
+            f.write("private = yes\nweb_password = nur-fuer-t\n")
+        self.reload()
+        session = self.site.login("nur-fuer-t")
+        self.assertEqual(self.site.known(session), "t")
+        with mock.patch.object(web.Site, "look", return_value={"problem": ""}):
+            self.site.save_account({"name": "t", "password": "geheim", "port": 994})
+            self.assertEqual(self.account().web_password, "nur-fuer-t")
+            self.reload()
+            self.site.save_account({"name": "t", "password": "geheim", "user": "bernd@y.example"})
+        self.reload()
+        self.assertEqual((self.account().user, self.account().web_password, self.account().private), ("bernd@y.example", "", True))
+        self.assertIsNone(self.site.known(session))
+
+    def test_odd_names_may_move_in(self):
+        self.db.set("moving", json.dumps({"account:" + name: {"host": "h", "user": "u"} for name in ("Büro/Kunden", "Anna & Bernd")}))
+        with mock.patch.object(web.Site, "look", return_value={"problem": ""}):
+            for one in self.site.brought()["accounts"]:
+                self.site.save_account(dict(one, new=True, password="p"))
+                self.reload()
+            self.assertRaises(web.Problem, self.site.save_account, {"name": "Neu/es", "new": True, "password": "p", "host": "h", "user": "u"})
+        self.assertEqual({a.name for a in config.load(self.config).accounts}, {"t", "Büro/Kunden", "Anna & Bernd"})
 
     def test_move(self):
         self.assertEqual(self.ask("/api/export")[0].status, 401)

@@ -16,7 +16,7 @@ class CorpusError(Exception):
 def emlx(data):
     """Apple Mail: erste Zeile ist die Länge, hinter der Mail hängt eine plist."""
     first, _, rest = data.partition(b"\n")
-    return rest[:int(first)] if first.strip().isdigit() else data
+    return rest[:int(first)] if first.strip().isdigit() and len(first) < 20 else data
 
 
 def iter_raw(path):

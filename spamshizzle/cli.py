@@ -132,7 +132,7 @@ def cmd_evaluate(args, cfg, store):
     if wrong:
         print("\nWürden fälschlich verschoben (Kontakte und Freigabeliste sind hier nicht berücksichtigt):")
         for value, _, address, title in wrong[:25]:
-            print("  %.3f  %s | %s" % (value, engine.clean(address, 40), engine.clean(title)))
+            print("  %.3f  %s | %s" % (value, engine.clean(address, 40), engine.clean(title) or ("" if address else "(diskret)")))
     return 1 if failed else 0
 
 
@@ -187,7 +187,9 @@ def cmd_status(args, cfg, store):
     rows = store.verdicts(args.last)
     if rows:
         print("\n%6s  %-11s  %-6s %-5s  %s" % ("Nr.", "Zeit", "Urteil", "Wert", "Mail"))
-    for id_, ts, _, address, title, label, value, reason, action, _ in rows:
+    private = store.private()
+    for id_, ts, account, address, title, label, value, reason, action, _ in rows:
+        address, title = ("", "") if account in private else (address, title)
         print("%6d  %s  %-6s %.3f  %s | %s [%s, %s]" % (
             id_, time.strftime("%d.%m. %H:%M", time.localtime(ts)), label, value, address, title or ("" if address else "(diskret)"), reason, action))
     return 0

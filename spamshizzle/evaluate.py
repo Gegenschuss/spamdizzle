@@ -20,7 +20,7 @@ def collect(box, worker, limit):
                 key = tokenizer.message_key(msg)
                 if key not in samples:
                     samples[key] = (label, key, tokenizer.tokenize(msg, worker.account.auth_server),
-                                    tokenizer.sender(msg)[1], tokenizer.subject(msg))
+                                    *(("", "") if worker.account.private else (tokenizer.sender(msg)[1], tokenizer.subject(msg))))
                     room[label] -= 1
     return list(samples.values())
 

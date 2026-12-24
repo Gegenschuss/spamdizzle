@@ -114,9 +114,9 @@ def _parse(data):
     except (ValueError, ElementTree.ParseError):
         raise BookError("Die Antwort des Servers ist unverständlich.") from None
     out = []
-    for item in root.iter(DAV + "response"):
-        props = {p.tag: p for block in item.iter(DAV + "propstat") if " 200" in (block.findtext(DAV + "status") or " 200")
-                 for prop in block.iter(DAV + "prop") for p in prop}
+    for item in root.findall(DAV + "response"):
+        props = {p.tag: p for block in item.findall(DAV + "propstat") if " 200" in (block.findtext(DAV + "status") or " 200")
+                 for prop in block.findall(DAV + "prop") for p in prop}
         out.append(((item.findtext(DAV + "href") or "").strip(), props))
     return out
 
@@ -167,8 +167,15 @@ def emails(card):
 
 def fetch(book):
     """Holt alle Mailadressen eines Abos"""
-    client, out = Client(book), set()
-    for url in _find(client, book.url):
+    try:
+        return _collect(Client(book), book.url)
+    except ValueError:   # auch UnicodeError: aus dem, was der Server nennt, wird keine Adresse
+        raise BookError("Der Server nennt eine unbrauchbare Adresse.") from None
+
+
+def _collect(client, start):
+    out = set()
+    for url in _find(client, start):
         at, answers = client.ask("PROPFIND", url, _ASK, "1")
         cards = [href for href, props in answers if href and not (
             DAV + "resourcetype" in props and props[DAV + "resourcetype"].find(DAV + "collection") is not None)]

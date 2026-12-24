@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS verdicts(id INTEGER PRIMARY KEY, ts REAL, account TEX
     key TEXT, received TEXT, fixed TEXT);
 CREATE TABLE IF NOT EXISTS model(token TEXT PRIMARY KEY, weight REAL NOT NULL, mails BLOB NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS doubts(key TEXT PRIMARY KEY, label TEXT NOT NULL, doubt REAL NOT NULL) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS settled(key TEXT PRIMARY KEY) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS settled(key TEXT PRIMARY KEY, label TEXT) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS model_head(changes INT, ts REAL, seconds REAL, spam BLOB, norms BLOB);
 """
 
@@ -63,6 +63,7 @@ class Store:
         self.db.execute("PRAGMA synchronous=NORMAL")
         self.db.executescript(_SCHEMA)
         self._complete("verdicts", "key", "received", "fixed")
+        self._complete("settled", "label")
         self.signature = signature
         if self.get("signature") is None:
             self.set("signature", signature)
@@ -123,7 +124,8 @@ class Store:
                             continue
                         if not there[table].startswith("CREATE TABLE"):
                             raise sqlite3.DatabaseError("unerwartete Tabelle")
-                        columns = ",".join(row[1] for row in db.execute("PRAGMA main.table_info(%s)" % table))
+                        theirs = {row[1] for row in db.execute("PRAGMA other.table_info(%s)" % table)}
+                        columns = ",".join(row[1] for row in db.execute("PRAGMA main.table_info(%s)" % table) if row[1] in theirs)
                         keep = " WHERE key NOT IN ('web-secret', 'moving')" if table == "meta" else ""
                         db.execute("DELETE FROM main.%s%s" % (table, keep))
                         db.execute("INSERT INTO main.%s(%s) SELECT %s FROM other.%s%s" % (table, columns, columns, table, keep))
@@ -145,19 +147,33 @@ class Store:
 
     def settle(self, account, owner):
         """Steht unter dieser Bezeichnung jetzt ein anderes Postfach, gilt nichts mehr, was über das frühere vermerkt
-        ist: Sonst hielte der Filter das neue für bekannt und sortierte sofort aus. Gelerntes bleibt."""
+        ist: Sonst hielte der Filter das neue für bekannt und sortierte sofort aus, und der neue Besitzer sähe die Mails
+        des alten. Gelerntes bleibt."""
         before = self.get("owner:" + account)
         if before == owner:
             return
         with self.transaction() as db:
             if before is not None:
-                for table in ("wanted", "handled", "junked"):
+                db.execute("PRAGMA secure_delete=ON")
+                for table in ("wanted", "handled", "junked", "verdicts"):
                     db.execute("DELETE FROM %s WHERE account=?" % table, (account,))
                 boot = "boot:%s:" % account
                 db.execute("DELETE FROM meta WHERE key IN (?,?) OR substr(key,1,?)=?",
                            ("ok:" + account, "nomarks:" + account, len(boot), boot))
-                db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", ("since:" + account, str(time.time())))
+                db.execute("INSERT OR REPLACE INTO meta SELECT 'private:', '1' FROM meta WHERE key=? AND value='1'", ("private:" + account,))
             db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", ("owner:" + account, owner))
+
+    def admit(self, account):
+        """Vor der Arbeit an einem Postfach: Wem gehört es, und was darf davon aufgeschrieben werden?"""
+        self.settle(account.name, account.owner())
+        self.hush(account.name, account.hushed())
+        if self.get("private:" + account.name, "0") != str(int(account.private)):
+            self.set("private:" + account.name, int(account.private))
+
+    def private(self):
+        """Bezeichnungen aller Postfächer, die jemand anderem gehören oder zuletzt gehörten, auch entfernter. Eine leere
+        steht für frühere, deren Bezeichnung inzwischen ein anderes trägt."""
+        return {key[8:] for key, in self._rows("SELECT key FROM meta WHERE substr(key,1,8)='private:' AND value='1'")}
 
     # --- Lernen ---
 
@@ -208,6 +224,8 @@ class Store:
         with self.transaction() as db:
             for key, tokens, label in mails:
                 row = db.execute("SELECT label, layer, tokens FROM learned WHERE key=?", (key,)).fetchone()
+                if layer == CORPUS or row and row[1] == FORMER:   # noch einmal gelernt: Was ein Mensch dazu entschieden hat, bleibt
+                    label = next((said for said, in db.execute("SELECT label FROM settled WHERE key=? AND label IS NOT NULL", (key,))), label)
                 if row and row[0] == label and (row[1] == layer or layer == CORPUS):
                     results.append("same")
                     continue
@@ -225,6 +243,8 @@ class Store:
                 blob = zlib.compress(json.dumps(sorted(tokens), ensure_ascii=False).encode("utf-8"), 1)
                 db.execute("INSERT OR REPLACE INTO learned VALUES(?,?,?,?)", (key, label, layer, blob))
                 results.append("new" if not row else "same" if row[0] == label else "changed")
+                if results[-1] == "changed":   # die jüngste Entscheidung gilt
+                    db.execute("UPDATE settled SET label=? WHERE key=?", (label, key))
             if any(total):
                 self._count(db, counts, total, layer)
             if set(results) - {"same"}:
@@ -246,8 +266,8 @@ class Store:
             last = self._rows("SELECT changes, ts, seconds FROM model_head")
             if last and (last[0][0] == changes or 0 <= began - last[0][1] < MODEL_PAUSE * last[0][2]):
                 return False
-            rows = [row for label in ("spam", "ham") for row in self._rows(
-                "SELECT key, label, tokens FROM learned WHERE label=? ORDER BY rowid DESC LIMIT ?", (label, MODEL_MAILS))]
+            rows = self._rows(" UNION ALL ".join(["SELECT * FROM (SELECT key, label, tokens FROM learned WHERE label=? ORDER BY rowid DESC LIMIT ?)"] * 2),
+                              ("spam", MODEL_MAILS, "ham", MODEL_MAILS))   # in einem Zug, damit keine Mail in beiden Sorten steht
             rows.sort()
             new = model.train((label == "spam", json.loads(zlib.decompress(blob).decode("utf-8"))) for _, label, blob in rows)
             with self.transaction() as db:
@@ -318,7 +338,7 @@ class Store:
         if found and found[0] != label:
             self.learn(key, self.learned_tokens(key), label, found[1])
         with self.transaction() as db:
-            db.execute("INSERT OR IGNORE INTO settled VALUES(?)", (key,))
+            db.execute("INSERT OR REPLACE INTO settled VALUES(?,?)", (key, label))
         if not self.doubts():   # alle beantwortet, also beim nächsten Rechnen gleich noch einmal nachsehen
             self.set("doubts", "0 0")
 
@@ -448,6 +468,10 @@ class Store:
                            (account, key, received, validity, uid, flag, since))
             db.execute("DELETE FROM junked WHERE ts<?", (now - 180 * 86400,))
 
+    def rested(self, account, validity, before):
+        """UIDs, die schon vor diesem Zeitpunkt im Spamordner lagen"""
+        return {uid for uid, in self._rows("SELECT uid FROM junked WHERE account=? AND validity=? AND uid>0 AND ts<=?", (account, validity, before))}
+
     def just_moved(self, account, validity, since):
         """UIDs im Spamordner, die dieser Filter nach dem Zeitpunkt since selbst dorthin verschoben hat"""
         return {uid for uid, in self._rows(
@@ -561,10 +585,12 @@ class Store:
                           + self._MAILS + "WHERE ts>? ORDER BY id",
                           (time.time() - days * 86400,))
 
+    def helped(self, account, since):
+        """Hat seither auch eine andere Maschine Mails dieses Postfachs beurteilt?"""
+        return bool(self._rows("SELECT 1 FROM verdicts WHERE account=? AND ts>=? AND action='andere Maschine' LIMIT 1", (account, since)))
+
     def period(self, account, start, end):
-        """[(label, action, truth, score, sender, subject)] eines Postfachs in dieser Zeit. Hieß vorher ein anderes so,
-        geht dessen Post den neuen Besitzer nichts an."""
-        start = max(start, float(self.get("since:" + account, 0)))
+        """[(label, action, truth, score, sender, subject)] eines Postfachs in dieser Zeit"""
         return self._rows("SELECT label, action, truth, score, sender, subject" + self._MAILS + "WHERE account=? AND ts>=? AND ts<? ORDER BY id",
                           (account, start, end))
 

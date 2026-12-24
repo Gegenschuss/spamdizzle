@@ -80,12 +80,17 @@ class Service:
             return dataclasses.replace(c, web=None, accounts=[], books=[]), {a for one in c.accounts for a in one.own_addresses()}
         keep = [w for w in self.workers if w.account in cfg.accounts and shared(w.basis) == shared(cfg) and not self.again]
         self.again = False
-        if not self.finish([w for w in self.workers if w not in keep]):
-            return False
+        while not self.finish([w for w in self.workers if w not in keep]):
+            if not self.store.training.locked() or self.signal.is_set():   # sonst rechnet er nur noch zu Ende
+                return False
         self.workers = keep
+        for worker in keep:   # der Wochenbericht richtet sich nach dem Aussehen der Oberfläche
+            worker.filter.cfg = dataclasses.replace(worker.filter.cfg, web=cfg.web)
+        for name in self.store.private() - {a.name for a in cfg.accounts} - {""}:
+            self.store.hush(name, ("ham", "unsure", "spam"))   # ausgezogen: Den Betreiber gingen die Mails nie etwas an
         for account in cfg.accounts:
             if not self.worker(account.name):
-                self.store.hush(account.name, account.hushed())
+                self.store.admit(account)
                 worker = engine.Worker(cfg, account, self.store)
                 worker.patience = time.monotonic() + patience
                 self.workers.append(worker)

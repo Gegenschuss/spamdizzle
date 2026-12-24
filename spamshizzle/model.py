@@ -25,6 +25,7 @@ BAYES_WEIGHT = 1 / 14
 MIDDLE, SLOPE = 0.25, 2.93   # Umrechnung in 0 bis 1: 0,5 bei 0,25 und 0,9 bei 1
 CAUTION = 0.15       # Aufschlag auf die Hürde, sooft sich der gelernte Spam gegenüber dem Erwünschten verdoppelt
 MAX_CLUES = 25
+BARE = 0.05          # Kennt mehr als dieser Anteil der gelernten Mails die Machart noch nicht, bleibt sie außen vor
 MANNER = {"ho": .7, "st": .7, "li": .7, "an": .7, "re": .5}   # Gewicht jeder Merkmalsgruppe zur Machart, siehe tokenizer
 # Was der Spamfilter des Anbieters dazuschreibt, wiegt so schwer, dass die Maschine daneben wenig anderes lernt. Den beiden
 # anderen Verfahren bleibt es erhalten. Ohne diese Trennung bleibt Spam ohne solche Vermerke viel öfter liegen.
@@ -55,7 +56,7 @@ def _split(tokens):
 
 def train(mails):
     """mails: [(ist es Spam?, merkmale)] in fester Reihenfolge -> Model oder None, wenn eine Sorte fehlt"""
-    numbers, places, data, spam = {}, [], [], bytearray()
+    numbers, places, data, spam, bare = {}, [], [], bytearray(), 0
     for is_spam, tokens in mails:
         row = len(spam)
         spam.append(1 if is_spam else 0)
@@ -71,6 +72,9 @@ def train(mails):
                 ids.append(number)
             parts.append((scale / math.sqrt(len(ids)), ids))
         data.append(parts)
+        bare += not any(token[0] == "+" for token in tokens)
+    if bare > BARE * len(spam):   # nach einem Update: Sonst lernte die Maschine, wer schon mit der neuen Version gelernt ist
+        data = [[(share if places[ids[0]] else 0.0, ids) for share, ids in parts] for parts in data]
     many = sum(spam)
     if not many or many == len(spam):
         return None
@@ -167,8 +171,9 @@ def score(model, tokens, estimate):
         for token in part:
             if scale and token in rows:
                 pull = rows[token][0] * scale / math.sqrt(len(part))
-                margin += pull
-                clues.append((token, pull))
+                if pull:
+                    margin += pull
+                    clues.append((token, pull))
     near = _nearness(model, rows)
     value = _value(model, margin, near, estimate)
     clues.sort(key=lambda c: (-abs(c[1]), c[0]))

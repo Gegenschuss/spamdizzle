@@ -21,11 +21,13 @@ from email.parser import BytesParser
 from email.policy import compat32
 
 # Erhöhen, sobald sich die erzeugten Tokens ändern: der Speicher lernt dann neu.
-VERSION = 9
+VERSION = 10
 MAX_BYTES = 200_000   # so viel wird pro Mail geladen, große Anhänge bleiben auf dem Server
 MAX_TEXT = 40_000     # so viele Zeichen Text werden ausgewertet
 MAX_SOURCE = 150_000  # so viel HTML-Quelltext wird auf seine Machart angesehen
 MAX_FIELDS = 64       # so viele ungewöhnliche Kopfzeilen, mehr hat keine echte Mail
+MAX_WORDS, MAX_KIND = 2000, 300   # so viele Wörter und so viele Merkmale jeder anderen Art: Sonst sprengt eine Handvoll
+                                  # böswilliger Mails den Speicher. Echte haben fast immer unter 1000 zusammen
 EMPTY = "body:empty"  # Merkmal einer Mail ohne Text, Anhang und Links
 
 _WORD = re.compile(r"[^\W_][\w'’-]*")
@@ -438,9 +440,11 @@ def _header_tokens(msg, auth_server):
     add = set()
     name, address = sender(msg)
     from_base = base_domain(domain_of(address)) if address else ""
-    if address:
-        add.add("from:" + address)
-        add.add("from:@" + from_base)
+    verdict = auth_verdict(msg, auth_server)
+    if address:   # was in seinem Namen gefälscht wurde, wird keinem Absender angerechnet
+        kind = "forged:" if verdict == "fail" else "from:"
+        add.add(kind + address)
+        add.add(kind + "@" + from_base)
     else:
         add.add("from:missing")
     for word in _words(name):
@@ -479,7 +483,7 @@ def _header_tokens(msg, auth_server):
     for method, result, _ in results or ():
         if method in ("spf", "dkim", "dmarc"):
             add.add("auth:%s=%s" % (method, result))
-    add.add("auth:" + auth_verdict(msg, auth_server))
+    add.add("auth:" + verdict)
 
     listid = header(msg, "list-id")
     if listid:
@@ -859,9 +863,19 @@ def _traits(msg, text, source):
     return _build(msg) | _style(source) | _links(links) | _manner(msg, text, links)
 
 
+def _bounded(tokens):
+    if len(tokens) <= 1000:
+        return tokens
+    kinds = {}
+    for token in sorted(tokens):
+        kinds.setdefault(":".join(token.split(":")[:2]) if token.startswith(("+st:", "+li:")) else token[:3] if token[0] == "+"
+                         else token.partition(":")[0] if ":" in token else "", []).append(token)
+    return {token for kind, group in kinds.items() for token in group[:MAX_KIND if kind else MAX_WORDS]}
+
+
 def tokenize(msg, auth_server=""):
     body, text, source = _body_tokens(msg)
-    tokens = {t for t in _header_tokens(msg, auth_server) | body | _traits(msg, text, source) if len(t) <= 120}
+    tokens = _bounded({t for t in _header_tokens(msg, auth_server) | body | _traits(msg, text, source) if len(t) <= 120})
     try:
         "".join(tokens).encode("utf-8")
         return tokens

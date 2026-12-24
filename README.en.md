@@ -167,7 +167,7 @@ Four things keep the learned data clean:
 - **Drag missed spam into the spam folder**, or delete it. If it stays in the inbox after being read, it counts as wanted
   after `ham_days`.
 - **Look into the spam folder once a week.** What the filter moved there and nobody takes back is learned as spam after
-  `confirm_days`.
+  `confirm_days`. If you take it back later, the filter relearns.
 - **List your filing folders.** The filter never gets to know newsletters, receipts and notifications that you delete after
   reading or file elsewhere, and easily takes them for advertising. `check` names the folders it does not use: if a folder
   holds only wanted mail, add its name to `ham_folders`. During the trial run, `status` shows what would have been moved.

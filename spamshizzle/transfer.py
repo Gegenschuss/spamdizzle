@@ -10,6 +10,7 @@ import sqlite3
 import tempfile
 import time
 import zipfile
+import zlib
 
 from . import __version__, config
 
@@ -23,10 +24,15 @@ class TransferError(Exception):
 
 
 def _sections(path):
-    with open(path, encoding="utf-8-sig") as f:
-        sections = config.raw(f.read())
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            sections = config.raw(f.read())
+    except (OSError, UnicodeError) as e:
+        raise TransferError("Konfiguration nicht lesbar: %s" % e) from None
+    except config.ConfigError as e:
+        raise TransferError(str(e)) from None
     # Listen dürfen über mehrere Zeilen gehen, übertragen werden sie in einer
-    return {name: {key: ", ".join(line.strip(" \t,") for line in value.splitlines() if line.strip(" \t,"))
+    return {name: {key: ", ".join(line.strip(" \t,") for line in value.splitlines() if line.strip(" \t,")) if "\n" in value else value
                    for key, value in values.items()} for name, values in sections.items()}
 
 
@@ -80,7 +86,7 @@ def _read(source, folder):
             raise ValueError
     except TransferError:
         raise
-    except (OSError, zipfile.BadZipFile, KeyError, ValueError, TypeError, AttributeError, RuntimeError, EOFError):
+    except (OSError, zipfile.BadZipFile, zlib.error, KeyError, ValueError, TypeError, AttributeError, RuntimeError, EOFError):
         raise TransferError("Das ist keine Umzugsdatei von spamshizzle, oder sie ist beschädigt.") from None
     return about, learned
 
