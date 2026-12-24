@@ -48,8 +48,16 @@ Inhalt: [Einrichten](#einrichten) · [Weboberfläche](#weboberfläche) · [Adres
 | ab 0,5 (`unsure_threshold`) | bleibt im Posteingang, gilt als unsicher und wartet in der Weboberfläche auf dich |
 | darunter | bleibt im Posteingang |
 
+Wer lieber weniger Zweifelhaftes im Posteingang hat, legt je Postfach einen Zwischenordner fest (`maybe_folder`, in der
+Weboberfläche „Unsicheres beiseitelegen"). Dorthin kommen unsichere Mails, sofern von der Domain des Absenders noch nie etwas
+Erwünschtes kam. Im Test über elf Monate (siehe unten) kamen so nur noch 8 statt 17 von 100 Spam-Mails in den Posteingang.
+Im Ordner lagen 104 Spam-Mails und 15 erwünschte, hineinsehen muss man also. Voreingestellt ist er deshalb aus, und er
+braucht einen Server mit Markierungen.
+
 Schwankte der Filter bei einer Mail und lernt er danach Ähnliches als Spam, urteilt er noch einmal, solange sie ungelesen
 ist. Die Hürde liegt dann höher, bei 0,95 statt 0,9. So erwischt er auch die ersten Mails einer Welle.
+Im Zwischenordner gilt das in beide Richtungen: Erscheint ihm eine Mail inzwischen unverdächtig, legt er sie zurück in den
+Posteingang. Nach drei Tagen waren das im Test 8 der 15 erwünschten Mails und eine Spam-Mail.
 
 Gefiltert wird erst, wenn je 200 Mails beider Sorten gelernt sind (`min_trained`), davon mindestens 100
 erwünschte aus dem jeweiligen Postfach. Ein später hinzugefügtes wartet also, bis der Filter es kennt.
@@ -156,7 +164,8 @@ Konfiguration `ca_file` im Abschnitt `[addressbook:NAME]` angeben.
 | Spamordner, vom Filter dorthin gelegt | Spam, frühestens nach `confirm_days` ohne Widerspruch |
 | Posteingang, seit `ham_days` gelesen | erwünscht |
 | Archiv und eigene `ham_folders` | erwünscht |
-| Posteingang, aus dem Spamordner zurückgeholt | erwünscht, sofort |
+| Posteingang, aus dem Spamordner oder `maybe_folder` zurückgeholt | erwünscht, sofort |
+| `maybe_folder` | nichts, bis du die Mail von dort in den Posteingang oder den Spamordner ziehst |
 
 Korrekturen in der Weboberfläche lernt der Filter sofort, solche im Mailprogramm spätestens nach 15 Minuten.
 

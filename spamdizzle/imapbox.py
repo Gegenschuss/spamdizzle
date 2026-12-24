@@ -207,6 +207,16 @@ class Mailbox:
         other = tuple(p for p in other if p and p not in own)
         return [f for f in folders if not f[1].startswith(other)] if other else folders
 
+    def beside(self, folder, name):
+        """Wie ein neuer Ordner heißen muss, damit er neben folder liegt: Manche Server wollen alles unterhalb von INBOX."""
+        return folder[:6] + name if re.match(r"INBOX[/.\\]", folder, re.I) else name
+
+    def create(self, folder):
+        status, data = self.imap.create(_quote(folder))
+        if status != "OK" and not re.search(rb"exist", data[-1] or b"", re.I):   # die andere Maschine war schneller
+            self._ok((status, data), "Ordner %s anlegen" % folder)
+        self.imap.subscribe(_quote(folder))   # sonst zeigen ihn manche Mailprogramme nicht. Klappt es nicht, ist das kein Fehler
+
     def find_special(self, kind, folders):
         """folders ohne fremde Postfächer (own_folders). Bei mehreren gewinnt der oberste."""
         flag, names = _SPECIAL[kind]

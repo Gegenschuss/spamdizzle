@@ -50,8 +50,16 @@ Contents: [Setup](#setup) · [Web interface](#web-interface) · [Address book](#
 | 0.5 or more (`unsure_threshold`) | stays in the inbox, counts as unsure and waits for you in the web interface |
 | below that | stays in the inbox |
 
+If you would rather have fewer doubtful emails in the inbox, give a mailbox an extra folder (`maybe_folder`, in the web
+interface “Set aside unsure mail”). Unsure emails go there, provided nothing wanted has ever come from the sender's domain. In
+the eleven-month test described below, only 8 instead of 17 out of 100 spam emails still reached the inbox. The folder held
+104 spam emails and 15 wanted ones, so you do have to look inside. That is why it is off by default. It needs a server that
+stores markings.
+
 If the filter was undecided about an email and learns something similar as spam later on, it judges the email again as long as
 it is unread. The bar is higher then, 0.95 instead of 0.9. That is how it also catches the first emails of a wave.
+For the extra folder this works both ways: if an email no longer looks suspicious, it goes back to the inbox. After three days
+that was true of 8 of the 15 wanted emails in the test, and of one spam email.
 
 Filtering only starts once 200 emails of each kind have been learned (`min_trained`), including at least 100 wanted ones
 from the mailbox in question. A mailbox you add later therefore waits until the filter knows it.
@@ -158,7 +166,8 @@ runs on the same machine (`http://localhost:...`). For a self-signed certificate
 | Spam folder, put there by the filter | spam, after `confirm_days` without objection at the earliest |
 | Inbox, read for `ham_days` | wanted |
 | Archive and your own `ham_folders` | wanted |
-| Inbox, taken back from the spam folder | wanted, at once |
+| Inbox, taken back from the spam folder or `maybe_folder` | wanted, at once |
+| `maybe_folder` | nothing, until you drag the email to the inbox or the spam folder |
 
 Corrections in the web interface are learned immediately, those made in a mail program within 15 minutes.
 

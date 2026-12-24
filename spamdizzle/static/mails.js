@@ -304,7 +304,8 @@ const REASONS = {
 function result(mail) {
   const where = {
     "Probelauf": mail.label === "spam" ? t("hätte der Filter in den Spamordner gelegt") : t("bleibt im Posteingang"),
-    "verschoben": t("kam in den Spamordner"), "behalten": t("blieb im Posteingang"),
+    "verschoben": t("kam in den Spamordner"), "behalten": t("blieb im Posteingang"), "beiseitegelegt": t("kam in den Ordner für Unsicheres"),
+    "zurückgelegt": t("kam zuerst in den Ordner für Unsicheres und dann doch in den Posteingang"),
     "andere Maschine": t("entschieden hat das die andere Maschine"), "war schon weg": t("war beim Verschieben schon weg"),
     "nicht verschiebbar": t("der Mailserver hat das Verschieben abgelehnt"),
     "Probe": mail.label === "spam" ? t("käme in den Spamordner") : t("bliebe im Posteingang"),

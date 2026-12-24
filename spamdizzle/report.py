@@ -67,7 +67,7 @@ def write(account, words, serious, monday, rows):
     title = tell("Dieters Wochenbericht: %s Mal Dosenfleisch", "Wochenbericht: %s Mails als Spam aussortiert", len(moved))
     hello = tell("Moin, hier ist Dieter. Das war meine Woche vom %s bis %s:", "Die Woche vom %s bis %s in Zahlen:", first, last)
     figures = [(tell("Beschnuppert", "Geprüft"), len(rows)), (tell("Verputzt", "In den Spamordner verschoben"), len(moved)),
-               (tell("Magengrummeln", "Unsicher, im Posteingang geblieben"), len(unsure)),
+               (tell("Magengrummeln", "Unsicher"), len(unsure)),
                (tell("Danebengebissen", "Falsch eingeordnet, von dir berichtigt"), len(wrong))]
     parts = []
     if closest:
@@ -76,7 +76,11 @@ def write(account, words, serious, monday, rows):
     elif moved and not named(moved):
         parts.append((tell("Von wem sie waren, verrate ich nicht: In diesem Postfach schreibe ich Absender und Betreff nicht auf.",
                            "Absender und Betreff werden für dieses Postfach nicht aufgeschrieben."), []))
-    if waiting:
+    if waiting and account.maybe_folder:
+        parts.append((tell("Die hier liegen mir noch quer. Du findest sie im Ordner „%s“ oder im Posteingang. Zieh Spam in den Spamordner und Gutes in den Posteingang.",
+                           "Diese Mails blieben unsicher. Sie liegen im Ordner „%s“ oder im Posteingang. Zieh Spam in den Spamordner und Erwünschtes in den Posteingang.",
+                           account.maybe_folder), waiting))
+    elif waiting:
         parts.append((tell("Die hier liegen mir noch quer. Ist etwas davon Spam, zieh es in den Spamordner.",
                            "Diese Mails blieben unsicher im Posteingang. Ist etwas davon Spam, zieh es in den Spamordner."), waiting))
     foot = tell("Diese Mail hat niemand verschickt. Dieter hat sie selbst hier hingelegt, und zwar nur hier. Abbestellen: in der Weboberfläche beim Postfach.",

@@ -26,7 +26,7 @@ def collect(box, worker, limit):
 
 
 def cross_validate(samples):
-    """[(wert, label, absender, betreff)]; jede Mail wird ohne ihr eigenes Fünftel bewertet."""
+    """[(wert, label, absender, betreff, fremd)]; jede Mail wird ohne ihr eigenes Fünftel bewertet."""
     fold_of = [int(key[:8], 16) % FOLDS for _, key, _, _, _ in samples]
     counts = {}      # (fold, label) -> Counter
     sizes = Counter()
@@ -48,7 +48,8 @@ def cross_validate(samples):
                     value = model.score(known, tokens, value)[0]
                 if bayes.familiar(pairs, tokens, address, value):
                     value = 0.0
-                results.append((value, label, address, subject))
+                strange = not any(ham for t, (_, ham) in pairs.items() if t.startswith("from:@"))
+                results.append((value, label, address, subject, strange))
     return results
 
 

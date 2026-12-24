@@ -962,6 +962,247 @@ class SecondLookTest(ImapCase):
         self.assertEqual(noted(), [("spam", "nachträglich")])
 
 
+class AsideTest(ImapCase):
+    """Unsichere Mails von Unbekannten kommen auf Wunsch in einen eigenen Ordner"""
+    NAME, WAVE = "Vielleicht Späm", SecondLookTest.WAVE
+
+    def machine(self, name="a", active=True, folder=NAME, **options):
+        return super().machine(name, active, self.account(maybe_folder=folder), unsure_threshold=engine.WAVERED, **options)
+
+    def setUp(self):
+        super().setUp()
+        patch = mock.patch("spamdizzle.store.MODEL_PAUSE", 0)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.train()
+        (self.a, self.box_a), (self.b, self.box_b) = self.machine("a"), self.machine("b")
+        self.both_learn()
+
+    def both_learn(self):
+        self.a.learn(self.box_a)
+        self.b.learn(self.box_b)
+
+    def odd(self, sender="info@neu.example"):
+        return self.new("ham", sender=sender, subject="einladung hallenbau", body=self.WAVE)
+
+    def content(self, folder):
+        return super().content(imapbox.encode_folder(folder))
+
+    def user_move(self, start, source, target):
+        super().user_move(start, imapbox.encode_folder(source), imapbox.encode_folder(target))
+
+    def exists(self):
+        return any(imapbox.encode_folder(self.NAME).encode() in line for line in self.me.list()[1])
+
+    def row(self, worker=None):
+        rows = [r for r in (worker or self.a).store.mails(limit=99) if r["subject"] == "einladung hallenbau"]
+        self.assertEqual(len(rows), 1)
+        return rows[0]
+
+    def learned(self):
+        key = self.a.store.mail(self.row()["id"])["key"]
+        return [(w.store.learned_as(key) or (None,))[0] for w in (self.a, self.b)]
+
+    def rounds(self, n=2):
+        for _ in range(n):
+            for worker, box in ((self.a, self.box_a), (self.b, self.box_b)):
+                worker.learn(box)
+                worker.check(box)
+
+    def test_set_aside_and_left_alone(self):
+        self.assertFalse(self.exists())   # entsteht erst, wenn er gebraucht wird
+        start, spam, ham = self.odd(), self.new("spam"), self.new("ham")
+        self.a.check(self.box_a)
+        self.assertEqual(self.content(self.NAME), {start: ["sf-maybe", "sf-unsure"]})
+        self.assertIn(b"Vielleicht", b"".join(self.me.lsub()[1]))
+        self.assertIn(spam, self.content("Junk"))
+        self.assertIn(ham, self.content("INBOX"))
+        self.assertEqual((self.row()["label"], self.row()["action"]), ("unsure", "beiseitegelegt"))
+        self.rounds()
+        self.assertEqual(self.content(self.NAME), {start: ["sf-maybe", "sf-unsure"]})
+        self.assertEqual((self.row(self.b)["label"], self.row(self.b)["action"]), ("unsure", "andere Maschine"))
+        self.assertEqual(self.learned(), [None, None])
+        self.assertNotIn(self.NAME, self.machine("c")[0].unused_folders)
+
+    def test_known_senders_stay(self):
+        self.a.store.learn("frueher", {"from:@neu.example", "from:frau@neu.example"}, "ham")
+        start = self.odd()
+        self.a.check(self.box_a)
+        self.assertEqual((self.row()["label"], self.row()["action"]), ("unsure", "behalten"))
+        self.assertEqual(self.content("INBOX")[start], ["sf-unsure"])
+        self.assertFalse(self.exists())
+
+    def test_only_if_wanted_and_active(self):
+        for name, options in (("aus", {"folder": ""}), ("probe", {"active": False})):
+            worker, box = self.machine(name, **options)
+            worker.learn(box)
+            start = self.odd()
+            worker.check(box)
+            self.assertIn(start, self.content("INBOX"))
+            self.assertEqual(self.new_folders(), [])
+
+    def new_folders(self):
+        return [n for _, n in self.box_a.folders() if n not in ("INBOX", "Junk", "Archive", SENT)]
+
+    def decided(self, target, label):
+        start = self.odd()
+        self.a.check(self.box_a)
+        self.b.learn(self.box_b)
+        self.user_move(start, self.NAME, target)
+        self.rounds()
+        self.assertIn(start, self.content(target))
+        self.assertEqual(self.learned(), [label, label])
+        self.assertEqual([self.row(w)["label"] for w in (self.a, self.b)], ["unsure"] * 2)
+
+    def test_dragged_to_the_inbox(self):
+        self.decided("INBOX", "ham")
+
+    def test_dragged_to_junk(self):
+        self.decided("Junk", "spam")
+
+    def test_user_decides_in_the_browser(self):
+        start = self.odd()
+        self.a.check(self.box_a)
+        entry = self.a.store.mail(self.row()["id"])
+        for spam, folder, label in ((True, "Junk", "spam"), (False, "INBOX", "ham")):
+            self.assertEqual(self.a.correct(self.box_a, entry["key"], entry["received"], spam), "moved")
+            self.rounds()
+            self.assertIn(start, self.content(folder))
+            self.assertEqual(self.learned(), [label, label])
+
+    def test_fetched_from_there_in_the_browser(self):
+        start = self.odd()
+        self.a.check(self.box_a)
+        entry = self.a.store.mail(self.row()["id"])
+        self.assertEqual(self.a.correct(self.box_a, entry["key"], entry["received"], False), "moved")
+        self.rounds()
+        self.assertIn(start, self.content("INBOX"))
+        self.assertEqual(self.learned(), ["ham", "ham"])
+        self.assertEqual(self.content(self.NAME), {})
+
+    def test_second_look(self):
+        start = self.odd()
+        self.a.check(self.box_a)
+        self.b.learn(self.box_b)
+        for i in range(6):
+            self.put("Junk", mail("spam", 700 + i, sender="info@neu%d.example" % i, subject="einladung hallenbau", body=self.WAVE), when=OLD)
+        self.rounds()
+        self.assertEqual(self.content(self.NAME), {})
+        self.assertLessEqual({"sf-claim", "sf-spam"}, set(self.content("Junk")[start]))
+        self.assertEqual((self.row()["label"], self.row()["reason"], self.row()["action"]), ("spam", "nachträglich", "verschoben"))
+        self.assertEqual(self.row(self.b)["label"], "spam")
+        self.assertEqual(self.learned(), [None, None])   # der eigene Fund gilt noch nicht als bestätigt
+        self.user_move(start, "Junk", "INBOX")
+        self.rounds()
+        self.assertIn(start, self.content("INBOX"))
+        self.assertEqual(self.learned(), ["ham", "ham"])
+
+    def test_comes_back_once_it_is_known(self):
+        """Der Nutzer holt eine zurück, die übrigen vom selben Absender kommen von selbst, gelten aber nicht als seine Entscheidung"""
+        first, second = self.odd(), self.new("ham", sender="info@neu.example", subject="dachsanierung", body=self.WAVE)
+        self.a.check(self.box_a)
+        self.assertEqual(set(self.content(self.NAME)), {first, second})
+        self.b.learn(self.box_b)
+        for i in range(8):   # von dort kommt nun öfter Erwünschtes
+            self.put("Archive", mail("ham", 800 + i, sender="info@neu.example", subject="einladung hallenbau", body=self.WAVE), when=OLD)
+        self.user_move(first, self.NAME, "INBOX")
+        before = self.a.store.totals()[1]
+        self.rounds()
+        self.assertEqual(self.a.store.totals()[1], before + 9)
+        self.assertEqual(self.content(self.NAME), {})
+        self.assertEqual(self.content("INBOX")[second], ["sf-ham"])
+        rows = [[(r["label"], r["action"]) for r in w.store.mails(limit=99) if r["subject"] == "dachsanierung"] for w in (self.a, self.b)]
+        self.assertEqual(rows, [[("ham", "zurückgelegt")], [("ham", "andere Maschine")]])
+        self.user_move(second, "INBOX", "Junk")   # doch Spam, sagt der Nutzer
+        self.rounds()
+        self.assertEqual(self.a.store.totals()[1], before + 9)
+        self.assertIn(second, self.content("Junk"))
+
+    def test_died_while_bringing_back(self):
+        start = self.odd()
+        self.a.check(self.box_a)
+        self.b.learn(self.box_b)
+        for i in range(8):
+            self.put("Archive", mail("ham", 800 + i, sender="info@neu.example", subject="einladung hallenbau", body=self.WAVE), when=OLD)
+        self.a.learn(self.box_a)
+        with mock.patch.object(self.a, "confirm_back", side_effect=OSError), self.assertRaises(OSError):
+            self.a.check(self.box_a)
+        self.assertEqual(self.content("INBOX")[start], ["sf-claim", "sf-maybe"])
+        self.b.learn(self.box_b)
+        self.assertEqual(self.content("INBOX")[start], ["sf-ham"])
+        self.assertEqual(self.learned(), [None, None])
+
+    def test_read_there_stays_there(self):
+        start = self.odd()
+        self.a.check(self.box_a)
+        self.me.select(imapbox.encode_folder('"%s"' % self.NAME))
+        self.me.uid("STORE", "1:*", "+FLAGS", r"(\Seen)")
+        for i in range(6):
+            self.put("Junk", mail("spam", 700 + i, sender="info@neu%d.example" % i, subject="einladung hallenbau", body=self.WAVE), when=OLD)
+        self.rounds()
+        self.assertIn(start, self.content(self.NAME))
+
+    def test_machine_died_in_between(self):
+        start = self.odd()
+        with mock.patch.object(self.a, "confirm_maybe", side_effect=OSError), self.assertRaises(OSError):
+            self.a.check(self.box_a)
+        self.assertEqual(self.content(self.NAME), {start: ["sf-claim"]})
+        self.b.prepare(self.box_b)
+        self.b.learn(self.box_b)
+        self.assertEqual(self.content(self.NAME), {start: ["sf-maybe", "sf-unsure"]})
+        # Beim zweiten Blick reserviert und nicht mehr dazu gekommen
+        self.box_a.select(self.NAME, readonly=False)
+        uid = self.box_a.search("ALL")
+        self.box_a.mark(uid, add="sf-claim")
+        self.b.learn(self.box_b)
+        self.assertIn("sf-claim", self.content(self.NAME)[start])   # vielleicht ist die andere gerade dabei
+        with mock.patch.object(engine, "STUCK_SECONDS", 0):
+            self.b.learn(self.box_b)
+        self.assertEqual(self.content(self.NAME)[start], ["sf-maybe", "sf-unsure"])
+        self.user_move(start, self.NAME, "Junk")
+        self.rounds(1)
+        self.assertEqual((self.b.store.learned_as(self.b.store.mail(self.row(self.b)["id"])["key"]))[0], "spam")
+
+    def test_folder_not_usable(self):
+        start = self.odd()
+        with mock.patch.object(self.box_a, "create", side_effect=imapbox.MailboxError("CREATE: Permission denied")), \
+                self.assertLogs("spamdizzle", "WARNING"):
+            self.a.check(self.box_a)
+        self.assertEqual(self.content("INBOX")[start], ["sf-unsure"])
+        self.assertEqual(self.row()["action"], "behalten")
+        with self.assertRaisesRegex(imapbox.MailboxError, "eigener Ordner"):
+            self.machine("d", folder="Archive")
+
+    def test_deleted_folder_comes_back(self):
+        self.odd()
+        self.a.check(self.box_a)
+        self.me.select("INBOX")
+        self.me.delete(imapbox.encode_folder('"%s"' % self.NAME))
+        self.a.learn(self.box_a)
+        start = self.odd("info@anders.example")
+        self.a.check(self.box_a)
+        self.assertIn(start, self.content(self.NAME))
+
+    def test_both_at_the_same_moment(self):
+        starts = {self.odd("info@neu%d.example" % i) for i in range(12)}
+        problems = []
+
+        def go(worker, box):
+            try:
+                worker.check(box)
+            except Exception as e:
+                problems.append(e)
+        with mock.patch("spamdizzle.engine.pause"):
+            threads = [threading.Thread(target=go, args=one) for one in ((self.a, self.box_a), (self.b, self.box_b))]
+            [t.start() for t in threads]
+            [t.join() for t in threads]
+        self.assertEqual(problems, [])
+        self.rounds()
+        aside = self.content(self.NAME)
+        self.assertEqual(set(aside), starts)
+        self.assertEqual({tuple(m) for m in aside.values()}, {("sf-maybe", "sf-unsure")})
+
+
 class ReportTest(ImapCase):
     """Der Wochenbericht: einer je Woche, auch bei zwei Maschinen, und er selbst zählt nicht als Mail"""
 

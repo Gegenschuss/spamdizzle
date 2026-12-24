@@ -121,15 +121,15 @@ _FIXED = {
     "+an:name0": "dein Name kommt im Text nicht vor", "+an:name1": "dein Name kommt im Text vor",
     "+an:firm0": "deine Domain kommt im Text nicht vor", "+an:firm1": "deine Domain kommt im Text vor",
     "+an:phone0": "keine Telefonnummer im Text", "+an:phone1": "Telefonnummer im Text", "+an:start:": "kein Text am Anfang",
-    "+an:start2:": "kein Text am Anfang", "+an:ask0": "keine Fragezeichen", "+an:shout0": "keine Ausrufezeichen", "+an:links0": "keine Links",
+    "+an:start2:": "kein Text am Anfang", "+an:ask0": "keine Fragezeichen", "+an:shout0": "keine Ausrufezeichen", "+an:links1": "keine Links",
 }
 _PATTERNS = [(re.compile(p, re.S), text) for p, text in (
     (r"\+ho:(.*)>(.*)", "Reihenfolge der Kopfzeilen: %s vor %s"), (r"\+st:class:(.*)", "Baustein „%s“ in der Vorlage"),
     (r"\+st:color:(.*)", "Farbe %s"), (r"\+st:font:(.*)", "Schrift „%s“"), (r"\+li:host:(.*)", "Links auf Server namens „%s“"),
     (r"\+li:path:(.*)", "Bauart der Links: %s"), (r"\+li:first:(.*)", "Links beginnen mit „/%s“"),
     (r"\+li:query:(.*)", "Links tragen die Angabe „%s“"), (r"\+an:start2?:(.*)", "Text beginnt mit „%s“"),
-    (r"\+an:long(.*)", "Länge des Textes: Stufe %s"), (r"\+an:ask(.*)", "Fragezeichen im Text: %s"),
-    (r"\+an:shout(.*)", "Ausrufezeichen im Text: %s"), (r"\+an:links(.*)", "Menge der Links: Stufe %s"),
+    (r"\+an:long(.*)", "Wörter im Text: %s"), (r"\+an:ask(.*)", "Fragezeichen im Text: %s"),
+    (r"\+an:shout(.*)", "Ausrufezeichen im Text: %s"), (r"\+an:links(.*)", "Links im Text: %s"),
     (r"s2:([^_]*)_(.*)", "Betreff: „%s %s“"), (r"s:(.*)", "Betreff: „%s“"), (r"name:(.*)", "Absendername: „%s“"),
     (r"from:@(.*)", "Absender-Domain %s"), (r"from:tld:(.*)", "Absender-Domain endet auf .%s"),
     (r"from:local:(.*)", "Adresse beginnt mit „%s“"), (r"from:labels:(.*)", "Absender-Domain aus %s Teilen"),
@@ -147,6 +147,14 @@ _PATTERNS = [(re.compile(p, re.S), text) for p, text in (
     (r"(.*)", "„%s“"))]   # sonst ein Wort aus dem Text
 
 
+def _amount(kind, step):
+    """Gezählt wird in Stufen: Aus "links", 3 wird 3–6"""
+    if kind in ("ask", "shout"):
+        return ("≥ %d" if step == {"ask": 3, "shout": 4}[kind] else "%d") % step
+    first, last = 2 ** (step - 1) - 1, 2 ** step - 2
+    return "≥ %d" % first if kind == "links" and step == 7 else "%d" % first if first == last else "%d–%d" % (first, last)
+
+
 def describe(token, words=language.Catalog()):
     """Ein Merkmal, wie es ein Mensch nennen würde"""
     if token in _FIXED:
@@ -154,7 +162,8 @@ def describe(token, words=language.Catalog()):
     for pattern, text in _PATTERNS:
         m = pattern.fullmatch(token)
         if m:
-            return words.fill(text, m.groups())
+            counted = re.fullmatch(r"\+an:(long|links|ask|shout)([0-9]{1,2})", token)
+            return words.fill(text, [_amount(counted.group(1), int(counted.group(2)))] if counted else m.groups())
 
 
 # --- Was die Oberfläche kann ---
@@ -164,7 +173,7 @@ def describe(token, words=language.Catalog()):
 GENERAL = ("active", "spam_threshold", "unsure_threshold", "min_trained", "max_age_days", "confirm_days", "ham_days",
            "learn_max", "check_interval", "learn_interval", "allow", "block")
 CONNECTION = ("host", "port", "security", "user")
-FOLDERS = ("spam_folder", "sent_folder", "ham_folders")
+FOLDERS = ("spam_folder", "sent_folder", "ham_folders", "maybe_folder")
 MAILBOX = CONNECTION + FOLDERS + ("addresses", "auth_server", "active", "private", "report")
 
 

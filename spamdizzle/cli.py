@@ -68,6 +68,8 @@ def cmd_check(args, cfg, store):
             found = engine.inspect(worker, box)
             print("   Spamordner:      %s" % found["spam"])
             print("   Gesendet:        %s" % (found["sent"] or "nicht gefunden (Kontakte werden nicht erkannt)"))
+            if found["maybe"]:
+                print("   Unsicheres nach: %s%s" % (found["maybe"], "" if found["marks"] else " (geht hier nicht, dafür sind Markierungen nötig)"))
             print("   Erwünscht aus:   %s" % ", ".join([account.inbox + " (gelesen)"] + found["ham"]))
             if found["unused"]:
                 print("   Nicht genutzt:   %s  (liegt dort nur Erwünschtes: als ham_folders eintragen)"
@@ -128,10 +130,13 @@ def cmd_evaluate(args, cfg, store):
         print("%-22s %5d von %5d (%5.1f%%)   %3d von %5d (%.2f%%)" % (
             "%.3f%s" % (threshold, " <- eingestellt" if threshold == cfg.spam_threshold else ""),
             hit, spam, 100 * hit / spam, wrong, ham, 100 * wrong / ham))
+    aside = [r[1] for r in results if r[4] and cfg.unsure_threshold <= r[0] < cfg.spam_threshold]
+    print("Unsicher und von Unbekannten: %d Spam, %d Erwünschte. Mit maybe_folder kämen sie in einen eigenen Ordner."
+          % (aside.count("spam"), aside.count("ham")))
     wrong = sorted((r for r in results if r[1] == "ham" and r[0] >= cfg.spam_threshold), reverse=True)
     if wrong:
         print("\nWürden fälschlich verschoben (Kontakte und Freigabeliste sind hier nicht berücksichtigt):")
-        for value, _, address, title in wrong[:25]:
+        for value, _, address, title, _ in wrong[:25]:
             print("  %.3f  %s | %s" % (value, engine.clean(address, 40), engine.clean(title) or ("" if address else "(diskret)")))
     return 1 if failed else 0
 

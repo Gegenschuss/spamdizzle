@@ -885,7 +885,12 @@ class ConfigTest(TempCase):
             text = re.sub(r"(?m)^#(\[|\w+ = )", r"\1", f.read())
         account = self.load(text).accounts[0]
         self.assertEqual((account.auth_server, account.addresses, account.port), ("mx.example.de", ["alias@example.de"], 993))
-        self.assertEqual(account.ham_folders, ["auto", "Kunden/Projekte"])
+        self.assertEqual((account.ham_folders, account.maybe_folder), (["auto", "Kunden/Projekte"], "Vielleicht Spam"))
+
+    def test_folder_for_unsure_mail(self):
+        self.assertEqual(self.load(self.GOOD).accounts[0].maybe_folder, "")
+        for bad in ("a\tb", "x" * 101, "a\x7f"):
+            self.assertRaisesRegex(config.ConfigError, "maybe_folder", self.load, self.GOOD + "maybe_folder = %s\n" % bad)
 
     def test_example_is_valid(self):
         path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "config.example.ini")
@@ -1043,6 +1048,16 @@ class ImapHelperTest(unittest.TestCase):
                 (("OK", [b'(("Other Users/" "/")) (("Other Users/" "/")) (("Freigaben (alle)/" "/"))']), [folders[0]] + own),
                 (("OK", [None]), folders), (("OK", [b"Unfug (((("]), folders), (("NO", [b"nein"]), folders)):
             self.assertEqual(Box(*answer).own_folders(folders), expected, answer)
+        for spam, beside in (("Junk", "Neu"), ("INBOX.Junk", "INBOX.Neu"), ("Inbox/Mehr/Spam", "Inbox/Neu"), ("[Gmail]/Spam", "Neu"), ("INBOXEN/Spam", "Neu")):
+            self.assertEqual(Box().beside(spam, "Neu"), beside)
+        for answer, fails in ((("OK", [b""]), False), (("NO", [b"[ALREADYEXISTS] Mailbox already exists"]), False), (("NO", [b"Permission denied"]), True), (("NO", [None]), True)):
+            box = Box()
+            box.imap.create.return_value = answer
+            if fails:
+                self.assertRaises(imapbox.MailboxError, box.create, "Neu")
+            else:
+                box.create("Vielleicht Späm")
+                box.imap.subscribe.assert_called_once_with('"Vielleicht Sp&AOQ-m"')
         self.assertEqual(Box("OK", [b"(" * 5000]).own_folders(folders), folders)
 
 
@@ -1393,6 +1408,14 @@ class ReportTest(TempCase):
         numbers = [line.split(": ")[1] for line in text.splitlines() if re.search(r": \d+$", line)]
         self.assertEqual(numbers, ["12", "4", "2", "1"])
         self.assertNotIn("www.shop.example", msg.get_body(("html",)).get_content())   # sonst machte das Mailprogramm einen Link daraus
+
+    def test_where_unsure_mail_is(self):
+        for code in language.LANGUAGES:
+            for serious in (False, True):
+                text = self.write(code, serious, maybe_folder="Mal sehen")[1].get_body(("plain",)).get_content()
+                self.assertIn("Mal sehen", text)
+                self.assertIn("f@example.org", text.replace("\u2060", ""))
+                self.assertNotIn("Mal sehen", self.write(code, serious)[0].decode())
 
     def test_nothing_to_say(self):
         self.assertIsNone(self.write(rows=[]))
@@ -1948,6 +1971,8 @@ class WebTest(TempCase):
             text = web.describe(token)
             self.assertNotIn("„" + token, text if ":" in token else "", token)
             self.assertNotIn("%s", text)
+        counted = [" ".join(web.describe("+an:" + token).split()[-2:]) for token in ("long1", "long8", "links1", "links2", "links7", "ask2", "ask3", "shout4")]
+        self.assertEqual(counted, ["Text: 0", "Text: 127–254", "keine Links", "Text: 1–2", "≥ 63", "Text: 2", "≥ 3", "≥ 4"])
 
     def test_settings(self):
         self.login()
@@ -2018,6 +2043,9 @@ class WebTest(TempCase):
             self.assertEqual(self.ask("/api/accounts", {"name": "Büro 2", "active": False})[0].status, 200)
             self.assertEqual(len(self.looked), 1)   # dafür braucht es keine Verbindung
             self.assertFalse(config.load(self.config).accounts[1].active)
+            for name in ("Vielleicht Spam", ""):
+                self.assertEqual(self.ask("/api/accounts", {"name": "Büro 2", "maybe_folder": name})[1]["accounts"][1]["maybe_folder"], name)
+                self.assertEqual(config.load(self.config).accounts[1].maybe_folder, name)
         self.assertEqual(self.ask("/api/accounts/delete", {"name": "Büro 2"})[0].status, 200)
         self.assertEqual([a.name for a in config.load(self.config).accounts], ["t"])
         self.assertEqual(self.ask("/api/accounts/delete", {"name": "Büro 2"})[0].status, 404)
@@ -2332,9 +2360,12 @@ class EvaluateTest(unittest.TestCase):
             for n in range(100):
                 msg = tokenizer.parse(mail(kind, n))
                 samples.append((kind, tokenizer.message_key(msg), tokenizer.tokenize(msg), "a", "b"))
-        hit, spam, wrong, ham = evaluate.rates(evaluate.cross_validate(samples), 0.95)
+        results = evaluate.cross_validate(samples)
+        hit, spam, wrong, ham = evaluate.rates(results, 0.95)
         self.assertEqual((spam, wrong, ham), (100, 0, 100))
         self.assertGreater(hit, 95)
+        self.assertTrue(all(r[4] for r in results if r[1] == "spam"))
+        self.assertFalse(any(r[4] for r in results if r[1] == "ham"))
 
 
 if __name__ == "__main__":

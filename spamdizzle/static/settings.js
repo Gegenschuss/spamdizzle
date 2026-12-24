@@ -225,7 +225,7 @@ function effect() {
   $("effect").textContent = !mails.length ? t("Je höher, desto vorsichtiger. Sobald Mails beurteilt sind, steht hier, was sich ändern würde.") :
     spamFrom === now.spam_threshold ? t("In den letzten {0} Tagen: {1} im Spamordner, davon {2}.", state.overview.days, plural(then.length, "Mail", "Mails"), errors) :
     t("In den letzten {0} Tagen: {1} im Spamordner statt {2}, davon {3}.", state.overview.days, plural(then.length, "Mail", "Mails"), number.format(before.length), errors);
-  $("effect-unsure").textContent = !mails.length ? t("Solche Mails bleiben im Posteingang und warten hier auf deine Entscheidung.") :
+  $("effect-unsure").textContent = !mails.length ? t("Solche Mails bleiben liegen und warten hier auf deine Entscheidung.") :
     t("{0} im selben Zeitraum zum Durchsehen gewesen.", plural(between, "Mail wäre", "Mails wären"));
 }
 
