@@ -26,7 +26,7 @@ Inhalt: [Einrichten](#einrichten) · [Weboberfläche](#weboberfläche) · [Befeh
 
 1. Neue, ungelesene Mail holen, sofern sie noch keine Maschine beurteilt hat.
 2. Steht der Absender in `block`, ist es Spam. Steht er in `allow`, ist er ein Kontakt oder ein bekannter,
-   nachweislich echter Absender, bleibt sie.
+   nachweislich echter Absender, bleibt sie. Eine einzelne Adresse in `allow` sticht ihre Domain in `block`.
 3. Sonst entscheidet der Wert aus den gelernten Wörtern und Merkmalen, von 0 bis 1:
 
 | Wert | Folge |

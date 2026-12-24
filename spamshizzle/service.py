@@ -36,7 +36,7 @@ class Service:
 
     def edit(self, changes):
         """Konfiguration ändern und gleich übernehmen"""
-        self.watch.adopt(config.edit(self.path, changes))
+        self.watch.edit(changes)
         self.saved = True
         self.signal.wake()
 
@@ -68,8 +68,8 @@ class Service:
         -> False, wenn ein alter Worker hängt"""
         cfg = self.cfg
 
-        def shared(c):
-            return dataclasses.replace(c, web=None, accounts=[])
+        def shared(c):   # die eigenen Adressen aller Postfächer kennt jeder Worker
+            return dataclasses.replace(c, web=None, accounts=[]), {a for one in c.accounts for a in one.own_addresses()}
         keep = [w for w in self.workers if w.account in cfg.accounts and shared(w.basis) == shared(cfg)]
         if not self.finish([w for w in self.workers if w not in keep]):
             return False
@@ -105,9 +105,7 @@ class Service:
         for worker in workers:
             worker.stop()
         end = time.monotonic() + STOP_SECONDS
-        for worker in workers:
-            worker.join(max(0.0, end - time.monotonic()))
-        return not any(worker.is_alive() for worker in workers)
+        return all([worker.finish(max(0.5, end - time.monotonic())) for worker in workers])
 
     # --- Weboberfläche ---
 
@@ -122,8 +120,9 @@ class Service:
             return
         try:
             self.server = web.Server(web.Site(self), *wanted)
-        except OSError as e:
-            trouble = "Port %d ist schon belegt" % settings.port if e.errno == errno.EADDRINUSE else str(e)
+        except Exception as e:   # was auch immer in listen steht: gefiltert wird trotzdem
+            taken = getattr(e, "errno", None) == errno.EADDRINUSE
+            trouble = "Port %d ist schon belegt" % settings.port if taken else "listen = %s: %s" % (settings.listen, e)
             if trouble != self.trouble:
                 LOG.error("Weboberfläche startet nicht: %s", trouble)
             self.trouble = trouble

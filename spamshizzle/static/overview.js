@@ -23,7 +23,7 @@ export function drawOverview() {
       (wrong ? `${plural(wrong, "Irrtum ist", "Irrtümer sind")} bekannt und gelernt.` : "Bisher ist kein Irrtum bekannt.");
   }
   $("review").hidden = Boolean(o.accounts.length) && !open;
-  $("review").href = o.accounts.length ? "#mails" : "#postfaecher/neu";
+  $("review").href = o.accounts.length ? "#mails/unsicher" : "#postfaecher/neu";
   $("review").textContent = !o.accounts.length ? "Postfach hinzufügen" :
     open === 1 ? "Eine unsichere Mail ansehen" : `${number.format(open)} unsichere Mails durchsehen`;
   $("view-uebersicht").classList.toggle("bare", !o.accounts.length);

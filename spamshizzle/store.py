@@ -47,10 +47,18 @@ class Store:
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=NORMAL")
         self.db.executescript(_SCHEMA)
+        self._complete("verdicts", "key", "received", "fixed")
         self.signature = signature
         if self.get("signature") is None:
             self.set("signature", signature)
         self.outdated = self.get("signature") != signature
+
+    def _complete(self, table, *columns):
+        """Spalten nachrüsten, die eine frühere Version noch nicht kannte"""
+        have = {row[1] for row in self.db.execute("PRAGMA table_info(%s)" % table)}
+        for column in columns:
+            if column not in have:
+                self.db.execute("ALTER TABLE %s ADD COLUMN %s TEXT" % (table, column))
 
     def close(self):
         with self.lock:
@@ -79,6 +87,21 @@ class Store:
     def set(self, key, value):
         with self.transaction() as db:
             db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", (key, str(value)))
+
+    def settle(self, account, owner):
+        """Steht unter dieser Bezeichnung jetzt ein anderes Postfach, gilt nichts mehr, was über das frühere vermerkt
+        ist: Sonst hielte der Filter das neue für bekannt und sortierte sofort aus. Gelerntes bleibt."""
+        before = self.get("owner:" + account)
+        if before == owner:
+            return
+        with self.transaction() as db:
+            if before is not None:
+                for table in ("wanted", "handled", "junked"):
+                    db.execute("DELETE FROM %s WHERE account=?" % table, (account,))
+                boot = "boot:%s:" % account
+                db.execute("DELETE FROM meta WHERE key IN (?,?) OR substr(key,1,?)=?",
+                           ("ok:" + account, "nomarks:" + account, len(boot), boot))
+            db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", ("owner:" + account, owner))
 
     # --- Lernen ---
 

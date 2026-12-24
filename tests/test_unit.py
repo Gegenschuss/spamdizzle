@@ -361,6 +361,42 @@ class BayesTest(unittest.TestCase):
 
 
 class StoreTest(TempCase):
+    def test_older_database_is_completed(self):
+        path = os.path.join(self.dir, "state", "a.db")
+        os.makedirs(os.path.dirname(path))
+        db = sqlite3.connect(path)
+        db.execute("CREATE TABLE verdicts(id INTEGER PRIMARY KEY, ts REAL, account TEXT, sender TEXT, subject TEXT, label TEXT, "
+                   "score REAL, reason TEXT, action TEXT, clues TEXT)")
+        db.execute("INSERT INTO verdicts VALUES(1, 9e9, 't', 'a@b.example', 'alt', 'spam', 1.0, 'gelernt', 'behalten', '[]')")
+        db.commit(), db.close()
+        for _ in range(2):
+            store = Store(path, "1")
+            store.add_verdicts("t", [engine.Judged(1, "k", "", (), "x@y.example", "neu", engine.Verdict("ham", .1, "gelernt", []))], "behalten")
+            self.assertIn("alt", [m["subject"] for m in store.mails()])
+            store.fix(1, "ham")
+            store.close()
+
+    def test_same_name_for_another_mailbox(self):
+        s = self.store()
+
+        def fill():
+            s.add_wanted("t", ["a"]), s.add_wanted("u", ["a"])
+            s.mark_handled("check", "t", "INBOX", 1, [5]), s.mark_handled("check", "u", "INBOX", 1, [5])
+            s.set("boot:t:INBOX:1", 1), s.set("boot:u:INBOX:1", 1)
+            return state()
+
+        def state():
+            return [(s.wanted(n), 5 in s.handled("check", n, "INBOX", 1), s.get("boot:%s:INBOX:1" % n)) for n in "tu"]
+        full = fill()
+        s.settle("t", "ich@alt")      # erstes Mal, etwa nach einer Aktualisierung: nichts vergessen
+        s.settle("t", "ich@alt")
+        self.assertEqual(state(), full)
+        s.settle("t", "ich@neu")
+        self.assertEqual(state(), [(0, False, None), full[1]])
+        self.assertEqual(fill(), full)
+        s.settle("t", "ich@neu")
+        self.assertEqual(state(), full)
+
     def test_learn_relearn_restores_counts(self):
         s = self.store()
         s.learn("x", {"b", "c"}, "ham")
@@ -522,8 +558,12 @@ class ConfigTest(TempCase):
     def test_password_command(self):
         cfg = self.load("[account:x]\nhost=h\nuser=u\npassword_command = printf 'a b'\n", 0o644)
         self.assertEqual(cfg.accounts[0].secret(), "a b")
-        cfg = self.load("[account:x]\nhost=h\nuser=u\npassword_command = false\n")
-        self.assertRaises(config.ConfigError, cfg.accounts[0].secret)
+        for command in ("false --token GEHEIM", "/gibt/es/nicht GEHEIM", "echo 'GEHEIM"):
+            cfg = self.load("[account:x]\nhost=h\nuser=u\npassword_command = %s\n" % command)
+            with self.assertRaises(config.ConfigError) as caught:
+                cfg.accounts[0].secret()
+            self.assertNotIn("GEHEIM", str(caught.exception))
+        self.assertRaises(config.ConfigError, self.load, self.GOOD + "[account: x]\nhost=h\nuser=u\npassword=p\n")   # zweimal x
 
     def test_bad(self):
         for text in ("x", self.GOOD.replace("host = h", ""), self.GOOD.replace("password", "passwort"),
@@ -587,6 +627,13 @@ class ConfigTest(TempCase):
         with self.assertLogs("spamshizzle", "ERROR") as log:
             self.assertEqual([watch.changed() for _ in range(3)], [False] * 3)
         self.assertEqual(len(log.output), 1)
+        write(good % "no")
+        os.chmod(path, 0o644)
+        with self.assertLogs("spamshizzle", "ERROR"):
+            self.assertEqual([watch.changed() for _ in range(3)], [False] * 3)
+        self.assertIn("chmod 600", watch.error)
+        os.chmod(path, 0o600)   # genau das hilft dann auch
+        self.assertEqual(([watch.changed() for _ in range(3)], watch.error), ([False, True, False], ""))
         os.remove(path)
         self.assertEqual([watch.changed() for _ in range(3)], [False] * 3)
         write(good % "yes")
@@ -752,7 +799,7 @@ class ClassifyTest(TempCase):
         store.add_contacts(["freund@post.example", "ich@studio.example", "privat@anderswo.example"])
         account = config.Account(name="t", host="h", user="ich@studio.example", password="x")
         other = config.Account(name="u", host="h", user="privat@anderswo.example", password="x")
-        cfg = config.Config(accounts=[account, other], allow=["frei.example"], block=["sperre.example"])
+        cfg = config.Config(accounts=[account, other], allow=["frei.example", "gut@sperre.example"], block=["sperre.example"])
         worker = engine.Filter(cfg, account, store)
 
         def label(sender, result, n=[500]):
@@ -772,6 +819,8 @@ class ClassifyTest(TempCase):
                 ("freund@post.example", "fail", ("spam", "gelernt")),
                 ("a@frei.example", None, ("ham", "Freigabeliste")),
                 ("shop@sperre.example", "pass", ("spam", "Sperrliste")),
+                ("gut@sperre.example", None, ("ham", "Freigabeliste")),     # genauer als die gesperrte Domain
+                ("gut@sperre.example", "fail", ("spam", "Sperrliste")),
                 ("ich@studio.example", "pass", ("spam", "gelernt")),        # eigene Adresse ohne auth_server
                 ("privat@anderswo.example", None, ("spam", "gelernt"))):    # auch die eines anderen eigenen Kontos
             self.assertEqual(label(sender, result), expected, (sender, result))
@@ -1053,18 +1102,28 @@ class WebTest(TempCase):
 
     def test_settings(self):
         self.login()
-        answer, now = self.ask("/api/settings", {"active": True, "spam_threshold": .95, "ham_days": 5, "block": ["x.example", " y@z.example "]})
+        answer, now = self.ask("/api/settings", {"active": True, "spam_threshold": .95, "ham_days": 5,
+                                                       "block": {"add": ["x.example", " y@z.example "]}})
         self.assertEqual(answer.status, 200, now)
         cfg = config.load(self.config)
         self.assertEqual((cfg.active, cfg.spam_threshold, cfg.ham_days, cfg.block), (True, .95, 5, ["x.example", "y@z.example"]))
         self.assertEqual(now["general"]["block"], cfg.block)
         self.assertEqual((self.service.cfg, self.service.saved), (cfg, True))   # gilt sofort
         for bad in ({"active": 1}, {"ham_days": 1.5}, {"ham_days": True}, {"ham_days": 0}, {"ham_days": "3"}, {"spam_threshold": .2},
-                    {"block": "x.example"}, {"block": ["kein Absender"]}, {"block": ["a.example\n[web]"]}, {"block": ["a, b"]}, {},
+                    {"block": "x.example"}, {"block": ["x.example"]}, {"block": {"add": "x"}}, {"block": {"remove": [1]}},
+                    {"block": {"add": ["kein Absender"]}}, {"block": {"add": ["a.example\n[web]"]}}, {"block": {"add": ["a, b"]}}, {},
                     {"listen": "0.0.0.0"}, {"accounts": []}, {"web": {}}):
             self.assertEqual(self.ask("/api/settings", bad)[0].status, 400, bad)
         self.assertEqual(self.ask("/api/settings", b'{"spam_threshold": NaN}')[0].status, 400)
         self.assertEqual(config.load(self.config), cfg)
+
+    def test_lists_survive_a_second_device(self):
+        self.login()
+        for device in ({"add": ["vom-telefon.example"]}, {"add": ["neu.example"], "remove": ["gibt-es-nicht.example"]}):
+            self.assertEqual(self.ask("/api/settings", {"block": device})[0].status, 200)
+        self.assertEqual(config.load(self.config).block, ["vom-telefon.example", "neu.example"])
+        self.ask("/api/settings", {"block": {"remove": ["vom-telefon.example"], "add": ["neu.example"]}})
+        self.assertEqual(config.load(self.config).block, ["neu.example"])
 
     def test_broken_file_is_reported(self):
         self.login()
@@ -1113,6 +1172,47 @@ class WebTest(TempCase):
         self.assertEqual(self.ask("/api/accounts/delete", {"name": "Büro 2"})[0].status, 200)
         self.assertEqual([a.name for a in config.load(self.config).accounts], ["t"])
         self.assertEqual(self.ask("/api/accounts/delete", {"name": "Büro 2"})[0].status, 404)
+
+    def test_checked_port_is_the_saved_port(self):
+        self.login()
+        for name, options, port in (("a", {"security": "starttls", "port": 993}, 993), ("b", {"security": "starttls"}, 143), ("c", {}, 993)):
+            with self.look():
+                new = dict({"new": True, "name": name, "host": "h.example", "user": "u", "password": "p"}, **options)
+                self.assertEqual(self.ask("/api/accounts", new)[0].status, 200)
+            self.assertEqual(config.load(self.config).accounts[-1].port, port)
+
+    def test_handmade_sections_can_be_edited(self):
+        with open(self.config, "a") as f:
+            f.write("[account: Büro (alt)]\nhost = h.example\nuser = u\npassword = p\n")
+        self.assertTrue(self.reload())
+        self.login()
+        self.assertEqual(self.ask("/api/accounts", {"name": "Büro (alt)", "active": False})[0].status, 200)
+        self.assertFalse(config.load(self.config).accounts[1].active)
+        self.assertEqual(self.ask("/api/accounts/delete", {"name": "Büro (alt)"})[0].status, 200)
+        self.assertEqual([a.name for a in config.load(self.config).accounts], ["t"])
+
+    def test_slow_mail_server_holds_nobody_up(self):
+        self.login()
+        started, go = threading.Event(), threading.Event()
+
+        def look(account):
+            started.set()
+            go.wait(10)
+            return {"folders": [], "problem": ""}
+        with mock.patch.object(self.site, "look", look):
+            change = {"name": "t", "host": "neu.example", "password": "x"}
+            answers = []
+            slow = threading.Thread(target=lambda: answers.append(self.ask("/api/accounts", change)[0].status))
+            slow.start()
+            started.wait(5)
+            before = time.monotonic()
+            self.assertEqual(self.ask("/api/settings", {"active": True})[0].status, 200)
+            self.assertLess(time.monotonic() - before, 2)
+            self.ask("/api/accounts/delete", {"name": "t"})
+            go.set()
+            slow.join(5)
+        self.assertEqual(answers, [409])   # inzwischen gelöscht: nicht wieder anlegen
+        self.assertEqual(config.load(self.config).accounts, [])
 
     def test_saved_password_goes_nowhere_else(self):
         """Sonst ließe es sich mit dem Passwort der Oberfläche auslesen: an den eigenen Server schicken lassen."""
@@ -1204,6 +1304,27 @@ class WebTest(TempCase):
                 self.assertEqual(running.run(.3), 0)
             self.assertEqual(len(log.output), 1)
             self.assertIn("schon belegt", log.output[0])
+
+    def test_odd_address_does_not_stop_the_filter(self):
+        for listen in ("0.0.0.0  # auch von anderen Geräten aus erreichbar, etwa vom Telefon im Heimnetz aus", "a..b", "x" * 80):
+            config.edit(self.config, {"web": {"listen": listen}, "account:t": None})
+            running = service.Service(self.config, self.db)
+            with self.assertLogs("spamshizzle", "ERROR"), mock.patch.object(service, "WATCH_SECONDS", .05):
+                self.assertEqual(running.run(.2), 0, listen)
+            self.write()
+
+    def test_new_own_address_restarts_the_others(self):
+        """Jeder Worker prüft gegen die eigenen Adressen aller Postfächer."""
+        running = service.Service(self.config, self.db)
+        with mock.patch.object(engine.Worker, "start"):
+            running.adapt(0)
+            first = running.worker("t")
+            running.adapt(0)
+            self.assertIs(running.worker("t"), first)
+            running.edit({"account:neu": {"host": "h", "user": "ich@neu.example", "password": "p"}})
+            running.adapt(0)
+        self.assertIsNot(running.worker("t"), first)
+        self.assertIn("ich@neu.example", running.worker("t").filter.own)
 
     def test_nothing_to_do(self):
         config.edit(self.config, {"web": None, "account:t": None})

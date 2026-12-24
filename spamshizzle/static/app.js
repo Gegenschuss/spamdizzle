@@ -3,12 +3,13 @@
 import { $, api, ask, complain, el, isOpen, isWrong, number, chosen, state, toast } from "./core.js";
 import { drawOverview, drawSieve } from "./overview.js";
 import { drawMails, resetMails } from "./mails.js";
-import { drawMailboxes, resetMailboxes } from "./mailboxes.js";
-import { drawSettings } from "./settings.js";
+import { drawMailboxes, openMailboxes, resetMailboxes } from "./mailboxes.js";
+import { openSettings } from "./settings.js";
 
 const VIEWS = ["uebersicht", "mails", "postfaecher", "einstellungen"];
 const POLL = 10000;
 let first = true;
+let changed = 0;   // zählt eigene Änderungen: Was vorher abgefragt wurde, ist danach überholt
 
 // --- Anmeldung ---
 
@@ -60,8 +61,8 @@ function draw(entering) {
     if (entering) drawSieve();   // solange die Übersicht verborgen war, fehlte ihr die Breite
   }
   if (name === "mails") drawMails(entering, location.hash.split("/")[1]);
-  if (name === "postfaecher") drawMailboxes(entering);
-  if (name === "einstellungen" && entering) drawSettings();
+  if (name === "postfaecher") { if (entering) openMailboxes(); else drawMailboxes(false); }
+  if (name === "einstellungen" && entering) openSettings();
 }
 addEventListener("hashchange", () => { show(); scrollTo(0, 0); });
 
@@ -96,8 +97,10 @@ function drawBar() {
 
 async function load() {
   const before = state.overview?.stamp, known = state.dots.map(d => d.truth).join();
-  const [overview, settings] = await Promise.all([api("overview"), first ? api("settings") : state.settings]);
-  Object.assign(state, { overview, settings });
+  const asked = changed, [overview, settings] = await Promise.all([api("overview"), first && api("settings")]);
+  if (asked !== changed) return load();
+  state.overview = overview;
+  if (settings) state.settings = settings;
   const fresh = first || overview.stamp !== before;
   if (fresh) state.dots = await api("dots");
   $("login").hidden = true;
@@ -156,9 +159,10 @@ async function activate(active) {
     "Er legt Spam ab jetzt in den Spamordner. Gelöscht wird nie etwas, und du kannst jederzeit in den Probelauf zurück.", "Aktivieren")) return;
   try {
     state.settings = await api("settings", { active });
+    changed++;
     state.overview.active = active;
     drawBar();
-    draw(true);
+    draw(false);
     toast(active ? "Aktiv. Spam kommt ab jetzt in den Spamordner." : "Probelauf. Ab jetzt bleibt alles liegen.");
   } catch (error) {
     complain(error);

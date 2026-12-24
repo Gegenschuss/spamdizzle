@@ -292,6 +292,7 @@ class Filter:
         name, inbox = self.account.name, self.account.inbox
         done = {"spam": 0, "ham": 0}
         self.refused = False
+        self.store.settle(name, "%s\n%s" % (self.account.user, self.account.host.lower()))
         if self.store.get("signature") != self.store.signature:
             self.log.warning("das Programm wurde aktualisiert, dieser ältere Prozess beendet sich")
             self.stop()
@@ -489,8 +490,6 @@ class Filter:
     def classify(self, msg, tokens=None):
         cfg, account = self.cfg, self.account
         address = tokenizer.sender(msg)[1]
-        if on_list(cfg.block, address):
-            return Verdict("spam", 1.0, "Sperrliste")
         auth = tokenizer.auth_verdict(msg, account.auth_server)
         # Ausnahmen gelten nur, wenn der Absender nicht nachweislich gefälscht ist. Die eigene
         # Adresse wird gern gefälscht: für sie zählt nur ein Nachweis vom ausdrücklich benannten Server.
@@ -498,6 +497,9 @@ class Filter:
             genuine = auth == "pass" and bool(account.auth_server)
         else:
             genuine = auth != "fail"
+        # Eine einzelne freigegebene Adresse sticht ihre gesperrte Domain, sonst geht die Sperre vor.
+        if on_list(cfg.block, address) and not (genuine and address in cfg.allow and address not in cfg.block):
+            return Verdict("spam", 1.0, "Sperrliste")
         if genuine and on_list(cfg.allow, address):
             return Verdict("ham", 0.0, "Freigabeliste")
         tokens = tokenizer.tokenize(msg, account.auth_server) if tokens is None else tokens
@@ -544,6 +546,8 @@ class Filter:
             # Erst alles, was bleibt, mit einem Befehl markieren: das gilt sofort auch für die andere Maschine.
             self.keep(box, [j for j in judged if j.verdict.label != "spam" or not self.cfg.active])
             for mail in judged:
+                if self.stop.is_set():   # etwa zurück in den Probelauf: ab sofort wandert nichts mehr
+                    break
                 if mail.verdict.label == "spam" and self.cfg.active:
                     moved.append(self.remove(box, mail))
         moved = [place for place in moved if place]
@@ -697,6 +701,7 @@ class Worker(threading.Thread):
         self.filter = Filter(cfg, account, store, self.stop)
         self.store = store
         self.healthy = False
+        self.box = None       # die offene Verbindung, vorher ist noch nichts angefasst
         self.problem = ""     # was gerade nicht geht, in Worten für die Weboberfläche
         self.due = False      # gleich lernen, nicht erst beim nächsten Mal
         self.patience = 0.0   # bis dahin gilt er nicht als gestört, nur weil er noch nicht verbunden ist
@@ -704,6 +709,21 @@ class Worker(threading.Thread):
     def learn_soon(self):
         self.due = True
         self.stop.wake()
+
+    def finish(self, seconds):
+        """Anhalten und bis zu seconds warten. -> False, wenn er noch am Postfach arbeitet
+
+        Wer sich gerade erst verbindet, darf zurückbleiben: Danach sieht er das Stoppsignal und fasst nichts an."""
+        self.stop()
+        end = time.monotonic() + seconds
+        while self.is_alive() and time.monotonic() < end:
+            box = self.box
+            if not box:
+                return True
+            if time.monotonic() > end - seconds * 0.8:   # antwortet der Server nicht, kommt er so aus dem Warten heraus
+                box.cut()
+            self.join(0.2)
+        return not self.is_alive()
 
     RETRY = 10   # Sekunden bis zum ersten neuen Versuch, danach jeweils doppelt so lang
 
@@ -713,7 +733,9 @@ class Worker(threading.Thread):
             box = None
             try:
                 box = Mailbox(self.account)
-                self.session(box)
+                self.box = box
+                if not self.stop.is_set():
+                    self.session(box)
                 break
             except LoginError as e:
                 self.filter.log.error("%s", e)
@@ -731,6 +753,7 @@ class Worker(threading.Thread):
             finally:
                 if box:
                     box.close()
+                self.box = None
             self.healthy = False
             pause(delay, self.stop.fd)
             self.stop.drain()

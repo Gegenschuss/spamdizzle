@@ -10,6 +10,16 @@ export function resetMailboxes() {
   editing = found = null;
 }
 
+/** Beim Öffnen frisch vom Filter: Ein anderes Gerät kann inzwischen etwas geändert haben. */
+export async function openMailboxes() {
+  try {
+    state.settings = await api("settings");
+  } catch (error) {
+    complain(error);
+  }
+  drawMailboxes(true);
+}
+
 export function drawMailboxes(entering) {
   const wanted = location.hash.split("/")[1];
   if (entering && wanted !== undefined) {
@@ -110,8 +120,10 @@ function changed(event) {
 function drawFolders(a) {
   if (!found) return $("folders").replaceChildren();
   const auto = name => name ? `automatisch (${name})` : "automatisch";
-  const select = (name, label, value, now) => field(label, options(name, value, [["auto", auto(value === "auto" ? now : "")], ...found.folders.map(f => [f, f])]));
-  const free = found.folders.filter(f => ![found.spam, found.sent, "INBOX"].includes(f));
+  // Was eingestellt ist, bleibt wählbar, auch wenn es in einer Freigabe liegt und hier nicht aufgezählt wird.
+  const all = set => [...new Set([...found.folders, ...set.filter(f => f !== "auto")])];
+  const select = (name, label, value, now) => field(label, options(name, value, [["auto", auto(value === "auto" ? now : "")], ...all([value]).map(f => [f, f])]));
+  const free = all(a.ham_folders).filter(f => a.ham_folders.includes(f) || ![found.spam, found.sent, "INBOX"].includes(f));
   $("folders").replaceChildren(
     select("spam_folder", "Spamordner", a.spam_folder, found.spam),
     select("sent_folder", "Gesendet", a.sent_folder, found.sent),
@@ -123,7 +135,8 @@ function drawFolders(a) {
 }
 
 function drawAuth(a) {
-  $("auth").replaceChildren(field("Prüfender Server", text("auth_server", a.auth_server),
+  const typed = $("account-form").elements.auth_server?.value;   // schon während der Prüfung eingetippt
+  $("auth").replaceChildren(field("Prüfender Server", text("auth_server", typed ?? a.auth_server),
     found?.auth && !a.auth_server ? undefined : "Nur eintragen, wenn die Prüfung ihn empfiehlt. Damit erkennt der Filter gefälschte Absender."),
   found?.auth && !a.auth_server ? el("p", { className: "offer" }, `Empfohlen: ${found.auth} `, el("button", { className: "plain", type: "button",
     textContent: "Übernehmen", on: { click: () => { $("account-form").elements.auth_server.value = found.auth; } } })) : "");
@@ -169,7 +182,7 @@ async function look() {
 
 async function submit(event) {
   event.preventDefault();
-  const form = event.currentTarget, fresh = !byName(editing), data = { ...values(form), new: fresh };
+  const form = event.currentTarget, before = editing, fresh = !byName(editing), data = { ...values(form), new: fresh };
   try {
     await busy($("account-save"), async () => {
       if (fresh && !found) {   // erst ansehen, was da ist: vielleicht muss ein Ordner ausgewählt werden
@@ -185,7 +198,7 @@ async function submit(event) {
     });
     toast(fresh ? "Postfach eingerichtet. Der Filter lernt jetzt aus deinen Ordnern." : "Gespeichert.");
     await refresh();
-    open(data.name);
+    if (editing === before) open(data.name); else drawList();   // inzwischen ein anderes geöffnet: dort nichts wegnehmen
   } catch (error) {
     if (found) complain(error); else drawLook(error.message, true);
   }

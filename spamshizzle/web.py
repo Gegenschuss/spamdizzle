@@ -278,9 +278,21 @@ class Site:
         if unknown or not data:
             raise Problem(400, "Unbekannte Einstellung: %s" % ", ".join(sorted(unknown)))
         with self.saving:
-            self.save({"filter": {key: _text(config.Config, key, value) for key, value in data.items()}})
+            values = {}
+            for key, value in data.items():
+                if key in ("allow", "block"):   # nur, was sich ändert: Ein anderes Gerät kann die Liste ergänzt haben
+                    value = self._merged(key, value)
+                values[key] = _text(config.Config, key, value)
+            self.save({"filter": values})
         LOG.info("Weboberfläche: geändert: %s", ", ".join(sorted(data)))
         return self.settings()
+
+    def _merged(self, key, change):
+        parts = [change.get(k, []) if isinstance(change, dict) else None for k in ("add", "remove")]
+        if any(not isinstance(p, list) or not all(isinstance(v, str) for v in p) for p in parts):
+            raise Problem(400, "Ungültiger Wert für %s." % key)
+        kept = [v for v in getattr(self.cfg, key) if v not in parts[1]]
+        return kept + [v for v in dict.fromkeys(p.strip() for p in parts[0]) if v not in kept]
 
     def sort_sender(self, id_, listed):
         """Den Absender einer Mail auf die Sperr- oder Freigabeliste setzen und von der anderen nehmen"""
@@ -298,13 +310,15 @@ class Site:
     def _mailbox(self, data):
         """-> (bisheriges Konto oder None, neues Konto, was sich daran ändert)"""
         name = data.get("name")
-        if not isinstance(name, str) or not re.fullmatch(r"[^\W_][\w .@+-]{0,39}", name) or name != name.strip():
-            raise Problem(400, "Die Bezeichnung darf aus Buchstaben, Ziffern, Leerzeichen und . - _ @ + bestehen.")
         old = next((a for a in self.cfg.accounts if a.name == name), None)
-        base = old or config.Account(name=name, host="", user="")
+        if not old and not (isinstance(name, str) and re.fullmatch(r"[^\W_][\w .@+-]{0,39}", name) and name == name.strip()):
+            raise Problem(400, "Die Bezeichnung darf aus Buchstaben, Ziffern, Leerzeichen und . - _ @ + bestehen.")
+        base = old or config.Account(name=name, host="", user="", section="account:" + name)
         texts = {key: _text(config.Account, key, data[key]) for key in MAILBOX if key in data}
         changed = {key: value for key, value in texts.items()
                    if value != _text(config.Account, key, getattr(base, key))}
+        if not old or "security" in changed:   # sonst nähme die Datei den üblichen Port, nicht den geprüften
+            changed["port"] = texts.get("port") or ("993" if texts.get("security", base.security) == "ssl" else "143")
         password = data.get("password") or ""
         if not isinstance(password, str):
             raise Problem(400, "Ungültiges Passwort.")
@@ -314,10 +328,11 @@ class Site:
             raise Problem(400, "Bitte das Passwort eingeben.")
         elif set(changed) & set(CONNECTION):   # sonst ließe sich das gespeicherte an einen fremden Server schicken
             raise Problem(400, "Server oder Benutzer sind neu. Bitte dazu das Passwort eingeben.")
-        values = {key: data[key].strip() if isinstance(data[key], str) else data[key] for key in changed if key in MAILBOX}
-        for key in FOLDERS + ("addresses",):
-            if isinstance(values.get(key), list):
-                values[key] = [v.strip() for v in values[key] if v.strip()]
+        values = {"port": int(changed["port"])} if "port" in changed else {}
+        for key in (set(changed) & set(MAILBOX)) - {"port"}:
+            value = data[key]
+            values[key] = (value.strip() if isinstance(value, str) else
+                           [v.strip() for v in value if v.strip()] if isinstance(value, list) else value)
         account = dataclasses.replace(base, **values)
         if password:
             account = dataclasses.replace(account, password=password, password_command="")
@@ -346,26 +361,28 @@ class Site:
         return self.look(self._mailbox(data)[1])
 
     def save_account(self, data):
+        old, account, changed = self._mailbox(data)
+        if data.get("new") and old:
+            raise Problem(400, "Ein Postfach mit dieser Bezeichnung gibt es schon.")
+        if not data.get("new") and not old:
+            raise Problem(404, "Dieses Postfach gibt es nicht mehr.")
+        if set(changed) & set(CONNECTION + FOLDERS + ("password",)):   # kann dauern, darf solange nichts aufhalten
+            found = self.look(account)
+            if found["problem"]:
+                raise Problem(400, found["problem"])
         with self.saving:
-            old, account, changed = self._mailbox(data)
-            if data.get("new") and old:
-                raise Problem(400, "Ein Postfach mit dieser Bezeichnung gibt es schon.")
-            if not data.get("new") and not old:
-                raise Problem(404, "Dieses Postfach gibt es nicht mehr.")
-            if set(changed) & set(CONNECTION + FOLDERS + ("password",)):
-                found = self.look(account)
-                if found["problem"]:
-                    raise Problem(400, found["problem"])
+            if next((a for a in self.cfg.accounts if a.name == account.name), None) != old:
+                raise Problem(409, "Das Postfach wurde gerade anderswo geändert. Bitte noch einmal speichern.")
             if changed:
-                self.save({"account:" + account.name: changed})
+                self.save({account.section: changed})
         LOG.info("Weboberfläche: Postfach %s gespeichert", account.name)
         return self.settings()
 
     def delete_account(self, data):
         with self.saving:
-            name = self.account(data.get("name")).name
-            self.save({"account:" + name: None})
-        LOG.info("Weboberfläche: Postfach %s aus der Konfiguration entfernt", name)
+            account = self.account(data.get("name"))
+            self.save({account.section: None})
+        LOG.info("Weboberfläche: Postfach %s aus der Konfiguration entfernt", account.name)
         return self.settings()
 
     def new_password(self, data):

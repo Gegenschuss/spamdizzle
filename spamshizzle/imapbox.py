@@ -147,6 +147,13 @@ class Mailbox:
                 raise MailboxError("Server nimmt gerade keine Anmeldung an: %s" % text)
             raise LoginError("Anmeldung abgelehnt: %s" % text)
 
+    def cut(self):
+        """Von einem anderen Thread aus: beendet jedes Warten auf den Server. Der Rest räumt sich dort selbst auf."""
+        try:
+            socket.socket.shutdown(self.imap.sock, socket.SHUT_RDWR)   # an TLS vorbei, das gehört dem anderen Thread
+        except (OSError, AttributeError, TypeError):
+            pass
+
     def close(self):
         try:
             self.imap.logout()

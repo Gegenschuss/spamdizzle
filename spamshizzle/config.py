@@ -7,6 +7,7 @@ import re
 import shlex
 import subprocess
 import tempfile
+import threading
 from dataclasses import dataclass, field
 
 LOG = logging.getLogger("spamshizzle")
@@ -40,6 +41,7 @@ class Account:
     ham_folders: list = field(default_factory=lambda: ["auto"])
     addresses: list = field(default_factory=list)
     auth_server: str = ""
+    section: str = ""     # sein Abschnitt in der Datei
     active: bool = True   # no: dieses Postfach bleibt im Probelauf, auch wenn der Filter aktiv ist
 
     def secret(self):
@@ -48,8 +50,10 @@ class Account:
         try:
             out = subprocess.run(shlex.split(self.password_command), stdout=subprocess.PIPE, check=True, timeout=30)
             return out.stdout.decode("utf-8").rstrip("\r\n")
-        except (OSError, ValueError, subprocess.SubprocessError) as e:
-            raise ConfigError("[account:%s] password_command fehlgeschlagen: %s" % (self.name, e))
+        except (OSError, ValueError, subprocess.SubprocessError) as e:   # ohne den Befehl, darin kann ein Zugang stehen
+            why = ("Rückgabewert %d" % e.returncode if isinstance(e, subprocess.CalledProcessError) else
+                   "keine Antwort" if isinstance(e, subprocess.TimeoutExpired) else getattr(e, "strerror", None) or type(e).__name__)
+            raise ConfigError("[account:%s] password_command fehlgeschlagen: %s" % (self.name, why)) from None
 
     def own_addresses(self):
         return {a.lower() for a in self.addresses + [self.user] if "@" in a}
@@ -122,6 +126,7 @@ class Watch:
     """Die gültige Konfiguration (cfg), und ob sich die Datei geändert hat."""
 
     def __init__(self, path):
+        self.lock = threading.Lock()   # die Weboberfläche ändert aus einem anderen Thread
         self.path, self.known, self.fresh = path, self.stamp(path), None
         self.cfg, self.error = load(path), ""
 
@@ -129,15 +134,20 @@ class Watch:
     def stamp(path):
         try:
             s = os.stat(path)
-            return s.st_mtime_ns, s.st_size, s.st_ino
+            return s.st_mtime_ns, s.st_size, s.st_ino, s.st_mode
         except OSError:
             return None   # mancher Editor ersetzt die Datei, dann fehlt sie kurz
 
-    def adopt(self, cfg):
-        """Eben selbst geändert"""
-        self.known, self.fresh, self.cfg, self.error = self.stamp(self.path), None, cfg, ""
+    def edit(self, changes):
+        with self.lock:
+            self.cfg, self.error = edit(self.path, changes), ""
+            self.known, self.fresh = self.stamp(self.path), None
 
     def changed(self):
+        with self.lock:
+            return self._changed()
+
+    def _changed(self):
         now = self.stamp(self.path)
         if now in (None, self.known):
             self.fresh = None
@@ -192,11 +202,13 @@ def load(path):
             continue
         if not name.startswith("account:") or not name[8:].strip():
             raise ConfigError("Unbekannter Abschnitt [%s]; erwartet [filter], [web] oder [account:NAME]" % name)
-        values = _fill(parser[name], Account, skip=("name",))
+        values = _fill(parser[name], Account, skip=("name", "section"))
         for key in ("host", "user"):
             if not values.get(key):
                 raise ConfigError("[%s] %s fehlt" % (name, key))
-        account = Account(name=name[8:].strip(), **values)
+        account = Account(name=name[8:].strip(), section=name, **values)
+        if any(a.name == account.name for a in cfg.accounts):
+            raise ConfigError("[%s] gibt es zweimal" % name)
         if not account.password and not account.password_command:
             raise ConfigError("[%s] password oder password_command fehlt" % name)
         account.addresses = _entries(name, "addresses", account.addresses)

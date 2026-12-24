@@ -207,6 +207,41 @@ class FlowTest(ImapCase):
         self.assertEqual(fresh.check(box), 1)
         self.assertIn(spam, self.content("Junk"))
 
+    def test_other_mailbox_under_the_same_name_waits_too(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        self.assertTrue(worker.trained())
+        other = self.server.client(self.user + "neu")
+        self.addCleanup(other.shutdown)
+        account = self.account(user=self.user + "neu")
+        box = self.connect(account)
+        self.addCleanup(box.close)
+        worker = engine.Filter(worker.cfg, account, worker.store).prepare(box)
+        self.assertTrue(worker.trained())   # nachsehen allein, etwa beim Prüfen in der Weboberfläche, vergisst nichts
+        worker.learn(box)
+        self.assertFalse(worker.trained())
+
+    def test_stop_while_moving(self):
+        """Zurück in den Probelauf heißt: ab sofort, nicht erst nach dem Rest des Stapels."""
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        spam = [self.new("spam") for _ in range(6)]
+        remove = worker.remove
+
+        def slow(*args):
+            try:
+                return remove(*args)
+            finally:
+                worker.stop()
+        with mock.patch.object(worker, "remove", slow):
+            worker.check(box)
+        self.assertEqual(sum(s in self.content("Junk") for s in spam), 1)
+        worker.stop = engine.Stop()
+        worker.check(box)
+        self.assertEqual(sum(s in self.content("Junk") for s in spam), 6)
+
     def test_untrained_filter_does_nothing(self):
         spam = self.new("spam")
         worker, box = self.machine()
@@ -1125,6 +1160,41 @@ class DaemonTest(ImapCase):
         self.wait(lambda: spam in self.content("Junk"))
 
 
+class Gate:
+    """Leitung zum Testserver, die auf Wunsch nichts mehr durchlässt, ohne die Verbindung zu trennen"""
+
+    def __init__(self, target):
+        self.target, self.frozen, self.open = target, False, True
+        self.listener = socket.create_server(("127.0.0.1", 0))
+        self.port = self.listener.getsockname()[1]
+        threading.Thread(target=self.accept, daemon=True).start()
+
+    def accept(self):
+        with contextlib.suppress(OSError):
+            while True:
+                near, far = self.listener.accept()[0], socket.create_connection(("127.0.0.1", self.target))
+                for a, b in ((near, far), (far, near)):
+                    threading.Thread(target=self.pump, args=(a, b), daemon=True).start()
+
+    def pump(self, source, target):
+        with contextlib.suppress(OSError):
+            source.settimeout(None), target.settimeout(None)
+            while True:
+                data = source.recv(65536)
+                while self.frozen and self.open:
+                    time.sleep(.05)
+                if not data:
+                    break
+                target.sendall(data)
+        for s in (source, target):
+            with contextlib.suppress(OSError):
+                s.shutdown(socket.SHUT_RDWR)
+
+    def close(self):
+        self.open = False
+        self.listener.close()
+
+
 class ServiceTest(ImapCase):
     """Alles in einem Prozess, bedient nur über den Browser"""
 
@@ -1146,6 +1216,46 @@ class ServiceTest(ImapCase):
         while not condition():
             self.assertLess(time.time(), end, "Zeit abgelaufen")
             time.sleep(0.05)
+
+    def test_frozen_server_does_not_stop_everything(self):
+        """Der Server friert mitten in der Verbindung ein, und jemand ändert etwas: Der Dienst muss weiterlaufen."""
+        path = os.path.join(self._dir.name, "c.ini")
+        gate = Gate(self.server.port)
+        self.addCleanup(gate.close)
+        with open(path, "w") as f:
+            f.write("[account:t]\nhost = localhost\nport = %d\nuser = %s\npassword = geheim\nca_file = %s\n"
+                    % (gate.port, self.user, self.server.ca))
+        os.chmod(path, 0o600)
+        store, failed = Store(os.path.join(self._dir.name, "state", "b.db"), engine.SIGNATURE), []
+        self.addCleanup(store.close)
+        running = service.Service(path, store)
+
+        def user():
+            try:
+                self.wait(lambda: running.worker("t") and running.worker("t").healthy)
+                first = running.worker("t")
+                gate.frozen = True
+                running.edit({"filter": {"active": "yes"}})
+                self.wait(lambda: running.worker("t") is not first)
+                self.assertFalse(first.is_alive())
+                second = running.worker("t")   # hängt jetzt schon beim Verbinden, auch das hält nichts auf
+                running.edit({"filter": {"active": "no"}})
+                self.wait(lambda: running.worker("t") is not second)
+                gate.frozen = False
+                self.wait(lambda: running.worker("t").healthy, 25)
+            except BaseException as e:
+                failed.append(e)
+            finally:
+                running.signal()
+
+        with mock.patch.object(service, "STOP_SECONDS", 4), mock.patch.object(service, "WATCH_SECONDS", .1):
+            thread = threading.Thread(target=user)
+            thread.start()
+            code = running.run(50)
+            thread.join()
+        if failed:
+            raise failed[0]
+        self.assertEqual(code, 0)
 
     def test_from_nothing_to_filtering(self):
         with socket.socket() as free:

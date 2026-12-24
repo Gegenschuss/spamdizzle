@@ -26,6 +26,14 @@ export function resetMails() {
 }
 
 export async function drawMails(entering, id) {
+  if (id === "unsicher") {   // von der Übersicht aus
+    history.replaceState(null, "", "#mails");
+    select("open");
+    $("search").value = "";
+    await load(false);
+    if (mails.length && innerWidth > 900) pick(mails[0].id);
+    return;
+  }
   if (id) {   // ein Punkt auf der Übersicht oder ein Verweis
     history.replaceState(null, "", "#mails");
     if (!kind) select("all");
@@ -148,7 +156,8 @@ function decide(mail, spam) {
     mails.splice(position, 1);
     next = mails[Math.min(position, mails.length - 1)] || null;
   }
-  document.querySelector(`#waiting [data-id="${mail.id}"]`)?.remove();
+  const waiting = document.querySelector(`#waiting [data-id="${mail.id}"]`);
+  if (waiting) waiting.hidden = true;   // verschwindet mit dem nächsten Abgleich, falls es klappt
   drawList();
   if (next && picked === mail.id) pick(next.id);
   else if (picked === mail.id) drawDetail(known.get(mail.id) || mail);
@@ -158,6 +167,9 @@ function decide(mail, spam) {
       toast(RESULTS[result][Number(spam)]);
     } catch (error) {
       set(before);
+      if (kind === "open" && position >= 0 && !mails.some(m => m.id === mail.id)) mails.splice(position, 0, mail);
+      if (waiting) waiting.hidden = false;
+      drawList();
       complain(error);
       if (picked === mail.id) drawDetail(known.get(mail.id) || mail);
     }
@@ -277,7 +289,7 @@ addEventListener("keydown", event => {
     const row = $("list").querySelector(`[data-id="${next.id}"]`);
     row.scrollIntoView({ block: "nearest" });
     row.querySelector(".open-mail").focus({ preventScroll: true });
-  } else if (picked && known.has(picked) && (event.key === "s" || event.key === "e")) {
+  } else if (picked && known.has(picked) && !event.repeat && (event.key === "s" || event.key === "e")) {   // gehalten träfe sie auch die nächsten
     decide(mails[position] || known.get(picked), event.key === "s");
   } else if (event.key === "/") {
     event.preventDefault();
