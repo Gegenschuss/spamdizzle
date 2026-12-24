@@ -681,32 +681,37 @@ class Filter:
         waiting = self.store.handled("again", *where)
         if not waiting:
             return []
-        decided = (CLAIM, SPAM) if box.folder == self.maybe_folder else (CLAIM, SPAM, MAYBE)
+        decided = (SPAM,) if box.folder == self.maybe_folder else (SPAM, MAYBE)
         untouched = set(box.search(*self.untouched(), *([w for mark in decided for w in ("UNKEYWORD", mark)] if self.marks else ())))
         self.store.unmark_handled("again", *where, set(waiting) - untouched)
+        # Reserviert heißt: Jemand ist gerade dran, oder es blieb stecken und löst sich noch.
+        blocked = set(self.store.handled("unreadable", *where)).union(box.search("KEYWORD", CLAIM) if self.marks else ())
         since, hurdle, moved, back = self.store.model_time(), (1 + self.cfg.spam_threshold) / 2, [], []
-        due = sorted(u for u, ts in waiting.items() if u in untouched and ts < since)
+        due = sorted(u for u, ts in waiting.items() if u in untouched - blocked and ts < since)
         item = "FLAGS MODSEQ " + WHOLE if self.cfg.active and self.marks and "CONDSTORE" in box.caps else WHOLE
-        for batch, messages in self.load(box, due, item, "check", tokenizer.MAX_BYTES, step=10):
-            self.store.unmark_handled("again", *where, batch)
+        for batch, messages in self.load(box, due, item, "unreadable", tokenizer.MAX_BYTES, step=10):
             still = []
             for message in messages:
-                mail = self.judge(box, message)
-                if not mail or self.store.learned_as(mail.key):
-                    continue
-                if box.folder == self.maybe_folder and mail.verdict.label == "ham" and not self.stop.is_set():
-                    self.store.forget_verdicts(self.account.name, [(mail.key, mail.received)])
-                    back.append(self.remove(box, mail, self.account.inbox, again=True))
-                elif mail.verdict.label != "spam" or mail.verdict.score < hurdle or self.stop.is_set():
-                    still.append(message.uid)
-                else:
-                    if mail.verdict.reason == "gelernt":
+                mail, target = self.judge(box, message), None
+                if mail and not self.store.learned_as(mail.key):
+                    if box.folder == self.maybe_folder and mail.verdict.label == "ham":
+                        target = self.account.inbox
+                    elif mail.verdict.label == "spam" and mail.verdict.score >= hurdle:
+                        target = self.spam_folder
+                    if not target or self.stop.is_set():
+                        still.append(message.uid)
+                        continue
+                    # Reißt die Verbindung beim Verschieben ab, kommt sie noch einmal dran, aber nur einmal.
+                    if message.uid in self.store.handled("unmovable", *where):
+                        self.store.unmark_handled("again", *where, [message.uid])
+                    if mail.verdict.reason == "gelernt" and target == self.spam_folder:
                         mail.verdict.reason = "nachträglich"
-                    self.store.forget_verdicts(self.account.name, [(mail.key, mail.received)])
                     if self.cfg.active:
-                        moved.append(self.remove(box, mail, self.spam_folder, again=True))
+                        (moved if target == self.spam_folder else back).append(self.remove(box, mail, target, again=True))
                     else:
-                        self.record(box, [mail], "Probelauf")
+                        self.record(box, [mail], "Probelauf", again=True)
+                self.store.unmark_handled("again", *where, [message.uid])
+            self.store.unmark_handled("again", *where, still)
             self.store.mark_handled("again", *where, still)
         if any(back) and self.marks:
             box.select(self.account.inbox, readonly=False)
@@ -736,8 +741,10 @@ class Filter:
         return Judged(message.uid, key, message.received, message.state,
                       clean(tokenizer.sender(msg)[1]), clean(tokenizer.subject(msg)), verdict)
 
-    def record(self, box, mails, action):
-        """Entscheidungen festhalten und die Mails als erledigt merken."""
+    def record(self, box, mails, action, again=False):
+        """Entscheidungen festhalten und die Mails als erledigt merken. again: ersetzt das frühere Urteil"""
+        if again:
+            self.store.forget_verdicts(self.account.name, [(m.key, m.received) for m in mails])
         self.store.add_verdicts(self.account.name, mails, action, self.hush)
         self.store.mark_handled("check", self.account.name, box.folder, box.validity, [m.uid for m in mails])
         self.store.mark_handled("again", self.account.name, box.folder, box.validity, [
@@ -772,6 +779,8 @@ class Filter:
         where = name, box.folder, box.validity
         if self.marks and not self.claim(box, mail, again):
             # Nicht als erledigt merken: bleibt die Reservierung stecken, wird später neu beurteilt.
+            if again:
+                self.store.forget_verdicts(name, [(mail.key, mail.received)])
             self.store.add_verdicts(name, [mail], "andere Maschine", self.hush)
             return None
         target = None
@@ -792,7 +801,7 @@ class Filter:
             raise
         if target and folder == self.spam_folder:
             self.store.add_junked(name, target[0], [(mail.key, mail.received, target[1])], moved=True)
-        self.record(box, [mail], action)
+        self.record(box, [mail], action, again)
         return target
 
 

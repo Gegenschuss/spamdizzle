@@ -9,6 +9,8 @@ import itertools
 import json
 import logging
 import os
+import random
+import re
 import socket
 import ssl
 import tempfile
@@ -928,6 +930,20 @@ class SecondLookTest(ImapCase):
         self.assertIn(self.mail, self.content("INBOX"))
         self.assertEqual([w.store.totals()[1] - n[1] for w, n in zip((self.worker, b), before)], [1, 1])
 
+    def test_lost_connection_is_no_reason_to_forget_it(self):
+        self.more_of_it()
+        with mock.patch.object(self.box, "move", side_effect=imaplib.IMAP4.abort("weg")):
+            self.assertRaises(imaplib.IMAP4.abort, self.worker.check, self.box)
+        self.assertIn(self.row()["label"], ("ham", "unsure"))   # steht weiter in der Liste
+        self.assertEqual(self.content("INBOX")[self.mail], ["sf-claim"])
+        with mock.patch.object(engine, "STUCK_SECONDS", 0):
+            self.worker.learn(self.box)
+        self.worker.store.learn("anderes", {"wort"}, "ham")
+        self.worker.store.renew_model()
+        self.worker.check(self.box)
+        self.assertEqual(self.content("Junk")[self.mail], ["sf-claim", "sf-spam"])
+        self.assertEqual((self.row()["label"], self.row()["action"]), ("spam", "verschoben"))
+
     def test_read_once_stays(self):
         self.me.select("INBOX")
         uid = self.me.uid("SEARCH", "HEADER", "MESSAGE-ID", self.mail)[1][0]
@@ -1201,6 +1217,105 @@ class AsideTest(ImapCase):
         aside = self.content(self.NAME)
         self.assertEqual(set(aside), starts)
         self.assertEqual({tuple(m) for m in aside.values()}, {("sf-maybe", "sf-unsure")})
+
+
+class ChaosTest(AsideTest):
+    """Zwei Maschinen und ein Nutzer in zufälliger Reihenfolge, dazu Verbindungen, die mitten in der Arbeit abreißen.
+    CHAOS=100 python3 -m unittest tests.test_imap.ChaosTest  läuft entsprechend länger."""
+    ROUNDS = 80
+
+    def setUp(self):
+        super().setUp()
+        patch = mock.patch("spamdizzle.engine.pause")
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def places(self):
+        """{Message-ID: [(Ordner, UID, Markierungen)]}"""
+        out = {}
+        for folder in ("INBOX", "Junk", self.NAME):
+            if self.me.select(imapbox.encode_folder('"%s"' % folder), readonly=True)[0] != "OK":
+                continue
+            for part in self.me.uid("FETCH", "1:*", "(UID FLAGS BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")[1]:
+                if isinstance(part, tuple):
+                    uid, flags = re.search(rb"UID (\d+)", part[0]).group(1), re.search(rb"FLAGS \(([^)]*)\)", part[0]).group(1)
+                    out.setdefault(re.search(rb"<([^>]*)>", part[1]).group(1), []).append((folder, uid, set(flags.decode().split()) - {r"\Recent"}))
+        return out
+
+    def work(self, name, job, cut=None):
+        """cut: beim wievielten Befehl die Verbindung abreißt, und ob er noch gewirkt hat"""
+        worker, box = getattr(self, name), getattr(self, "box_" + name)
+        if cut:
+            real, left = box.imap.uid, itertools.count(1)
+
+            def uid(*args):
+                if next(left) < cut[0]:
+                    return real(*args)
+                if cut[1]:
+                    real(*args)
+                box.imap.shutdown()
+                raise imaplib.IMAP4.abort("abgerissen")
+            box.imap.uid = uid
+        try:
+            getattr(worker, job)(box)
+        except (imaplib.IMAP4.abort, OSError, imapbox.MailboxError):
+            box.close()
+            box = self.connect(worker.account)
+            self.addCleanup(box.close)
+            setattr(self, "box_" + name, box)
+            worker.prepare(box)
+        finally:
+            box.imap.__dict__.pop("uid", None)
+
+    def play(self, dice):
+        keys, wishes, unseen = {}, {}, set()
+        for _ in range(self.ROUNDS):
+            now = dice.random()
+            if now < .35:   # neue Post
+                n, kind = next(self.number), dice.choice(["spam", "ham", "odd", "odd", "odd"])
+                raw = mail(kind, n) if kind != "odd" else mail("ham", n, sender="info@neu%d.example" % dice.randrange(9), subject="hallenbau %d" % n,
+                                                                body=" ".join(dice.sample(self.WAVE.split(), dice.randrange(6, 12))))
+                msg = tokenizer.parse(raw)
+                keys[msg["Message-ID"].strip("<>").encode()] = tokenizer.message_key(msg)
+                self.put("INBOX", raw)
+            elif now < .5 and keys:   # der Nutzer verschiebt etwas
+                id_, target = dice.choice(sorted(keys)), dice.choice(["INBOX", "Junk"])
+                (folder, uid, flags), = self.places()[id_]
+                if folder != target and (folder == "Junk" or "sf-claim" not in flags):
+                    self.me.select(imapbox.encode_folder('"%s"' % folder))
+                    self.me.uid("MOVE", uid, target)
+                    wishes[id_] = target
+                    # Hin und zurück, bevor eine Maschine nachsah: Davon kann sie nichts wissen.
+                    (unseen.add if target == "INBOX" and not flags & {"sf-spam", "sf-maybe"} else unseen.discard)(id_)
+            else:
+                self.work(dice.choice("ab"), dice.choice(["check", "check", "learn"]), (dice.randrange(1, 40), dice.random() < .5) if dice.random() < .25 else None)
+        with mock.patch.object(engine, "STUCK_SECONDS", 0):
+            for name, job in itertools.product("aabb" * 2, ("learn", "check")):
+                self.work(name, job)
+        for id_, key in keys.items():
+            (folder, _, flags), = self.places()[id_]   # nichts verloren, nichts doppelt
+            learned = {(w.store.learned_as(key) or (None,))[0] for w in (self.a, self.b)}
+            if id_ in unseen:
+                continue
+            if id_ in wishes:
+                self.assertEqual((folder, learned), (wishes[id_], {"ham" if wishes[id_] == "INBOX" else "spam"}))
+            else:   # von selbst lernt so schnell niemand etwas
+                self.assertEqual(learned, {None})
+                due = {"INBOX": set(), "Junk": {"sf-claim", "sf-spam"}, self.NAME: {"sf-maybe"}}[folder]
+                self.assertEqual(flags - {"sf-ham", "sf-unsure"} - ({"sf-maybe"} if folder == "Junk" else set()), due)
+
+    def test_random_order(self):
+        seed = random.randrange(10 ** 6)
+        for n in range(int(os.environ.get("CHAOS", 2))):
+            if n:
+                self.doCleanups()
+                self.setUp()
+            with self.subTest(seed=seed + n):
+                self.play(random.Random(seed + n))
+
+
+for name in [n for n in dir(AsideTest) if n.startswith("test_")]:   # nur die eigenen
+    setattr(ChaosTest, name, None)
 
 
 class ReportTest(ImapCase):
