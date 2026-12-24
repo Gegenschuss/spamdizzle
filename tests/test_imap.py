@@ -1,0 +1,792 @@
+"""Tests gegen einen echten Dovecot 2.3:  DOVECOT=/usr/sbin/dovecot python3 -m unittest tests.test_imap"""
+
+import contextlib
+import io
+import itertools
+import logging
+import os
+import tempfile
+import threading
+import time
+import unittest
+from unittest import mock
+
+from spamfilter import cli, engine, imapbox
+from spamfilter.config import Account, Config
+from spamfilter.store import Store
+from tests.mails import mail
+
+OLD = '"01-Dec-2025 10:00:00 +0100"'
+SENT = "Gesendete Objekte"
+servers = {}
+users = itertools.count()
+
+
+def server(**options):
+    from tests.server import Dovecot
+    key = tuple(sorted(options.items()))
+    if key not in servers:
+        servers[key] = Dovecot(**options)
+    return servers[key]
+
+
+def tearDownModule():
+    for s in servers.values():
+        s.stop()
+
+
+@unittest.skipUnless(os.environ.get("DOVECOT"), "DOVECOT nicht gesetzt")
+class ImapCase(unittest.TestCase):
+    options = {}
+
+    def setUp(self):
+        self.server = server(**self.options)
+        self.user = "u%d" % next(users)
+        self.me = self.server.client(self.user)
+        self.addCleanup(lambda: self.me.shutdown())
+        self._dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._dir.cleanup)
+        self.number = itertools.count(1000)
+        from tests.server import retry
+        self.connect = lambda account: retry(lambda: imapbox.Mailbox(account))
+        for module in (cli, engine):
+            patch = mock.patch.object(module, "Mailbox", self.connect)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    # --- Der Nutzer ---
+
+    def put(self, folder, raw, flags="", when=None):
+        status, data = self.me.append('"%s"' % folder, flags, when, raw)
+        self.assertEqual(status, "OK", data)
+
+    def train(self, n=30):
+        for i in range(n):
+            self.put("Junk", mail("spam", i), when=OLD)
+            self.put("INBOX", mail("ham", i), r"(\Seen)", OLD)
+
+    def new(self, kind, **options):
+        n = next(self.number)
+        self.put("INBOX", mail(kind, n, **options))
+        return "%s-%d@" % (kind, n)
+
+    def content(self, folder):
+        """{Anfang der Message-ID: Flags}, doppelte fallen auf"""
+        self.me.select('"%s"' % folder, readonly=True)
+        _, data = self.me.uid("FETCH", "1:*", "(UID FLAGS BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")
+        out = []
+        for part in data:
+            if isinstance(part, tuple):
+                flags = part[0].split(b"FLAGS (")[1].split(b")")[0].decode().split()
+                out.append((part[1].split(b"<")[1].split(b"@")[0].decode() + "@", sorted(set(flags) - {r"\Recent"})))
+        self.assertEqual(len(out), len(dict(out)), "doppelte Mail in " + folder)
+        return dict(out)
+
+    def user_move(self, start, source, target):
+        self.me.select('"%s"' % source)
+        _, data = self.me.uid("SEARCH", "HEADER", "MESSAGE-ID", start)
+        self.assertEqual(len(data[0].split()), 1)
+        self.assertEqual(self.me.uid("MOVE", data[0], '"%s"' % target)[0], "OK")
+
+    # --- Der Filter ---
+
+    def account(self, **options):
+        values = dict(name="t", host="localhost", port=self.server.port, user=self.user, password="geheim",
+                      ca_file=self.server.ca)
+        values.update(options)
+        return Account(**values)
+
+    def machine(self, name="a", active=True, account=None, stop=None, **options):
+        cfg = Config(active=active, min_trained=20, **options)
+        store = Store(os.path.join(self._dir.name, name, "db"), engine.SIGNATURE)
+        self.addCleanup(store.close)
+        account = account or self.account()
+        box = self.connect(account)
+        self.addCleanup(box.close)
+        worker = engine.Filter(cfg, account, store, stop)
+        worker.prepare(box)
+        return worker, box
+
+
+class FlowTest(ImapCase):
+    def test_moves_spam_keeps_ham_unread(self):
+        self.train()
+        worker, box = self.machine()
+        self.assertEqual(worker.learn(box), {"spam": 30, "ham": 30})
+        self.assertEqual(worker.learn(box), {"spam": 0, "ham": 0})
+        spam, ham = self.new("spam"), self.new("ham")
+        self.assertEqual(worker.check(box), 2)
+        self.assertEqual(self.content("Junk")[spam], ["sf-claim", "sf-spam"])
+        inbox = self.content("INBOX")
+        self.assertNotIn(spam, inbox)
+        self.assertEqual(inbox[ham], ["sf-ham"])
+        self.assertEqual(worker.check(box), 0)
+        self.assertEqual(worker.learn(box), {"spam": 0, "ham": 0})   # eigenes Urteil wird nicht sofort gelernt
+
+    def test_dry_run_changes_nothing(self):
+        self.train()
+        worker, box = self.machine(active=False)
+        worker.learn(box)
+        for _ in range(3):
+            self.new("spam"), self.new("ham")
+        before = {f: self.content(f) for f in ("INBOX", "Junk", "Archive", SENT)}
+        self.assertEqual(worker.check(box), 6)
+        worker.learn(box)
+        self.assertEqual(worker.check(box), 0)
+        self.assertEqual(before, {f: self.content(f) for f in before})
+        self.assertEqual({v[8] for v in worker.store.verdicts()}, {"Probelauf"})
+
+    def test_untrained_filter_does_nothing(self):
+        spam = self.new("spam")
+        worker, box = self.machine()
+        worker.learn(box)
+        self.assertEqual(worker.check(box), 0)
+        self.assertEqual(self.content("INBOX"), {spam: []})
+
+    def test_leaves_read_flagged_old_mail_alone(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        self.put("INBOX", mail("spam", 500), r"(\Seen)")
+        self.put("INBOX", mail("spam", 501), r"(\Flagged)")
+        self.put("INBOX", mail("spam", 502), r"(\Answered)")
+        self.put("INBOX", mail("spam", 503), "", OLD)
+        self.assertEqual(worker.check(box), 0)
+
+    def test_user_corrections(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        ham, spam = self.new("ham"), self.new("spam")
+        worker.check(box)
+        self.user_move(ham, "INBOX", "Junk")       # Nutzer: doch Spam
+        self.assertEqual(worker.learn(box), {"spam": 1, "ham": 0})
+        self.user_move(spam, "Junk", "INBOX")      # Nutzer: doch erwünscht
+        self.assertEqual(worker.check(box), 0)
+        self.assertEqual(worker.learn(box), {"spam": 0, "ham": 1})
+        self.assertIn("sf-ham", self.content("INBOX")[spam])
+        self.assertEqual(worker.learn(box), {"spam": 0, "ham": 0})
+        self.user_move(spam, "INBOX", "Junk")      # und wieder zurück
+        self.assertEqual(worker.learn(box), {"spam": 1, "ham": 0})
+        self.assertEqual(worker.store.totals(), (32, 30))
+
+    def later(self, worker, table="junked", seconds=200):
+        with worker.store.transaction() as db:
+            db.execute("UPDATE %s SET ts=ts-%d" % (table, seconds))
+
+    def test_mail_junked_by_provider_can_be_rescued(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        self.put("Junk", mail("spam", 950))
+        self.assertEqual(worker.learn(box)["spam"], 1)
+        self.later(worker)
+        self.user_move("spam-950@", "Junk", "INBOX")   # noch ungelesen
+        self.assertEqual(worker.check(box), 1)
+        self.assertEqual(self.content("INBOX")["spam-950@"], ["sf-ham"])
+        self.assertEqual(worker.store.totals(), (30, 31))
+
+    def test_mail_dragged_to_junk_by_mistake(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        ham = self.new("ham")
+        worker.check(box)
+        self.user_move(ham, "INBOX", "Junk")
+        worker.learn(box)
+        self.assertEqual(worker.store.totals(), (31, 30))
+        self.later(worker)
+        self.user_move(ham, "Junk", "INBOX")
+        worker.learn(box)
+        self.assertEqual(worker.store.totals(), (30, 31))
+
+    def test_lost_connection_while_moving(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        spam = self.new("spam")
+        with mock.patch.object(box, "move", side_effect=imapbox.imaplib.IMAP4.abort("weg")):
+            self.assertRaises(imapbox.imaplib.IMAP4.abort, worker.check, box)
+        self.assertEqual(self.content("INBOX")[spam], ["sf-claim"])
+        box = self.connect(worker.account)
+        self.addCleanup(box.close)
+        worker.prepare(box)
+        self.assertEqual((worker.learn(box), worker.check(box)), ({"spam": 0, "ham": 0}, 0))   # könnte noch laufen
+        self.later(worker, "handled")
+        worker.learn(box)
+        self.assertEqual(worker.check(box), 1)
+        self.assertIn(spam, self.content("Junk"))
+
+    def test_mail_that_always_kills_the_connection(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        spams = [self.new("spam") for _ in range(3)]
+        for _ in range(4):
+            move = box.move
+            box.select("INBOX", readonly=False)
+            bad = box.search("HEADER", "MESSAGE-ID", spams[0])
+            def fake(uid, target):
+                if uid in bad:
+                    raise imapbox.imaplib.IMAP4.abort("weg")
+                return move(uid, target)
+            box.move = fake
+            try:
+                worker.check(box)
+            except engine.ERRORS:
+                box = self.connect(worker.account)
+                self.addCleanup(box.close)
+                worker.prepare(box)
+            self.later(worker, "handled")
+            worker.learn(box)
+            worker.learn(box)
+        self.assertLessEqual(set(spams[1:]), set(self.content("Junk")))
+        self.assertEqual(worker.check(box), 0)            # aufgegeben, bleibt im Posteingang
+        self.assertIn(spams[0], self.content("INBOX"))
+
+    def throttled(self, box):
+        """Server gibt keine Mailinhalte heraus, wie bei einem Tageslimit. -> (Patch, Zähler)"""
+        calls = []
+        def fetch(uids, item, size=0):
+            calls.append(uids)
+            raise imapbox.MailboxError("FETCH: [LIMIT] zu viel geladen")
+        return mock.patch.object(box, "fetch", fetch), calls
+
+    def test_throttled_server_costs_nothing(self):
+        self.train()
+        worker, box = self.machine()
+        patch, calls = self.throttled(box)
+        with patch:
+            for _ in range(3):
+                self.assertEqual(worker.learn(box), {"spam": 0, "ham": 0})
+                self.assertTrue(worker.refused)
+        self.assertLessEqual(len(calls), 40)
+        self.assertEqual(worker.learn(box), {"spam": 30, "ham": 30})     # Limit vorbei: nichts verloren
+        self.assertFalse(worker.refused)
+        spams = [self.new("spam") for _ in range(4)]
+        with self.throttled(box)[0]:
+            worker.check(box)
+        worker.check(box)
+        self.assertLessEqual(set(spams), set(self.content("Junk")))
+
+    def test_unreadable_mail_is_given_up_eventually(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        self.new("ham")
+        with self.throttled(box)[0]:
+            worker.check(box)
+            self.assertEqual(worker.check(box), 1)
+            self.later(worker, "handled", 3 * 86400)
+            worker.check(box)
+            self.assertEqual(worker.check(box), 0)
+
+    def test_interrupted_rescue_is_not_lost(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        self.put("Junk", mail("spam", 951))
+        worker.learn(box)
+        self.user_move("spam-951@", "Junk", "INBOX")
+        with mock.patch.object(worker, "learn_messages", side_effect=imapbox.imaplib.IMAP4.abort("weg")):
+            self.assertRaises(imapbox.imaplib.IMAP4.abort, worker.learn, box)
+        box = self.connect(worker.account)
+        self.addCleanup(box.close)
+        worker.prepare(box)
+        self.assertEqual(worker.learn(box), {"spam": 0, "ham": 1})
+        self.assertEqual(self.content("INBOX")["spam-951@"], ["sf-ham"])
+
+    def test_deleted_original_is_no_rescue(self):
+        """Manche Mailprogramme verschieben durch Kopieren und Löschmarkierung."""
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        self.put("INBOX", mail("spam", 952))
+        self.me.select("INBOX")
+        uid = self.me.uid("SEARCH", "HEADER", "MESSAGE-ID", "spam-952@")[1][0]
+        self.me.uid("COPY", uid, "Junk")
+        self.me.uid("STORE", uid, "+FLAGS", r"(\Deleted)")
+        self.assertEqual(worker.learn(box), {"spam": 1, "ham": 0})
+        self.later(worker)
+        self.assertEqual(worker.learn(box), {"spam": 0, "ham": 0})
+
+    def test_twin_in_junk_is_no_rescue(self):
+        """Dieselbe Zustellung liegt im Spamordner und im Posteingang: niemand hat etwas zurückgeholt."""
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        when = imapbox.imaplib.Time2Internaldate(time.time())
+        self.put("Junk", mail("spam", 953), "", when)
+        worker.learn(box)
+        self.later(worker)
+        self.put("INBOX", mail("spam", 953), "", when)
+        worker.check(box)
+        self.assertNotIn("spam-953@", self.content("INBOX"))
+        self.assertEqual(worker.store.totals(), (31, 30))
+
+    def test_rescue_beats_unopposed_twin(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        old = imapbox.imaplib.Time2Internaldate(time.time() - 11 * 86400)
+        self.put("INBOX", mail("spam", 954), "(sf-claim sf-spam)", old)   # zurückgeholt
+        self.assertEqual(worker.learn(box), {"spam": 0, "ham": 1})
+        self.put("Junk", mail("spam", 954), "(sf-claim sf-spam)", old)    # zweite Zustellung, unwidersprochen
+        self.assertEqual(worker.learn(box), {"spam": 0, "ham": 0})
+        self.assertEqual(worker.store.totals(), (30, 31))
+
+    def test_junk_folder_renumbered(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        self.put("Junk", mail("spam", 955))
+        worker.learn(box)
+        self.me.create("Neu")
+        self.me.select("Junk")
+        self.me.uid("COPY", "1:*", "Neu")
+        self.me.select("INBOX")
+        self.me.delete("Junk")
+        self.me.rename("Neu", "Junk")
+        box = self.connect(worker.account)
+        self.addCleanup(box.close)
+        worker.prepare(box)
+        self.assertEqual(worker.learn(box), {"spam": 0, "ham": 0})
+        self.later(worker)
+        self.user_move("spam-955@", "Junk", "INBOX")
+        self.assertEqual(worker.learn(box), {"spam": 0, "ham": 1})
+
+    def test_stuck_claim_of_a_dead_machine(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        spam = self.new("spam")
+        self.me.select("INBOX")
+        self.me.uid("STORE", self.me.uid("SEARCH", "HEADER", "MESSAGE-ID", spam)[1][0], "+FLAGS", "(sf-claim)")
+        for _ in range(2):   # könnte noch in Arbeit sein
+            self.assertEqual((worker.check(box), worker.learn(box)), (0, {"spam": 0, "ham": 0}))
+        self.later(worker, "handled")
+        worker.learn(box)
+        self.assertEqual(worker.check(box), 1)
+        self.assertIn(spam, self.content("Junk"))
+        self.assertEqual(worker.store.totals(), (30, 30))
+
+    def test_refused_move_does_not_block_others(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        spams = [self.new("spam") for _ in range(3)]
+        move = box.move
+        with mock.patch.object(box, "move", side_effect=[imapbox.MailboxError("OVERQUOTA"), True, True]) as fake:
+            fake.side_effect = lambda uid, target, n=itertools.count(): move(uid, target) if next(n) else self.fail_quota()
+            self.assertEqual(worker.check(box), 3)
+        self.assertEqual(self.content("INBOX")[spams[0]], [])
+        self.assertLessEqual(set(spams[1:]), set(self.content("Junk")))
+        self.assertEqual(worker.check(box), 0)
+
+    def fail_quota(self):
+        raise imapbox.MailboxError("MOVE: [OVERQUOTA]")
+
+    def test_mail_the_server_cannot_read(self):
+        self.train()
+        for n in range(3):
+            self.put("Archive", mail("ham", 960 + n))
+        folder = os.path.join(self.server.root, "mail", self.user, ".Archive")
+        files = [os.path.join(r, f) for r, _, names in os.walk(folder) for f in names if os.path.basename(r) in ("new", "cur")]
+        self.assertEqual(len(files), 3)
+        os.chmod(sorted(files)[1], 0)
+        worker, box = self.machine()
+        for _ in range(4):   # Dovecot trennt bei so etwas die Verbindung
+            try:
+                worker.learn(box)
+                break
+            except engine.ERRORS:
+                box = self.connect(worker.account)
+                self.addCleanup(box.close)
+                worker.prepare(box)
+        self.assertEqual(worker.store.totals(), (30, 32))
+        self.assertEqual(worker.learn(box), {"spam": 0, "ham": 0})
+
+    def test_spam_opened_late_is_not_ham_at_once(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        self.put("INBOX", mail("spam", 970), "", OLD)
+        worker.learn(box)
+        self.me.select("INBOX")
+        self.me.uid("STORE", self.me.uid("SEARCH", "HEADER", "MESSAGE-ID", "spam-970@")[1][0], "+FLAGS", r"(\Seen)")
+        for _ in range(2):
+            self.assertEqual(worker.learn(box), {"spam": 0, "ham": 0})
+        self.later(worker, "handled", 4 * 86400)
+        self.assertEqual(worker.learn(box), {"spam": 0, "ham": 1})
+
+    def test_unconfirmed_moves_are_not_learned(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        for days, expected in ((9, 0), (11, 1)):
+            when = imapbox.imaplib.Time2Internaldate(time.time() - days * 86400)
+            self.put("Junk", mail("spam", 980 + days), "(sf-claim sf-spam)", when)
+            self.assertEqual(worker.learn(box)["spam"], expected, days)
+
+    def test_contacts_and_lists(self):
+        self.train()
+        self.put(SENT, mail("ham", 900).replace(b"To: ich@studio.example", b'To: "Kunde, Der" <Kunde@firma.example>,\r\n b@x.example'))
+        worker, box = self.machine(allow=["gut.example"], block=["schlecht.example"])
+        worker.learn(box)
+        fail = "Authentication-Results: mx; dmarc=fail\r\n"
+        ok = "Authentication-Results: mx; dmarc=pass header.from=x.example\r\n"
+        stay = [self.new("spam", sender="kunde@firma.example"), self.new("spam", sender="x@mail.gut.example"),
+                self.new("spam", sender="b@x.example", headers=ok)]
+        go = [self.new("spam", sender="kunde@firma.example", headers=fail), self.new("spam", sender="x@gut.example", headers=fail),
+              self.new("ham", sender="y@schlecht.example")]
+        worker.check(box)
+        self.assertLessEqual(set(stay), set(self.content("INBOX")))
+        self.assertLessEqual(set(go), set(self.content("Junk")))
+
+    def test_own_address_needs_proof(self):
+        self.train()
+        self.put(SENT, mail("ham", 900).replace(b"To: ich@studio.example", b"To: ich@studio.example"))
+        ok = "Authentication-Results: mx.me; dmarc=pass header.from=studio.example\r\n"
+        account = self.account(addresses=["ich@studio.example"], auth_server="mx.me")
+        worker, box = self.machine(account=account)
+        worker.learn(box)
+        real, forged = self.new("spam", sender="ich@studio.example", headers=ok), self.new("spam", sender="ich@studio.example")
+        fake = self.new("spam", sender="ich@studio.example", headers=ok.replace("mx.me", "evil"))
+        worker.check(box)
+        self.assertIn(real, self.content("INBOX"))
+        self.assertLessEqual({forged, fake}, set(self.content("Junk")))
+
+    def test_unreadable_mail_blocks_nobody(self):
+        self.train()
+        self.put("Junk", mail("spam", 990, subject="Gift"), when=OLD)
+        original = engine.tokenizer.tokenize
+
+        def tokenize(msg, *args):
+            if "Gift" in engine.tokenizer.subject(msg):
+                raise ValueError("kaputt")
+            return original(msg, *args)
+        with mock.patch.object(engine.tokenizer, "tokenize", tokenize), self.assertLogs("spamfilter", "ERROR"):
+            worker, box = self.machine()
+            self.assertEqual(worker.learn(box), {"spam": 30, "ham": 30})
+            poison, spam = self.new("spam", subject="Gift"), self.new("spam")
+            self.assertEqual(worker.check(box), 2)
+            self.assertEqual(worker.check(box), 0)
+        self.assertEqual(self.content("INBOX")[poison], [])
+        self.assertIn(spam, self.content("Junk"))
+
+    def test_same_mail_delivered_twice(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        for _ in range(2):
+            self.put("INBOX", mail("spam", 700), "", imapbox.imaplib.Time2Internaldate(time.time()))
+        self.assertEqual(worker.check(box), 2)
+        self.me.select("Junk", readonly=True)
+        self.assertEqual(len(self.me.uid("SEARCH", "KEYWORD", "sf-spam")[1][0].split()), 2)
+
+    def test_large_mail_is_loaded_partially(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        big = mail("spam", 800).replace(b"Content-Type: text/plain; charset=utf-8\r\n\r\n", (
+            b"MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=B\r\n\r\n--B\r\nContent-Type: text/plain\r\n\r\n"))
+        big += b"\r\n--B\r\nContent-Type: application/zip; name=a.zip\r\nContent-Transfer-Encoding: base64\r\n\r\n" + b"QUJD\r\n" * 900_000 + b"--B--\r\n"
+        self.put("INBOX", big)
+        start = time.time()
+        worker.check(box)
+        self.assertLess(time.time() - start, 2)
+        self.assertIn("spam-800@", self.content("Junk"))
+
+    def test_many_mails_and_odd_ones(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        self.put("INBOX", b"\r\n")
+        self.put("INBOX", b"Subject: \xff\xfe {5}\r\n\r\n* BYE )\r\nA1 OK {12}\r\n")
+        names = [self.new("spam" if i % 2 else "ham") for i in range(60)]
+        self.assertEqual(worker.check(box), 62)
+        self.assertEqual({n for n in names if n[:4] == "spam"}, {n for n in self.content("Junk") if int(n[5:-1]) >= 1000})
+
+
+class FolderTest(ImapCase):
+    options = {"special_use": False}
+
+    def test_umlaut_folders(self):
+        folder = "Kunden/Müll & Köder"
+        self.me.create('"%s"' % imapbox.encode_folder(folder))
+        for i in range(25):
+            self.assertEqual(self.me.append('"%s"' % imapbox.encode_folder(folder), "", OLD, mail("spam", i))[0], "OK")
+            self.put("Archive", mail("ham", i))
+        worker, box = self.machine(account=self.account(spam_folder=folder))
+        self.assertEqual((worker.sent_folder, worker.ham_folders), (SENT, ["Archive"]))
+        self.assertEqual(worker.learn(box), {"spam": 25, "ham": 25})
+        spam = self.new("spam")
+        worker.check(box)
+        self.assertIn(spam, self.content(imapbox.encode_folder(folder)))
+        self.assertRaises(imapbox.MailboxError, self.machine, "b", account=self.account(spam_folder="Fehlt"))
+        self.assertEqual(self.machine("c")[0].spam_folder, "Junk")
+
+
+class TwoMachinesTest(ImapCase):
+    def test_parallel_check_loses_and_duplicates_nothing(self):
+        self.train()
+        machines = [self.machine("a"), self.machine("b")]
+        for worker, box in machines:
+            worker.learn(box)
+        for _ in range(12):
+            names = [self.new(kind) for kind in ("spam", "ham") * 8]
+            barrier, errors = threading.Barrier(2), []
+
+            def go(worker, box):
+                try:
+                    barrier.wait()
+                    worker.check(box)
+                    worker.learn(box)
+                except Exception as e:
+                    errors.append(e)
+            threads = [threading.Thread(target=go, args=m) for m in machines]
+            [t.start() for t in threads]
+            [t.join() for t in threads]
+            self.assertEqual(errors, [])
+            inbox, junk = self.content("INBOX"), self.content("Junk")
+            for name in names:
+                self.assertEqual((name in inbox, name in junk), (name[:3] == "ham", name[:4] == "spam"), name)
+        for worker, box in machines:
+            self.assertEqual(worker.store.totals(), (30, 30))
+            self.assertEqual(worker.check(box), 0)
+
+    def test_claim_is_exclusive(self):
+        a, b = self.machine("a")[1], self.machine("b")[1]
+        for box in (a, b):
+            box.select("INBOX", readonly=False)
+        for n in range(150):
+            self.put("INBOX", mail("spam", 2000 + n))
+        a.noop(), b.noop()
+        uids, wins, barrier = a.search("ALL"), {"a": [], "b": []}, threading.Barrier(2)
+
+        def go(name, box):
+            for uid in uids:
+                barrier.wait(10)
+                if box.claim(uid, "sf-spam", ["sf-ham", "sf-spam"]):
+                    wins[name].append(uid)
+        threads = [threading.Thread(target=go, args=x) for x in (("a", a), ("b", b))]
+        [t.start() for t in threads]
+        [t.join() for t in threads]
+        both = wins["a"] + wins["b"]
+        self.assertEqual(len(both), len(set(both)))           # nie zwei Gewinner
+        self.assertGreater(len(both), len(uids) - 5)          # selten keiner, das löst release_stuck
+
+    def test_rescue_is_respected_by_both(self):
+        self.train()
+        a, b = self.machine("a"), self.machine("b")
+        a[0].learn(a[1]), b[0].learn(b[1])
+        spam = self.new("spam")
+        a[0].check(a[1])
+        self.user_move(spam, "Junk", "INBOX")
+        for worker, box in (a, b, a, b):
+            self.assertEqual(worker.check(box), 0)
+            worker.learn(box)
+        self.assertIn(spam, self.content("INBOX"))
+        for worker, _ in (a, b):
+            self.assertEqual(worker.store.totals(), (30, 31))   # beide haben die Korrektur gelernt
+
+
+class NoMoveTest(ImapCase):
+    options = {"capability": "IMAP4rev1 UIDPLUS IDLE"}
+
+    def test_copy_fallback(self):
+        self.train()
+        worker, box = self.machine()
+        self.assertNotIn("MOVE", box.caps)
+        worker.learn(box)
+        spam = self.new("spam")
+        self.put("INBOX", mail("ham", 600), r"(\Seen \Deleted)")   # vom Nutzer nur vorgemerkt
+        worker.check(box)
+        self.assertIn(spam, self.content("Junk"))
+        self.assertNotIn(spam, self.content("INBOX"))
+        self.assertIn("ham-600@", self.content("INBOX"))
+
+
+class BareServerTest(ImapCase):
+    options = {"capability": "IMAP4rev1"}
+
+    def test_without_uidplus_nothing_else_is_expunged(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        spam = self.new("spam")
+        self.put("INBOX", mail("ham", 600), r"(\Seen \Deleted)")
+        worker.check(box)
+        self.assertIn(spam, self.content("Junk"))
+        self.assertIn(r"\Deleted", self.content("INBOX")[spam])
+        self.assertIn("ham-600@", self.content("INBOX"))
+        self.assertEqual(worker.check(box), 0)
+
+
+class NoKeywordsTest(ImapCase):
+    """Server ohne eigene Markierungen: jede Maschine merkt sich selbst, was erledigt ist."""
+
+    def machine(self, name="a", **options):
+        worker, box = super().machine(name, **options)
+        worker.marks = False
+        box.mark = mock.Mock(side_effect=AssertionError("Server kann keine Markierungen"))
+        return worker, box
+
+    def test_rescued_mail_stays(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        spam, ham = self.new("spam"), self.new("ham")
+        self.assertEqual(worker.check(box), 2)
+        self.assertEqual((self.content("Junk")[spam], self.content("INBOX")[ham]), ([], []))
+        self.assertEqual(worker.check(box), 0)
+        self.user_move(spam, "Junk", "INBOX")
+        with worker.store.transaction() as db:
+            db.execute("UPDATE junked SET ts=ts-200")
+        self.assertEqual(worker.check(box), 1)
+        self.assertIn(spam, self.content("INBOX"))
+        self.assertEqual(worker.check(box), 0)
+        self.assertEqual(worker.store.totals(), (30, 31))
+
+    def test_other_machine_respects_rescue(self):
+        self.train()
+        a, b = self.machine("a"), self.machine("b")
+        a[0].learn(a[1]), b[0].learn(b[1])
+        spam = self.new("spam")
+        a[0].check(a[1])
+        b[0].learn(b[1])                          # sieht die Mail im Spamordner liegen
+        with b[0].store.transaction() as db:
+            db.execute("UPDATE junked SET ts=ts-200")
+        self.user_move(spam, "Junk", "INBOX")
+        b[0].check(b[1])
+        self.assertIn(spam, self.content("INBOX"))
+
+
+class DaemonTest(ImapCase):
+    def start(self, account=None, **options):
+        worker, _ = self.machine(**options)
+        stop = engine.Stop()
+        cfg = Config(active=True, min_trained=20)
+        thread = engine.Worker(cfg, account or self.account(), worker.store, stop)
+        thread.RETRY = 1
+        thread.start()
+        self.addCleanup(thread.join, 5)
+        self.addCleanup(stop)
+        self.wait(lambda: thread.healthy)
+        return thread, stop
+
+    def wait(self, condition, seconds=10):
+        end = time.time() + seconds
+        while not condition():
+            self.assertLess(time.time(), end, "Zeit abgelaufen")
+            time.sleep(0.05)
+
+    def test_idle_reacts_at_once_and_stops_at_once(self):
+        self.train()
+        thread, stop = self.start()
+        time.sleep(0.5)
+        for _ in range(3):
+            spam = self.new("spam")
+            start = time.time()
+            self.wait(lambda: spam in self.content("Junk"))
+            self.assertLess(time.time() - start, 2)
+        start = time.time()
+        stop()
+        thread.join(5)
+        self.assertFalse(thread.is_alive())
+        self.assertLess(time.time() - start, 1.5)
+
+    def test_mail_arriving_right_before_idle(self):
+        _, box = self.machine()
+        stop = engine.Stop()
+        for _ in range(5):
+            box.select("INBOX", readonly=False)
+            self.new("ham")
+            start = time.time()
+            box.idle(5, stop.fd)
+            self.assertLess(time.time() - start, 1)
+        box.noop()
+        start = time.time()
+        box.idle(1, stop.fd)
+        self.assertGreater(time.time() - start, 0.8)
+
+    def test_odd_user_names(self):
+        for user in ("mit leer", 'quo"te', "back\\slash", "(klammer)"):
+            try:
+                self.connect(self.account(user=user)).close()
+            except imapbox.LoginError as e:
+                self.assertNotIn("Error in IMAP command", str(e))   # höchstens Dovecots eigene Zeichenregeln
+
+    def test_reconnects(self):
+        self.train()
+        thread, _ = self.start(account=self.account(port=self.server.plain, security="starttls"))
+        import subprocess
+        admin = os.path.join(os.path.dirname(os.path.dirname(os.environ["DOVECOT"])), "bin", "doveadm")
+        subprocess.run([admin, "-c", self.server.root + "/dovecot.conf", "kick", self.user], check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.wait(lambda: not thread.healthy)
+        self.wait(lambda: thread.healthy)
+        self.me.shutdown()
+        self.me = self.server.client(self.user)
+        spam = self.new("spam")
+        self.wait(lambda: spam in self.content("Junk"))
+
+
+class CliTest(ImapCase):
+    def run_cli(self, *args):
+        out = io.StringIO()
+        logging.getLogger().handlers.clear()   # sonst schreibt das Protokoll noch in den vorigen Aufruf
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = cli.main(["--config", self.config, "--state", os.path.join(self._dir.name, "state")] + list(args))
+        return code, out.getvalue()
+
+    def write_config(self, password="geheim", active="yes"):
+        self.config = os.path.join(self._dir.name, "config.ini")
+        with open(self.config, "w") as f:
+            f.write("[filter]\nactive = %s\nmin_trained = 20\n[account:t]\nhost = localhost\nport = %d\nuser = %s\n"
+                    "password = %s\nca_file = %s\n" % (active, self.server.port, self.user, password, self.server.ca))
+        os.chmod(self.config, 0o600)
+
+    def test_all_commands(self):
+        self.train(60)
+        self.write_config()
+        code, out = self.run_cli("check")
+        self.assertEqual(code, 0, out)
+        for text in ("Junk", SENT, "Archive", "60 Spam", "60 erwünscht", "ja / ja"):
+            self.assertIn(text, out)
+        code, out = self.run_cli("evaluate")
+        self.assertEqual(code, 0, out)
+        self.assertIn("eingestellt", out)
+        self.assertIn("60 Spam, 60 erwünscht", self.run_cli("learn")[1])
+        spam = self.new("spam")
+        code, out = self.run_cli("run", "--once")
+        self.assertEqual(code, 0, out)
+        self.assertIn(spam, self.content("Junk"))
+        code, out = self.run_cli("status")
+        self.assertEqual(code, 0)
+        self.assertIn("verschoben", out)
+        code, out = self.run_cli("explain", "1")
+        self.assertEqual(code, 0)
+        self.assertIn("%", out)
+        path = os.path.join(self._dir.name, "x.eml")
+        with open(path, "wb") as f:
+            f.write(mail("spam", 5))
+        self.assertIn("spam (", self.run_cli("explain", path)[1])
+        self.assertEqual(self.run_cli("run", "--for", "1")[0], 0)
+        for what in ("²", "9" * 30, "999"):
+            self.assertEqual(self.run_cli("explain", what)[0], 1)
+        self.assertEqual(self.run_cli("--log", "/gibt/es/nicht/x.log", "status")[0], 2)
+
+    def test_errors_are_readable(self):
+        self.write_config(password="falsch")
+        for command in (["check"], ["learn"], ["run", "--once"]):
+            code, out = self.run_cli(*command)
+            self.assertEqual(code, 1)
+            self.assertIn("Anmeldung abgelehnt", out)
+            self.assertNotIn("Traceback", out)
+        self.config = "/gibt/es/nicht"
+        self.assertEqual(self.run_cli("status")[0], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

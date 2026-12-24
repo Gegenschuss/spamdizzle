@@ -1,0 +1,560 @@
+"""Ablauf: aus den Ordnern lernen, neue Mails beurteilen, Spam verschieben.
+
+Zwei Maschinen dürfen dasselbe Postfach gleichzeitig bearbeiten. Was schon beurteilt ist,
+steht als Markierung (IMAP-Keyword) an der Mail selbst und gilt damit für beide:
+
+  sf-ham, sf-unsure   geprüft und im Posteingang gelassen, oder vom Nutzer zurückgeholt
+  sf-claim            eine Maschine hat sie zum Verschieben reserviert
+  sf-spam             kommt im Spamordner dazu, sobald das Verschieben geklappt hat
+
+Daraus folgt, wer was getan hat:
+
+  im Spamordner ohne sf-claim oder mit sf-ham   der Nutzer oder Anbieter hat sie dorthin gelegt
+  im Posteingang mit sf-spam                    der Nutzer hat sie zurückgeholt
+  im Posteingang nur mit sf-claim               das Verschieben ist steckengeblieben
+
+Zusätzlich merkt sich jede Maschine, welche Mails unter welcher UID im Spamordner lagen. Taucht dieselbe
+Zustellung im Posteingang auf und ist dort verschwunden, hat der Nutzer sie zurückgeholt. Das klappt auch
+bei Mails, die der Anbieter aussortiert hatte, und notfalls ganz ohne Markierungen.
+"""
+
+import imaplib
+import logging
+import os
+import random
+import re
+import signal
+import sqlite3
+import threading
+import time
+from dataclasses import dataclass, field
+
+from . import bayes, tokenizer
+from .config import ConfigError
+from .imapbox import LoginError, Mailbox, MailboxError, imap_date, pause
+from .store import LIVE
+
+LOG = logging.getLogger("spamfilter")
+SIGNATURE = "%d:%d:%d" % (tokenizer.VERSION, tokenizer.MAX_BYTES, tokenizer.MAX_TEXT)
+
+HAM, UNSURE, CLAIM, SPAM = MARKS = ("sf-ham", "sf-unsure", "sf-claim", "sf-spam")
+STUCK_SECONDS = 120    # so alt muss eine Reservierung sein, bis sie als steckengeblieben gilt
+TWIN_SECONDS = 10      # so schnell holt niemand eine Mail zurück: dann ist es eine zweite Zustellung
+GIVE_UP_SECONDS = 2 * 86400   # so lange darf der Server eine Mail verweigern, bis sie übersprungen wird
+DAY = 86400
+WHOLE = "BODY.PEEK[]"
+CONTACT_FIELDS = "BODY.PEEK[HEADER.FIELDS (TO CC BCC)]"
+KEY_FIELDS = "BODY.PEEK[HEADER.FIELDS (MESSAGE-ID DATE FROM SUBJECT)]"
+ERRORS = (MailboxError, ConfigError, OSError, imaplib.IMAP4.error, sqlite3.Error)
+
+
+@dataclass
+class Verdict:
+    label: str                 # 'spam', 'unsure', 'ham'
+    score: float
+    reason: str
+    clues: list = field(default_factory=list)
+
+
+def clean(text, limit=80):
+    """Für Protokoll und Terminal: keine Steuerzeichen aus fremden Mails durchlassen."""
+    text = re.sub("[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2066-\u2069]+", " ", text)
+    text = text.encode("utf-8", "replace").decode("utf-8")
+    return text if len(text) <= limit else text[:limit - 1] + "…"
+
+
+def on_list(entries, address):
+    domain = tokenizer.domain_of(address)
+    for entry in entries:
+        entry = entry.lower().lstrip("@")
+        if not entry or not address:
+            continue
+        if entry == address or ("@" not in entry and (domain == entry or domain.endswith("." + entry))):
+            return True
+    return False
+
+
+class Stop:
+    """Stoppsignal, das auch ein laufendes select() weckt."""
+
+    def __init__(self):
+        self.event = threading.Event()
+        self.fd, self._write = os.pipe()
+
+    def __call__(self, *_):
+        if not self.event.is_set():
+            self.event.set()
+            os.write(self._write, b"x")
+
+    def is_set(self):
+        return self.event.is_set()
+
+
+class Filter:
+    """Alles, was zu einem Konto gehört. box ist eine offene Verbindung."""
+
+    def __init__(self, cfg, account, store, stop=None):
+        self.cfg, self.account, self.store = cfg, account, store
+        self.stop = stop or Stop()
+        self.log = logging.LoggerAdapter(LOG, {})
+        self.log.process = lambda msg, kw: ("[%s] %s" % (account.name, msg), kw)
+        self.marks = False
+        self.warned_untrained = False
+        self.junk_uids = set()   # was beim letzten Nachsehen im Spamordner lag
+        self.refused = False     # der Server gibt gerade nichts heraus (z. B. Tageslimit erreicht)
+
+    # --- Vorbereitung ---
+
+    def prepare(self, box):
+        account, listing = self.account, box.folders()
+        names = {name for _, name in listing}
+
+        def resolve(setting, kind):
+            if setting.lower() == "auto":
+                return box.find_special(kind, listing)
+            if setting not in names:
+                raise MailboxError("Ordner %r gibt es nicht. Vorhanden: %s" % (setting, ", ".join(sorted(names))))
+            return setting
+
+        self.spam_folder = resolve(account.spam_folder, "junk")
+        self.sent_folder = resolve(account.sent_folder, "sent")
+        self.ham_folders = [f for f in (resolve(s, "archive") for s in account.ham_folders) if f]
+        if not self.spam_folder:
+            raise MailboxError("Kein Spamordner gefunden, bitte spam_folder setzen. Vorhanden: %s"
+                               % ", ".join(sorted(names)))
+        if self.spam_folder in self.ham_folders + [account.inbox]:
+            raise MailboxError("spam_folder darf nicht zugleich Posteingang oder ham_folder sein")
+        self.marks = True
+        for folder in (self.spam_folder, account.inbox):   # nur schreibbar geöffnet nennt der Server, ob es geht
+            box.select(folder, readonly=False)
+            self.marks = self.marks and box.can_mark
+        return self
+
+    def load(self, box, uids, item, purpose, size=0, step=25):
+        """Lädt stapelweise und liefert (uids, mails).
+
+        Einzelne Mails, die der Server nicht herausrückt, dürfen nicht das ganze Konto aufhalten: der
+        Stapel gilt dann als verdächtig und wird einzeln und zuletzt geladen. Trennt der Server dabei
+        wieder die Verbindung, ist es diese Mail. Antwortet er nur mit einem Fehler, kann das auch ein
+        Tageslimit sein; dann wird erst nach zwei Tagen aufgegeben und bis dahin nicht nachgebohrt.
+        """
+        where = self.account.name, box.folder, box.validity
+        suspects = self.store.handled("suspect", *where)
+        healthy = [u for u in uids if u not in suspects]
+        batches = [healthy[i:i + step] for i in range(0, len(healthy), step)] + [[u] for u in uids if u in suspects]
+        refusals = 0
+        for batch in batches:
+            if self.stop.is_set():
+                return
+            try:
+                messages = list(box.fetch(batch, item, size))
+            except (imaplib.IMAP4.abort, OSError):
+                if len(batch) == 1 and batch[0] in suspects:
+                    self.log.warning("Mail %d in %s lässt sich nicht laden und wird übersprungen", batch[0], box.folder)
+                    self.store.mark_handled(purpose, *where, batch)
+                else:
+                    self.store.mark_handled("suspect", *where, batch)
+                raise
+            except (MailboxError, imaplib.IMAP4.error) as e:
+                self.store.mark_handled("suspect", *where, batch)
+                if len(batch) > 1:
+                    batches += [[u] for u in batch]
+                elif time.time() - suspects.get(batch[0], time.time()) > GIVE_UP_SECONDS:
+                    self.log.warning("Mail %d in %s wird übersprungen: %s", batch[0], box.folder, e)
+                    self.store.mark_handled(purpose, *where, batch)
+                    continue
+                refusals += 1
+                if refusals >= 3:
+                    self.log.warning("Server gibt in %s gerade keine Mails heraus: %s", box.folder, e)
+                    self.refused = True
+                    return
+                continue
+            refusals, self.refused = 0, False
+            if batch[0] in suspects:
+                self.store.unmark_handled("suspect", *where, batch)
+            yield batch, messages
+
+    def read(self, message, folder):
+        """(schlüssel, tokens, msg) oder None. Eine unlesbare Mail darf nie das ganze Konto aufhalten."""
+        try:
+            msg = tokenizer.parse(message.raw)
+            return tokenizer.message_key(msg), tokenizer.tokenize(msg, self.account.auth_server), msg
+        except Exception:
+            self.log.exception("Mail %d in %s ist nicht auswertbar und bleibt unberührt", message.uid, folder)
+            return None
+
+    # --- Lernen ---
+
+    def training_sets(self, box):
+        """[(ordner, 'spam'|'ham', suchkriterien)]"""
+        cfg = self.cfg
+        # Selbst verschobene Mails zählen erst, wenn sie eine Weile unwidersprochen im Spamordner lagen:
+        # sonst würde der Filter seine eigenen Fehler lernen. Das Datum ist das der Zustellung.
+        unopposed = ("BEFORE", imap_date(cfg.confirm_days + cfg.max_age_days))
+        yield self.spam_folder, "spam", ("UNDELETED",) + (
+            ("OR", "KEYWORD", HAM, "OR", "UNKEYWORD", CLAIM) if self.marks else ()) + unopposed
+        yield self.account.inbox, "ham", ("UNDELETED", "SEEN", "BEFORE", imap_date(cfg.ham_days)) + (
+            ("OR", "UNKEYWORD", CLAIM, "KEYWORD", SPAM) if self.marks else ())
+        for folder in self.ham_folders:
+            yield folder, "ham", ("UNDELETED",)
+
+    def learn(self, box):
+        name, inbox = self.account.name, self.account.inbox
+        done = {"spam": 0, "ham": 0}
+        self.refused = False
+        self.learn_contacts(box)
+        for folder, label, criteria in self.training_sets(box):
+            if self.stop.is_set():
+                break
+            writable = self.cfg.active and self.marks and folder in (self.spam_folder, inbox)
+            box.select(folder, readonly=not writable)
+            present, passive = box.search("ALL"), set()
+            boot = "boot:%s:%s:%d" % (name, folder, box.validity)
+            first = self.store.get(boot) is None
+            if folder == self.spam_folder:
+                self.confirm_moves(box)
+                self.remember_junked(box, present)
+                if self.marks:
+                    passive = set(box.search("KEYWORD", CLAIM, "UNKEYWORD", HAM))
+            elif folder == inbox:
+                rescued = self.find_rescued(box, first)
+                done["ham"] += self.learn_messages(box, rescued, "ham")
+                if writable:
+                    learned = self.store.handled("learn", name, folder, box.validity)
+                    box.mark([u for u in rescued if u in learned], add=HAM)
+                    self.release_stuck(box)
+            uids = box.search(*criteria)
+            if folder == inbox:
+                uids = self.long_read(box, uids, first)
+            known = self.store.handled("learn", name, folder, box.validity)
+            uids = [u for u in uids[-self.cfg.learn_max:] if u not in known]
+            done[label] += self.learn_messages(box, uids, label, passive)
+            self.store.forget_handled(name, folder, box.validity, present)
+            if first and not self.stop.is_set() and not self.refused:
+                self.store.set(boot, 1)
+        if any(done.values()):
+            self.log.info("gelernt: %d Spam, %d erwünscht (gesamt %d / %d)",
+                          done["spam"], done["ham"], *self.store.totals())
+        return done
+
+    def learn_messages(self, box, uids, label, passive=()):
+        """passive: vom Filter verschoben und bloß unwidersprochen, also ein schwächerer Hinweis."""
+        name, count = self.account.name, 0
+        for batch, messages in self.load(box, uids, WHOLE, "learn", tokenizer.MAX_BYTES):
+            waiting = set()
+            for message in messages:
+                parsed = self.read(message, box.folder)
+                if not parsed:
+                    continue
+                if label == "spam":
+                    moved, since = self.store.junked(name, parsed[0], message.received).get(
+                        (box.validity, message.uid), (0, 0))
+                    if moved and message.uid not in passive and time.time() - since < self.cfg.confirm_days * DAY:
+                        # Selbst verschoben, aber der Server hat die Markierung dabei verloren: noch abwarten.
+                        waiting.add(message.uid)
+                        continue
+                    if message.uid in passive and self.store.learned_as(parsed[0]) == ("ham", LIVE):
+                        continue   # eine zweite Zustellung derselben Mail wurde zurückgeholt, das zählt mehr
+                count += self.store.learn(parsed[0], parsed[1], label) != "same"
+            self.store.mark_handled("learn", name, box.folder, box.validity, [u for u in batch if u not in waiting])
+        return count
+
+    def confirm_moves(self, box):
+        """Im Spamordner angekommen: aus der Reservierung wird das endgültige sf-spam."""
+        if self.marks and self.cfg.active:
+            box.mark(box.search("KEYWORD", CLAIM, "UNKEYWORD", SPAM), add=SPAM)
+
+    def release_stuck(self, box):
+        """Reservierungen lösen, deren Verschieben nie stattfand. Danach wird neu beurteilt."""
+        name = self.account.name
+        where = name, box.folder, box.validity
+        stuck = box.search("KEYWORD", CLAIM, "UNKEYWORD", SPAM)
+        since = self.store.handled("stuck", *where)
+        old = [u for u in stuck if time.time() - since.get(u, time.time()) >= STUCK_SECONDS]
+        box.mark(old, remove=CLAIM)
+        self.store.unmark_handled("stuck", *where, (set(since) - set(stuck)).union(old))
+        self.store.mark_handled("stuck", *where, set(stuck) - set(old))
+
+    def remember_junked(self, box, present):
+        name = self.account.name
+        self.junk_uids = {(box.validity, u) for u in present}
+        known = self.store.handled("key", name, box.folder, box.validity)
+        for batch, messages in self.load(box, [u for u in present if u not in known], KEY_FIELDS, "key", step=500):
+            self.store.add_junked(name, box.validity, [
+                (tokenizer.message_key(tokenizer.parse(m.raw)), m.received, m.uid) for m in messages])
+            self.store.mark_handled("key", name, box.folder, box.validity, batch)
+
+    def find_rescued(self, box, first):
+        """Mails im Posteingang, die der Nutzer aus dem Spamordner zurückgeholt hat und die noch zu lernen sind."""
+        where = self.account.name, box.folder, box.validity
+        learned = self.store.handled("learn", *where)
+        rescued = set(box.search("UNDELETED", "KEYWORD", SPAM)) if self.marks else set()
+        known = self.store.handled("key", *where)
+        new = [u for u in box.search("UNDELETED") if u not in known]
+        if first:   # nicht den ganzen Altbestand laden
+            self.store.mark_handled("key", *where, new)
+            new = []
+        for batch, messages in self.load(box, new, KEY_FIELDS, "key", step=500):
+            back = {m.uid for m in messages
+                    if self.was_junked(tokenizer.message_key(tokenizer.parse(m.raw)), m.received)}
+            rescued |= back
+            # Zurückgeholte erst abhaken, wenn sie auch gelernt sind: dazwischen kann alles abbrechen.
+            self.store.mark_handled("key", *where, [u for u in batch if u not in back or u in learned])
+        return sorted(u for u in rescued if u not in learned)
+
+    def was_junked(self, key, received, box=None):
+        """Lag diese Zustellung im Spamordner und ist dort jetzt weg? Dann hat der Nutzer sie zurückgeholt.
+        Mit box wird vorher nachgesehen, was gerade im Spamordner liegt."""
+        entries = self.store.junked(self.account.name, key, received)
+        if not entries:
+            return False
+        if box:
+            folder, readonly = box.folder, box.readonly
+            box.select(self.spam_folder)
+            self.junk_uids = {(box.validity, u) for u in box.search("ALL")}
+            box.select(folder, readonly)
+        return any(place not in self.junk_uids if place[1] else time.time() - since > TWIN_SECONDS
+                   for place, (_, since) in entries.items())
+
+    def long_read(self, box, uids, first):
+        """Nur, was schon länger als ham_days gelesen ist: spät geöffneter Spam soll nicht sofort als
+        erwünscht gelten. Beim allerersten Mal ist das nicht bekannt, da zählt das Alter der Mail."""
+        where = self.account.name, box.folder, box.validity
+        since = self.store.handled("read", *where)
+        self.store.mark_handled("read", *where, [u for u in box.search("UNDELETED", "SEEN") if u not in since])
+        limit = time.time() - self.cfg.ham_days * DAY
+        return uids if first else [u for u in uids if since.get(u, limit + 1) <= limit]
+
+    def learn_contacts(self, box):
+        """Wem ich selbst schreibe, der ist kein Spammer."""
+        if not self.sent_folder:
+            return
+        name = self.account.name
+        box.select(self.sent_folder)
+        known = self.store.handled("contacts", name, self.sent_folder, box.validity)
+        present = box.search("UNDELETED")
+        for batch, messages in self.load(box, [u for u in present[-20000:] if u not in known],
+                                         CONTACT_FIELDS, "contacts", step=500):
+            found = set()
+            for message in messages:
+                msg = tokenizer.parse(message.raw)
+                for header in ("to", "cc", "bcc"):
+                    for value in tokenizer.raw_headers(msg, header):
+                        found.update(tokenizer.addresses(value))
+            self.store.add_contacts(found)
+            self.store.mark_handled("contacts", name, self.sent_folder, box.validity, batch)
+        self.store.forget_handled(name, self.sent_folder, box.validity, present)
+
+    # --- Beurteilen ---
+
+    def trained(self):
+        return min(self.store.totals()) >= self.cfg.min_trained
+
+    def classify(self, msg, tokens=None):
+        cfg, account = self.cfg, self.account
+        address = tokenizer.sender(msg)[1]
+        if on_list(cfg.block, address):
+            return Verdict("spam", 1.0, "Sperrliste")
+        auth = tokenizer.auth_verdict(msg, account.auth_server)
+        # Ausnahmen gelten nur, wenn der Absender nicht nachweislich gefälscht ist. Die eigene
+        # Adresse wird gern gefälscht: für sie zählt nur ein Nachweis vom ausdrücklich benannten Server.
+        if address in account.own_addresses():
+            genuine = auth == "pass" and bool(account.auth_server)
+        else:
+            genuine = auth != "fail"
+        if genuine and on_list(cfg.allow, address):
+            return Verdict("ham", 0.0, "Freigabeliste")
+        if genuine and self.store.is_contact(address):
+            return Verdict("ham", 0.0, "bekannter Kontakt")
+        counts = self.store.counts(tokenizer.tokenize(msg, account.auth_server) if tokens is None else tokens)
+        value, clues = bayes.score(counts, *self.store.totals())
+        label = "spam" if value >= cfg.spam_threshold else "unsure" if value >= cfg.unsure_threshold else "ham"
+        return Verdict(label, value, "gelernt", clues)
+
+    def check(self, box):
+        """Beurteilt neue, ungelesene Mails im Posteingang. -> Anzahl"""
+        if not self.trained():
+            if not self.warned_untrained:
+                self.log.warning("noch zu wenig gelernt (%d Spam / %d erwünscht, nötig je %d): filtere noch nicht",
+                                 *self.store.totals(), self.cfg.min_trained)
+                self.warned_untrained = True
+            return 0
+        name, inbox = self.account.name, self.account.inbox
+        if box.folder != inbox or box.readonly == self.cfg.active:
+            box.select(inbox, readonly=not self.cfg.active)
+        else:
+            box.noop()   # sonst zeigt der Server neue Mails in einem schon offenen Ordner evtl. nicht
+        criteria = ["UNDELETED", "UNSEEN", "UNFLAGGED", "UNANSWERED", "SINCE", imap_date(self.cfg.max_age_days)]
+        if self.marks:
+            for keyword in MARKS:
+                criteria += ["UNKEYWORD", keyword]
+        known = self.store.handled("check", name, inbox, box.validity)
+        uids = [u for u in box.search(*criteria) if u not in known]
+        if uids and self.cfg.active and not (self.marks and "CONDSTORE" in box.caps):
+            # Beide Maschinen werden im selben Moment geweckt. Ohne unteilbares Reservieren hilft nur Versatz.
+            pause(random.uniform(0, 3), self.stop.fd)
+        moved = False
+        for batch, messages in self.load(box, uids, WHOLE, "check", tokenizer.MAX_BYTES, step=10):
+            for message in messages:
+                moved = self.check_message(box, message) or moved
+        if moved and self.marks:
+            box.select(self.spam_folder, readonly=False)
+            self.confirm_moves(box)
+        return len(uids)
+
+    def check_message(self, box, message):
+        """-> wurde verschoben"""
+        name, active, uid = self.account.name, self.cfg.active, message.uid
+        where = name, box.folder, box.validity
+        parsed = self.read(message, box.folder)
+        if not parsed:
+            self.store.mark_handled("check", *where, [uid])
+            return False
+        key, tokens, msg = parsed
+        title, address = clean(tokenizer.subject(msg)), clean(tokenizer.sender(msg)[1])
+        if self.was_junked(key, message.received, box):
+            self.store.learn(key, tokens, "ham")
+            self.store.mark_handled("learn", *where, [uid])
+            verdict, action = Verdict("ham", 0.0, "zurückgeholt"), "behalten"
+        else:
+            verdict, action = self.classify(msg, tokens), "behalten"
+        moved = False
+        if not active:
+            action = "Probelauf"
+        elif verdict.label != "spam":
+            if self.marks:
+                box.mark([uid], add=HAM if verdict.label == "ham" else UNSURE)
+        elif self.marks and not box.claim(uid, CLAIM, MARKS):
+            # Nicht als erledigt merken: bleibt die Reservierung stecken, wird später neu beurteilt.
+            self.store.add_verdict(name, address, title, verdict, "andere Maschine")
+            return False
+        else:
+            try:
+                target = box.move(uid, self.spam_folder)
+                moved = target is not None
+                action = "verschoben" if moved else "war schon weg"
+            except MailboxError as e:   # z. B. Speicherplatz voll: die übrigen Mails trotzdem prüfen
+                self.log.warning("Verschieben abgelehnt: %s", e)
+                action = "nicht verschiebbar"
+                if self.marks:
+                    box.mark([uid], remove=CLAIM)
+            except (imaplib.IMAP4.abort, OSError):
+                # Beim nächsten Mal zuletzt versuchen. Reißt die Verbindung wieder bei dieser Mail ab: lassen.
+                twice = uid in self.store.handled("unmovable", *where)
+                self.store.mark_handled("check" if twice else "unmovable", *where, [uid])
+                self.store.mark_handled("suspect", *where, [uid])
+                raise
+            if moved:
+                self.store.add_junked(name, target[0], [(key, message.received, target[1])], moved=True)
+        self.store.add_verdict(name, address, title, verdict, action)
+        self.store.mark_handled("check", *where, [uid])
+        self.log.log(logging.INFO if verdict.label != "ham" else logging.DEBUG, "%s %.3f (%s) %s: %s | %s",
+                     verdict.label, verdict.score, verdict.reason, action, address, title)
+        return moved
+
+
+class Worker(threading.Thread):
+    """Hält ein Konto dauerhaft offen und verbindet sich nach Störungen neu."""
+
+    def __init__(self, cfg, account, store, stop):
+        super().__init__(name=account.name, daemon=True)
+        self.cfg, self.account, self.stop = cfg, account, stop
+        self.filter = Filter(cfg, account, store, stop)
+        self.store = store
+        self.healthy = False
+
+    RETRY = 10   # Sekunden bis zum ersten neuen Versuch, danach jeweils doppelt so lang
+
+    def run(self):
+        delay = self.RETRY
+        while not self.stop.is_set():
+            box = None
+            try:
+                box = Mailbox(self.account)
+                self.session(box)
+                break
+            except LoginError as e:
+                self.filter.log.error("%s", e)
+                delay = 1800   # nicht weiter anklopfen, sonst sperrt der Anbieter
+            except ERRORS as e:
+                if self.healthy:
+                    delay = self.RETRY
+                self.filter.log.warning("%s: %s; neuer Versuch in %d s", type(e).__name__, e, delay)
+            except Exception:
+                self.filter.log.exception("unerwarteter Fehler; neuer Versuch in 15 min")
+                delay = 900
+            finally:
+                if box:
+                    box.close()
+            self.healthy = False
+            pause(delay, self.stop.fd)
+            delay = min(delay * 2, 900)
+
+    def session(self, box):
+        cfg, worker = self.cfg, self.filter
+        worker.prepare(box)
+        next_learn = 0.0
+        again = hasty = 0
+        while not self.stop.is_set():
+            if time.monotonic() >= next_learn:
+                worker.learn(box)
+                next_learn = time.monotonic() + cfg.learn_interval
+            box.reset_news()
+            found = worker.check(box)
+            self.healthy = not worker.refused
+            if self.healthy:
+                self.store.set("ok:" + self.account.name, time.time())
+            # Während der Arbeit kam etwas dazu, oder es ist noch der Spamordner offen: gleich noch einmal
+            # nachsehen. Begrenzt, weil manche Server die Anzahl bei jedem Befehl melden.
+            again += 1
+            if (box.has_news() or box.folder != self.account.inbox) and again < 5:
+                continue
+            again = 0
+            wait = max(1.0, min(cfg.check_interval, next_learn - time.monotonic()))
+            started = time.monotonic()
+            if "IDLE" in box.caps and box.folder == self.account.inbox and hasty < 5:
+                box.idle(wait, self.stop.fd)
+            else:
+                pause(min(wait, 60 if hasty < 5 else 10), self.stop.fd)
+            hasty = hasty + 1 if not found and time.monotonic() - started < 1 else 0
+
+
+def run_once(cfg, store):
+    failed = 0
+    for account in cfg.accounts:
+        box = None
+        worker = Filter(cfg, account, store)
+        try:
+            box = Mailbox(account)
+            worker.prepare(box)
+            worker.learn(box)
+            worker.check(box)
+            if worker.refused:
+                failed += 1
+            else:
+                store.set("ok:" + account.name, time.time())
+        except ERRORS as e:
+            worker.log.error("%s", e)
+            failed += 1
+        finally:
+            if box:
+                box.close()
+    return 1 if failed else 0
+
+
+def run_forever(cfg, store, seconds=None):
+    """Läuft bis SIGTERM/SIGINT oder seconds. 1, wenn am Ende ein Konto gestört war."""
+    stop = Stop()
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    workers = [Worker(cfg, account, store, stop) for account in cfg.accounts]
+    LOG.info("gestartet: %d Konto/Konten, %s", len(workers), "aktiv" if cfg.active else "Probelauf (ändert nichts)")
+    for w in workers:
+        w.start()
+    stop.event.wait(seconds)
+    healthy = [w.healthy for w in workers]
+    stop()
+    for w in workers:
+        w.join(20)
+    LOG.info("beendet")
+    return 0 if all(healthy) else 1
