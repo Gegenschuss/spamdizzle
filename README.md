@@ -78,9 +78,12 @@ Passwort setzt `imap-spamfilter password`. Ohne Passwort in der Konfiguration st
 Zunächst antwortet sie nur auf der Maschine selbst, unter `http://127.0.0.1:8377/`. Von anderen Geräten aus:
 
 - **SSH:** `ssh -L 8377:127.0.0.1:8377 NAS`, dann dieselbe Adresse öffnen.
-- **Tailscale:** `tailscale serve --bg 8377` macht sie im eigenen Tailnet per HTTPS erreichbar.
+- **Tailscale auf der Synology:** geht ohne Einstellung, `http://NAS:8377/`. Das Paket reicht Anfragen aus dem Tailnet an
+  die Maschine selbst durch, sie ist dort also für alle Geräte im Tailnet sichtbar, natürlich nur mit Passwort.
+- **Tailscale auf der Workstation:** `listen` auf ihre Tailscale-Adresse setzen (`tailscale ip -4`), der Weg ist
+  verschlüsselt. Oder `tailscale serve --bg 8377`, dann per HTTPS.
 - **Synology:** Systemsteuerung > Anmeldeportal > Erweitert > Reverse Proxy, Quelle HTTPS, Ziel `http://localhost:8377`.
-- **Direkt:** `listen` auf die Adresse der Maschine setzen. Das Passwort geht dann unverschlüsselt durchs Netz.
+- **Im Heimnetz:** `listen` auf die Adresse der Maschine setzen. Das Passwort geht dann unverschlüsselt durchs Netz.
 
 Nicht aus dem Internet erreichbar machen: Wer das Passwort hat, sieht Absender und Betreff deiner Post.
 
