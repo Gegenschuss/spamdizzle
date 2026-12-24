@@ -1,8 +1,10 @@
 // Übersicht: das Sieb, die Post pro Tag, der Zustand der Postfächer und woher der Spam kommt
 
-import { $, ago, api, chosen, el, fill, hideTip, isOpen, isWrong, kindOf, longDay, number, percent, plural, score, sentences, serious, short, shortDay, state, svg, t, tip, tone } from "./core.js";
+import { $, ago, api, chosen, el, fill, hideTip, isOpen, isWrong, kindOf, lang, longDay, number, percent, plural, score, sentences, serious, short, shortDay, state, svg, t, tip, tone } from "./core.js";
 import { mailRow, title } from "./mails.js";
 import { wakeDieter } from "./dieter.js";
+
+const spam = lang === "de" ? t("Spam") : t("Spam").toLowerCase();   // neben „erwünscht“ und „unsicher“
 
 const DAY = 86400;
 
@@ -64,7 +66,7 @@ export function drawSieve(fresh = false) {
   const piles = Array.from({ length: columns }, () => []);
   for (const dot of dots) piles[columnOf(dot.score)].push(dot);
   const marks = [svg("line", { class: "axis", x1: 0, x2: width, y1: floor + 2, y2: floor + 2 })];
-  for (const [zone, name] of [[1, t("unsicher")], [2, t("Spam")]]) {
+  for (const [zone, name] of [[1, t("unsicher")], [2, spam]]) {
     const value = values[zone], at = Math.round(left + edges[zone] * pitch) - .5;
     marks.push(svg("line", { class: "limit", x1: at, x2: at, y1: top - 6, y2: floor + 2 }),
       svg("text", { x: at, y: top - 12, "text-anchor": small ? "end" : "middle" }, t("{0} ab {1}", name, short.format(value))));
@@ -114,7 +116,7 @@ $("sieve").addEventListener("click", event => {
 
 // --- Post pro Tag ---
 
-const KINDS = [["ham", t("erwünscht")], ["unsure", t("unsicher")], ["spam", t("Spam")]];
+const KINDS = [["ham", t("erwünscht")], ["unsure", t("unsicher")], ["spam", spam]];
 
 function drawDays(dots) {
   $("days-box").hidden = !dots.length;
@@ -207,7 +209,7 @@ function drawFacts(dots) {
   $("facts-per").textContent = t("je {0} Tage, Portion: {1}", o.days, plural(dots.length, "Mail", "Mails"));
   const line = (name, value, className = "") => el("tr", { className }, el("th", { textContent: name, scope: "row" }), el("td", { textContent: value }));
   fill($("facts"), el("tbody", {},
-    ...[["ham", t("Erwünschte Post")], ["unsure", t("Unsicheres")], ["spam", t("Spam")]].map(([kind, name]) => line(name, number.format(many(kind)) + share(many(kind)))),
+    ...[["ham", t("Erwünschte Post")], ["unsure", t("Unsicheres")], ["spam", spam]].map(([kind, name]) => line(name, number.format(many(kind)) + share(many(kind)))),
     line(t("Irrtümer des Filters"), number.format(dots.filter(isWrong).length), "part"),
     line(t("Gelernter Spam"), number.format(o.learned.spam), "heavy"),
     line(t("Gelernte erwünschte Post"), number.format(o.learned.ham)),

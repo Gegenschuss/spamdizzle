@@ -5,6 +5,12 @@
 A learning spam filter for IMAP mailboxes. It runs on your NAS or workstation, not on the mail server, and needs nothing
 but Python 3.8 or later: no Docker, no database server, no extra packages.
 
+| With Dieter | Plain |
+|---|---|
+| ![Overview with Dieter the tin: 109 of 534 emails gobbled up, below it every email as a symbol sorted by its spam score](docs/overview.png) | ![The same overview in the plain look](docs/overview-serious.png) |
+
+Both looks do the same, you switch in the settings. The emails in the pictures are made up.
+
 - **Learns from your folders** what is spam and what isn't. There are no built-in rules.
 - **Correcting means moving:** drag an email into the spam folder, or from there back to the inbox.
 - **Web interface** with an overview, the reasons behind every decision, mailboxes and settings, on your phone too.

@@ -84,6 +84,7 @@ button:disabled { opacity: .55; cursor: default; }
 @keyframes fall { from { transform: translateY(-190px); opacity: 0; } }
 figcaption { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 12px; color: var(--band-ink-2); font-size: 14px; }
 figcaption .hint { margin-left: auto; }
+:root:not(:lang(de)) figcaption span:nth-child(3) { text-transform: lowercase; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; background: var(--c); }
 .dot.ham { --c: var(--ham); } .dot.unsure { --c: var(--unsure); } .dot.spam { --c: var(--spam); }
 .band .dot.ham { --c: var(--band-ham); } .band .dot.unsure { --c: var(--band-unsure); } .band .dot.spam { --c: var(--band-spam); }
