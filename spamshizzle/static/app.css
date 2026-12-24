@@ -315,6 +315,7 @@ kbd, code { padding: 1px 6px; border-radius: 5px; background: var(--paper); bord
 .ruler i:last-child { justify-self: end; }
 .foot { display: flex; flex-wrap: wrap; gap: 6px 22px; padding-top: 18px; padding-bottom: 34px; color: var(--ink-2); font-size: 15px; }
 #login:not([hidden]) ~ .foot { justify-content: center; }
+#login[hidden] ~ #app[hidden] ~ .foot { visibility: hidden; }   /* es lädt noch */
 
 /* --- Darüber --- */
 .tip { position: fixed; z-index: 5; max-width: 320px; padding: 9px 13px; border-radius: 8px; background: #fff; color: var(--deep);
@@ -365,6 +366,8 @@ kbd, code { padding: 1px 6px; border-radius: 5px; background: var(--paper); bord
   .sheet .pair { grid-template-columns: 1fr 1fr; }
   .head .solid { width: 100%; }
   .mail { grid-template-columns: minmax(0, 1fr); }
+  .kinds { gap: 0; }
+  .kinds button { padding: 9px 7px; font-size: 15px; }
   .quick { padding: 0 18px 12px 44px; }
   .quick .verdict { flex: 1; }
   #nav .roomy { display: none; }   /* steht auch ganz unten */
@@ -373,6 +376,16 @@ kbd, code { padding: 1px 6px; border-radius: 5px; background: var(--paper); bord
   .terms dd { margin-bottom: 14px; }
   .ruler { grid-template-columns: 4fr 4fr 2fr; }
   .color { width: calc(33.3% - 7px); }
+}
+@media (pointer: coarse) {   /* Finger statt Maus: alles zum Tippen ist mindestens 40 Pixel hoch */
+  .foot { gap: 0 10px; padding-top: 8px; }
+  .foot a, summary { padding-top: 10px; padding-bottom: 10px; }
+  .foot a { padding-left: 6px; padding-right: 6px; }
+  .foot a:first-child { margin-left: -6px; }
+  .toc { gap: 0; }
+  .toc a, .back { padding-top: 10px; padding-bottom: 10px; }
+  input[type=range] { height: 40px; margin: -10px 0; }
+  input[type=checkbox], input[type=radio] { width: 22px; height: 22px; }
 }
 @media (prefers-reduced-motion: reduce) { .sieve.fresh circle { animation: none; } .switch::after { transition: none; } }
 @media (forced-colors: active) { .dot, .sieve circle, #days path, .scale i, .origins i { forced-color-adjust: none; } }

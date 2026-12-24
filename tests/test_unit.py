@@ -313,11 +313,30 @@ class TokenizerTest(unittest.TestCase):
                     b"Content-Type: text/plain\r\nContent-Transfer-Encoding: base64\r\n\r\n!!!", b"From: \xe4\xf6 <\xfc@x.de>\r\n\r\n"):
             tokens(raw)
 
+    def test_the_way_a_mail_is_made(self):
+        head = b"To: anna.muster@firma.example\r\n"
+        found = tokens(b"Received: from a.example by b.example\r\n" + head + b"From: Anna Muster <x9@boese.example>\r\nSubject: RE: Rechnung\r\n"
+                       b"MIME-Version: 1.0\r\nX-Geheim: 1\r\nContent-Type: text/html\r\n\r\n<p class='kopf breit' style='color:#A1B2C3;font-family: Arial, sans'>"
+                       b"Hallo Anna, ist die Firma offen? <a href='https://click.boese.example/ls/Ab12?upn=x&amp;id=3'>Abmelden</a>")
+        for token in ("+re:own-name", "+re:fake-reply", "+re:unsubscribe-text", "+an:name1", "+an:firm1", "+an:ask1", "+an:start:hallo", "+an:start2:hallo anna",
+                      "+ho:^>to", "+ho:to>from", "+ho:from>subject", "+st:class:kopf", "+st:class:breit", "+st:color:#a1b2c3", "+st:font:arial",
+                      "+li:host:click", "+li:path:/a/Aa9", "+li:first:ls", "+li:query:upn", "+li:query:id"):
+            self.assertIn(token, found)
+        self.assertFalse([t for t in found if "geheim" in t and t[0] == "+"])   # ein selbst erfundener Name gehört nicht zur Reihenfolge
+        self.assertNotIn("+re:own-name", tokens(b"To: info@firma.example\r\nFrom: Info <x@boese.example>\r\n\r\nx"))    # heißen viele
+        self.assertNotIn("+re:own-name", tokens(head + b"From: Anna Muster <anna.muster@firma.example>\r\n\r\nx"))   # ist es selbst
+        self.assertIn("+re:thread", tokens(head + b"Subject: Aw: Drehplan\r\nIn-Reply-To: <1@a>\r\n\r\nx"))
+        self.assertIn("+re:fake-forward", tokens(head + b"Subject: WG: Drehplan\r\n\r\nx"))
+        self.assertFalse({"+re:thread", "+re:fake-reply"} & tokens(head + b"Subject: Reise: Ablauf\r\n\r\nx"))
+        self.assertIn("+re:unsubscribe-click", tokens(head + b"List-Unsubscribe: <https://a.example>\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n\r\nx"))
+
     def test_hostile_input_is_fast(self):
         n = tokenizer.MAX_BYTES
         parts = ["<" * n, "<a " * (n // 3), "<!--" * (n // 4), "<a href=" * (n // 8), "<p style='" * (n // 10), "a@" * (n // 2),
                  "a." * (n // 2), "(" * n, "&#" * (n // 2), "http://" * (n // 7), "<div style=display:none>" * (n // 24),
-                 "=" * n, " " * n, "1." * (n // 2), "a-" * (n // 2), "<a href=http://x.y>" * (n // 19), "x=" * (n // 2),
+                 "=" * n, " " * n, "1." * (n // 2), "a-" * (n // 2), "class = " * (n // 8), "class=" + " " * n, "class" + " " * n,
+                 "font-family:" * (n // 12), "font-family" + " " * n, "href = '" * (n // 8), "href=http://a" * (n // 13), "href=http://a/?" * (n // 15),
+                 "1(" * (n // 2), "1" + "(" * n, "#aabbcc" * (n // 7), "opt out" * (n // 7), "<a href=http://x.y>" * (n // 19), "x=" * (n // 2),
                  "<a " + "b" * n + ">", "<a " + "b=" * (n // 2) + ">", "<a " + "b='" * (n // 3) + ">", "\u200b" * (n // 3), "1" * n,
                  "a@" + "a" * n, "dkim=pass" * (n // 9)]
         for part in parts:
@@ -384,8 +403,7 @@ class ModelTest(TempCase):
         def loss(known):
             total, spam = 0.0, sum(s for s, _ in mails)
             for is_spam, tokens in mails:
-                parts = [[t for t in tokens if (":" in t) == sign] for sign in (True, False)]
-                margin = sum(known.rows[t][0] / len(part) ** .5 for part in parts for t in part)
+                margin = sum(scale * known.rows[t][0] / len(part) ** .5 for scale, part in model._split(tokens) for t in part)
                 share = len(mails) / 2 / (spam if is_spam else len(mails) - spam)
                 total += model.STRICTNESS * share * max(0, 1 - (margin if is_spam else -margin)) ** 2
             return total + sum(weight ** 2 for weight, _ in known.rows.values()) / 2
@@ -435,6 +453,24 @@ class ModelTest(TempCase):
             self.assertLess(careful, model.score(known, tokens, .5)[0])
             even = model.score(model.train(mails), tokens, .5)[0]
         self.assertEqual(model.score(model.train(mails), tokens, .5)[0], even)
+
+    def test_groups_and_what_only_some_may_see(self):
+        parts = {tuple(part): scale for scale, part in model._split({"wort", "auth:pass", "x-spam-flag:yes", "hdr:x-spam-flag", "+ho:a>b", "+re:thread"})}
+        self.assertEqual(parts, {("wort",): 1, ("auth:pass",): 1, ("hdr:x-spam-flag", "x-spam-flag:yes"): 0, ("+ho:a>b",): .7, ("+re:thread",): .5})
+        self.assertEqual({t[1:3] for t in tokens(mail("spam", 1)) if t[0] == "+"} - set(model.MANNER), set())
+        mails = [(kind, tokens | {"x-spam-flag:" + ("yes" if kind else "no")}) for kind, tokens in self.sample(30)]
+        known = model.train(mails)
+        self.assertEqual(known.rows["x-spam-flag:yes"][0], 0)               # für die Maschine unsichtbar
+        self.assertEqual(len(known.rows["x-spam-flag:yes"][1]), 30)         # für den Vergleich nicht
+        made = [t for t in known.rows if t[0] == "+"]
+        self.assertTrue(any(known.rows[t][0] for t in made) and not any(known.rows[t][1] for t in made))   # bei der Machart umgekehrt
+        store = self.store()
+        self.learn(store, mails)
+        self.assertEqual(store.counts(made), {})
+        self.assertFalse(store._rows("SELECT 1 FROM tokens WHERE substr(token,1,1)='+'"))
+        store.learn("k0-True", mails[0][1], "ham")                          # und beim Umlernen bleibt nichts hängen
+        store.learn("k0-True", mails[0][1], "spam")
+        self.assertEqual(store.totals(), (30, 30))
 
     def test_needs_both_kinds(self):
         self.assertIsNone(model.train([]))

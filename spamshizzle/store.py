@@ -162,7 +162,7 @@ class Store:
         return spam or 0, ham or 0
 
     def counts(self, tokens):
-        out, tokens = {}, list(tokens)
+        out, tokens = {}, [t for t in tokens if t[0] != "+"]
         for i in range(0, len(tokens), _CHUNK):
             part = tokens[i:i + _CHUNK]
             for token, spam, ham in self._rows(_COUNTS, part + [None] * (_CHUNK - len(part))):
@@ -182,6 +182,7 @@ class Store:
 
     def _uncount(self, db, tokens, label, layer):
         spam, ham = (1, 0) if label == "spam" else (0, 1)
+        tokens = [t for t in tokens if t[0] != "+"]
         db.executemany("UPDATE tokens SET spam=max(0,spam-?), ham=max(0,ham-?) WHERE token=? AND layer=?",
                        [(spam, ham, t, layer) for t in tokens])
         db.executemany("DELETE FROM tokens WHERE token=? AND layer=? AND spam=0 AND ham=0",
@@ -210,6 +211,8 @@ class Store:
                     self._uncount(db, json.loads(zlib.decompress(row[2]).decode("utf-8")), row[0], row[1])
                 column = 0 if label == "spam" else 1
                 for token in tokens:
+                    if token[0] == "+":   # Machart, zählt nur im Modell
+                        continue
                     if token not in counts:
                         counts[token] = [0, 0]
                     counts[token][column] += 1

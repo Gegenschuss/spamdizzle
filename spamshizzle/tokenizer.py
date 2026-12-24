@@ -21,9 +21,10 @@ from email.parser import BytesParser
 from email.policy import compat32
 
 # Erhöhen, sobald sich die erzeugten Tokens ändern: der Speicher lernt dann neu.
-VERSION = 8
+VERSION = 9
 MAX_BYTES = 200_000   # so viel wird pro Mail geladen, große Anhänge bleiben auf dem Server
 MAX_TEXT = 40_000     # so viele Zeichen Text werden ausgewertet
+MAX_SOURCE = 150_000  # so viel HTML-Quelltext wird auf seine Machart angesehen
 MAX_FIELDS = 64       # so viele ungewöhnliche Kopfzeilen, mehr hat keine echte Mail
 EMPTY = "body:empty"  # Merkmal einer Mail ohne Text, Anhang und Links
 
@@ -694,7 +695,8 @@ def _payload(part):
 
 
 def _body_tokens(msg):
-    add, texts = set(), []
+    """-> (Merkmale, Text, HTML-Quelltext)"""
+    add, texts, sources = set(), [], []
     kinds = set()
     budget = MAX_TEXT
     for part in msg.walk():
@@ -727,6 +729,7 @@ def _body_tokens(msg):
             add.add("charset:" + charset[:20])
         text = _decode_bytes(data, charset if "\0" not in charset else "")
         if kind == "text/html":
+            sources.append(text[:MAX_SOURCE])
             text, extra = html_to_text(text)
             add |= extra
         texts.append(text[:budget])
@@ -764,11 +767,101 @@ def _body_tokens(msg):
     add |= words
     if all(t.startswith("mime:") for t in add):
         add.add(EMPTY)
+    return add, text, "".join(sources)[:MAX_SOURCE]
+
+
+# --- Machart ----------------------------------------------------------------
+#
+# Wie eine Mail gemacht ist, unabhängig von dem, was sie sagt. Diese Merkmale beginnen mit "+" und dem Kürzel ihrer Gruppe.
+# Sie stehen nur der Stützvektormaschine zur Verfügung (model.py): Die Wortstatistik nähme jedes für sich und zählte damit
+# denselben Hinweis vielfach.
+
+_STANDARD = frozenset(
+    "from to cc subject date message-id mime-version content-type content-transfer-encoding reply-to sender references "
+    "in-reply-to list-unsubscribe list-unsubscribe-post list-id list-help list-post precedence dkim-signature "
+    "domainkey-signature x-mailer user-agent importance x-priority x-msmail-priority priority thread-index thread-topic "
+    "feedback-id organization content-language accept-language auto-submitted return-path errors-to x-originating-ip "
+    "x-mimeole bcc content-disposition disposition-notification-to ^ $".split())
+_CLASS = re.compile(r"""\bclass\s*=\s*["']([^"']{1,80})["']""", re.I)
+_COLOR = re.compile(r"#[0-9a-fA-F]{6}\b")
+_FONT = re.compile(r"font-family\s*:\s*([^;\"'}]{2,40})", re.I)
+_HREF = re.compile(r"""(?:href|src)\s*=\s*["']?https?://([^/"'\s>?#]+)([^"'\s>?#]*)(?:\?([^"'\s>#]*))?""", re.I)
+_PHONE = re.compile(r"\+?[0-9][0-9 /()-]{8,}[0-9]")
+_REPLY = re.compile(r"\s*(?:(re|aw|antw|sv|odp)|(fwd?|wg|tr|rv)) ?(?:\[[0-9]{1,4}\])? ?:")
+_LEAVE = re.compile(r"\b(?:unsubscribe|abmelden|abbestellen|austragen|opt.?out)\b")
+_ROLES = frozenset("info mail kontakt contact office hello hallo team admin post service sales support".split())
+
+
+def _build(msg):
+    """Reihenfolge der Kopfzeilen, die der Absender geschrieben hat: Jedes Versandprogramm hat seine eigene."""
+    names = [key.lower() for key in msg.keys()]
+    start = max((i + 1 for i, name in enumerate(names) if name == "received"), default=0)
+    names = ["^"] + [n for i, n in enumerate(names[start:start + 200]) if not i or n != names[start + i - 1]] + ["$"]
+    return {"+ho:%s>%s" % pair for pair in zip(names, names[1:]) if _STANDARD.issuperset(pair)}
+
+
+def _style(source):
+    """Klassen, Farben und Schriften: die Vorlage, aus der die Mail stammt"""
+    return ({"+st:class:" + name.lower() for names in _CLASS.findall(source)[:400] for name in names.split()[:4]}
+            | {"+st:color:" + color.lower() for color in set(_COLOR.findall(source))}
+            | {"+st:font:" + font.split(",")[0].strip().lower() for font in set(_FONT.findall(source))})
+
+
+def _links(found):
+    """Bauart der Links, ohne ihr Ziel"""
+    add = set()
+    for host, path, query in found[:300]:
+        add.add("+li:host:" + host.split(".")[0].lower()[:16])
+        add.add("+li:path:" + _shape(path, 18))
+        first = next((part for part in path.split("/") if part), "")
+        if first.isalpha():
+            add.add("+li:first:" + first.lower()[:20])
+        add.update("+li:query:" + part.split("=")[0].lower()[:20] for part in query.replace("&amp;", "&").split("&") if part)
     return add
 
 
+def _manner(msg, text, links):
+    """Wie sie den Empfänger anspricht, wie lang sie ist und ob sie vorgibt, was sie nicht ist"""
+    name, address = sender(msg)
+    text = " ".join(text.split())[:12000]
+    lower, words = text.casefold(), _WORD.findall(text.casefold())
+    own = [a for field in ("to", "delivered-to", "x-original-to", "envelope-to") for a in addresses(" , ".join(raw_headers(msg, field)))[:3]]
+    locals_ = {a.split("@")[0] for a in own if a != address}
+    firsts = {part.split(".")[0] for part in locals_}
+    firms = {base_domain(domain_of(a)).split(".")[0] for a in own}
+    add = {"+an:name%d" % any(n in lower for n in firsts if len(n) > 3), "+an:firm%d" % any(n in lower for n in firms if len(n) > 3),
+           "+an:start:" + " ".join(words[:1]), "+an:start2:" + " ".join(words[:2]), "+an:long%d" % (len(words) + 1).bit_length(),
+           "+an:ask%d" % min(3, text.count("?")), "+an:shout%d" % min(4, text.count("!")),
+           "+an:links%d" % min(7, (len(links) + 1).bit_length()), "+an:phone%d" % bool(_PHONE.search(text))}
+
+    title = subject(msg).casefold()
+    plain = {re.sub("[^a-z0-9]", "", n) for n in locals_} - _ROLES - {""}
+    if re.sub("[^a-z0-9]", "", name.casefold()) in {n for n in plain if len(n) > 3}:
+        add.add("+re:own-name")
+    if any(a in title for a in own):
+        add.add("+re:own-address")
+    reply = _REPLY.match(title)
+    if header(msg, "in-reply-to") or header(msg, "references"):
+        add.add("+re:thread" if reply else "+re:thread-only")
+    elif reply:
+        add.add("+re:fake-reply" if reply.group(1) else "+re:fake-forward")
+    if header(msg, "list-unsubscribe"):
+        add.add("+re:unsubscribe-click" if header(msg, "list-unsubscribe-post") else "+re:unsubscribe-old")
+    elif _LEAVE.search(lower):
+        add.add("+re:unsubscribe-text")
+    if not links and "://" not in text and "+an:phone1" in add:
+        add.add("+re:phone-only")
+    return add
+
+
+def _traits(msg, text, source):
+    links = _HREF.findall(source)
+    return _build(msg) | _style(source) | _links(links) | _manner(msg, text, links)
+
+
 def tokenize(msg, auth_server=""):
-    tokens = {t for t in _header_tokens(msg, auth_server) | _body_tokens(msg) if len(t) <= 120}
+    body, text, source = _body_tokens(msg)
+    tokens = {t for t in _header_tokens(msg, auth_server) | body | _traits(msg, text, source) if len(t) <= 120}
     try:
         "".join(tokens).encode("utf-8")
         return tokens

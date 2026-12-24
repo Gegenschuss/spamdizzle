@@ -1,17 +1,19 @@
 """Das eigentliche Urteil: drei Verfahren, die sich verschieden irren, zu einem Wert vereint.
 
 1. Eine lineare Stützvektormaschine gewichtet alle Merkmale gemeinsam: Was nur zusammen mit einem stärkeren Hinweis
-   vorkommt, zählt nicht doppelt. Das ist der größte Unterschied zur reinen Wortstatistik.
+   vorkommt, zählt nicht doppelt. Das ist der größte Unterschied zur reinen Wortstatistik. Nur sie sieht auch, wie eine
+   Mail gemacht ist: Reihenfolge der Kopfzeilen, Vorlage, Bauart der Links, Anrede.
 2. Der Vergleich mit den ähnlichsten schon gelernten Mails erkennt Wellen und Serien, auch in leicht geänderter Fassung.
 3. Die Wortstatistik aus bayes.py kennt auch, was gerade eben erst gelernt wurde.
 
-An 3.700 echten Mails, Tag für Tag beurteilt und erst danach gelernt, fangen sie zusammen 81 % statt 67 % des Spams, und das
+An 3.700 echten Mails, Tag für Tag beurteilt und erst danach gelernt, fangen sie zusammen 83 % statt 67 % des Spams, und das
 mit 1 statt 10 falsch aussortierten von 2.538 erwünschten. Gelernt wird aus den Merkmalen, die der Speicher ohnehin zu jeder
 Mail aufhebt. Gleicher Bestand ergibt auf jeder Maschine praktisch dasselbe Modell.
 """
 
 import math
 import random
+import re
 from array import array
 
 STRICTNESS = 3.0     # wie sehr sich die Maschine an einzelne Ausreißer anpasst (C)
@@ -23,6 +25,11 @@ BAYES_WEIGHT = 1 / 14
 MIDDLE, SLOPE = 0.25, 2.93   # Umrechnung in 0 bis 1: 0,5 bei 0,25 und 0,9 bei 1
 CAUTION = 0.15       # Aufschlag auf die Hürde, sooft sich der gelernte Spam gegenüber dem Erwünschten verdoppelt
 MAX_CLUES = 25
+MANNER = {"ho": .7, "st": .7, "li": .7, "an": .7, "re": .5}   # Gewicht jeder Merkmalsgruppe zur Machart, siehe tokenizer
+# Was der Spamfilter des Anbieters dazuschreibt, wiegt so schwer, dass die Maschine daneben wenig anderes lernt. Den beiden
+# anderen Verfahren bleibt es erhalten. Ohne diese Trennung bleibt Spam ohne solche Vermerke viel öfter liegen.
+_FOREIGN = re.compile(r"x-(?:kasspamfilter|spam|spam-(?:flag|level|status|checker-version)|spamd-(?:bar|result)|spf-fail|dmarc-test"
+                      r"|(?:af-spam|proofpoint|rspamd)[^\s:]*):|hdr:x-(?:kas|spam|af-|rspamd|dmarc|spf)")
 
 
 class Model:
@@ -34,11 +41,15 @@ class Model:
 
 
 def _split(tokens):
-    """Kopfzeilen, Aufbau und Links zählen getrennt von den Wörtern, sonst gingen sie in langen Texten unter."""
-    signs, words = [], []
+    """-> [(gewicht, merkmale)]. Kopfzeilen, Aufbau, Machart und Links zählen getrennt von den Wörtern, sonst gingen sie in
+    langen Texten unter. Gewicht 0: für die Maschine unsichtbar."""
+    groups = {key: [] for key in ("signs", "words", "foreign", *MANNER)}
     for token in sorted(tokens):
-        (signs if ":" in token else words).append(token)
-    return signs, words
+        if token[0] == "+":
+            groups[token[1:3]].append(token)
+        else:
+            groups["words" if ":" not in token else "foreign" if _FOREIGN.match(token) else "signs"].append(token)
+    return [(MANNER.get(key, 0.0 if key == "foreign" else 1.0), group) for key, group in groups.items() if group]
 
 
 def train(mails):
@@ -48,22 +59,23 @@ def train(mails):
         row = len(spam)
         spam.append(1 if is_spam else 0)
         parts = []
-        for part in _split(tokens):
+        for scale, part in _split(tokens):
             ids = array("I")
             for token in part:
                 number = numbers.setdefault(token, len(places))
                 if number == len(places):
                     places.append(array("I"))
-                places[number].append(row)
+                if token[0] != "+":   # zwei Mails aus derselben Vorlage sind einander noch nicht ähnlich
+                    places[number].append(row)
                 ids.append(number)
-            parts.append(ids)
+            parts.append((scale / math.sqrt(len(ids)), ids))
         data.append(parts)
     many = sum(spam)
     if not many or many == len(spam):
         return None
     weights = _separate(data, spam, len(places))
     rare = [math.log(len(spam) / len(p)) ** 2 if len(p) > 1 else 0.0 for p in places]
-    norms = array("f", (math.sqrt(sum(rare[i] for ids in parts for i in ids)) or 1.0 for parts in data))
+    norms = array("f", (math.sqrt(sum(rare[i] for _, ids in parts for i in ids)) or 1.0 for parts in data))
     return Model(bytes(spam), norms, {token: (weights[i], places[i]) for token, i in numbers.items()})
 
 
@@ -72,27 +84,30 @@ def _separate(data, spam, size):
     weights = [0.0] * size
     get, total, many = weights.__getitem__, len(spam), sum(spam)
     rows = []
-    for (signs, words), is_spam in zip(data, spam):
+    for parts, is_spam in zip(data, spam):
+        parts = [(share, ids) for share, ids in parts if share]
         slack = (many if is_spam else total - many) / (STRICTNESS * total)
-        rows.append([1 if is_spam else -1, signs, words, 1 / math.sqrt(len(signs) or 1), 1 / math.sqrt(len(words) or 1),
-                     slack, bool(signs) + bool(words) + slack, 0.0])
+        rows.append([1 if is_spam else -1, parts, slack, sum(share * share * len(ids) for share, ids in parts) + slack, 0.0])
     shuffle = random.Random(1).shuffle
     for _ in range(MAX_ROUNDS):
         shuffle(rows)
         worst = 0.0
         for row in rows:
-            side, signs, words, a, b, slack, curve, before = row
-            slope = side * (a * sum(map(get, signs)) + b * sum(map(get, words))) - 1 + slack * before
+            side, parts, slack, curve, before = row
+            margin = 0.0
+            for share, ids in parts:
+                margin += share * sum(map(get, ids))
+            slope = side * margin - 1 + slack * before
             if slope >= 0 and not before:
                 continue
             worst = max(worst, abs(slope))
-            row[7] = after = max(before - slope / curve, 0.0)
+            row[4] = after = max(before - slope / curve, 0.0)
             step = (after - before) * side
             if step:
-                for i in signs:
-                    weights[i] += step * a
-                for i in words:
-                    weights[i] += step * b
+                for share, ids in parts:
+                    change = step * share
+                    for i in ids:
+                        weights[i] += change
         if worst < PRECISION:
             break
     return weights
@@ -102,7 +117,7 @@ def _nearness(model, rows):
     """Von -1, die ähnlichsten Mails sind erwünscht, bis 1, sie sind Spam. Ohne ähnliche nahe 0."""
     alike, total, length = {}, len(model.spam), 0.0
     for _, places in rows.values():
-        if len(places) < total:
+        if 0 < len(places) < total:
             rare = math.log(total / len(places)) ** 2
             length += rare
             for row in places:
@@ -122,10 +137,10 @@ def score(model, tokens, estimate):
     Die Richtung reicht von 0, spricht für erwünscht, bis 1, spricht für Spam.
     """
     rows, clues, margin = {t: model.rows[t] for t in sorted(tokens) if t in model.rows}, [], 0.0
-    for part in _split(tokens):
+    for scale, part in _split(tokens):
         for token in part:
-            if token in rows:
-                pull = rows[token][0] / math.sqrt(len(part))
+            if scale and token in rows:
+                pull = rows[token][0] * scale / math.sqrt(len(part))
                 margin += pull
                 clues.append((token, pull))
     near = _nearness(model, rows)

@@ -31,7 +31,7 @@ def cross_validate(samples):
     counts = {}      # (fold, label) -> Counter
     sizes = Counter()
     for fold, (label, _, tokens, _, _) in zip(fold_of, samples):
-        counts.setdefault((fold, label), Counter()).update(tokens)
+        counts.setdefault((fold, label), Counter()).update(t for t in tokens if t[0] != "+")
         sizes[fold, label] += 1
     empty = Counter()
     results = []
@@ -42,7 +42,7 @@ def cross_validate(samples):
         known = model.train((s[0] == "spam", s[2]) for f, s in zip(fold_of, samples) if f != fold)
         for own, (label, _, tokens, address, subject) in zip(fold_of, samples):
             if own == fold:
-                pairs = {t: (train["spam"][t], train["ham"][t]) for t in tokens}
+                pairs = {t: (train["spam"][t], train["ham"][t]) for t in tokens if t[0] != "+"}
                 value = bayes.score(pairs, total["spam"], total["ham"])[0]
                 if known:
                     value = model.score(known, tokens, value)[0]

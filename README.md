@@ -275,22 +275,23 @@ dazugelernt, wie im Betrieb:
 
 | `spam_threshold` | 9. bis 24. Dezember 2026: erkannt, falsch | Februar bis Dezember 2026: erkannt, falsch |
 | --- | --- | --- |
-| 0.80 | 87,7 %, 1 von 955 | 85,3 %, 6 von 2.538 |
-| **0.90** | **84,2 %, 0 von 955** | **80,8 %, 1 von 2.538** |
-| 0.95 | 76,5 %, 0 von 955 | 75,1 %, 1 von 2.538 |
+| 0.80 | 90,9 %, 1 von 955 | 87,5 %, 3 von 2.538 |
+| **0.90** | **85,6 %, 0 von 955** | **83,5 %, 1 von 2.538** |
+| 0.95 | 79,6 %, 0 von 955 | 77,7 %, 1 von 2.538 |
 
 Die Wortstatistik allein, wie sie die meisten lernenden Filter verwenden, kam bei 0.90 auf 67,3 % und 10 von 2.538.
 
-Das gilt mit einigen tausend gelernten Mails. Mit je 200 sind es 58 % erkannter Spam und 0,05 % Fehlalarme. Deshalb
+Das gilt mit einigen tausend gelernten Mails. Mit je 200 sind es 58 % erkannter Spam und 0,14 % Fehlalarme. Deshalb
 wartet der Filter auf `min_trained`, und deshalb lohnt sich ein Startbestand. Ist viel mehr Spam als Erwünschtes
 gelernt, wird er von selbst vorsichtiger.
 
 Was durchrutscht, ist überwiegend Werbung und Kaltakquise von neuen Absendern. Als Spam oder erwünscht gelten
 die Einstufungen aus dem laufenden Betrieb, nachgebessert und ohne unklare Fälle. Beim Nachbessern halfen auch die
-Ausreißer dieses Filters, die Quote ist also eher etwas zu günstig.
+Ausreißer dieses Filters, und welche Merkmale etwas taugen, wurde an derselben Post ausprobiert. Die Quote ist
+also eher etwas zu günstig.
 
 Zum Vergleich der öffentliche SpamAssassin-Bestand (6.046 Mails, frühe 2000er, englisch, fünffache
-Kreuzvalidierung): bei 0.90 werden 95,1 % erkannt und 1 von 4.150 fälschlich verschoben.
+Kreuzvalidierung): bei 0.90 werden 95,6 % erkannt und 2 von 4.150 fälschlich verschoben.
 
 Was für dein Postfach gilt, misst `evaluate`.
 
@@ -302,7 +303,9 @@ Drei Verfahren urteilen gemeinsam (`spamshizzle/model.py`): eine lineare Stützv
 aktuellen Rechner in gut einer Sekunde gelernt. Nach jedem Lernen wird neu gerechnet, höchstens ein Zwanzigstel der Zeit.
 Auffälligkeiten wie fehlgeschlagenes DMARC, versteckter Text, abweichende Linkziele, der Zustellweg oder das
 Urteil des Anbieters (`X-Spam-Flag`, `X-Spamd-Bar` und ähnliche) sind normale Merkmale, deren Gewicht gelernt
-wird (`spamshizzle/tokenizer.py`).
+wird (`spamshizzle/tokenizer.py`). Dazu kommt die Machart: die Reihenfolge der Kopfzeilen, Vorlage und Schriften, die
+Bauart der Links, die Anrede, eine vorgetäuschte Antwort oder der eigene Name als Absender. Einen Text schreibt heute
+jeder in Sekunden um, sein Versandprogramm wechselt kaum jemand.
 
 Ein Prozess je Maschine (`spamshizzle/service.py`) betreibt die Postfächer und die Weboberfläche (`spamshizzle/web.py`,
 `spamshizzle/static/`).
