@@ -206,7 +206,20 @@ class Mailbox:
         if not uids:
             return
         partial = "<0.%d>" % size if size else ""
-        data = self._ok(self.imap.uid("FETCH", _ranges(uids), "(UID INTERNALDATE %s%s)" % (item, partial)), "FETCH")
+
+        def get(what):
+            return self._ok(self.imap.uid("FETCH", _ranges(uids), "(UID INTERNALDATE %s%s)" % (what, partial)), "FETCH")
+        plain = item.replace("FLAGS MODSEQ ", "")
+        try:
+            data = get(item if "CONDSTORE" in self.caps else plain)
+        except imaplib.IMAP4.abort:
+            raise
+        except imaplib.IMAP4.error:
+            if plain == item or "CONDSTORE" not in self.caps:
+                raise
+            # CONDSTORE angeboten, aber dieser Ordner führt kein MODSEQ (RFC 7162, 3.1.2.2)
+            data = get(plain)
+            self.caps.discard("CONDSTORE")
         wanted, current = set(uids), None
         records = []
         for part in data:

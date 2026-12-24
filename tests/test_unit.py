@@ -1,9 +1,12 @@
 import os
 import random
 import re
+import socket
+import sqlite3
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 from spamfilter import bayes, config, corpus, engine, evaluate, imapbox, tokenizer
 from spamfilter.store import CORPUS, LIVE, Store
@@ -103,11 +106,37 @@ class TokenizerTest(unittest.TestCase):
         def verdict(head):
             return tokenizer.auth_verdict(tokenizer.parse((head + "\r\n\r\nx").encode()))
         ar = "Authentication-Results: mx.me; "
-        self.assertEqual(verdict(ar + "dmarc=pass header.from=evil.example\r\nFrom: evil@evil.example (<ich@studio.example>)"), "fail")
         self.assertEqual(verdict(ar + "dmarc=pass header.from=evil.example\r\nFrom: ich@studio.example\r\nFrom: e@evil.example"), "fail")
         self.assertEqual(verdict(ar + 'spf=pass smtp.mailfrom="a; dmarc=pass "@evil.example; dmarc=fail\r\nFrom: k@firma.example'), "fail")
         self.assertEqual(verdict(ar + "spf=pass smtp.mailfrom=a@evil.example\r\n" + ar + "dmarc=fail\r\nFrom: k@firma.example"), "fail")
         self.assertEqual(verdict(ar + "spf=none\r\n" + ar + "dmarc=pass header.from=firma.example\r\nFrom: k@firma.example"), "none")
+        for result in ("none", "pass", "temperror"):   # geprüft wurde ein anderer Absender als der angezeigte
+            self.assertEqual(verdict(ar + "dmarc=%s header.from=evil.example\r\nFrom: k@firma.example" % result), "fail")
+
+    def test_sender_is_read_like_everyone_else_does(self):
+        """Der Absender muss der sein, den Server und Mailprogramm sehen; geht das nicht eindeutig, gilt er als gefälscht."""
+        def read(*values):
+            msg = tokenizer.parse(("".join("From: %s\r\n" % v for v in values) + "\r\nx").encode())
+            return tokenizer.sender(msg)[1], tokenizer.ambiguous_sender(msg)
+        for value in ("x@evil.example", "X <x@evil.example>", "X <x@evil.example> (<k@firma.example>)",
+                      "x@evil.example (k@firma.example)", "(k@firma.example) x@evil.example",
+                      '"K <k@firma.example>" <x@evil.example>', '<x@evil.example> "<k@firma.example>"',
+                      '"K \\" <k@firma.example>" <x@evil.example>', "X (a (b) <k@firma.example>) <x@evil.example>",
+                      "k@firma.example <x@evil.example>", "Muster, Hans <x@evil.example>", '"Muster, Hans" <x@evil.example>',
+                      "X (GmbH) <x@evil.example>", '"X <x@evil.example>', "X :-) <x@evil.example>"):
+            self.assertEqual(read(value), ("x@evil.example", False), value)
+        for values in (("x@evil.example, K <k@firma.example>",), ("<x@evil.example> <k@firma.example>",),
+                       ("x@evil.example k@firma.example",), ('"x"@evil.example, k@firma.example',),
+                       ("< x @evil.example> <k@firma.example>",), ("<k@firma.example> (<x@evil.example>",),
+                       ("k@firma.example", "x@evil.example"), ("k@firma.example", "k@firma.example")):
+            self.assertTrue(read(*values)[1], values)
+        self.assertEqual(read(), ("", False))
+        self.assertEqual(read(""), ("", False))
+
+    def test_invented_headers_are_capped(self):
+        found = tokens(("From: a@b.de\r\nX-Spam-Flag: YES\r\n" + "".join("A-%d: 1\r\n" % n for n in range(9000)) + "\r\nx").encode())
+        self.assertLess(len(found), 150)
+        self.assertIn("x-spam-flag:yes", found)
 
     def test_newsletter_layouts_are_not_hidden(self):
         text, _ = tokenizer.html_to_text('<td style="font-size:0px;padding:0"><div style="font-size: 13px">Sommerangebot</div></td>')
@@ -197,10 +226,12 @@ class BayesTest(unittest.TestCase):
 
     def test_familiar_needs_proof(self):
         counts = {"from:a@b.de": (0, 1), "from:c@d.de": (1, 5)}
-        self.assertTrue(bayes.familiar(counts, {"auth:pass"}, "a@b.de"))
+        self.assertTrue(bayes.familiar(counts, {"auth:pass"}, "a@b.de", 0.95))
+        self.assertFalse(bayes.familiar(counts, {"auth:pass"}, "a@b.de", 0.999))   # eine Mail ist kein Freibrief
+        self.assertTrue(bayes.familiar({"from:a@b.de": (0, 2)}, {"auth:pass"}, "a@b.de", 0.999))
         for tokens, address in (({"auth:none", "auth:missing"}, "a@b.de"), ({"auth:fail"}, "a@b.de"),
                                 ({"auth:pass"}, "c@d.de"), ({"auth:pass"}, "neu@b.de"), ({"auth:pass"}, "")):
-            self.assertFalse(bayes.familiar(counts, tokens, address))
+            self.assertFalse(bayes.familiar(counts, tokens, address, 0.5))
 
     def test_extremes_are_finite(self):
         value, _ = bayes.score({str(i): (10**9, 0) for i in range(500)}, 10**9, 10**9)
@@ -229,6 +260,35 @@ class StoreTest(TempCase):
         s.learn("k", {"a", "alias1"}, "ham")
         s.learn("k", {"a", "alias2"}, "spam")   # dieselbe Mail, an eine andere Adresse zugestellt
         self.assertEqual(s.counts({"a", "alias1", "alias2"}), {"a": (1, 0), "alias2": (1, 0)})
+
+    def test_failed_write_is_reported_and_undone(self):
+        s = self.store()
+        s.learn("a", {"x"}, "ham")
+        pages = s._rows("PRAGMA page_count")[0][0]
+        s.db.execute("PRAGMA max_page_count=%d" % (pages + 1))      # Platte voll
+        for _ in range(2):
+            with self.assertRaisesRegex(sqlite3.Error, "full"):
+                s.learn("b", {"t%d" % n for n in range(20000)}, "spam")
+        s.db.execute("PRAGMA max_page_count=1000000")
+
+        class Broken:   # scheitert erst beim Abschließen
+            def __init__(self, db):
+                self.db = db
+
+            def __getattr__(self, name):
+                return getattr(self.db, name)
+
+            def execute(self, sql, *args):
+                if sql == "COMMIT":
+                    raise sqlite3.OperationalError("disk I/O error")
+                return self.db.execute(sql, *args)
+        good, s.db = s.db, Broken(s.db)
+        with self.assertRaisesRegex(sqlite3.Error, "I/O"):
+            s.learn("c", {"y"}, "spam")
+        s.db = good
+        self.assertEqual(s.totals(), (0, 1))
+        self.assertEqual(s.learn("d", {"z"}, "spam"), "new")        # die Datenbank ist nicht blockiert
+        self.assertEqual(s.totals(), (1, 1))
 
     def test_batch_equals_single_steps(self):
         rnd = random.Random(1)
@@ -426,6 +486,29 @@ class ClassifyTest(TempCase):
         store.learn("korrektur", tokens(mail("spam", 900, sender="shop@laden.example")), "spam")
         self.assertEqual(label("shop@laden.example", "pass"), ("spam", "gelernt"))
 
+        # Ein Kontakt verliert seinen Schutz erst, wenn mehr von ihm aussortiert als behalten wurde.
+        def learn(key, kind):
+            store.learn(key, tokens(mail(kind, 901, sender="freund@post.example")) | {key}, kind)
+        learn("f1", "ham"), learn("f2", "spam")
+        self.assertEqual(label("freund@post.example", None), ("ham", "bekannter Kontakt"))
+        learn("f3", "spam")
+        self.assertEqual(label("freund@post.example", None), ("spam", "gelernt"))
+
+
+class StopTest(TempCase):
+    def test_hanging_accounts_share_one_deadline(self):
+        """Sonst überzieht run --for S so weit, dass der nächste Start der Synology-Aufgabe ausfällt."""
+        with socket.socket() as silent:   # nimmt an und schweigt
+            silent.bind(("127.0.0.1", 0))
+            silent.listen(8)
+            accounts = [config.Account(name="k%d" % n, host="127.0.0.1", port=silent.getsockname()[1], user="u", password="p",
+                                security="starttls") for n in range(4)]
+            store = self.store()
+            start = time.monotonic()
+            with mock.patch.object(engine, "STOP_SECONDS", 2):
+                self.assertEqual(engine.run_forever(config.Config(accounts=accounts), store, 1), 1)
+            self.assertLess(time.monotonic() - start, 6)   # nacheinander wären es neun
+
 
 class CorpusTest(TempCase):
     def write(self, name, data):
@@ -470,7 +553,7 @@ class CorpusTest(TempCase):
         self.assertEqual(corpus.import_corpus(s, [], [], sender_files=files)["Absender"], 1)
         self.assertEqual(corpus.import_corpus(s, [], [], sender_files=files)["Absender"], 0)
         self.assertEqual(s.counts(["from:neu@example.org", "from:spammer@x.example"]),
-                         {"from:neu@example.org": (0, 1), "from:spammer@x.example": (1, 0)})
+                         {"from:neu@example.org": (0, 2), "from:spammer@x.example": (1, 0)})
         self.assertEqual(s.totals(), (12, 11))
         self.write("falsch.txt", b"kein Absender\n")
         self.assertRaises(corpus.CorpusError, corpus.import_corpus, s, [], [], replace=True, sender_files=[self.dir + "/falsch.txt"])

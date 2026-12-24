@@ -53,11 +53,12 @@ def score(counts, total_spam, total_ham):
     return (spamminess - hamminess + 1.0) / 2.0, clues
 
 
-def familiar(counts, tokens, address):
+def familiar(counts, tokens, address, value):
     """Von dieser Adresse kam schon Erwünschtes, noch nie Spam, und sie ist nachweislich echt.
 
     Ohne Nachweis zählt sie nur als ein Hinweis unter vielen: Mails im Namen bekannter Banken und
-    Versandhäuser sind der Normalfall bei Phishing.
+    Versandhäuser sind der Normalfall bei Phishing. Eine einzige gelesene Mail genügt auch nicht, wenn der
+    Inhalt fast sicher Spam ist (value): sonst wäre ein harmloser Türöffner ein Freibrief.
     """
     spam, ham = counts.get("from:" + address, (0, 0))
-    return ham > 0 and spam == 0 and "auth:pass" in tokens
+    return ham > (1 if value >= 0.99 else 0) and spam == 0 and "auth:pass" in tokens

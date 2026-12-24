@@ -39,6 +39,7 @@ SIGNATURE = "%d:%d:%d" % (tokenizer.VERSION, tokenizer.MAX_BYTES, tokenizer.MAX_
 
 HAM, UNSURE, CLAIM, SPAM = MARKS = ("sf-ham", "sf-unsure", "sf-claim", "sf-spam")
 STUCK_SECONDS = 120    # so alt muss eine Reservierung sein, bis sie als steckengeblieben gilt
+STOP_SECONDS = 20      # so lange warten beim Beenden alle Konten zusammen auf hängende Verbindungen
 TWIN_SECONDS = 10      # so schnell holt niemand eine Mail zurück: dann ist es eine zweite Zustellung
 GIVE_UP_SECONDS = 2 * 86400   # so lange darf der Server eine Mail verweigern, bis sie übersprungen wird
 DAY = 86400
@@ -274,7 +275,11 @@ class Filter:
     def confirm_moves(self, box):
         """Im Spamordner angekommen: aus der Reservierung wird das endgültige sf-spam."""
         if self.marks and self.cfg.active:
-            box.mark(box.search("KEYWORD", CLAIM, "UNKEYWORD", SPAM), add=SPAM)
+            arrived = box.search("KEYWORD", CLAIM, "UNKEYWORD", SPAM)
+            # Hielt die andere Maschine die Mail im selben Moment für erwünscht, hat sie das noch vor dem
+            # Verschieben vermerkt. Hier sähe es so aus, als hätte der Nutzer die Mail hergelegt.
+            box.mark(arrived, remove="%s %s" % (HAM, UNSURE))
+            box.mark(arrived, add=SPAM)
 
     def release_stuck(self, box):
         """Reservierungen lösen, deren Verschieben nie stattfand. Danach wird neu beurteilt."""
@@ -376,13 +381,16 @@ class Filter:
             genuine = auth != "fail"
         if genuine and on_list(cfg.allow, address):
             return Verdict("ham", 0.0, "Freigabeliste")
-        if genuine and self.store.is_contact(address):
-            return Verdict("ham", 0.0, "bekannter Kontakt")
         tokens = tokenizer.tokenize(msg, account.auth_server) if tokens is None else tokens
         counts = self.store.counts(tokens)
-        if genuine and bayes.familiar(counts, tokens, address):
-            return Verdict("ham", 0.0, "bekannter Absender")
+        spam, ham = counts.get("from:" + address, (0, 0))
+        # Ein Kontakt bleibt einer, bis der Nutzer mehr von ihm aussortiert als behalten hat. Ein einzelner
+        # Spam reicht nicht: der kann in seinem Namen gefälscht gewesen sein.
+        if genuine and spam <= ham and self.store.is_contact(address):
+            return Verdict("ham", 0.0, "bekannter Kontakt")
         value, clues = bayes.score(counts, *self.store.totals())
+        if genuine and bayes.familiar(counts, tokens, address, value):
+            return Verdict("ham", 0.0, "bekannter Absender")
         label = "spam" if value >= cfg.spam_threshold else "unsure" if value >= cfg.unsure_threshold else "ham"
         return Verdict(label, value, "gelernt", clues)
 
@@ -585,7 +593,8 @@ def run_forever(cfg, store, seconds=None):
     stop.event.wait(seconds)
     healthy = [w.healthy for w in workers]
     stop()
+    end = time.monotonic() + STOP_SECONDS
     for w in workers:
-        w.join(20)
+        w.join(max(0.0, end - time.monotonic()))
     LOG.info("beendet")
     return 0 if all(healthy) else 1

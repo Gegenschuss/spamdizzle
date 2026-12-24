@@ -1,6 +1,7 @@
 """Tests gegen einen echten Dovecot 2.3:  DOVECOT=/usr/sbin/dovecot python3 -m unittest tests.test_imap"""
 
 import contextlib
+import imaplib
 import io
 import itertools
 import logging
@@ -601,6 +602,50 @@ class TwoMachinesTest(ImapCase):
             self.assertFalse(b.claim(uid, engine.CLAIM, engine.MARKS, states[1][uid]) and b.move(uid, "Junk"))
         self.assertEqual(len(self.content("Junk")), 2)
         self.assertEqual(len(self.content("INBOX")), 4)
+
+    def test_disagreement_is_not_mistaken_for_the_user(self):
+        """Eine Maschine hält die Mail für erwünscht, während die andere sie gerade verschiebt."""
+        self.train()
+        (a, box_a), (b, box_b) = self.machine("a"), self.machine("b")
+        a.learn(box_a), b.learn(box_b)
+        a.store.add_contacts(["neu@kunde.example"])
+        name = self.new("spam", sender="neu@kunde.example")
+        judged, claimed, marked = threading.Event(), threading.Event(), threading.Event()
+        keep, move = a.keep, box_b.move
+
+        def late_keep(box, mails):
+            judged.set(), claimed.wait(10)
+            keep(box, mails), marked.set()
+
+        def late_move(uid, target):
+            claimed.set(), marked.wait(10)
+            return move(uid, target)
+        a.keep, box_b.move = late_keep, late_move
+        thread = threading.Thread(target=a.check, args=(box_a,))
+        thread.start()
+        judged.wait(10)
+        b.check(box_b), thread.join()
+        self.assertEqual(self.content("Junk")[name], ["sf-claim", "sf-spam"])
+        a.learn(box_a), b.learn(box_b)
+        self.assertEqual((a.store.totals(), b.store.totals()), ((30, 30), (30, 30)))   # erst nach confirm_days
+
+    def test_folder_without_modseq(self):
+        """RFC 7162, 3.1.2.2: Der Server kann CONDSTORE anbieten und es für einen Ordner trotzdem ablehnen."""
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        uid = box.imap.uid
+
+        def refuse(command, *args):
+            if any("MODSEQ" in str(a) or "UNCHANGEDSINCE" in str(a) for a in args):
+                raise imaplib.IMAP4.error("UID command error: BAD [b'[NOMODSEQ]']")
+            return uid(command, *args)
+        spam, ham = self.new("spam"), self.new("ham")
+        with mock.patch.object(box.imap, "uid", refuse), mock.patch.object(engine, "pause"):
+            self.assertEqual(worker.check(box), 2)
+        self.assertIn(spam, self.content("Junk"))
+        self.assertIn(ham, self.content("INBOX"))
+        self.assertFalse(worker.refused)
 
     def test_rescue_is_respected_by_both(self):
         self.train()

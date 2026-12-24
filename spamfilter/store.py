@@ -61,10 +61,11 @@ class Store:
             self.db.execute("BEGIN IMMEDIATE")
             try:
                 yield self.db
+                self.db.execute("COMMIT")
             except BaseException:
-                self.db.execute("ROLLBACK")
+                if self.db.in_transaction:   # bei voller Platte hat SQLite schon selbst zurückgerollt
+                    self.db.execute("ROLLBACK")
                 raise
-            self.db.execute("COMMIT")
 
     def _rows(self, sql, args=()):
         with self.lock:
@@ -147,10 +148,11 @@ class Store:
 
     def add_senders(self, addresses):
         """Absender, von denen schon Erwünschtes kam, ohne die Mails dazu. Liegen in der Importschicht;
-        was über einen Absender bereits gelernt ist, hat Vorrang. -> Anzahl neuer"""
+        was über einen Absender bereits gelernt ist, hat Vorrang. Sie zählen wie zwei Mails, weil eine einzige
+        für bayes.familiar nicht immer genügt. -> Anzahl neuer"""
         with self.transaction() as db:
             before = db.total_changes
-            db.executemany("INSERT OR IGNORE INTO tokens VALUES(?,?,0,1)",
+            db.executemany("INSERT OR IGNORE INTO tokens VALUES(?,?,0,2)",
                            [("from:" + a, CORPUS) for a in addresses if len(a) <= 115])
             return db.total_changes - before
 

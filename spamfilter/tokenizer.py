@@ -21,9 +21,10 @@ from email.parser import BytesParser
 from email.policy import compat32
 
 # Erhöhen, sobald sich die erzeugten Tokens ändern: der Speicher lernt dann neu.
-VERSION = 3
+VERSION = 4
 MAX_BYTES = 200_000   # so viel wird pro Mail geladen, große Anhänge bleiben auf dem Server
 MAX_TEXT = 40_000     # so viele Zeichen Text werden ausgewertet
+MAX_FIELDS = 64       # so viele ungewöhnliche Kopfzeilen, mehr hat keine echte Mail
 EMPTY = "body:empty"  # Merkmal einer Mail ohne Text, Anhang und Links
 
 _WORD = re.compile(r"[^\W_][\w'’-]*")
@@ -40,6 +41,7 @@ _IPV4 = re.compile(r"(?<![\d.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\d.
 _ZERO_WIDTH = re.compile("[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]")
 _QUOTED = re.compile(r'"(?:[^"\\]|\\.){0,300}"')
 _COMMENT = re.compile(r"\([^()]{0,500}\)")
+_PIECE = re.compile(r"""\\.|[\\"()]|[^\\"()]+""", re.S)
 
 _COMMENT_END = re.compile(r"--!?>")
 _TAG = re.compile(r"<(/?)([a-zA-Z][a-zA-Z0-9:]{0,20})([^<>]*)>|<[!?][^<>]*>")
@@ -163,16 +165,51 @@ def addresses(value):
     return [a.lower().rstrip(".") for piece in value.split() if "@" in piece for a in _ADDR.findall(piece)]
 
 
+def _without_remarks(value):
+    """Ohne Texte in Anführungszeichen und Kommentare (RFC 5322); unverändert, wenn sie nicht aufgehen."""
+    out, quoted, depth = [], False, 0
+    for piece in _PIECE.findall(value):
+        if piece == '"' and not depth:
+            quoted = not quoted
+        elif quoted:
+            continue
+        elif piece == "(":
+            depth += 1
+        elif piece == ")" and depth:
+            depth -= 1
+        elif not depth:
+            out.append(piece)
+    return value if quoted or depth else "".join(out)
+
+
+def _authors(value):
+    """(Adressen, die in dieser From-Zeile als Absender infrage kommen, ob es genau eine ist)"""
+    found, clear = [], True
+    for part in _without_remarks(value).split(","):
+        here = [a.lower() for a in _ANGLE.findall(part)] or addresses(part)
+        clear = clear and part.count("<") < 2 and bool(here or "@" not in part)
+        found += here
+    return found, clear and len(set(found)) < 2
+
+
 def sender(msg):
     """(Anzeigename, Adresse). Die Adresse wird vor dem Dekodieren gelesen, damit ein
     kodierter Anzeigename keine fremde Adresse unterschieben kann."""
     value = header(msg, "from")
-    angle = _ANGLE.findall(value)
-    if angle:
-        name = value[:value.rfind("<")]
-        return decoded(name.strip().strip('"')).strip().strip('"'), angle[-1].lower()
-    found = addresses(value)
-    return "", found[-1] if found else ""
+    found = _authors(value)[0]
+    if not found:
+        return "", ""
+    name = ""
+    for m in _ANGLE.finditer(value):
+        if m.group(1).lower() == found[0]:
+            name = value[:m.start()]
+    return decoded(name.strip().strip('"')).strip().strip('"'), found[0]
+
+
+def ambiguous_sender(msg):
+    """Mehrere From-Zeilen oder Adressen: jedes Programm könnte einen anderen Absender lesen."""
+    values = raw_headers(msg, "from")
+    return len(values) > 1 or not _authors(header(msg, "from"))[1]
 
 
 def subject(msg):
@@ -223,11 +260,14 @@ def auth_results(msg, auth_server=""):
 
 def _aligned(text, prop, from_domain):
     m = re.search(prop + r"\s*=\s*\"?([^\s;\"]+)", text)
-    return bool(m) and bool(from_domain) and base_domain(domain_of(m.group(1))) == base_domain(from_domain)
+    return bool(m) and bool(from_domain) and \
+        base_domain(domain_of(m.group(1).strip("<>"))) == base_domain(from_domain)
 
 
 def auth_verdict(msg, auth_server=""):
     """'pass', 'fail' oder 'none': gehört die Absenderadresse nachweislich zum Absender?"""
+    if ambiguous_sender(msg):
+        return "fail"
     results = auth_results(msg, auth_server)
     if not results:
         return "none"
@@ -235,9 +275,11 @@ def auth_verdict(msg, auth_server=""):
     dmarc = [(result, text) for method, result, text in results if method == "dmarc"]
     if any(result == "fail" for result, _ in dmarc):
         return "fail"
-    for result, text in dmarc:
-        if result == "pass" and "header.from" in text:
-            return "pass" if _aligned(text, r"header\.from", from_domain) else "fail"
+    named = [(result, text) for result, text in dmarc if "header.from" in text]
+    if not all(_aligned(text, r"header\.from", from_domain) for _, text in named):
+        return "fail"   # der Server hat einen anderen Absender geprüft als den, der hier gelesen wird
+    if any(result == "pass" for result, _ in named):
+        return "pass"
     bad = False
     for method, result, text in results:
         if method == "dkim" and result == "pass" and (
@@ -273,11 +315,13 @@ def _shape(text, length):
 def _origin_tokens(msg, address):
     """Woher und womit verschickt wurde."""
     add = set()
-    for field in {key.lower() for key in msg.keys()} - _COMMON_HEADERS:
-        if len(field) < 40:
-            add.add("hdr:" + field)
-            if _VERDICT_HEADER.match(field):
-                add.add(_verdict_token(field, header(msg, field)))
+    fields = [f for f in {key.lower() for key in msg.keys()} - _COMMON_HEADERS if len(f) < 40]
+    if len(fields) > MAX_FIELDS:   # sonst bläht eine einzige Mail die Datenbank mit Erfundenem auf
+        fields = sorted(fields, key=lambda f: (not _VERDICT_HEADER.match(f), f))[:MAX_FIELDS]
+    for field in fields:
+        add.add("hdr:" + field)
+        if _VERDICT_HEADER.match(field):
+            add.add(_verdict_token(field, header(msg, field)))
     received = raw_headers(msg, "received")
     add.add("hops:%d" % min(len(received), 9))
     for value in received[:5]:

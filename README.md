@@ -8,10 +8,12 @@ Mailserver, und braucht nur Python ab 3.8: kein Docker, kein Datenbankserver, ke
 - **Löscht nie.** Spam wandert in den Spamordner, und das erst, wenn du den Probelauf beendest.
 - **Reagiert sofort:** Neue Post meldet der Server per IDLE.
 - **Mehrere Maschinen** dürfen dasselbe Postfach gleichzeitig filtern.
-- **Schützt Kontakte:** Wem du selbst geschrieben hast, der landet nie im Spam, außer der Absender ist
-  nachweislich gefälscht. Dafür `auth_server` setzen, `check` zeigt den Wert an.
+- **Schützt Kontakte:** Wem du selbst geschrieben hast, der landet nicht im Spam, außer der Absender ist
+  nachweislich gefälscht. Dafür `auth_server` setzen, `check` zeigt den Wert an. Der Schutz endet, wenn du
+  mehr Mails des Kontakts in den Spamordner gezogen als gelesen behalten hast, oder sofort mit `block`.
 - **Merkt sich Absender:** Von wem schon Erwünschtes und noch nie Spam kam, der bleibt im Posteingang, sofern
-  der Server die Echtheit bestätigt. Eine Mail dieses Absenders in den Spamordner ziehen beendet das.
+  der Server die Echtheit bestätigt. Ist der Inhalt fast sicher Spam (ab 0,99), müssen es zwei erwünschte Mails
+  gewesen sein. Eine Mail dieses Absenders in den Spamordner ziehen beendet das, bloßes Löschen nicht.
 - **Bleibt privat:** Es verlassen keine Daten die Maschine, außer zum eigenen IMAP-Server.
 
 Inhalt: [Einrichten](#einrichten) · [Befehle](#befehle) · [Woraus gelernt wird](#woraus-gelernt-wird) ·
@@ -83,6 +85,13 @@ Aktualisieren: `deploy/install.sh` erneut ausführen. Konfiguration und Lerndate
 
 Korrekturen wirken beim nächsten Lerndurchgang, also spätestens nach 15 Minuten.
 
+Zwei Gewohnheiten halten die Lerndaten sauber:
+
+- **Durchgerutschten Spam in den Spamordner ziehen** oder löschen. Gelesen im Posteingang gilt er nach
+  `ham_days` als erwünscht.
+- **Einmal pro Woche in den Spamordner sehen.** Was der Filter dorthin verschoben hat und niemand zurückholt,
+  lernt er nach `confirm_days` als Spam.
+
 ## Startbestand importieren
 
 `import` liest Ordner mit `.eml` oder `.emlx`, Maildir und mbox, auch den Postfach-Export von Apple Mail.
@@ -129,6 +138,8 @@ Beide Konfigurationen sollten gleich sein, vor allem `active`, `allow` und `bloc
 - Angefasst werden nur ungelesene Mails, die höchstens `max_age_days` alt sind.
 - Holst du eine Mail zurück, die der Anbieter eben erst aussortiert hat, kann der Filter sie einmal erneut
   verschieben. Beim zweiten Zurückholen bleibt sie.
+- Manche Programme laden eine Mail beim Zurückholen neu hoch, statt sie zu verschieben, etwa zwischen zwei
+  Konten. Der Filter erkennt sie dann nicht wieder und kann sie erneut verschieben, solange sie ungelesen ist.
 - Lehnt der Server das Verschieben ab (etwa Speicherplatz voll), bleibt der Spam im Posteingang liegen.
 
 ## Alternativen
