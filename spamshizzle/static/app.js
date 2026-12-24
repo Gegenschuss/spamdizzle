@@ -1,8 +1,8 @@
 // Anmeldung, Bereiche und der regelmäßige Abgleich mit dem Filter
 
-import { $, api, ask, chosen, complain, el, isOpen, isWrong, number, state, toast, tone } from "./core.js";
+import { $, api, ask, chosen, complain, el, isOpen, isWrong, number, state, t, toast, tone } from "./core.js";
 import { drawOverview, drawSieve } from "./overview.js";
-import { drawMails, resetMails } from "./mails.js";
+import { drawDoubts, drawMails, resetMails } from "./mails.js";
 import { drawMailboxes, openMailboxes, resetMailboxes } from "./mailboxes.js";
 import { openSettings } from "./settings.js";
 import { chomp, placeDieter, refuse } from "./dieter.js";
@@ -79,16 +79,16 @@ $("account").addEventListener("change", () => {
 
 function drawBar() {
   const { accounts, active, error } = state.overview, ill = accounts.filter(a => a.problem);
-  $("running").textContent = !accounts.length ? "kein Postfach" : !ill.length ? "läuft auf " + state.overview.machine :
-    ill.length === accounts.length && ill.length === 1 ? "Postfach gestört" : `${ill.length} von ${accounts.length} Postfächern gestört`;
+  $("running").textContent = !accounts.length ? t("kein Postfach") : !ill.length ? t("läuft auf {0}", state.overview.machine) :
+    ill.length === accounts.length && ill.length === 1 ? t("Postfach gestört") : t("{0} von {1} Postfächern gestört", ill.length, accounts.length);
   $("running").classList.toggle("off", !accounts.length || ill.length > 0);
   $("mode-dry").setAttribute("aria-pressed", !active);
   $("mode-active").setAttribute("aria-pressed", active);
   $("mode-dry").disabled = $("mode-active").disabled = Boolean(state.overview.who);
   $("trouble").hidden = !error;
-  $("trouble").textContent = error && "Die Konfigurationsdatei hat einen Fehler, es gelten die bisherigen Werte. " + error;
+  $("trouble").textContent = error && t("Die Konfigurationsdatei hat einen Fehler, es gelten die bisherigen Werte. {0}", error);
   if (accounts.length !== $("account").length - 1 || accounts.some((a, i) => $("account").options[i + 1].value !== a.name)) {
-    $("account").replaceChildren(el("option", { value: "", textContent: "alle" }),
+    $("account").replaceChildren(el("option", { value: "", textContent: t("alle") }),
       ...accounts.map(a => el("option", { value: a.name, textContent: a.name })));
     if (!accounts.some(a => a.name === state.account)) state.account = "";
     $("account").value = state.account;
@@ -97,6 +97,7 @@ function drawBar() {
   const count = (id, test) => { const n = chosen().filter(test).length; $(id).textContent = n ? number.format(n) : ""; };
   count("count-open", isOpen);
   count("count-wrong", dot => isWrong(dot) && !dot.hidden);
+  drawDoubts();
 }
 
 // --- Abgleich ---
@@ -150,7 +151,7 @@ async function poll() {
       await load();
     } catch (error) {
       if (error.status !== 401) {
-        $("running").textContent = "keine Verbindung";
+        $("running").textContent = t("keine Verbindung");
         $("running").classList.add("off");
       }
     }
@@ -163,7 +164,7 @@ async function poll() {
 async function activate(active) {
   if (state.overview.active === active) return;
   if (active && !await ask(tone("Dieter von der Leine lassen?", "Filter aktivieren?"),
-    `Der Filter legt Spam ab jetzt in den Spamordner. Gelöscht wird nie etwas, und du kannst jederzeit zurück auf „${tone("Nur schnuppern", "Probelauf")}“.`,
+    t("Der Filter legt Spam ab jetzt in den Spamordner. Gelöscht wird nie etwas, und du kannst jederzeit zurück auf „{0}“.", tone("Nur schnuppern", "Probelauf")),
     tone("Fressen lassen", "Aktivieren"))) return;
   try {
     state.settings = await api("settings", { active });
@@ -172,8 +173,8 @@ async function activate(active) {
     drawBar();
     draw(false);
     if (active) chomp();
-    toast(active ? tone("Mahlzeit!", "Aktiv.") + " Spam kommt ab jetzt in den Spamordner." :
-      tone("Gabel weg.", "Probelauf.") + " Ab jetzt bleibt alles liegen.");
+    toast(active ? tone("Mahlzeit! Spam kommt ab jetzt in den Spamordner.", "Aktiv. Spam kommt ab jetzt in den Spamordner.") :
+      tone("Gabel weg. Ab jetzt bleibt alles liegen.", "Probelauf. Ab jetzt bleibt alles liegen."));
   } catch (error) {
     complain(error);
   }

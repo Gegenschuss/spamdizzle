@@ -1,6 +1,6 @@
 // Übersicht: das Sieb, die Post pro Tag, der Zustand der Postfächer und woher der Spam kommt
 
-import { $, ago, api, chosen, el, fill, hideTip, isOpen, isWrong, kindOf, longDay, number, plural, score, serious, shortDay, state, svg, tip, tone } from "./core.js";
+import { $, ago, api, chosen, el, fill, hideTip, isOpen, isWrong, kindOf, longDay, number, percent, plural, score, sentences, serious, short, shortDay, state, svg, t, tip, tone } from "./core.js";
 import { mailRow, title } from "./mails.js";
 import { wakeDieter } from "./dieter.js";
 
@@ -12,25 +12,27 @@ export function drawOverview() {
   const learned = o.learned, ready = Math.min(learned.spam, learned.ham) >= o.need;
   if (!o.accounts.length) {
     $("headline").textContent = tone("Dieter hat Hunger.", "Richte dein erstes Postfach ein.");
-    $("subline").textContent = tone("Richte dein erstes Postfach ein. ", "") +
-      `Danach lernt der Filter aus deinen Ordnern. Verschoben wird erst etwas, wenn du oben auf „${tone("Fressen", "Aktiv")}“ stellst.`;
+    $("subline").textContent = sentences(tone("Richte dein erstes Postfach ein.", ""),
+      t("Danach lernt der Filter aus deinen Ordnern. Verschoben wird erst etwas, wenn du oben auf „{0}“ stellst.", tone("Fressen", "Aktiv")));
   } else if (!counted.length) {
     $("headline").textContent = !ready ? tone("Dieter geht noch zur Schule.", "Der Filter lernt noch.") :
-      tone(all.length ? "Frisch gedeckt." : "Der Teller ist leer.", `Noch keine Mail ${o.active ? "aussortiert" : "im Probelauf"}.`);
-    $("subline").textContent = ready ? (o.active ? "Ab jetzt kommt Spam in den Spamordner. " : "Ab jetzt bleibt alles liegen. ") +
-      (all.length ? "Unten siehst du die Post von vorher." : "Sobald neue Post kommt, erscheint sie hier.") :
-      `Der Filter kennt ${plural(learned.spam, "Spam-Mail", "Spam-Mails")} und ${number.format(learned.ham)} erwünschte, nötig sind je ${number.format(o.need)}.`;
+      tone(all.length ? t("Frisch gedeckt.") : t("Der Teller ist leer."), o.active ? t("Noch keine Mail aussortiert.") : t("Noch keine Mail im Probelauf."));
+    $("subline").textContent = ready ? sentences(o.active ? t("Ab jetzt kommt Spam in den Spamordner.") : t("Ab jetzt bleibt alles liegen."),
+      all.length ? t("Unten siehst du die Post von vorher.") : t("Sobald neue Post kommt, erscheint sie hier.")) :
+      t("Der Filter kennt {0} und {1} erwünschte, nötig sind je {2}.", plural(learned.spam, "Spam-Mail", "Spam-Mails"), number.format(learned.ham), number.format(o.need));
   } else {
-    $("headline").textContent = `${number.format(spam)} von ${plural(counted.length, "Mail", "Mails")} ` +
-      (o.active ? tone("verputzt.", "aussortiert.") : tone("zum Fressen gern.", "hätte der Filter aussortiert."));
-    $("subline").textContent = tone(`So viel Spam ${o.active ? "hat" : "hätte"} der Filter in den letzten ${o.days} Tagen aussortiert. `, `In den letzten ${o.days} Tagen. `) +
-      (o.active ? "" : "Im Probelauf bleibt alles liegen. ") +
-      (wrong ? `${plural(wrong, "Irrtum ist", "Irrtümer sind")} bekannt und gelernt.` : "Bisher ist kein Irrtum bekannt.");
+    const part = [number.format(spam), plural(counted.length, "Mail", "Mails").replace("-", "-\u2060")];   // „e-mails“ nicht umbrechen
+    $("headline").textContent = o.active ? tone(t("{0} von {1} verputzt.", ...part), t("{0} von {1} aussortiert.", ...part)) :
+      tone(t("{0} von {1} zum Fressen gern.", ...part), t("{0} von {1} hätte der Filter aussortiert.", ...part));
+    $("subline").textContent = sentences(
+      serious ? t("In den letzten {0} Tagen.", o.days) : o.active ? t("So viel Spam hat der Filter in den letzten {0} Tagen aussortiert.", o.days) : t("So viel Spam hätte der Filter in den letzten {0} Tagen aussortiert.", o.days),
+      o.active ? "" : t("Im Probelauf bleibt alles liegen."),
+      wrong ? t("{0} bekannt und gelernt.", plural(wrong, "Irrtum ist", "Irrtümer sind")) : t("Bisher ist kein Irrtum bekannt."));
   }
   $("review").hidden = Boolean(o.accounts.length) && !open;
   $("review").href = o.accounts.length ? "#mails/unsicher" : "#postfaecher/neu";
-  $("review").textContent = !o.accounts.length ? "Postfach hinzufügen" :
-    open === 1 ? "Eine unsichere Mail ansehen" : `${number.format(open)} unsichere Mails durchsehen`;
+  $("review").textContent = !o.accounts.length ? t("Postfach hinzufügen") :
+    open === 1 ? t("Eine unsichere Mail ansehen") : t("{0} unsichere Mails durchsehen", number.format(open));
   $("view-uebersicht").classList.toggle("bare", !o.accounts.length);
 
   wakeDieter();
@@ -62,15 +64,15 @@ export function drawSieve(fresh = false) {
   const piles = Array.from({ length: columns }, () => []);
   for (const dot of dots) piles[columnOf(dot.score)].push(dot);
   const marks = [svg("line", { class: "axis", x1: 0, x2: width, y1: floor + 2, y2: floor + 2 })];
-  for (const [zone, name] of [[1, "unsicher"], [2, "Spam"]]) {
+  for (const [zone, name] of [[1, t("unsicher")], [2, t("Spam")]]) {
     const value = values[zone], at = Math.round(left + edges[zone] * pitch) - .5;
     marks.push(svg("line", { class: "limit", x1: at, x2: at, y1: top - 6, y2: floor + 2 }),
-      svg("text", { x: at, y: top - 12, "text-anchor": value > .7 && small ? "end" : "middle" }, `${name} ab ${String(value).replace(".", ",")}`));
+      svg("text", { x: at, y: top - 12, "text-anchor": small ? "end" : "middle" }, t("{0} ab {1}", name, short.format(value))));
   }
   const many = label => number.format(dots.filter(dot => dot.label === label).length), below = floor + 22;
-  marks.push(svg("text", { class: "sum", x: 0, y: below }, many("ham") + " erwünscht"),
-    svg("text", { class: "sum", x: Math.min(left + (edges[1] + edges[2]) / 2 * pitch, width - 125), y: below, "text-anchor": "middle" }, many("unsure") + " unsicher"),
-    svg("text", { class: "sum", x: width, y: below, "text-anchor": "end" }, many("spam") + " Spam"));
+  marks.push(svg("text", { class: "sum", x: 0, y: below }, t("{0} erwünscht", many("ham"))),
+    svg("text", { class: "sum", x: left + (edges[1] + edges[2]) / 2 * pitch, y: below, "text-anchor": "middle" }, t("{0} unsicher", many("unsure"))),
+    svg("text", { class: "sum", x: width, y: below, "text-anchor": "end" }, t("{0} Spam", many("spam"))));
   piles.forEach((pile, column) => {
     // Hohe Stapel enden oben. Irrtümer zuerst, damit sie nie verschwinden, dann die neuesten.
     const shown = pile.length > rows ? [...pile].sort((a, b) => isWrong(b) - isWrong(a) || b.id - a.id).slice(0, rows) : pile;
@@ -85,8 +87,11 @@ export function drawSieve(fresh = false) {
     });
   });
   const title = $("sieve-title");
-  title.textContent = `${plural(dots.length, "Mail", "Mails")} nach ihrem Wert von 0, erwünscht, bis 1, Spam. Alle stehen auch in der Liste unter Mails.`;
+  title.textContent = t("{0} nach ihrem Wert von 0, erwünscht, bis 1, Spam. Alle stehen auch in der Liste unter Mails.", plural(dots.length, "Mail", "Mails"));
   box.replaceChildren(title, ...marks);
+  const sums = box.querySelectorAll(".sum"), [, middle, last] = [...sums].map(sum => sum.getBBox());
+  const over = middle.x + middle.width + 12 - last.x;   // lange Wörter auf schmalen Schirmen
+  if (over > 0) sums[1].setAttribute("x", middle.x + middle.width / 2 - over);
   $("sieve-box").classList.toggle("fresh", fresh);
 }
 
@@ -100,7 +105,7 @@ $("sieve").addEventListener("pointerover", async event => {
   if (!seen.has(id)) seen.set(id, await api("mails/" + id).catch(() => null));
   const mail = seen.get(id);
   if (mail && hovered === id) tip(event.target, el("b", { textContent: title(mail) }),
-    el("span", { textContent: mail.sender }), el("span", { textContent: "Wert " + score.format(mail.score) }));
+    el("span", { textContent: mail.sender }), el("span", { textContent: t("Wert {0}", score.format(mail.score)) }));
 });
 $("sieve").addEventListener("pointerleave", () => { hovered = null; hideTip(); });
 $("sieve").addEventListener("click", event => {
@@ -109,7 +114,7 @@ $("sieve").addEventListener("click", event => {
 
 // --- Post pro Tag ---
 
-const KINDS = [["ham", "erwünscht"], ["unsure", "unsicher"], ["spam", "Spam"]];
+const KINDS = [["ham", t("erwünscht")], ["unsure", t("unsicher")], ["spam", t("Spam")]];
 
 function drawDays(dots) {
   $("days-box").hidden = !dots.length;
@@ -147,7 +152,7 @@ function drawDays(dots) {
     const every = width < 520 ? 10 : 5;
     if ((days.length - 1 - i) % every === 0) {
       const edge = i === days.length - 1;
-      marks.push(svg("text", { x: edge ? width : x + bar / 2, y: height - 6, "text-anchor": edge ? "end" : "middle" }, edge ? "heute" : shortDay.format(day.date)));
+      marks.push(svg("text", { x: edge ? width : x + bar / 2, y: height - 6, "text-anchor": edge ? "end" : "middle" }, edge ? t("heute") : shortDay.format(day.date)));
     }
   });
   box.replaceChildren(...marks);
@@ -159,7 +164,7 @@ function drawDays(dots) {
   };
   box.onpointerleave = hideTip;
   $("days-table").replaceChildren(
-    el("thead", {}, el("tr", {}, ...["Tag", ...KINDS.map(k => k[1])].map(name => el("th", { textContent: name, scope: "col" })))),
+    el("thead", {}, el("tr", {}, ...[t("Tag"), ...KINDS.map(k => k[1])].map(name => el("th", { textContent: name, scope: "col" })))),
     el("tbody", {}, ...days.toReversed().map(day => el("tr", {}, el("th", { textContent: longDay.format(day.date), scope: "row" }),
       ...KINDS.map(([kind]) => el("td", { textContent: number.format(day[kind]) }))))));
 }
@@ -170,9 +175,9 @@ export function health(account) {
   const { overview: o } = state;
   if (account.problem) return { bad: true, text: account.problem };
   if (account.wanted < o.need_wanted) {
-    return { text: `Lernt noch: ${number.format(account.wanted)} von ${number.format(o.need_wanted)} erwünschten Mails aus diesem Postfach.` };
+    return { text: t("Lernt noch: {0} von {1} erwünschten Mails aus diesem Postfach.", number.format(account.wanted), number.format(o.need_wanted)) };
   }
-  return { text: account.ok === null ? "Wird gerade zum ersten Mal geprüft." : `Zuletzt geprüft ${ago(account.ok)}.` };
+  return { text: account.ok === null ? t("Wird gerade zum ersten Mal geprüft.") : t("Zuletzt geprüft {0}.", ago(account.ok)) };
 }
 
 function drawBoxes() {
@@ -182,32 +187,31 @@ function drawBoxes() {
     const mine = state.dots.filter(d => d.account === account.name), state_ = health(account);
     return el("li", { className: state_.bad ? "bad" : "" },
       o.who ? el("b", { textContent: account.name }) : el("a", { href: "#postfaecher/" + encodeURIComponent(account.name), textContent: account.name }),
-      el("span", { textContent: `${plural(mine.length, "Mail", "Mails")}, ${number.format(mine.filter(d => kindOf(d) === "spam").length)} Spam` }),
-      el("p", { textContent: state_.text + (o.active && !account.active ? " Bleibt im Probelauf." : "") +
-        (account.private && !o.who ? tone(" Gehört jemand anderem, Dieter verrät nur Zahlen.", " Gehört jemand anderem, du siehst nur Zahlen.") : "") }));
+      el("span", { textContent: t("{0}, {1} Spam", plural(mine.length, "Mail", "Mails"), number.format(mine.filter(d => kindOf(d) === "spam").length)) }),
+      el("p", { textContent: sentences(state_.text, o.active && !account.active && t("Bleibt im Probelauf."),
+        account.private && !o.who && tone("Gehört jemand anderem, Dieter verrät nur Zahlen.", "Gehört jemand anderem, du siehst nur Zahlen.")) }));
   }));
 }
 
 function drawLearned() {
   const { learned } = state.overview;
-  $("learned").textContent = `Gelernt aus ${number.format(learned.spam)} Spam-Mails und ${number.format(learned.ham)} erwünschten. ` +
-    `${plural(learned.contacts, "bekannter Kontakt", "bekannte Kontakte")}.`;
+  $("learned").textContent = t("Gelernt aus {0} Spam-Mails und {1} erwünschten. {2}.", number.format(learned.spam), number.format(learned.ham), plural(learned.contacts, "bekannter Kontakt", "bekannte Kontakte"));
 }
 
 // --- Nährwerte: die nackten Zahlen, etikettiert wie auf jeder Dose ---
 
 function drawFacts(dots) {
-  const { overview: o } = state, share = n => dots.length ? ` (${Math.round(n / dots.length * 100)} %)` : "";
+  const { overview: o } = state, share = n => dots.length ? ` (${percent.format(n / dots.length)})` : "";
   const many = kind => dots.filter(d => kindOf(d) === kind).length;
   $("facts-box").hidden = !o.accounts.length;
-  $("facts-per").textContent = `je ${o.days} Tage, Portion: ${plural(dots.length, "Mail", "Mails")}`;
+  $("facts-per").textContent = t("je {0} Tage, Portion: {1}", o.days, plural(dots.length, "Mail", "Mails"));
   const line = (name, value, className = "") => el("tr", { className }, el("th", { textContent: name, scope: "row" }), el("td", { textContent: value }));
   fill($("facts"), el("tbody", {},
-    ...[["ham", "Erwünschte Post"], ["unsure", "Unsicheres"], ["spam", "Spam"]].map(([kind, name]) => line(name, number.format(many(kind)) + share(many(kind)))),
-    line("Irrtümer des Filters", number.format(dots.filter(isWrong).length), "part"),
-    line("Gelernter Spam", number.format(o.learned.spam), "heavy"),
-    line("Gelernte erwünschte Post", number.format(o.learned.ham)),
-    line("Bekannte Kontakte", number.format(o.learned.contacts))));
+    ...[["ham", t("Erwünschte Post")], ["unsure", t("Unsicheres")], ["spam", t("Spam")]].map(([kind, name]) => line(name, number.format(many(kind)) + share(many(kind)))),
+    line(t("Irrtümer des Filters"), number.format(dots.filter(isWrong).length), "part"),
+    line(t("Gelernter Spam"), number.format(o.learned.spam), "heavy"),
+    line(t("Gelernte erwünschte Post"), number.format(o.learned.ham)),
+    line(t("Bekannte Kontakte"), number.format(o.learned.contacts))));
 }
 
 // --- Woher der Spam kommt ---
@@ -228,7 +232,11 @@ function drawOrigins(dots) {
 
 let asked = "";
 async function drawWaiting(open) {
-  $("waiting-box").hidden = !state.overview.accounts.length || !state.dots.length;
+  const doubts = state.account ? 0 : state.overview.doubts;
+  $("waiting-doubts").hidden = !doubts;
+  $("waiting-doubts").firstChild.textContent = tone(plural(doubts, "gelernte Mail liegt Dieter noch quer im Magen", "gelernte Mails liegen Dieter noch quer im Magen"),
+    plural(doubts, "gelernte Mail passt nicht zu ihrer Sorte", "gelernte Mails passen nicht zu ihrer Sorte"));
+  $("waiting-box").hidden = !state.overview.accounts.length || !state.dots.length && !doubts;
   const key = [open, state.account, state.overview.stamp].join();
   if (key === asked) return;
   asked = key;

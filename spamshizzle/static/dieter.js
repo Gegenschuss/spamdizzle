@@ -2,43 +2,43 @@
 // Was der Filter wirklich getan hat, steht immer auch in schlichten Worten daneben. Im Serious Mode fehlt er auf der Seite,
 // dann tut hier nichts etwas.
 
-import { $, chosen, isOpen, isWrong, kindOf, number, state } from "./core.js";
+import { $, chosen, isOpen, isWrong, kindOf, number, state, t } from "./core.js";
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const dieter = $("dieter");
 
 const JOKES = [
-  "Ein Prinz wollte dir Geld schenken. Ich habe ihn gegessen.",
-  "Du hast nichts gewonnen. Gar nichts. Gern geschehen.",
-  "Dein Paket hängt nicht beim Zoll. Ich habe nachgesehen.",
-  "Luxusuhren mit 95 % Rabatt. Hat schön geknirscht.",
-  "Heiße Singles in deiner Nähe? Das war der Toaster.",
-  "Nein, du erbst keine Ölquelle.",
-  "Ich ernähre mich ausgewogen: halb Krypto, halb Potenzmittel.",
-  "Dein Konto wird nicht gesperrt. Deine Bank kann Rechtschreibung.",
-  "Mindestens haltbar bis: immer.",
-  "Dringend! Sofort! Letzte Chance! So klingt mein Frühstück.",
-  "Ich war mal Ravioli. Dann habe ich umgeschult.",
-  "Noch ein SEO-Angebot, und ich platze aus der Naht.",
-  "Bitte nicht in die Mikrowelle. Danke.",
-  "Löschen kann ich nicht. Ich habe nur einen Magen, und der heißt Spamordner.",
+  t("Ein Prinz wollte dir Geld schenken. Ich habe ihn gegessen."),
+  t("Du hast nichts gewonnen. Gar nichts. Gern geschehen."),
+  t("Dein Paket hängt nicht beim Zoll. Ich habe nachgesehen."),
+  t("Luxusuhren mit 95 % Rabatt. Hat schön geknirscht."),
+  t("Heiße Singles in deiner Nähe? Das war der Toaster."),
+  t("Nein, du erbst keine Ölquelle."),
+  t("Ich ernähre mich ausgewogen: halb Krypto, halb Potenzmittel."),
+  t("Dein Konto wird nicht gesperrt. Deine Bank kann Rechtschreibung."),
+  t("Mindestens haltbar bis: immer."),
+  t("Dringend! Sofort! Letzte Chance! So klingt mein Frühstück."),
+  t("Ich war mal Ravioli. Dann habe ich umgeschult."),
+  t("Noch ein SEO-Angebot, und ich platze aus der Naht."),
+  t("Bitte nicht in die Mikrowelle. Danke."),
+  t("Löschen kann ich nicht. Ich habe nur einen Magen, und der heißt Spamordner."),
 ];
 
 /** Wie geht es ihm, und was liegt an? */
 function condition() {
   const { overview: o } = state, dots = chosen(), open = dots.filter(isOpen).length, wrong = dots.filter(isWrong).length;
-  if (o.accounts.some(a => a.problem)) return ["sick", ["Mir ist schlecht. Schau mal bei deinen Postfächern nach."]];
-  if (!o.accounts.length) return ["hungry", ["Hallo, ich bin Dieter. Ich esse deinen Spam. Sag mir nur, wo er wohnt.", "Hunger."]];
+  if (o.accounts.some(a => a.problem)) return ["sick", [t("Mir ist schlecht. Schau mal bei deinen Postfächern nach.")]];
+  if (!o.accounts.length) return ["hungry", [t("Hallo, ich bin Dieter. Ich esse deinen Spam. Sag mir nur, wo er wohnt."), t("Hunger.")]];
   if (Math.min(o.learned.spam, o.learned.ham) < o.need) {
-    return ["learn", ["Ich lerne noch. Zieh Spam in den Spamordner, ich schaue zu.", "Gewinnspiel schreibt man mit drei G, oder?"]];
+    return ["learn", [t("Ich lerne noch. Zieh Spam in den Spamordner, ich schaue zu."), t("Gewinnspiel schreibt man mit drei G, oder?")]];
   }
   const lines = [], from = new Map();
   for (const dot of dots) if (kindOf(dot) === "spam" && dot.from) from.set(dot.from, (from.get(dot.from) || 0) + 1);
   const [best, n] = [...from].sort((a, b) => b[1] - a[1])[0] || [];
-  if (open) lines.push(open === 1 ? "Eine Mail riecht komisch. Koste du mal." : `${number.format(open)} Mails riechen komisch. Koste du mal.`);
-  if (n > 4) lines.push(`Stammlieferant des Monats: ${best}. ${number.format(n)} Portionen!`);
-  if (!o.active) lines.unshift("Ich rieche nur. Stell mich oben auf „Fressen“, dann räume ich auf.", "Nur schnuppern? Das ist Folter.");
-  if (wrong) lines.push(wrong === 1 ? "Das eine Mal? Es sah aus wie Spam. Ehrlich." : `${number.format(wrong)} Irrtümer. Ich habe mich geschämt und dazugelernt.`);
+  if (open) lines.push(open === 1 ? t("Eine Mail riecht komisch. Koste du mal.") : t("{0} Mails riechen komisch. Koste du mal.", number.format(open)));
+  if (n > 4) lines.push(t("Stammlieferant des Monats: {0}. {1} Portionen!", best, number.format(n)));
+  if (!o.active) lines.unshift("Ich rieche nur. Stell mich oben auf „Fressen“, dann räume ich auf.", t("Nur schnuppern? Das ist Folter."));
+  if (wrong) lines.push(wrong === 1 ? t("Das eine Mal? Es sah aus wie Spam. Ehrlich.") : t("{0} Irrtümer. Ich habe mich geschämt und dazugelernt.", number.format(wrong)));
   return [!o.active ? "sniff" : "happy", lines];
 }
 
@@ -137,6 +137,6 @@ if (dieter) {
 
   if (today.getMonth() === 11 && today.getDate() >= 24 && today.getDate() <= 26) {
     dieter.classList.add("xmas");
-    JOKES.splice(start, 0, "Frohe Weihnachten! Der Gewinnspiel-Weihnachtsmann war zäh, aber lecker.");
+    JOKES.splice(start, 0, t("Frohe Weihnachten! Der Gewinnspiel-Weihnachtsmann war zäh, aber lecker."));
   }
 }

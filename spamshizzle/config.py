@@ -10,7 +10,7 @@ import tempfile
 import threading
 from dataclasses import dataclass, field
 
-from . import palette
+from . import language, palette
 
 LOG = logging.getLogger("spamshizzle")
 
@@ -98,6 +98,7 @@ class Web:
     theme: str = "auto"
     color: str = ""
     imprint: str = ""   # Zeilen mit | getrennt
+    language: str = "auto"   # auto: was der Browser wünscht
 
 
 @dataclass
@@ -270,6 +271,8 @@ def load(path):
             raise ConfigError("[web] color muss eine Farbe wie #1c2b63 sein oder leer")
         if cfg.web.theme not in palette.THEMES:
             raise ConfigError("[web] theme muss auto, light oder dark sein")
+        if cfg.web.language not in ("auto",) + language.LANGUAGES:
+            raise ConfigError("[web] language muss auto oder eine dieser Sprachen sein: %s" % ", ".join(language.LANGUAGES))
     for name in parser.sections():
         if name in ("filter", "web"):
             continue

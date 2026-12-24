@@ -1,16 +1,39 @@
 // Gemeinsames aller Bereiche. Absender und Betreff stammen von Fremden: Sie kommen nur als textContent in die Seite.
 
 export const $ = id => document.getElementById(id);
-export const number = new Intl.NumberFormat("de-DE");
-export const score = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export const clock = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit" });
-export const longDay = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long" });
-export const shortDay = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short" });
-export const plural = (n, one, many) => `${number.format(n)} ${n === 1 ? one : many}`;
+
+// --- Sprache ---
+//
+// Die Skripte sind auf Deutsch geschrieben, und jeder Text ist zugleich der Schlüssel für seine Übersetzung in en.json usw.
+// Welche Sprache gilt, entscheidet der Server. Fehlt eine Übersetzung, steht dort der deutsche Text.
+
+export const lang = document.documentElement.lang;
+export const locale = { de: "de-DE", en: "en-GB", fr: "fr-FR", pt: "pt-BR" }[lang] || lang;
+const words = lang === "de" ? {} : await fetch(`/${lang}.json`).then(response => response.json()).then(all => all.page).catch(() => ({}));
+export const t = (text, ...values) => {
+  const found = words[text] || text;
+  return values.length ? found.replace(/\{(\d)\}/g, (_, at) => values[at]) : found;
+};
+
+const decimals = (least, most) => new Intl.NumberFormat(locale, { minimumFractionDigits: least, maximumFractionDigits: most });
+export const number = new Intl.NumberFormat(locale);
+export const score = decimals(2, 2);
+export const short = decimals(0, 2);
+export const precise = decimals(2, 4);
+export const percent = new Intl.NumberFormat(locale, { style: "percent" });
+export const clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" });
+export const longDay = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" });
+export const shortDay = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" });
+const numerus = new Intl.PluralRules(locale);
+export const plural = (n, one, many) => {
+  const word = t(numerus.select(n) === "one" ? one : many);   // groß schreibt man Hauptwörter mitten im Satz nur auf Deutsch
+  return `${number.format(n)} ${lang === "de" ? word : word[0].toLowerCase() + word.slice(1)}`;
+};
+export const sentences = (...parts) => parts.filter(Boolean).join(" ");
 
 // Der Serious Mode zeigt dieselbe Oberfläche ohne Dieter und ohne Witze. Welche gilt, entscheidet der Server.
 export const serious = document.documentElement.classList.contains("serious");
-export const tone = (funny, plain) => serious ? plain : funny;
+export const tone = (funny, plain) => t(serious ? plain : funny);
 
 export const state = {
   overview: null,   // Stand des Filters
@@ -50,17 +73,23 @@ export function svg(tag, attributes, text) {
   return node;
 }
 
-export function dayName(date) {
+function daysAgo(date) {
   const midnight = d => new Date(d).setHours(0, 0, 0, 0);
-  const days = Math.round((midnight(new Date()) - midnight(date)) / 864e5);
-  return days === 0 ? "Heute" : days === 1 ? "Gestern" : longDay.format(date);
+  return Math.round((midnight(new Date()) - midnight(date)) / 864e5);
+}
+export const isToday = date => daysAgo(date) === 0;
+
+/** within: mitten im Satz */
+export function dayName(date, within = false) {
+  const days = daysAgo(date);
+  return days === 0 ? (within ? t("heute") : t("Heute")) : days === 1 ? (within ? t("gestern") : t("Gestern")) : longDay.format(date);
 }
 
 export function ago(seconds) {
   const minutes = Math.round((Date.now() / 1000 - seconds) / 60), date = new Date(seconds * 1000);
-  if (minutes < 1) return "gerade eben";
-  if (minutes < 60) return `vor ${minutes} min`;
-  return dayName(date).replace(/^(Heute|Gestern)$/, word => word.toLowerCase()) + " um " + clock.format(date);
+  if (minutes < 1) return t("gerade eben");
+  if (minutes < 60) return t("vor {0} min", minutes);
+  return t("{0} um {1}", dayName(date, true), clock.format(date));
 }
 
 // --- Server ---
@@ -72,11 +101,11 @@ export async function api(path, body) {
       body instanceof File ? { method: "POST", headers: { "Content-Type": "application/zip" }, body } :
       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   } catch {
-    throw new Error("Der Filter antwortet nicht.");
+    throw new Error(t("Der Filter antwortet nicht."));
   }
   const data = await response.json().catch(() => ({}));
   if (response.status === 401) dispatchEvent(new Event("signed-out"));
-  if (!response.ok) throw Object.assign(new Error(data.error || "Unerwartete Antwort"), { status: response.status });
+  if (!response.ok) throw Object.assign(new Error(data.error || t("Unerwartete Antwort")), { status: response.status });
   return data;
 }
 

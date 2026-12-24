@@ -27,13 +27,14 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, addressbook, config, engine, palette, tokenizer, transfer
+from . import __version__, addressbook, config, engine, language, palette, tokenizer, transfer
 from .imapbox import Mailbox
+from .store import CORPUS
 
 LOG = logging.getLogger("spamshizzle")
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 TYPES = {"html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8", "js": "text/javascript; charset=utf-8",
-         "woff2": "font/woff2", "svg": "image/svg+xml"}
+         "woff2": "font/woff2", "svg": "image/svg+xml", "json": "application/json; charset=utf-8"}
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; "
                                "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
@@ -48,6 +49,29 @@ DAYS = 30
 
 
 PAGES = {"index": "", "hilfe": "Hilfe", "datenschutz": "Datenschutz", "impressum": "Impressum"}
+
+
+NO_IMPRINT = ("Hier ist kein Impressum hinterlegt. Wer den Filter nur für sich selbst betreibt, braucht auch keines. Ist diese Seite für andere erreichbar und "
+              "wird geschäftsmäßig betrieben, verlangt § 5 des Digitale-Dienste-Gesetzes Name, Anschrift und eine schnelle elektronische "
+              "Kontaktmöglichkeit. Eintragen lässt sich das unter <a href=\"/#einstellungen\">Einstellungen</a>.")
+
+
+def _remembered(tokens):
+    """(Absender, Betreff) einer gelernten Mail, soweit sie sich aus den Merkmalen wieder zusammensetzen lassen"""
+    sender = next((t[5:] for t in sorted(tokens) if t.startswith("from:") and "@" in t[6:]), "")
+    after = {}
+    for pair in sorted(t[3:] for t in tokens if t.startswith("s2:")):
+        first, _, second = pair.partition("_")
+        after.setdefault(first, []).append(second)
+    follows = {word for words in after.values() for word in words}
+    left, out = {t[2:] for t in tokens if t.startswith("s:") and t[2:3] != "!"}, []
+    for start in sorted(left, key=lambda word: (word in follows, word)):
+        word = start
+        while word in left:
+            left.discard(word)
+            out.append(word)
+            word = next((w for w in after.get(word, ()) if w in left), None)
+    return sender, " ".join(out)
 
 
 def _dress(page, serious):
@@ -122,14 +146,14 @@ _PATTERNS = [(re.compile(p, re.S), text) for p, text in (
     (r"(x-[^:]*|[^:]*spam[^:]*):(.*)", "Prüfvermerk %s: %s"))]
 
 
-def describe(token):
+def describe(token, words=language.Catalog()):
     """Ein Merkmal, wie es ein Mensch nennen würde"""
     if token in _FIXED:
-        return _FIXED[token]
+        return words.say(_FIXED[token])
     for pattern, text in _PATTERNS:
         m = pattern.fullmatch(token)
         if m:
-            return text % m.groups()
+            return words.fill(text, m.groups())
     return "„%s“" % token
 
 
@@ -179,7 +203,9 @@ class Site:
                 with open(os.path.join(STATIC, name), "rb") as f:
                     body = f.read()
                 self.files["/" + name] = kind, body, _tag(body)
-        self.pages = self._pages()
+        self.words = language.load(STATIC)
+        self.parts = {name[1:-5]: self.files.pop(name)[1] for name in list(self.files) if name.endswith(".html")}
+        self.pages = {}   # {(name, sprache, schlicht): fertige Seite}, entstehen beim ersten Aufruf
         colors = [palette.defaults(self.files[name][1].decode()) for name in ("/app.css", "/dieter.css")]
         self.colors = tuple(dict(a, **b) for a, b in zip(*colors)), colors[0]
 
@@ -187,40 +213,47 @@ class Site:
     def cfg(self):
         return self.service.cfg
 
-    def _pages(self):
-        """{pfad: (lustig, schlicht)}, zusammengesetzt aus den Teilen in static/"""
-        parts = {name: self.files.pop("/%s.html" % name)[1] for name in ("dieter", "seite") + tuple(PAGES)}
-        try:
-            with open(os.path.join(os.path.dirname(os.path.dirname(STATIC)), "LICENSE"), "rb") as f:
-                license_ = f.read().strip()
-        except OSError:
-            license_ = b"MIT"
-        out = {}
-        for name, title in PAGES.items():
-            page = parts[name]
-            if title:
+    def page(self, name, code="de", serious=False):
+        """Zusammengesetzt aus den Teilen in static/, in einer der Sprachen und Fassungen"""
+        key = name, code, serious
+        if key not in self.pages:
+            words, page = self.words[code], _dress(self.parts["seite" if PAGES[name] else "index"], serious)
+            page = words.page(page.decode(), code).encode()
+            if PAGES[name]:
                 link = b'href="/%s"' % name.encode()
-                page = parts["seite"].replace(link, link + b' aria-current="page"').replace(b"<!--titel-->", title.encode()).replace(b"<!--inhalt-->", page)
-            page = page.replace(b"<!--dieter-->", parts["dieter"]).replace(b"<!--version-->", __version__.encode()).replace(b"<!--lizenz-->", license_)
-            out["/" if name == "index" else "/" + name] = tuple(_dress(page, serious) for serious in (False, True))
-        return out
+                text = _dress(self.parts.get("%s.%s" % (name, code), self.parts[name]), serious)
+                title = words.page_words.get(PAGES[name], PAGES[name])
+                page = page.replace(link, link + b' aria-current="page"').replace(b"<!--titel-->", title.encode()).replace(b"<!--inhalt-->", text)
+            try:
+                with open(os.path.join(os.path.dirname(os.path.dirname(STATIC)), "LICENSE"), "rb") as f:
+                    license_ = f.read().strip()
+            except OSError:
+                license_ = b"MIT"
+            for mark, part in ((b"dieter", self.parts["dieter"]), (b"version", __version__.encode()), (b"lizenz", license_)):
+                page = page.replace(b"<!--%s-->" % mark, part)
+            self.pages[key] = page
+        return self.pages[key]
 
-    def file(self, path, query=""):
+    def spoken(self, header):
+        """Welche Sprache ein Browser bekommt, der das im Kopf mitschickt"""
+        wanted = self.cfg.web.language
+        return language.preferred(header) if wanted == "auto" else wanted
+
+    def file(self, path, query="", code="de"):
         """-> (Typ, Inhalt, Kennung) oder None. Nichts davon ist geheim, es kommt auch ohne Anmeldung."""
-        if path in self.pages:
-            body = self.pages[path][self.cfg.web.serious].replace(b"<!--impressum-->", self.imprint())
+        name = "index" if path == "/" else path[1:]
+        if name in PAGES and path != "/index":
+            body = self.page(name, code, self.cfg.web.serious).replace(b"<!--impressum-->", self.imprint(self.words[code]))
             return TYPES["html"], body, _tag(body)
         if path == "/farbe.css":
             body = self.paint(parse_qs(query)).encode()
             return TYPES["css"], body, _tag(body)
         return self.files.get(path)
 
-    def imprint(self):
+    def imprint(self, words):
         lines = [html.escape(line.strip()) for line in self.cfg.web.imprint.split("|")]
         if not any(lines):
-            return ("<p>Hier ist kein Impressum hinterlegt. Wer den Filter nur für sich selbst betreibt, braucht auch keines. Ist diese Seite für andere erreichbar und "
-                    "wird geschäftsmäßig betrieben, verlangt § 5 des Digitale-Dienste-Gesetzes Name, Anschrift und eine schnelle elektronische "
-                    "Kontaktmöglichkeit. Eintragen lässt sich das unter <a href=\"/#einstellungen\">Einstellungen</a>.</p>").encode()
+            return ("<p>%s</p>" % words.say(NO_IMPRINT)).encode()
         return ("<p>%s</p>" % "<br>\n".join(re.sub(r"[^\s@<>&;:]+@[^\s@<>&;:]+\.\w+", r'<a href="mailto:\g<0>">\g<0></a>', line) for line in lines)).encode()
 
     def paint(self, query):
@@ -299,6 +332,7 @@ class Site:
             "active": cfg.active, "spam_from": cfg.spam_threshold, "unsure_from": cfg.unsure_threshold,
             "need": cfg.min_trained, "need_wanted": cfg.min_trained // 2, "error": "" if who else self.service.watch.error,
             "learned": {"spam": spam, "ham": ham, "contacts": store.contact_count()}, "accounts": accounts,
+            "doubts": 0 if who else len(self._doubts()),
             # Ändert sich dieser Wert, holt der Browser Punkte und Liste neu.
             "stamp": "%d %d %d %d" % (rows[-1][0] if rows else 0, len(rows), spam, ham),
         }
@@ -320,6 +354,38 @@ class Site:
                                  account=who or query.get("account", ""), without=self._hidden(who))
         return [dict(mail, hushed=self._hushed(mail)) for mail in mails]
 
+    # --- Zweifel an Gelerntem ---
+
+    def _doubts(self):
+        """Ohne Mails, die zu einem Postfach von jemand anderem gehören oder gehören könnten"""
+        hidden = set(self._hidden(""))
+        return [d for d in self.store.doubts() if not hidden & set(d["places"]) and (d["places"] or d["layer"] == CORPUS or not hidden)]
+
+    def doubts(self):
+        out = []
+        for doubt in self._doubts():
+            sender, subject = _remembered(self.store.learned_tokens(doubt["key"]))
+            out.append({"key": doubt["key"], "label": doubt["label"], "sender": doubt["sender"] or sender,
+                        "subject": doubt["subject"] or subject, "ts": doubt["ts"]})
+        return out
+
+    def settle(self, data):
+        """-> 'kept', 'moved', 'there', 'gone' oder 'learned' (nur umgelernt, wo die Mail liegt, ist nicht bekannt)"""
+        doubt = next((d for d in self._doubts() if d["key"] == data.get("key")), None)
+        if not doubt or not isinstance(data.get("spam"), bool):
+            raise Problem(404, "Diese Entscheidung ist nicht mehr gespeichert.")
+        label, result = "spam" if data["spam"] else "ham", "kept"
+        if label != doubt["label"]:
+            result, names = "learned", [a.name for a in self.cfg.accounts]
+            for name, received in doubt["places"].items():
+                if received and name in names:
+                    result = self._move(self.account(name), doubt["key"], received, data["spam"])
+            if doubt["id"]:
+                self.store.fix(doubt["id"], label)
+        self.store.settle_doubt(doubt["key"], label)
+        LOG.info("Weboberfläche: Gelernte Mail bestätigt oder umgelernt (%s)", result)
+        return {"result": result}
+
     @staticmethod
     def _hushed(mail):
         """Absender und Betreff stehen absichtlich nicht im Protokoll"""
@@ -333,10 +399,10 @@ class Site:
             raise Problem(403, "Dieses Postfach gehört jemand anderem. Du siehst davon nur Zahlen.")
         return mail
 
-    def mail(self, id_, who=""):
+    def mail(self, id_, who="", words=language.Catalog()):
         mail = self._mail(id_, who)
         mail["hushed"] = self._hushed(mail)
-        mail["clues"] = [[describe(engine.clean(token)), p] for token, p in mail["clues"]]
+        mail["clues"] = [[describe(engine.clean(token), words), p] for token, p in mail["clues"]]
         for private in ("key", "received"):
             del mail[private]
         return mail
@@ -349,7 +415,7 @@ class Site:
                     "moving": {"accounts": [], "books": []}}
         return {
             "general": dict({key: getattr(cfg, key) for key in GENERAL}, serious=cfg.web.serious, theme=cfg.web.theme,
-                            color=cfg.web.color, imprint="\n".join(line.strip() for line in cfg.web.imprint.split("|"))),
+                            language=cfg.web.language, color=cfg.web.color, imprint="\n".join(line.strip() for line in cfg.web.imprint.split("|"))),
             "accounts": [dict({key: getattr(a, key) for key in ("name", "inbox") + MAILBOX},
                               command=bool(a.password_command), access=bool(a.web_password)) for a in cfg.accounts],
             "books": self.books(), "moving": self.brought(),
@@ -367,24 +433,27 @@ class Site:
 
     def correct(self, id_, spam, who=""):
         mail = self._mail(id_, who)
-        account, box = self.account(mail["account"]), None
+        result = self._move(self.account(mail["account"]), mail["key"], mail["received"], spam)
+        self.store.fix(id_, "spam" if spam else "ham")
+        LOG.info("Weboberfläche: Mail %d ist %s (%s)", id_, "Spam" if spam else "erwünscht", result)
+        return {"result": result}
+
+    def _move(self, account, key, received, spam):
+        box = None
         try:
             with self.moving:
                 box = self.open(account)
-                worker = engine.Filter(self.cfg, account, self.store).prepare(box)
-                result = worker.correct(box, mail["key"], mail["received"], spam)
+                result = engine.Filter(self.cfg, account, self.store).prepare(box).correct(box, key, received, spam)
         except engine.ERRORS as e:
-            LOG.warning("Weboberfläche: Mail %d nicht umsortiert: %s", id_, e)
+            LOG.warning("Weboberfläche: [%s] Mail nicht umsortiert: %s", account.name, e)
             raise Problem(502, "Nicht umsortiert. %s" % engine.trouble(e))
         finally:
             if box:
                 box.close()
-        self.store.fix(id_, "spam" if spam else "ham")
-        LOG.info("Weboberfläche: Mail %d ist %s (%s)", id_, "Spam" if spam else "erwünscht", result)
         running = self.service.worker(account.name)
         if running:
             running.learn_soon()
-        return {"result": result}
+        return result
 
     # --- Einstellungen ---
 
@@ -638,11 +707,24 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, text, *args):
         LOG.debug("Weboberfläche: " + text, *args)
 
+    @property
+    def spoken(self):
+        return self.server.site.spoken(self.headers.get("Accept-Language", ""))
+
+    def translate(self, body):
+        """Störungen kommen auf Deutsch hierher, auch die in den Listen"""
+        if isinstance(body, dict):
+            say = self.server.site.words[self.spoken].say
+            for one in [body] + body.get("accounts", []) + body.get("books", []):
+                one.update({key: say(one[key]) for key in ("error", "problem") if one.get(key)})
+            self.translate(body.get("settings"))
+
     def reply(self, status, body, kind="application/json; charset=utf-8", **headers):
         size = None
         if hasattr(body, "fileno"):   # eine offene Datei
             size = os.fstat(body.fileno()).st_size
         elif not isinstance(body, bytes):
+            self.translate(body)
             body = json.dumps(body, ensure_ascii=False).encode("utf-8", "replace")
         self.send_response(status)
         for name, value in dict(HEADERS, **{k.replace("_", "-"): v for k, v in headers.items()}).items():
@@ -672,12 +754,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         site, url = self.server.site, urlsplit(self.path)
-        found = site.file(url.path, url.query)
+        found = site.file(url.path, url.query, self.spoken)
         if found:
             kind, body, tag = found
             fresh = self.headers.get("If-None-Match") == tag
             # Der Browser fragt jedes Mal nach, ob sich etwas geändert hat: Nach einem Update passt alles zusammen.
-            return self.reply(304 if fresh else 200, b"" if fresh else body, kind, ETag=tag, Cache_Control="no-cache")
+            return self.reply(304 if fresh else 200, b"" if fresh else body, kind, ETag=tag, Cache_Control="no-cache", Vary="Accept-Language")
         if not url.path.startswith("/api/"):
             return self.reply(404, {"error": "Diese Seite gibt es nicht."})
         who = site.known(self.session())
@@ -688,7 +770,7 @@ class Handler(BaseHTTPRequestHandler):
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
         one = re.fullmatch(r"/api/mails/([0-9]{1,15})", url.path)
         work = {"/api/overview": lambda: site.overview(who), "/api/dots": lambda: site.dots(who), "/api/settings": lambda: site.settings(who),
-                "/api/mails": lambda: site.mails(query, who)}.get(url.path) or (one and (lambda: site.mail(int(one.group(1)), who)))
+                "/api/mails": lambda: site.mails(query, who), "/api/doubts": lambda: [] if who else site.doubts()}.get(url.path) or (one and (lambda: site.mail(int(one.group(1)), who, site.words[self.spoken])))
         return self.answer(work) if work else self.reply(404, {"error": "Diese Seite gibt es nicht."})
 
     def export(self):
@@ -765,7 +847,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(lambda: site.sort_sender(int(one.group(1)), data["list"]))
         work = {"/api/settings": site.save_general, "/api/accounts": site.save_account,
                 "/api/accounts/check": site.check_account, "/api/accounts/delete": site.delete_account,
-                "/api/accounts/access": site.access,
+                "/api/accounts/access": site.access, "/api/doubts": site.settle,
                 "/api/books": site.add_book, "/api/books/sync": site.sync_book, "/api/books/delete": site.delete_book}.get(self.path)
         return self.answer(lambda: work(data)) if work else self.reply(400, {"error": "Unbekannte Anfrage."})
 

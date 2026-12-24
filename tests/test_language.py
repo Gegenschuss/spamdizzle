@@ -1,0 +1,132 @@
+"""Übersetzungen: Ist alles übersetzt, und passt es zum deutschen Text?"""
+
+import ast
+import glob
+import json
+import os
+import re
+import sys
+import tempfile
+import time
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from spamshizzle import engine, language, web  # noqa: E402
+
+STATIC = os.path.join(ROOT, "spamshizzle", "static")
+TEXT = r'"(?:[^"\\]|\\.)*"'
+RAISED = ("Problem", "ConfigError", "TransferError", "BookError", "MailboxError", "LoginError")
+FOREIGN = [code for code in language.LANGUAGES if code != "de"]
+
+
+def read(name):
+    with open(os.path.join(STATIC, name), encoding="utf-8") as f:
+        return f.read()
+
+
+def page_texts():
+    """Alles, was die Skripte und Seiten anzeigen"""
+    out = set(title for title in web.PAGES.values() if title)
+    for path in sorted(glob.glob(os.path.join(STATIC, "*.js"))):
+        code = re.sub(r"^\s*//.*$", "", read(os.path.basename(path)), flags=re.M)
+        for pattern in (r"\bt\((%s)" % TEXT, r"\btone\((%s)" % TEXT, r"\btone\(%s,\s*(%s)" % (TEXT, TEXT), r"\btone\(t\(%s[^\"]*?\),\s*(%s)" % (TEXT, TEXT),
+                        r"\bplural\([^\"]*?, (%s)" % TEXT, r"\bplural\([^\"]*?, %s, (%s)" % (TEXT, TEXT)):
+            out.update(json.loads(found) for found in re.findall(pattern, code))
+    for name in ("index.html", "seite.html"):
+        for serious in (False, True):
+            page = web._dress(read(name).encode(), serious).decode()
+            out.update(" ".join(part.split()) for part in language._TAG.split(page)[::2])
+            out.update(text for _, text in language._SHOWN.findall(page))
+    return {text for text in out if re.search(r"[^\W\d_]{2}", text) and text not in ("spamshizzle", "· spamshizzle", "contacts.icloud.com")}
+
+
+def server_texts():
+    """Alles, was der Filter melden kann und der Browser anzeigt"""
+    out = {web.NO_IMPRINT} | set(web._FIXED.values()) | {text for _, text in web._PATTERNS}
+    for name in ("web", "config", "transfer", "addressbook", "imapbox", "engine", "service"):
+        with open(os.path.join(ROOT, "spamshizzle", name + ".py"), encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        for node in ast.walk(tree):
+            found = []
+            if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) in RAISED:
+                found = node.args
+            elif isinstance(node, ast.Dict):   # {"error": ...}
+                found = [v for k, v in zip(node.keys, node.values) if isinstance(k, ast.Constant) and k.value == "error"]
+            elif isinstance(node, ast.Assign) and any(getattr(t, "attr", "") == "problem" for t in node.targets):
+                found = [node.value]
+            elif isinstance(node, ast.FunctionDef) and node.name == "trouble":
+                found = [n for n in ast.walk(node) if isinstance(n, ast.Constant)][1:]
+            for value in found:
+                for part in ast.walk(value):
+                    if isinstance(part, ast.Constant) and isinstance(part.value, str) and " " in part.value and re.search(r"[^\W\d_]{3}", part.value):
+                        out.add(part.value)
+    return out - {"] "}
+
+
+def tags(page):
+    """Der Aufbau einer Seite, ohne das, was übersetzt gehört"""
+    return [re.sub(r' aria-label="[^"]*"', "", tag) for tag in re.findall(r"<[^>]*>", page)]
+
+
+class LanguageTest(unittest.TestCase):
+    def test_everything_is_translated(self):
+        wanted = {"page": page_texts(), "server": server_texts()}
+        for code in FOREIGN:
+            have = json.loads(read(code + ".json"))
+            for part, texts in wanted.items():
+                self.assertEqual((sorted(texts - set(have[part])), sorted(set(have[part]) - texts)), ([], []), (code, part, "fehlt, überflüssig"))
+
+    def test_translations_fit(self):
+        """Gleiche Platzhalter, gleiche Verweise, und in der schlichten Fassung bleibt Dieter draußen"""
+        for code in FOREIGN:
+            have = json.loads(read(code + ".json"))
+            for part, hole in (("page", r"\{\d\}"), ("server", r"%[sdr]")):
+                for text, new in have[part].items():
+                    order = sorted if part == "page" else list
+                    self.assertTrue(new.strip(), (code, text))
+                    self.assertEqual(order(re.findall(hole, text)), order(re.findall(hole, new)), (code, text))
+                    self.assertEqual(re.findall(r"<[^>]*>", text), re.findall(r"<[^>]*>", new), (code, text))
+                    if "Dieter" not in text:
+                        self.assertNotIn("Dieter", new, (code, text))
+
+    def test_long_pages_match(self):
+        for name in (name for name, title in web.PAGES.items() if title):
+            for serious in (False, True):
+                german = tags(web._dress(read(name + ".html").encode(), serious).decode())
+                for code in FOREIGN:
+                    page = web._dress(read("%s.%s.html" % (name, code)).encode(), serious).decode()
+                    self.assertEqual(tags(page), german, (name, code, serious))
+                    self.assertNotRegex(page, r"\{\{|\}\}", (name, code))
+                    if serious:
+                        self.assertNotIn("Dieter", page, (name, code))
+
+    def test_language_of_a_browser(self):
+        for header, code in (("", "de"), ("de-DE,de;q=0.9,en;q=0.8", "de"), ("en-US,en;q=0.9", "en"), ("fr", "fr"), ("pt-BR", "pt"), ("en;q=0.3, es-MX;q=0.8", "es"),
+                             ("it-IT,it;q=0.9,fr;q=0.5", "fr"), ("ja,zh;q=0.8", "en"), ("de;q=0,en", "en"), ("*", "en"), (";;;,,", "de"), ("en;q=abc", "en")):
+            self.assertEqual(language.preferred(header), code, header)
+
+    def test_messages(self):
+        self.assertEqual(language.Catalog().say("leer"), "leer")
+        server = {"Ordner %r gibt es nicht. Vorhanden: %s": "No folder %r. There is: %s", "Nicht umsortiert. %s": "Not moved. %s", "leer": "empty", "%s: %s": "%s: %s"}
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "xx.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"page": {"Hallo": "Hi & <b>", "Zu": "Close"}, "server": server}, f)
+            words = language.Catalog(path)
+        self.assertEqual(words.say("Nicht umsortiert. Ordner 'a b' gibt es nicht. Vorhanden: INBOX, x"), "Not moved. No folder 'a b'. There is: INBOX, x")
+        self.assertEqual((words.say("leer"), words.say("unbekannt"), words.say("")), ("empty", "unbekannt", ""))
+        self.assertEqual(words.page('<html lang="de"><p>\n  Hallo </p><b title="Zu" id="Zu">Welt</b>', "xx"),
+                         '<html lang="xx"><p>\n  Hi &amp; &lt;b&gt; </p><b title="Close" id="Zu">Welt</b>')
+        start = time.monotonic()
+        for text in ("Nicht umsortiert. " * 300, "Ordner " * 3000, ": " * 5000, "Ordner " + "gibt es nicht. " * 260):   # was ein Mailserver sich ausdenkt
+            words.say(text)
+            words.say(text[:4000])
+        self.assertLess(time.monotonic() - start, 2)
+
+
+if __name__ == "__main__":   # welche Texte es gibt und welche einer Sprache noch fehlen: test_language.py [en]
+    have = json.loads(read(sys.argv[1] + ".json")) if len(sys.argv) > 1 else {}
+    print(json.dumps({"page": sorted(page_texts() - set(have.get("page", {}))), "server": sorted(server_texts() - set(have.get("server", {})))},
+                     ensure_ascii=False, indent=1))

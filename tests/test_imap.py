@@ -990,6 +990,22 @@ class WebTest(ImapCase):
         self.assertEqual(self.a.store.mails("wrong")[0]["fixed"], "ham")
         self.assertIn(start, self.content("INBOX"))
 
+        # Zweifel an Gelerntem: eine erwünschte Mail, die jemand in den Spamordner gelegt hat
+        self.put("Junk", mail("ham", 700))
+        self.both_learn()
+        self.assertEqual(self.labels("ham-700@"), ["spam", "spam"])
+        self.a.store.set("doubts", "0 0")
+        with mock.patch("spamshizzle.store.MODEL_PAUSE", 0):
+            self.a.store.learn("noch eine", {"wort"}, "ham")
+            self.a.store.renew_model()
+        doubt = [d for d in site.doubts() if d["label"] == "spam"][0]
+        self.assertEqual(doubt["key"], tokenizer.message_key(tokenizer.parse(mail("ham", 700))))
+        self.assertEqual(site.settle({"key": doubt["key"], "spam": False}), {"result": "moved"})
+        self.assertIn("ham-700@", self.content("INBOX"))
+        self.assertNotIn(doubt["key"], [d["key"] for d in site.doubts()])
+        self.both_learn()
+        self.assertEqual(self.labels("ham-700@"), ["ham", "ham"])
+
 
 class NoMoveTest(ImapCase):
     options = {"capability": "IMAP4rev1 UIDPLUS IDLE"}

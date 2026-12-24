@@ -1,7 +1,7 @@
 // Mails: Liste, Begründung und Korrektur
 
 import { chomp, spit } from "./dieter.js";
-import { $, api, clock, complain, dayName, el, kindOf, plural, refresh, score, shortDay, state, toast, tone } from "./core.js";
+import { $, api, clock, complain, dayName, el, isToday, kindOf, number, plural, refresh, score, shortDay, state, t, toast, tone } from "./core.js";
 
 const PAGE = 50;
 const known = new Map();   // id -> Mail mit Begründung
@@ -10,13 +10,16 @@ let kind = "";
 let picked = null;
 let round = 0;             // nur die Antwort auf die letzte Suche zählt
 let stamp = "";
+let doubts = null;         // gelernte Mails, denen der Filter nicht traut, solange ihre Liste offen ist
+const settling = new Set();   // davon gerade entschieden, der Server weiß es noch nicht
 
 const EMPTY = {
   open: tone("Hier riecht nichts komisch: Es wartet keine unsichere Mail auf dich.", "Alles klar: Es wartet keine unsichere Mail auf deine Entscheidung."),
-  spam: "Noch kein Spam erkannt." + tone(" Dieter wetzt schon die Gabel.", ""),
-  ham: "Noch keine erwünschte Mail beurteilt.",
-  wrong: "Kein Irrtum bekannt. Lag der Filter einmal falsch, steht es hier" + tone(", und Dieter wird rot.", "."),
-  all: "Noch keine Mail beurteilt." + tone(" Der Teller ist leer.", ""),
+  spam: tone("Noch kein Spam erkannt. Dieter wetzt schon die Gabel.", "Noch kein Spam erkannt."),
+  ham: t("Noch keine erwünschte Mail beurteilt."),
+  wrong: tone("Kein Irrtum bekannt. Lag der Filter einmal falsch, steht es hier, und Dieter wird rot.", "Kein Irrtum bekannt. Lag der Filter einmal falsch, steht es hier."),
+  all: tone("Noch keine Mail beurteilt. Der Teller ist leer.", "Noch keine Mail beurteilt."),
+  doubt: tone("Alles gut verdaut, Dieter hat keine Fragen mehr.", "Keine Zweifel mehr. Alles Gelernte passt zusammen."),
 };
 
 export function resetMails() {
@@ -34,6 +37,11 @@ export async function drawMails(entering, id) {
     await load(false);
     if (mails.length && innerWidth > 900) pick(mails[0].id);
     return;
+  }
+  if (id === "zweifel") {
+    history.replaceState(null, "", "#mails");
+    select("doubt");
+    return load(false);
   }
   if (id) {   // ein Punkt auf der Übersicht oder ein Verweis
     history.replaceState(null, "", "#mails");
@@ -55,6 +63,16 @@ export async function drawMails(entering, id) {
 function select(next) {
   kind = next;
   for (const button of $("kinds").children) button.setAttribute("aria-pressed", button.dataset.kind === kind);
+  $("search").hidden = kind === "doubt";
+  drawDoubts();
+}
+
+/** Der Reiter für Zweifel an Gelerntem erscheint nur, wenn es welche gibt. */
+export function drawDoubts() {
+  const count = doubts ? doubts.length : state.overview.doubts;
+  $("kind-doubt").hidden = !count && kind !== "doubt";
+  $("count-doubt").textContent = count ? number.format(count) : "";
+  $("doubt-help").hidden = kind !== "doubt" || !count;
 }
 
 $("kinds").addEventListener("click", event => {
@@ -71,6 +89,8 @@ $("more").addEventListener("click", () => load(true));
 async function load(more, quiet = false) {
   const mine = ++round;
   if (!quiet) $("list").classList.add("loading");
+  if (kind === "doubt") return loadDoubts(mine);
+  doubts = null;
   const query = new URLSearchParams({ kind, text: $("search").value.trim(), account: state.account });
   if (more && mails.length) query.set("before", mails[mails.length - 1].id);
   try {
@@ -88,14 +108,71 @@ async function load(more, quiet = false) {
   }
 }
 
+async function loadDoubts(mine) {
+  try {
+    const found = (await api("doubts")).filter(doubt => !settling.has(doubt.key));
+    if (mine !== round) return;
+    stamp = state.overview.stamp;
+    doubts = found;
+    mails = [];
+    picked = null;
+    $("more").hidden = true;
+    $("detail").classList.remove("shown");
+    $("detail").replaceChildren();
+    drawDoubtList();
+  } catch (error) {
+    complain(error);
+  } finally {
+    if (mine === round) $("list").classList.remove("loading");
+  }
+}
+
+function drawDoubtList() {
+  drawDoubts();
+  $("list").replaceChildren(...doubts.map(doubt => el("li", { className: "mail" },
+    el("div", { className: "open-mail" },
+      el("i", { className: "dot " + doubt.label }),
+      el("span", { className: "title", textContent: doubt.subject || t("(ohne Betreff)") }),
+      el("span", { className: "at", textContent: doubt.ts ? shortDay.format(new Date(doubt.ts * 1000)) : "" }),
+      el("span", { className: "from", textContent: doubt.sender || t("ohne Absender") }),
+      el("span", { className: "note", textContent: doubt.label === "spam" ? t("gelernt als Spam") : t("gelernt als erwünscht") })),
+    el("div", { className: "quick" }, ...[[t("Spam"), true], [t("Erwünscht"), false]].map(([text, spam]) => el("button", {
+      className: "verdict", type: "button", textContent: text, on: { click: () => settle(doubt, spam) },
+    }))))));
+  $("list").hidden = !doubts.length;
+  $("empty").hidden = doubts.length > 0;
+  $("empty").textContent = EMPTY.doubt;
+}
+
+function settle(doubt, spam) {
+  const position = doubts.indexOf(doubt);
+  if (position < 0) return;
+  doubts.splice(position, 1);
+  settling.add(doubt.key);
+  if (doubt.label !== (spam ? "spam" : "ham")) (spam ? chomp : spit)();
+  drawDoubtList();
+  $("list").children[Math.min(position, doubts.length - 1)]?.querySelector(".verdict").focus({ preventScroll: true });
+  queue = queue.then(async () => {
+    try {
+      const { result } = await api("doubts", { key: doubt.key, spam });
+      toast(result === "kept" ? t("Gut, das bleibt so. Der Filter fragt nicht wieder.") : result === "learned" ? t("Umgelernt. Die Mail liegt, wo sie lag.") : RESULTS[result][Number(spam)]);
+    } catch (error) {
+      if (doubts) { doubts.splice(position, 0, doubt); drawDoubtList(); }
+      complain(error);
+    }
+    settling.delete(doubt.key);
+    await refresh().catch(complain);
+  });
+}
+
 function note(mail) {
   const truth = mail.fixed || mail.truth;
-  if (truth && truth !== mail.label) return truth === "spam" ? "war Spam" : "war erwünscht";
+  if (truth && truth !== mail.label) return truth === "spam" ? t("war Spam") : t("war erwünscht");
   return mail.reason === "gelernt" ? score.format(mail.score) : mail.reason;
 }
 
 /** Bei einem Postfach, das jemand anderem gehört, stehen erwünschte Mails ohne Absender und Betreff im Protokoll. */
-export const title = mail => mail.hushed ? tone("Post, die Dieter nichts angeht", "Erwünschte Mail") : mail.subject || "(ohne Betreff)";
+export const title = mail => mail.hushed ? tone("Post, die Dieter nichts angeht", "Erwünschte Mail") : mail.subject || t("(ohne Betreff)");
 
 /** Eine Zeile, auch für die Übersicht. dated: Datum statt Uhrzeit, wenn darüber kein Tag steht */
 export function mailRow(mail, { dated = false, buttons = false } = {}) {
@@ -104,7 +181,7 @@ export function mailRow(mail, { dated = false, buttons = false } = {}) {
     el("button", { className: "open-mail", type: "button", on: { click: () => here ? pick(mail.id) : location.hash = "mails/" + mail.id } },
       el("i", { className: "dot " + kindOf(mail) }),
       el("span", { className: "title", textContent: title(mail) }),
-      el("span", { className: "at", textContent: dated && dayName(date) !== "Heute" ? shortDay.format(date) : clock.format(date) }),
+      el("span", { className: "at", textContent: dated && !isToday(date) ? shortDay.format(date) : clock.format(date) }),
       el("span", { className: "from", textContent: mail.sender }),
       el("span", { className: "note", textContent: note(mail) })),
     buttons ? el("div", { className: "quick" }, ...verdictButtons(mail)) : null);
@@ -126,7 +203,7 @@ function drawList() {
   $("empty").hidden = mails.length > 0;
   const foreign = !state.overview.who && state.overview.accounts.find(a => a.name === state.account)?.private;
   $("empty").textContent = foreign ? tone("Dieses Postfach gehört jemand anderem. Dieter schweigt wie eine Dose.", "Dieses Postfach gehört jemand anderem. Du siehst davon nur Zahlen.") :
-    $("search").value.trim() ? "Keine Mail mit diesem Absender oder Betreff." : EMPTY[kind];
+    $("search").value.trim() ? t("Keine Mail mit diesem Absender oder Betreff.") : EMPTY[kind];
   if (focused) $("list").querySelector(`[data-id="${focused}"] .open-mail`)?.focus({ preventScroll: true });
 }
 
@@ -134,7 +211,7 @@ function drawList() {
 
 function verdictButtons(mail) {
   const truth = mail.fixed || mail.truth;
-  return [["Spam", true], ["Erwünscht", false]].map(([text, spam]) => el("button", {
+  return [[t("Spam"), true], [t("Erwünscht"), false]].map(([text, spam]) => el("button", {
     className: "verdict", type: "button", textContent: text, "aria-pressed": String(truth === (spam ? "spam" : "ham")),
     on: { click: () => decide(mail, spam) },
   }));
@@ -143,9 +220,9 @@ function verdictButtons(mail) {
 const RESULTS = {
   moved: [tone("Ausgespuckt: liegt jetzt im Posteingang. Gemerkt.", "Liegt jetzt im Posteingang. Der Filter lernt daraus."),
     tone("Mampf. Liegt jetzt im Spamordner. Gemerkt.", "Liegt jetzt im Spamordner. Der Filter lernt daraus.")],
-  there: ["Bleibt im Posteingang. Der Filter lernt daraus.", "Bleibt im Spamordner. Der Filter lernt daraus."],
-  gone: ["Als erwünscht vermerkt. Die Mail liegt weder im Posteingang noch im Spamordner.",
-    "Als Spam vermerkt. Die Mail liegt weder im Posteingang noch im Spamordner."],
+  there: [t("Bleibt im Posteingang. Der Filter lernt daraus."), t("Bleibt im Spamordner. Der Filter lernt daraus.")],
+  gone: [t("Als erwünscht vermerkt. Die Mail liegt weder im Posteingang noch im Spamordner."),
+    t("Als Spam vermerkt. Die Mail liegt weder im Posteingang noch im Spamordner.")],
 };
 
 let queue = Promise.resolve();   // eine Korrektur nach der anderen, warten muss dafür niemand
@@ -157,7 +234,7 @@ function decide(mail, spam) {
     for (const one of [mail, known.get(mail.id), mails.find(m => m.id === mail.id)]) if (one) one.fixed = value;
   };
   set(wanted);
-  toast(tone(spam ? "Happs …" : "Wird ausgespuckt …", "Wird umsortiert …"));
+  toast(tone(spam ? t("Happs …") : t("Wird ausgespuckt …"), t("Wird umsortiert …")));
   (spam ? chomp : spit)();
   let next = null;
   if (kind === "open" && position >= 0) {   // erledigt, weiter mit der nächsten
@@ -188,23 +265,23 @@ function decide(mail, spam) {
 // --- Begründung ---
 
 const REASONS = {
-  "Sperrliste": "Dieser Absender steht auf deiner Sperrliste.",
-  "Freigabeliste": "Dieser Absender steht auf deiner Freigabeliste.",
-  "bekannter Kontakt": "Du hast dieser Adresse schon geschrieben, deshalb bleibt ihre Post im Posteingang.",
-  "bekannter Absender": "Von diesem Absender kam schon Erwünschtes und noch nie Spam, und er ist nachweislich echt.",
-  "bekannter Spam-Absender": "Von diesem Absender kam schon mehrfach Spam und noch nie etwas Erwünschtes.",
-  "zurückgeholt": "Du hast diese Mail aus dem Spamordner zurückgeholt. Der Filter lässt sie seitdem in Ruhe.",
+  "Sperrliste": t("Dieser Absender steht auf deiner Sperrliste."),
+  "Freigabeliste": t("Dieser Absender steht auf deiner Freigabeliste."),
+  "bekannter Kontakt": t("Du hast dieser Adresse schon geschrieben, deshalb bleibt ihre Post im Posteingang."),
+  "bekannter Absender": t("Von diesem Absender kam schon Erwünschtes und noch nie Spam, und er ist nachweislich echt."),
+  "bekannter Spam-Absender": t("Von diesem Absender kam schon mehrfach Spam und noch nie etwas Erwünschtes."),
+  "zurückgeholt": t("Du hast diese Mail aus dem Spamordner zurückgeholt. Der Filter lässt sie seitdem in Ruhe."),
 };
 
 function result(mail) {
-  const name = { spam: "Spam", unsure: "unsicher", ham: "erwünscht" }[mail.label];
+  const name = { spam: t("Spam"), unsure: t("unsicher"), ham: t("erwünscht") }[mail.label];
   const where = {
-    "Probelauf": mail.label === "spam" ? "hätte der Filter in den Spamordner gelegt" : "bleibt im Posteingang",
-    "verschoben": "kam in den Spamordner", "behalten": "blieb im Posteingang",
-    "andere Maschine": "entschieden hat das die andere Maschine", "war schon weg": "war beim Verschieben schon weg",
-    "nicht verschiebbar": "der Mailserver hat das Verschieben abgelehnt",
+    "Probelauf": mail.label === "spam" ? t("hätte der Filter in den Spamordner gelegt") : t("bleibt im Posteingang"),
+    "verschoben": t("kam in den Spamordner"), "behalten": t("blieb im Posteingang"),
+    "andere Maschine": t("entschieden hat das die andere Maschine"), "war schon weg": t("war beim Verschieben schon weg"),
+    "nicht verschiebbar": t("der Mailserver hat das Verschieben abgelehnt"),
   }[mail.action] || mail.action;
-  return `Wert ${score.format(mail.score)}, ${name}: ${where}.`;
+  return t("Wert {0}, {1}: {2}.", score.format(mail.score), name, where);
 }
 
 async function pick(id) {
@@ -227,8 +304,7 @@ function close() {
 
 function drawStart() {
   $("detail").replaceChildren(el("p", { className: "help", textContent:
-    "Wähle eine Mail, dann steht hier, warum der Filter so entschieden hat. " +
-    "Mit den Pfeiltasten geht es durch die Liste, S heißt Spam, E heißt erwünscht." }));
+    t("Wähle eine Mail, dann steht hier, warum der Filter so entschieden hat. Mit den Pfeiltasten geht es durch die Liste, S heißt Spam, E heißt erwünscht.") }));
 }
 
 function senderLists(mail) {
@@ -240,26 +316,26 @@ function senderLists(mail) {
     try {
       await api(`mails/${mail.id}/sender`, { list });
       state.settings = await api("settings");
-      toast(list === "block" ? `${address} landet künftig immer im Spamordner.` : `${address} bleibt künftig immer im Posteingang.`);
+      toast(list === "block" ? t("{0} landet künftig immer im Spamordner.", address) : t("{0} bleibt künftig immer im Posteingang.", address));
     } catch (error) {
       complain(error);
     }
     if (picked === mail.id) drawDetail(mail);
   } } });
-  if (block.includes(address)) return el("p", { className: "sender-lists" }, "Absender ist gesperrt. ", put("allow", "Stattdessen freigeben"));
-  if (allow.includes(address)) return el("p", { className: "sender-lists" }, "Absender ist freigegeben. ", put("block", "Stattdessen sperren"));
-  return el("p", { className: "sender-lists" }, put("block", "Absender sperren"), put("allow", "Absender freigeben"));
+  if (block.includes(address)) return el("p", { className: "sender-lists" }, t("Absender ist gesperrt."), " ", put("allow", t("Stattdessen freigeben")));
+  if (allow.includes(address)) return el("p", { className: "sender-lists" }, t("Absender ist freigegeben."), " ", put("block", t("Stattdessen sperren")));
+  return el("p", { className: "sender-lists" }, put("block", t("Absender sperren")), put("allow", t("Absender freigeben")));
 }
 
 function drawDetail(mail) {
-  const date = new Date(mail.ts * 1000), day = dayName(date).replace(/^(Heute|Gestern)$/, word => word.toLowerCase());
+  const date = new Date(mail.ts * 1000), day = dayName(date, true);
   const parts = [
-    el("button", { className: "plain close", type: "button", textContent: "Schließen", on: { click: close } }),
+    el("button", { className: "plain close", type: "button", textContent: t("Schließen"), on: { click: close } }),
     el("h2", { textContent: title(mail) }),
-    el("p", { className: "from", textContent: `${mail.hushed ? "Absender und Betreff stehen nicht im Protokoll" : mail.sender || "ohne Absender"}, ${day} ${clock.format(date)}, Postfach ${mail.account}` }),
+    el("p", { className: "from", textContent: t("{0}, {1} {2}, Postfach {3}", mail.hushed ? t("Absender und Betreff stehen nicht im Protokoll") : mail.sender || t("ohne Absender"), day, clock.format(date), mail.account) }),
     el("p", { className: "result", textContent: mail.reason === "gelernt" ? result(mail) : REASONS[mail.reason] || mail.reason }),
     el("div", { className: "choice" }, ...verdictButtons(mail)),
-    el("p", { className: "help", textContent: "Spam kommt in den Spamordner, Erwünschtes in den Posteingang. Beides lernt der Filter." }),
+    el("p", { className: "help", textContent: t("Spam kommt in den Spamordner, Erwünschtes in den Posteingang. Beides lernt der Filter.") }),
     senderLists(mail),
   ];
   if (mail.clues.length) {
@@ -278,7 +354,7 @@ function clue([text, p]) {
   const bar = el("i", { className: p < .5 ? "ham" : "spam" });
   bar.style.width = Math.abs(p - .5) * 100 + "%";
   return el("div", { className: "clue" },
-    el("div", { className: "what" }, el("span", { textContent: text }), el("span", { textContent: Math.abs(p - .5) > .3 ? "stark" : Math.abs(p - .5) > .12 ? "mittel" : "schwach" })),
+    el("div", { className: "what" }, el("span", { textContent: text }), el("span", { textContent: Math.abs(p - .5) > .3 ? t("stark") : Math.abs(p - .5) > .12 ? t("mittel") : t("schwach") })),
     el("div", { className: "scale" }, bar));
 }
 

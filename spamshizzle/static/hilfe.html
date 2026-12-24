@@ -110,9 +110,10 @@
     <dt>Übersicht</dt><dd>Jede Mail der letzten 30 Tage {{als Brief, Ei oder Scheibe|als Punkt}}, von links (erwünscht) nach rechts (Spam). Die Farbe sagt, was sie ist, der Ort, wofür der
       Filter sie hielt. Ein Ring heißt: Er lag falsch. Darunter die Post pro Tag und alles, was auf dich wartet.</dd>
     <dt>Mails</dt><dd>Jede Entscheidung mit Begründung. „Spam“ und „Erwünscht“ verbessern den Filter und verschieben die Mail gleich mit. Tastatur: Mit
-      <kbd>↓</kbd> und <kbd>↑</kbd> durch die Liste, <kbd>S</kbd> heißt Spam, <kbd>E</kbd> erwünscht, <kbd>/</kbd> sucht.</dd>
+      <kbd>↓</kbd> und <kbd>↑</kbd> durch die Liste, <kbd>S</kbd> heißt Spam, <kbd>E</kbd> erwünscht, <kbd>/</kbd> sucht. Unter „{{Magengrummeln|Zweifel}}“ fragt er nach gelernten Mails, die
+      nicht zu ihrer Sorte passen. So findest du, was früher falsch einsortiert wurde. Der Reiter erscheint nur, wenn es etwas zu fragen gibt.</dd>
     <dt>Postfächer</dt><dd>Zugang, Ordner und weitere eigene Adressen. Der Schalter lässt ein einzelnes Postfach im Probelauf.</dd>
-    <dt>Einstellungen</dt><dd>Strenge, Sperr- und Freigabeliste, Fristen, Farben, Adressbuch, Umzug und das Passwort dieser Oberfläche.</dd>
+    <dt>Einstellungen</dt><dd>Strenge, Sperr- und Freigabeliste, Fristen, Farben, Sprache, Adressbuch, Umzug und das Passwort dieser Oberfläche.</dd>
   </dl>
 </section>
 
@@ -156,23 +157,27 @@
   <h2>Was ihn von anderen unterscheidet</h2>
   <p>spamshizzle ist für einen bestimmten Fall gebaut: normale IMAP-Postfächer bei einem Anbieter und eine eigene kleine Maschine, die immer läuft. Dafür gibt es sonst wenig.</p>
   <div class="wide"><table class="versus">
-    <thead><tr><th></th><th>spamshizzle</th><th>Filter im Mailprogramm</th><th>Rspamd, SpamAssassin</th></tr></thead>
+    <thead><tr><th></th><th>spamshizzle</th><th>Filter im Mailprogramm</th><th>SpamSieve</th><th>Rspamd, SpamAssassin</th></tr></thead>
     <tbody>
-      <tr><th>Läuft</th><td>auf NAS, Server oder Rechner mit Linux, rund um die Uhr</td><td>nur, solange das Programm offen ist</td><td>auf einem Mailserver</td></tr>
-      <tr><th>Hilft auch auf dem Telefon</th><td>ja, sortiert wird im Postfach</td><td>nur, solange der Rechner läuft</td><td>ja</td></tr>
-      <tr><th>Braucht</th><td>Python, sonst nichts</td><td>nichts Weiteres</td><td>einen eigenen Mailserver oder Zusatzprogramme</td></tr>
-      <tr><th>Lernt</th><td>nebenbei aus deinen Ordnern, drei Verfahren zusammen</td><td>aus deinen Klicks</td><td>aus Zuruf, dazu feste Regeln</td></tr>
-      <tr><th>Nennt seine Gründe</th><td>ja, in Worten</td><td>meist nicht</td><td>ja, als Liste ausgelöster Regeln</td></tr>
-      <tr><th>Weltweite Sperrlisten</th><td>nein</td><td>meist nicht</td><td>ja</td></tr>
-      <tr><th>Eigener Zugang je Postfach</th><td>ja</td><td>nein</td><td>je nach Zusatzprogramm</td></tr>
+      <tr><th>Läuft</th><td>auf NAS, Server oder Rechner mit Linux, rund um die Uhr</td><td>nur, solange das Programm offen ist</td><td>auf dem Mac, solange das Mailprogramm offen ist</td><td>auf einem Mailserver</td></tr>
+      <tr><th>Hilft auch auf dem Telefon</th><td>ja, sortiert wird im Postfach</td><td>nur, solange der Rechner läuft</td><td>ja, solange der Mac läuft</td><td>ja</td></tr>
+      <tr><th>Braucht</th><td>Python, sonst nichts</td><td>nichts Weiteres</td><td>einen Mac und ein unterstütztes Mailprogramm</td><td>einen eigenen Mailserver oder Zusatzprogramme</td></tr>
+      <tr><th>Lernt</th><td>nebenbei aus deinen Ordnern, drei Verfahren zusammen</td><td>aus deinen Klicks</td><td>aus dem, was du ihm zeigst, mit Wortstatistik</td><td>auf Zuruf, dazu feste Regeln</td></tr>
+      <tr><th>Nennt seine Gründe</th><td>ja, in Worten</td><td>meist nicht</td><td>ja, im Protokoll</td><td>ja, als Liste ausgelöster Regeln</td></tr>
+      <tr><th>Weltweite Sperrlisten</th><td>nein</td><td>meist nicht</td><td>nicht erwähnt</td><td>ja</td></tr>
+      <tr><th>Eigener Zugang je Postfach</th><td>ja</td><td>nein</td><td>entfällt, es läuft auf deinem Mac</td><td>je nach Zusatzprogramm</td></tr>
+      <tr><th>Outlook.com, Microsoft 365</th><td>nein</td><td>ja</td><td>ja, über ein passendes Mailprogramm</td><td>entfällt, dein eigener Mailserver</td></tr>
+      <tr><th>Kostet</th><td>nichts, freie Software</td><td>nichts extra</td><td>einmalig 39,99 $, 30 Tage zur Probe</td><td>nichts, freie Software</td></tr>
     </tbody>
   </table></div>
   <p><b>Der Filter deines Anbieters</b> ist kein Gegner, sondern der Türsteher davor: Er kennt die Post von Tausenden, prüft Sperrlisten und fängt das Grobe ab. Was dann noch
     durchkommt, ist auf dich zugeschnitten, und dafür braucht es einen Filter, der dich kennt.</p>
   <p><b>Filter im Mailprogramm</b> sind bequem, wenn du deine Post nur an einem Rechner liest und der sowieso läuft. spamshizzle gehört dorthin, wo mehrere Geräte auf dasselbe Postfach
     schauen.</p>
+  <p><b>SpamSieve</b> lernt ebenfalls aus deiner eigenen Post und klinkt sich am Mac in das Mailprogramm ein. Wer alles am Mac erledigt, der ohnehin läuft, oder sein Postfach bei Microsoft hat, ist
+    dort gut aufgehoben. Auf dem NAS filtert spamshizzle auch, wenn alle Rechner aus sind.</p>
   <p><b>Nimm etwas anderes,</b> wenn du einen eigenen Mailserver betreibst (Rspamd), viele Leute mit eigenen Regeln versorgen willst oder deine Post bei Outlook.com liegt.</p>
-  <p class="help">Stand Dezember 2026, nach den Angaben der Projekte. Genannte Namen gehören ihren Inhabern.</p>
+  <p class="help">Stand Dezember 2026, nach den Angaben der Projekte und Hersteller. Genannte Namen gehören ihren Inhabern.</p>
 </section>
 
 <section id="grenzen">

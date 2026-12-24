@@ -1,0 +1,194 @@
+<div class="opening">
+  <div>
+    <h1>Aide</h1>
+    <p class="intro">{{Dieter est une boîte de jambon qui mange le spam. Ça ressemble à une blague, mais c’est un filtre qui apprend|spamshizzle est un filtre anti-spam qui apprend}},
+      conçu pour les boîtes mail IMAP. Il tourne sur ta propre machine, apprend de ton courrier et met le spam dans le dossier spam. Rien n’est jamais supprimé.</p>
+  </div>
+{{<!--dieter-->|}}</div>
+<div class="reading">
+<nav class="toc" aria-label="Sommaire">
+  <a href="#start">Prêt en cinq étapes</a>
+  <a href="#weg">Le parcours d’un mail</a>
+  <a href="#verfahren">Trois avis, un verdict</a>
+  <a href="#wert">Ce que signifie le score</a>
+  <a href="#lernen">D’où il apprend</a>
+  <a href="#pflege">Ce que tu devrais faire</a>
+  <a href="#oberflaeche">Où trouver quoi</a>
+  <a href="#andere">Boîtes mail pour d’autres</a>
+  <a href="#fragen">Que faire si…</a>
+  <a href="#vergleich">Ce qui le distingue des autres</a>
+  <a href="#grenzen">Ce qu’il ne sait pas faire</a>
+</nav>
+<article>
+
+<section id="start">
+  <h2>{{Ouvrir la boîte : prêt en cinq étapes|Prêt en cinq étapes}}</h2>
+  <ol class="steps">
+    <li><b>Ajouter une boîte mail.</b> Sous <a href="/#postfaecher">Boîtes mail</a>, saisis l’utilisateur, le mot de passe et le serveur. Le filtre vérifie la connexion
+      et montre de quels dossiers il peut apprendre.</li>
+    <li><b>Le laisser apprendre.</b> Il lui faut 200 spams et 200 mails légitimes, dont au moins 100 mails légitimes de la boîte mail elle-même. Il lit tout de suite ce qui se trouve
+      dans les dossiers spam, la boîte de réception et les archives. {{Si ça ne suffit pas, il a encore faim|S’il en manque encore}} : continue à glisser du spam dans le dossier spam, ou importe
+      un stock de départ ou le fichier de transfert d’une autre machine.</li>
+    <li><b>Observer.</b> Il commence sur « {{Juste renifler|Mode test}} » : il évalue les nouveaux mails, mais ne déplace rien. Sous
+      <a href="/#mails">Mails</a>, tu vois ce qu’il aurait fait et pourquoi.</li>
+    <li><b>Couper les autres filtres.</b> Le filtre antipub d’Apple Mail, le filtre des indésirables de Thunderbird et tout ce qui trie aussi. Deux filtres sur la même boîte mail
+      se déplacent mutuellement les mails, et celui-ci prendrait cela pour ta décision.</li>
+    <li><b>Activer.</b> En haut à droite, choisis « {{Dévorer|Actif}} ». Le spam va alors dans le dossier spam. Le même interrupteur permet de revenir en arrière à tout moment.</li>
+  </ol>
+</section>
+
+<section id="weg">
+  <h2>{{De l’assiette à l’estomac : le parcours d’un mail|Le parcours d’un mail}}</h2>
+  <ol class="steps">
+    <li><b>Il arrive.</b> Le serveur mail signale aussitôt les nouveaux messages. Le filtre ne touche qu’aux mails non lus qui datent d’au plus trois jours.</li>
+    <li><b>D’abord les cas clairs.</b> Si l’expéditeur est sur ta liste de blocage, ou s’il a déjà envoyé plusieurs spams et jamais rien de légitime, c’est du spam. S’il est sur la liste d’autorisation ou dans le carnet d’adresses, si tu lui as déjà
+      écrit ou s’il n’a envoyé que des mails légitimes jusqu’ici, le mail reste. Cela ne vaut pas quand il est prouvé que l’expéditeur est falsifié.</li>
+    <li><b>Le reste est {{goûté|évalué}}.</b> Le filtre décompose le mail en indices : mots, objet, expéditeur, liens, structure, trajet, contrôle d’authenticité.
+      Trois méthodes en tirent ensemble un verdict, un score entre 0 et 1.</li>
+    <li><b>Le score décide.</b> À partir de 0,9, le mail va dans le dossier spam. Entre 0,5 et 0,9, il reste en place et attend ta décision sous « {{Odeur suspecte|À toi de décider}} ».
+      En dessous, il reste simplement dans la boîte de réception.</li>
+  </ol>
+</section>
+
+<section id="verfahren">
+  <h2>Trois avis, un verdict</h2>
+  <p>Chaque méthode se trompe à sa façon. Ensemble, elles se trompent nettement moins souvent que chacune toute seule.</p>
+  <dl class="trio">
+    <div><dt>{{La langue : |}}Compter les mots</dt>
+      <dd>Combien de fois un mot est-il apparu dans du spam, combien de fois dans des mails légitimes ? « Jackpot » plaide pour le spam, « planning de tournage » contre. La plupart des
+        filtres qui apprennent fonctionnent ainsi, et s’arrêtent là.</dd></div>
+    <div><dt>{{Le nez : |}}Peser les motifs</dt>
+      <dd>Une machine à vecteurs de support cherche la frontière qui sépare le mieux les deux sortes. Ce qu’on ne lit pas compte aussi : comment le mail est construit, par où il est arrivé,
+        si un lien mène ailleurs que ce qu’il affiche, si une « réponse » n’en est pas une ou si quelqu’un se fait passer pour toi.</dd></div>
+    <div><dt>{{La mémoire : |}}Comparer ce qui se ressemble</dt>
+      <dd>À quels mails déjà appris celui-ci ressemble-t-il le plus ? Il reconnaît ainsi le démarchage fabriqué en série, même quand l’expéditeur et le texte changent à chaque fois.</dd></div>
+  </dl>
+  <p>Un exemple tiré de la pratique : sur onze mois de vrai courrier professionnel, où il ne connaissait toujours que les jours précédents, l’ensemble a trouvé 83 spams sur 100 et a déplacé
+    un seul mail légitime sur 2 538. Le comptage des mots seul en a trouvé 67 sur 100 et s’est trompé dix fois.</p>
+  <p>Pour savoir pourquoi un mail a été évalué ainsi, clique dessus sous <a href="/#mails">Mails</a> : tu verras les indices les plus forts, en toutes lettres.</p>
+</section>
+
+<section id="wert">
+  <h2>Ce que signifie le score</h2>
+  <div class="ruler" role="img" aria-label="Échelle de 0 à 1 : jusqu’à 0,5, le mail reste ; jusqu’à 0,9, il est incertain ; au-delà, il va dans le dossier spam">
+    <span class="ham">reste</span><span class="unsure">incertain</span><span class="spam">spam</span>
+    <i>0</i><i>0,5</i><i>0,9</i><i>1</i>
+  </div>
+  <p>Tu peux déplacer ces limites sous <a href="/#einstellungen">Réglages</a>. Tu y vois tout de suite ce que cela aurait changé pour les mails des 30 derniers jours.
+    Par défaut, il est prudent, car une facture manquée est pire qu’un {{prince en mal de lingots|spam}} dans la boîte de réception.</p>
+</section>
+
+<section id="lernen">
+  <h2>{{Au menu : d’où il apprend|D’où il apprend}}</h2>
+  <div class="wide"><table>
+    <thead><tr><th>Ce qu’il voit</th><th>Ce qu’il en conclut</th></tr></thead>
+    <tbody>
+      <tr><td>Toi ou ton fournisseur mettez un mail dans le dossier spam</td><td>spam, tout de suite</td></tr>
+      <tr><td>Il l’y a mis lui-même, et personne ne l’en ressort</td><td>spam, après sept jours</td></tr>
+      <tr><td>Tu ressors un mail du dossier spam</td><td>légitime, tout de suite</td></tr>
+      <tr><td>Il est resté trois jours, lu, dans la boîte de réception</td><td>légitime</td></tr>
+      <tr><td>Il est dans les archives ou dans un dossier que tu as choisi pour cela</td><td>légitime</td></tr>
+      <tr><td>Tu cliques ici sur « Spam » ou « Légitime »</td><td>exactement cela, tout de suite</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="pflege">
+  <h2>{{Bien nourrir Dieter|Ce que tu devrais faire}}</h2>
+  <ul class="points">
+    <li><b>Glisser dans le dossier spam ce qui est passé au travers.</b> Si un spam reste lu dans la boîte de réception, le filtre l’apprend comme légitime.</li>
+    <li><b>Regarder une fois par semaine dans le dossier spam</b> et en ressortir ce qui n’a rien à y faire. Ton fournisseur trie lui aussi, et lui aussi se trompe.</li>
+    <li><b>Choisir les dossiers de mails légitimes.</b> Si tu ranges ailleurs tes newsletters et tes reçus, le filtre ne les connaît pas et les prend facilement pour de la pub.
+      Le choix se fait sous <a href="/#postfaecher">Boîtes mail</a>.</li>
+    <li><b>Trancher les mails incertains.</b> {{Dix secondes de dégustation l’aident plus que cent cas clairs.|Il en apprend plus que des cas clairs.}}</li>
+  </ul>
+</section>
+
+<section id="oberflaeche">
+  <h2>Où trouver quoi</h2>
+  <dl class="terms">
+    <dt>Aperçu</dt><dd>Chaque mail des 30 derniers jours {{sous forme de lettre, d’œuf ou de tranche|sous forme de point}}, de gauche (légitime) à droite (spam). La couleur dit ce qu’il est, la position ce que le
+      filtre en pensait. Un anneau signifie qu’il s’est trompé. En dessous, les mails par jour et tout ce qui t’attend.</dd>
+    <dt>Mails</dt><dd>Chaque décision avec son explication. « Spam » et « Légitime » améliorent le filtre et déplacent le mail dans la foulée. Au clavier :
+      <kbd>↓</kbd> et <kbd>↑</kbd> parcourent la liste, <kbd>S</kbd> veut dire Spam, <kbd>E</kbd> Légitime, <kbd>/</kbd> lance une recherche. Sous « {{Gargouillis|Doutes}} », il
+      t’interroge sur des mails appris qui ne ressemblent pas à leur catégorie. Tu retrouves ainsi ce qui a été mal classé autrefois. L’onglet n’apparaît que s’il y a une question.</dd>
+    <dt>Boîtes mail</dt><dd>L’accès, les dossiers et tes autres adresses. L’interrupteur laisse une boîte mail précise en mode test.</dd>
+    <dt>Réglages</dt><dd>La sévérité, les listes de blocage et d’autorisation, les délais, les couleurs, la langue, le carnet d’adresses, le transfert et le mot de passe de cette interface.</dd>
+  </dl>
+</section>
+
+<section id="andere">
+  <h2>{{Des invités à table : boîtes mail pour d’autres|Boîtes mail pour d’autres}}</h2>
+  <p>Tu peux aussi filtrer les boîtes mail de ta famille et de tes collègues. Tout le monde y gagne, car le filtre apprend de toutes à la fois. Pour que tu ne voies pas le courrier des autres, chaque
+    boîte mail offre deux options :</p>
+  <dl class="terms">
+    <dt>Appartient à quelqu’un d’autre</dt><dd>{{Dieter regarde ailleurs, et tu|Tu}} ne vois plus que des chiffres pour cette boîte mail. L’expéditeur et l’objet des mails légitimes ne sont même plus notés.</dd>
+    <dt>Accès personnel</dt><dd>Un mot de passe à part pour la même adresse de cette interface. Avec lui, on ne voit que sa propre boîte mail, on peut classer des mails comme spam ou légitimes et changer
+      ce mot de passe. Les réglages, les listes de blocage et les autres boîtes mail restent cachés.</dd>
+  </dl>
+  <p>Les deux options sont indépendantes et valent par machine : si tu en as deux, règle-les sur les deux. L’accès personnel n’est pas obligatoire : glisser le spam dans le dossier spam depuis son logiciel de messagerie suffit à tout apprendre au filtre. Ce que cela signifie pour la protection
+    des données est expliqué <a href="/datenschutz#andere">ici</a>.</p>
+</section>
+
+<section id="fragen">
+  <h2>Que faire si…</h2>
+  <details><summary>un mail légitime est dans le dossier spam ?</summary>
+    <p>Remets-le dans la boîte de réception, ou clique ici sur « Légitime » sous Mails. Le filtre l’apprend et le laisse tranquille à l’avenir. Pour que l’expéditeur ne soit plus jamais
+      écarté, choisis « Autoriser l’expéditeur » dans l’explication.</p></details>
+  <details><summary>du spam passe au travers ?</summary>
+    <p>Glisse-le dans le dossier spam ou clique ici sur « Spam ». Le prochain du même genre aura moins de chance. Si c’est toujours le même expéditeur qui passe, mets-le sur la liste de blocage.</p></details>
+  <details><summary>il ne se passe rien du tout ?</summary>
+    <p>Le plus souvent, le filtre est encore sur « {{Juste renifler|Mode test}} », n’a pas encore assez appris, ou une boîte mail est en panne. Les trois cas s’affichent dans l’aperçu.
+      Il ne touche pas aux mails que tu as déjà lus ou qui ont plus de trois jours.</p></details>
+  <details><summary>la connexion à la boîte mail échoue ?</summary>
+    <p>Gmail et iCloud exigent un mot de passe d’application, que tu crées dans le compte concerné. Outlook.com et Microsoft 365 n’acceptent plus le nom d’utilisateur et le mot de passe, le filtre
+      n’y fonctionne donc pas.</p></details>
+  <details><summary>la même newsletter est écartée à chaque fois ?</summary>
+    <p>Mets l’expéditeur sur la liste d’autorisation. Si tu en reçois beaucoup, range-les dans un dossier à part et choisis-le, dans la boîte mail, parmi ceux qui ne contiennent que du légitime.</p></details>
+  <details><summary>j’ai deux machines ?</summary>
+    <p>Elles filtrent alors la même boîte mail et se coordonnent grâce à des marqueurs posés sur les mails. Si l’une tombe en panne, l’autre continue. Les réglages valent par machine.</p></details>
+  <details><summary>je change de machine ?</summary>
+    <p>Sous Réglages, choisis « {{Faire le carton|Exporter}} », puis « {{Ouvrir le carton|Importer}} » sur la nouvelle machine, et saisis les mots de passe des boîtes mail. C’est tout.</p></details>
+  <details><summary>j’ai oublié le mot de passe de cette interface ?</summary>
+    <p>Sur la machine, lance <code>spamshizzle password</code>, cela en définit un nouveau.</p></details>
+</section>
+
+<section id="vergleich">
+  <h2>Ce qui le distingue des autres</h2>
+  <p>spamshizzle est fait pour un cas précis : des boîtes mail IMAP ordinaires chez un fournisseur et une petite machine à toi qui tourne en permanence. Il n’existe pas grand-chose d’autre pour cela.</p>
+  <div class="wide"><table class="versus">
+    <thead><tr><th></th><th>spamshizzle</th><th>Filtre du logiciel de messagerie</th><th>SpamSieve</th><th>Rspamd, SpamAssassin</th></tr></thead>
+    <tbody>
+      <tr><th>Tourne</th><td>sur un NAS, un serveur ou un ordinateur sous Linux, jour et nuit</td><td>seulement tant que le logiciel est ouvert</td><td>sur un Mac, tant que le logiciel de messagerie est ouvert</td><td>sur un serveur mail</td></tr>
+      <tr><th>Aide aussi sur le téléphone</th><td>oui, le tri se fait dans la boîte mail</td><td>seulement tant que l’ordinateur tourne</td><td>oui, tant que le Mac tourne</td><td>oui</td></tr>
+      <tr><th>A besoin de</th><td>Python, rien d’autre</td><td>rien de plus</td><td>un Mac et un logiciel de messagerie compatible</td><td>son propre serveur mail ou des programmes en plus</td></tr>
+      <tr><th>Apprend</th><td>au passage, de tes dossiers, avec trois méthodes réunies</td><td>de tes clics</td><td>de ce que tu lui montres, par statistique des mots</td><td>sur commande, avec des règles fixes en plus</td></tr>
+      <tr><th>Donne ses raisons</th><td>oui, en toutes lettres</td><td>rarement</td><td>oui, dans son journal</td><td>oui, sous forme de liste de règles déclenchées</td></tr>
+      <tr><th>Listes noires mondiales</th><td>non</td><td>rarement</td><td>non mentionnées</td><td>oui</td></tr>
+      <tr><th>Accès personnel par boîte mail</th><td>oui</td><td>non</td><td>sans objet, il tourne sur ton Mac</td><td>selon le programme complémentaire</td></tr>
+      <tr><th>Outlook.com, Microsoft 365</th><td>non</td><td>oui</td><td>oui, avec un logiciel de messagerie adapté</td><td>sans objet, ton propre serveur mail</td></tr>
+      <tr><th>Coûte</th><td>rien, logiciel libre</td><td>rien de plus</td><td>39,99 $ une fois, 30 jours d’essai</td><td>rien, logiciel libre</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>Le filtre de ton fournisseur</b> n’est pas un adversaire, c’est le videur à l’entrée : il connaît le courrier de milliers de gens, consulte des listes noires et arrête le plus grossier. Ce qui passe
+    ensuite est taillé pour toi, et il faut alors un filtre qui te connaît.</p>
+  <p><b>Les filtres des logiciels de messagerie</b> sont pratiques si tu lis tes mails sur un seul ordinateur, toujours allumé de toute façon. spamshizzle a sa place là où plusieurs appareils consultent la même
+    boîte mail.</p>
+  <p><b>SpamSieve</b> apprend lui aussi de ton propre courrier et s’intègre au logiciel de messagerie du Mac. Si tu fais tout sur un Mac allumé de toute façon, ou si ta boîte mail est chez Microsoft, c’est un
+    bon choix. Sur un NAS, spamshizzle filtre même quand tous les ordinateurs sont éteints.</p>
+  <p><b>Prends autre chose</b> si tu exploites ton propre serveur mail (Rspamd), si tu veux fournir des règles individuelles à beaucoup de gens ou si tes mails sont chez Outlook.com.</p>
+  <p class="help">État en décembre 2026, d’après les informations des projets et des éditeurs. Les noms cités appartiennent à leurs propriétaires.</p>
+</section>
+
+<section id="grenzen">
+  <h2>{{Ce qu’il ne digère pas|Ce qu’il ne sait pas faire}}</h2>
+  <ul class="points">
+    <li>Les boîtes mail chez Outlook.com et Microsoft 365, car elles n’acceptent qu’OAuth.</li>
+    <li>Protéger des logiciels malveillants. Il ne cherche pas de virus dans les pièces jointes.</li>
+    <li>Tout trouver. Environ un spam sur cinq passe au travers, le plus souvent du démarchage d’expéditeurs qui n’existaient pas encore hier.</li>
+    <li>{{Supprimer. Il n’a qu’un estomac, et il s’appelle dossier spam.|Supprimer. C’est à toi ou à ton fournisseur de le faire.}}</li>
+  </ul>
+</section>
+
+</article>
+</div>

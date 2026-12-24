@@ -1,6 +1,6 @@
 // Postfächer: anlegen, prüfen, ändern, entfernen
 
-import { $, api, ask, busy, complain, el, fill, plural, refresh, state, toast, tone } from "./core.js";
+import { $, api, ask, busy, complain, el, fill, plural, refresh, state, t, toast, tone } from "./core.js";
 import { health } from "./overview.js";
 
 let editing = null;   // Bezeichnung des geöffneten Postfachs, "" für ein neues
@@ -39,24 +39,24 @@ const packed = name => state.settings.moving.accounts.find(a => a.name === name)
 function drawList() {
   const status = new Map(state.overview.accounts.map(a => [a.name, a]));
   fill($("accounts"), ...state.settings.accounts.map(account => {
-    const now = status.get(account.name), { bad, text } = now ? health(now) : { text: "Wird gerade verbunden." };
+    const now = status.get(account.name), { bad, text } = now ? health(now) : { text: t("Wird gerade verbunden.") };
     const toggle = el("button", { className: "switch", type: "button", role: "switch", "aria-checked": String(account.active),
-      "aria-label": `${account.name} mitfiltern`, on: { click: () => save({ name: account.name, active: !account.active }, toggle) } });
+      "aria-label": t("{0} mitfiltern", account.name), on: { click: () => save({ name: account.name, active: !account.active }, toggle) } });
     return el("li", { className: (bad ? "bad" : "") + (editing === account.name ? " picked" : "") },
       el("button", { className: "open-account", type: "button", on: { click: () => open(account.name) } },
-        el("strong", { textContent: account.name }), el("span", { textContent: `${account.user} auf ${account.host}` }), el("p", { textContent: text })),
-      el("div", { className: "switch-box" }, toggle, el("span", { textContent: account.active ? "filtert mit" : tone("nur schnuppern", "nur Probelauf") })));
+        el("strong", { textContent: account.name }), el("span", { textContent: t("{0} auf {1}", account.user, account.host) }), el("p", { textContent: text })),
+      el("div", { className: "switch-box" }, toggle, el("span", { textContent: account.active ? t("filtert mit") : tone("nur schnuppern", "nur Probelauf") })));
   }), ...state.settings.moving.accounts.map(account => el("li", { className: "bad" + (editing === account.name ? " picked" : "") },
     el("button", { className: "open-account", type: "button", on: { click: () => open(account.name) } },
-      el("strong", { textContent: account.name }), el("span", { textContent: `${account.user} auf ${account.host}` }),
-      el("p", { textContent: "Mitgebracht vom Umzug, es fehlt noch das Passwort." })))));
+      el("strong", { textContent: account.name }), el("span", { textContent: t("{0} auf {1}", account.user, account.host) }),
+      el("p", { textContent: t("Mitgebracht vom Umzug, es fehlt noch das Passwort.") })))));
   $("accounts").hidden = !$("accounts").children.length;
 }
 
 function drawHint() {
   $("editor").classList.remove("shown");
   $("editor").replaceChildren(el("p", { className: "help", textContent:
-    "Wähle ein Postfach, um Zugang und Ordner zu ändern. Mit dem Schalter bleibt es im Probelauf, auch wenn der Filter aktiv ist." }));
+    t("Wähle ein Postfach, um Zugang und Ordner zu ändern. Mit dem Schalter bleibt es im Probelauf, auch wenn der Filter aktiv ist.") }));
 }
 
 $("add").addEventListener("click", () => open(""));
@@ -88,27 +88,27 @@ function drawEditor() {
   const old = byName(editing), moved = !old && packed(editing), a = old || moved || { name: "", host: "", user: "", port: 993, security: "ssl", spam_folder: "auto", sent_folder: "auto",
     ham_folders: ["auto"], addresses: [], auth_server: "", active: true, private: false };
   const form = el("form", { id: "account-form", on: { submit: submit, input: changed } },
-    el("button", { className: "plain close", type: "button", textContent: "Schließen", on: { click: close } }),
-    el("h2", { textContent: a.name || "Neues Postfach" }),
-    a.name ? null : field("Bezeichnung", text("name", "", { required: true, maxLength: 40 }), "Kurz, etwa „studio“. Sie lässt sich später nicht ändern."),
-    field("Benutzer", text("user", a.user, { required: true, autocomplete: "off" }), "Meist die Mailadresse"),
-    field("Passwort", el("input", { name: "password", type: "password", autocomplete: "new-password", required: !old,
-      placeholder: old ? (old.command ? "kommt aus einem Befehl" : "gespeichert") : "" }), old ? "Leer lassen, um es zu behalten" : "Bei Gmail ein App-Passwort"),
-    field("Server", text("host", a.host, { required: true, placeholder: "imap.example.de" })),
+    el("button", { className: "plain close", type: "button", textContent: t("Schließen"), on: { click: close } }),
+    el("h2", { textContent: a.name || t("Neues Postfach") }),
+    a.name ? null : field(t("Bezeichnung"), text("name", "", { required: true, maxLength: 40 }), t("Kurz, etwa „studio“. Sie lässt sich später nicht ändern.")),
+    field(t("Benutzer"), text("user", a.user, { required: true, autocomplete: "off" }), t("Meist die Mailadresse")),
+    field(t("Passwort"), el("input", { name: "password", type: "password", autocomplete: "new-password", required: !old,
+      placeholder: old ? (old.command ? t("kommt aus einem Befehl") : t("gespeichert")) : "" }), old ? t("Leer lassen, um es zu behalten") : t("Bei Gmail ein App-Passwort")),
+    field(t("Server"), text("host", a.host, { required: true, placeholder: "imap.example.de" })),
     el("div", { className: "pair" },
-      field("Verschlüsselung", options("security", a.security, [["ssl", "SSL/TLS"], ["starttls", "STARTTLS"]])),
-      field("Port", el("input", { name: "port", type: "number", min: 1, max: 65535, value: a.port, required: true }))),
+      field(t("Verschlüsselung"), options("security", a.security, [["ssl", "SSL/TLS"], ["starttls", "STARTTLS"]])),
+      field(t("Port"), el("input", { name: "port", type: "number", min: 1, max: 65535, value: a.port, required: true }))),
     el("div", { id: "look" }),
     el("div", { id: "folders" }),
-    field("Weitere eigene Adressen", text("addresses", a.addresses.join(", ")), "Aliasse, durch Komma getrennt. Für sie gelten strengere Regeln, weil Spam gern in deinem Namen kommt."),
+    field(t("Weitere eigene Adressen"), text("addresses", a.addresses.join(", ")), t("Aliasse, durch Komma getrennt. Für sie gelten strengere Regeln, weil Spam gern in deinem Namen kommt.")),
     el("div", { id: "auth" }),
-    el("label", { className: "line whose" }, el("input", { type: "checkbox", name: "private", checked: a.private }), el("span", { textContent: "Gehört jemand anderem" }),
-      el("small", { textContent: tone("Dann schaut Dieter weg, und du siehst von diesem Postfach nur Zahlen. ", "Du siehst von diesem Postfach dann nur Zahlen. ") +
-        "Absender und Betreff erwünschter Mails werden gar nicht erst aufgeschrieben, vorhandene gelöscht." })),
+    el("label", { className: "line whose" }, el("input", { type: "checkbox", name: "private", checked: a.private }), el("span", { textContent: t("Gehört jemand anderem") }),
+      el("small", { textContent: tone("Dann schaut Dieter weg, und du siehst von diesem Postfach nur Zahlen. Absender und Betreff erwünschter Mails werden gar nicht erst aufgeschrieben, vorhandene gelöscht.",
+        "Du siehst von diesem Postfach dann nur Zahlen. Absender und Betreff erwünschter Mails werden gar nicht erst aufgeschrieben, vorhandene gelöscht.") })),
     el("div", { id: "access" }),
     el("div", { className: "actions" },
-      el("button", { className: "solid", id: "account-save", textContent: old ? "Speichern" : "Prüfen und speichern", "data-busy": "Wird geprüft …" }),
-      a.name ? el("button", { className: "plain", type: "button", textContent: moved ? "Nicht übernehmen" : "Postfach entfernen", on: { click: remove } }) : null));
+      el("button", { className: "solid", id: "account-save", textContent: old ? t("Speichern") : t("Prüfen und speichern"), "data-busy": t("Wird geprüft …") }),
+      a.name ? el("button", { className: "plain", type: "button", textContent: moved ? t("Nicht übernehmen") : t("Postfach entfernen"), on: { click: remove } }) : null));
   $("editor").replaceChildren(form);
   $("editor").classList.add("shown");
   $("editor").scrollTop = 0;
@@ -130,27 +130,27 @@ function changed(event) {
 
 function drawFolders(a) {
   if (!found) return $("folders").replaceChildren();
-  const auto = name => name ? `automatisch (${name})` : "automatisch";
+  const auto = name => name ? t("automatisch ({0})", name) : t("automatisch");
   // Was eingestellt ist, bleibt wählbar, auch wenn es in einer Freigabe liegt und hier nicht aufgezählt wird.
   const all = set => [...new Set([...found.folders, ...set.filter(f => f !== "auto")])];
   const select = (name, label, value, now) => field(label, options(name, value, [["auto", auto(value === "auto" ? now : "")], ...all([value]).map(f => [f, f])]));
   const free = all(a.ham_folders).filter(f => a.ham_folders.includes(f) || ![found.spam, found.sent, "INBOX"].includes(f));
   $("folders").replaceChildren(
-    select("spam_folder", "Spamordner", a.spam_folder, found.spam),
-    select("sent_folder", "Gesendet", a.sent_folder, found.sent),
-    el("fieldset", {}, el("legend", { textContent: "Ordner, in denen nur Erwünschtes liegt" }),
-      el("small", { textContent: "Daraus lernt der Filter, was du behalten willst. Der Posteingang zählt ohnehin." }),
-      el("div", { className: "checks" }, ...[...(a.ham_folders.includes("auto") ? [["auto", "Archiv, automatisch erkannt"]] : [["auto", "Archiv"]]),
+    select("spam_folder", t("Spamordner"), a.spam_folder, found.spam),
+    select("sent_folder", t("Gesendet"), a.sent_folder, found.sent),
+    el("fieldset", {}, el("legend", { textContent: t("Ordner, in denen nur Erwünschtes liegt") }),
+      el("small", { textContent: t("Daraus lernt der Filter, was du behalten willst. Der Posteingang zählt ohnehin.") }),
+      el("div", { className: "checks" }, ...[...(a.ham_folders.includes("auto") ? [["auto", t("Archiv, automatisch erkannt")]] : [["auto", t("Archiv")]]),
         ...free.map(f => [f, f])].map(([value, label]) => el("label", {},
         el("input", { type: "checkbox", name: "ham_folders", value, checked: a.ham_folders.includes(value) }), label)))));
 }
 
 function drawAuth(a) {
   const typed = $("account-form").elements.auth_server?.value;   // schon während der Prüfung eingetippt
-  $("auth").replaceChildren(field("Prüfender Server", text("auth_server", typed ?? a.auth_server),
-    found?.auth && !a.auth_server ? undefined : "Nur eintragen, wenn die Prüfung ihn empfiehlt. Damit erkennt der Filter gefälschte Absender."),
-  found?.auth && !a.auth_server ? el("p", { className: "offer" }, `Empfohlen: ${found.auth} `, el("button", { className: "plain", type: "button",
-    textContent: "Übernehmen", on: { click: () => { $("account-form").elements.auth_server.value = found.auth; } } })) : "");
+  $("auth").replaceChildren(field(t("Prüfender Server"), text("auth_server", typed ?? a.auth_server),
+    found?.auth && !a.auth_server ? undefined : t("Nur eintragen, wenn die Prüfung ihn empfiehlt. Damit erkennt der Filter gefälschte Absender.")),
+  found?.auth && !a.auth_server ? el("p", { className: "offer" }, t("Empfohlen: {0}", found.auth), " ", el("button", { className: "plain", type: "button",
+    textContent: t("Übernehmen"), on: { click: () => { $("account-form").elements.auth_server.value = found.auth; } } })) : "");
 }
 
 /** Ein eigener Zugang zeigt nur dieses Postfach. Sein Passwort erscheint ein einziges Mal. */
@@ -158,8 +158,8 @@ function drawAccess(password) {
   const account = byName(editing);
   if (!account) return $("access").replaceChildren();
   const give = (on, text) => el("button", { className: "plain", type: "button", textContent: text, on: { click: async () => {
-    if (account.access && !await ask(on ? "Neues Passwort erzeugen?" : "Zugang entziehen?", `Wer mit dem bisherigen Passwort für ${account.name} angemeldet ist, wird abgemeldet.`,
-      on ? "Erzeugen" : "Entziehen")) return;
+    if (account.access && !await ask(on ? t("Neues Passwort erzeugen?") : t("Zugang entziehen?"), t("Wer mit dem bisherigen Passwort für {0} angemeldet ist, wird abgemeldet.", account.name),
+      on ? t("Erzeugen") : t("Entziehen"))) return;
     try {
       const { password: fresh, ...settings } = await api("accounts/access", { name: account.name, on });
       state.settings = settings;
@@ -168,22 +168,22 @@ function drawAccess(password) {
       complain(error);
     }
   } } });
-  $("access").replaceChildren(el("div", { className: "access" }, el("strong", { textContent: "Eigener Zugang" }),
-    password ? el("p", {}, "Passwort: ", el("code", { textContent: password }), " Es steht nur jetzt hier, also gleich weitergeben.") :
-      el("p", { textContent: account.access ? "Eingerichtet. Wer sich damit anmeldet, sieht nur dieses Postfach." :
-        "Mit einem eigenen Passwort sieht, wem das Postfach gehört, nur dieses eine und kann den Filter dort korrigieren." }),
-    account.access ? give(true, "Neues Passwort") : give(true, "Zugang anlegen"), account.access ? give(false, "Zugang entziehen") : ""));
+  $("access").replaceChildren(el("div", { className: "access" }, el("strong", { textContent: t("Eigener Zugang") }),
+    password ? el("p", {}, t("Passwort:"), " ", el("code", { textContent: password }), " ", t("Es steht nur jetzt hier, also gleich weitergeben.")) :
+      el("p", { textContent: account.access ? t("Eingerichtet. Wer sich damit anmeldet, sieht nur dieses Postfach.") :
+        t("Mit einem eigenen Passwort sieht, wem das Postfach gehört, nur dieses eine und kann den Filter dort korrigieren.") }),
+    account.access ? give(true, t("Neues Passwort")) : give(true, t("Zugang anlegen")), account.access ? give(false, t("Zugang entziehen")) : ""));
 }
 
 function drawLook(message, bad) {
   const line = (good, text) => el("li", { className: good ? "good" : "weak", textContent: text });
-  const again = bad && editing ? el("button", { className: "plain", type: "button", textContent: "Noch einmal prüfen", on: { click: look } }) : "";
+  const again = bad && editing ? el("button", { className: "plain", type: "button", textContent: t("Noch einmal prüfen"), on: { click: look } }) : "";
   $("look").replaceChildren(!found ? el("div", { className: bad ? "look bad" : "look" }, el("p", { textContent: message }), again) :
     el("ul", { className: "look" },
       found.problem ? line(false, found.problem) : null,
-      ...(found.material || []).map(([n, label, folder]) => line(n > 0, `${plural(n, "Mail", "Mails")} zum Lernen als ${label === "spam" ? "Spam" : "erwünscht"} in ${folder}`)),
-      found.problem ? null : line(found.marks, found.marks ? "Zwei Maschinen können sich absprechen" : "Der Server speichert keine Markierungen, jede Maschine arbeitet für sich"),
-      found.problem ? null : line(found.move, found.move ? "Mails lassen sich in einem Schritt verschieben" : "Verschieben geht nur als Kopieren und Löschen")));
+      ...(found.material || []).map(([n, label, folder]) => line(n > 0, label === "spam" ? t("{0} zum Lernen als Spam in {1}", plural(n, "Mail", "Mails"), folder) : t("{0} zum Lernen als erwünscht in {1}", plural(n, "Mail", "Mails"), folder))),
+      found.problem ? null : line(found.marks, found.marks ? t("Zwei Maschinen können sich absprechen") : t("Der Server speichert keine Markierungen, jede Maschine arbeitet für sich")),
+      found.problem ? null : line(found.move, found.move ? t("Mails lassen sich in einem Schritt verschieben") : t("Verschieben geht nur als Kopieren und Löschen"))));
 }
 
 function values(form) {
@@ -200,7 +200,7 @@ function values(form) {
 
 async function look() {
   const name = editing;
-  drawLook("Verbindung wird geprüft …");
+  drawLook(t("Verbindung wird geprüft …"));
   try {
     const result = await api("accounts/check", { name });
     if (editing !== name) return;
@@ -224,12 +224,12 @@ async function submit(event) {
           found = result;
           drawLook();
           drawFolders(packed(editing) || { spam_folder: "auto", sent_folder: "auto", ham_folders: ["auto"] });
-          throw new Error("Bitte die Ordner auswählen und noch einmal speichern.");
+          throw new Error(t("Bitte die Ordner auswählen und noch einmal speichern."));
         }
       }
       state.settings = await api("accounts", data);
     });
-    toast(fresh ? tone("Der Tisch ist gedeckt.", "Postfach eingerichtet.") + " Der Filter lernt jetzt aus deinen Ordnern." : "Gespeichert.");
+    toast(!fresh ? t("Gespeichert.") : tone("Der Tisch ist gedeckt. Der Filter lernt jetzt aus deinen Ordnern.", "Postfach eingerichtet. Der Filter lernt jetzt aus deinen Ordnern."));
     await refresh();
     if (editing === before) open(data.name); else drawList();   // inzwischen ein anderes geöffnet: dort nichts wegnehmen
   } catch (error) {
@@ -242,8 +242,8 @@ async function save(data, button) {
   try {
     state.settings = await api("accounts", data);
     await refresh();
-    toast(data.active ? `${data.name} filtert mit, sobald der Filter aktiv ist.` :
-      tone(`${data.name}: Dieter schnuppert nur, dort bleibt alles liegen.`, `${data.name} bleibt im Probelauf.`));
+    toast(data.active ? t("{0} filtert mit, sobald der Filter aktiv ist.", data.name) :
+      tone(t("{0}: Dieter schnuppert nur, dort bleibt alles liegen.", data.name), t("{0} bleibt im Probelauf.", data.name)));
   } catch (error) {
     complain(error);
   }
@@ -252,7 +252,7 @@ async function save(data, button) {
 
 async function remove() {
   const name = editing;
-  if (!await ask(`${name} entfernen?`, "Der Filter lässt das Postfach dann in Ruhe. Mails und Gelerntes bleiben, das gespeicherte Passwort wird gelöscht.", "Entfernen")) return;
+  if (!await ask(t("{0} entfernen?", name), t("Der Filter lässt das Postfach dann in Ruhe. Mails und Gelerntes bleiben, das gespeicherte Passwort wird gelöscht."), t("Entfernen"))) return;
   try {
     state.settings = await api("accounts/delete", { name });
     toast(`${name} ist entfernt.`);

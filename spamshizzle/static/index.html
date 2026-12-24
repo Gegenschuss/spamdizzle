@@ -83,6 +83,7 @@
         <h2>{{Riecht komisch|Wartet auf dich}}</h2>
 {{        <p class="help">Hier ist sich der Filter unsicher. Sag ihm, was es ist, dann lernt er daraus.</p>
 |}}        <ol id="waiting" class="mails"></ol>
+        <p id="waiting-doubts" class="help" hidden><a href="#mails/zweifel"></a></p>
         <p id="waiting-empty" class="empty" hidden>{{Nichts Verdächtiges. Dieter poliert seinen Deckel.|Keine unsichere Mail offen.}}</p>
       </section>
     </div>
@@ -115,9 +116,11 @@
           <button type="button" data-kind="ham">Erwünscht</button>
           <button type="button" data-kind="wrong">Irrtümer <b id="count-wrong"></b></button>
           <button type="button" data-kind="all">Alle</button>
+          <button id="kind-doubt" type="button" data-kind="doubt" hidden>{{Magengrummeln|Zweifel}} <b id="count-doubt"></b></button>
         </div>
         <input id="search" type="search" placeholder="Absender oder Betreff" aria-label="Suchen nach Absender oder Betreff">
       </div>
+      <p id="doubt-help" class="help" hidden>{{So hat Dieter diese Mails gelernt, aber irgendwas stößt ihm daran auf. Sag ihm, was stimmt, dann fragt er bei ihnen nie wieder.|Ihrem Inhalt nach gehören diese Mails eher zur anderen Sorte, als sie gelernt wurden. Sag dem Filter, was stimmt, dann fragt er bei ihnen nie wieder.}}</p>
       <ol id="list" class="mails"></ol>
       <p id="empty" class="empty" hidden></p>
       <button id="more" class="plain" type="button" hidden>Ältere anzeigen</button>

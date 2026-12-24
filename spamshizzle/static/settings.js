@@ -1,26 +1,26 @@
 // Einstellungen
 
-import { $, ago, api, ask, busy, complain, el, number, plural, refresh, serious, state, toast, tone } from "./core.js";
+import { $, ago, api, ask, busy, complain, el, number, plural, precise, refresh, sentences, serious, state, t, toast, tone } from "./core.js";
 
-const precise = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const NUMBERS = {
   times: [
-    ["ham_days", "Gelesenes gilt als erwünscht nach", "Tagen", "Was du gelesen im Posteingang liegen lässt, lernt der Filter dann als erwünscht."],
-    ["confirm_days", "Aussortiertes gilt als Spam nach", "Tagen", "Holst du bis dahin nichts zurück, lernt der Filter aus seinen eigenen Treffern."],
-    ["max_age_days", "Nur Mails anfassen, die höchstens", "Tage alt sind", "Ältere und gelesene bleiben, wo sie sind."],
+    ["ham_days", t("Gelesenes gilt als erwünscht nach"), t("Tagen"), t("Was du gelesen im Posteingang liegen lässt, lernt der Filter dann als erwünscht.")],
+    ["confirm_days", t("Aussortiertes gilt als Spam nach"), t("Tagen"), t("Holst du bis dahin nichts zurück, lernt der Filter aus seinen eigenen Treffern.")],
+    ["max_age_days", t("Nur Mails anfassen, die höchstens"), t("Tage alt sind"), t("Ältere und gelesene bleiben, wo sie sind.")],
   ],
   technical: [
-    ["min_trained", "Filtern erst ab", "gelernten Mails je Sorte", "Mit weniger wird der Filter unzuverlässig."],
-    ["learn_max", "Lernen aus den neuesten", "Mails je Ordner", ""],
-    ["learn_interval", "Neu lernen alle", "Sekunden", ""],
-    ["check_interval", "Sicherheitshalber nachsehen alle", "Sekunden", "Neue Post meldet der Server sofort, das hier fängt nur Aussetzer ab."],
+    ["min_trained", t("Filtern erst ab"), t("gelernten Mails je Sorte"), t("Mit weniger wird der Filter unzuverlässig.")],
+    ["learn_max", t("Lernen aus den neuesten"), t("Mails je Ordner"), ""],
+    ["learn_interval", t("Neu lernen alle"), t("Sekunden"), ""],
+    ["check_interval", t("Sicherheitshalber nachsehen alle"), t("Sekunden"), t("Neue Post meldet der Server sofort, das hier fängt nur Aussetzer ab.")],
   ],
 };
 
-const COLORS = serious ? [["", "Königsblau", "#1c2b63"], ["#1f5a43", "Tannengrün"], ["#0f5563", "Petrol"], ["#6a1f35", "Bordeaux"], ["#4b2a66", "Aubergine"], ["#37414f", "Schiefer"],
-  ["#7a3d1a", "Kupfer"]] : [["", "Frühstücks\u00adfleisch", "#ffb1bd"], ["#a9cf6a", "Erbseneintopf"], ["#8fc1d9", "Ölsardine"], ["#c3a6ea", "Blaukraut"], ["#ffb066", "Kürbissuppe"], ["#f0cf4a", "Senfgurke"],
-  ["#cfc8bf", "Haferschleim"]];
-const THEMES = [["auto", "wie das Gerät"], ["light", "immer hell"], ["dark", "immer dunkel"]];
+const COLORS = serious ? [["", t("Königsblau"), "#1c2b63"], ["#1f5a43", t("Tannengrün")], ["#0f5563", t("Petrol")], ["#6a1f35", t("Bordeaux")], ["#4b2a66", t("Aubergine")], ["#37414f", t("Schiefer")],
+  ["#7a3d1a", t("Kupfer")]] : [["", t("Frühstücks\u00adfleisch"), "#ffb1bd"], ["#a9cf6a", t("Erbseneintopf")], ["#8fc1d9", t("Ölsardine")], ["#c3a6ea", t("Blaukraut")], ["#ffb066", t("Kürbissuppe")], ["#f0cf4a", t("Senfgurke")],
+  ["#cfc8bf", t("Haferschleim")]];
+const LANGUAGES = [["auto", t("wie der Browser")], ["de", "Deutsch"], ["en", "English"], ["es", "Español"], ["fr", "Français"], ["pt", "Português"]];
+const THEMES = [["auto", t("wie das Gerät")], ["light", t("immer hell")], ["dark", t("immer dunkel")]];
 
 /** Beim Öffnen frisch vom Filter: Ein anderes Gerät kann inzwischen etwas geändert haben. */
 export async function openSettings() {
@@ -44,27 +44,29 @@ function drawSettings() {
     el("textarea", { name: key, rows: Math.min(12, Math.max(4, g[key].length + 1)), spellcheck: false, value: g[key].join("\n") }), el("small", { textContent: help }));
   $("general").replaceChildren(
     el("section", { className: "group" }, el("h2", { textContent: tone("Appetit", "Strenge") }), serious ? null : el("p", { id: "diet", className: "help" }),
-      slider("spam_threshold", "In den Spamordner ab", Math.min(.7, g.spam_threshold), 1), el("p", { id: "effect", className: "effect" }),
-      slider("unsure_threshold", "Unsicher ab", .5, .95), el("p", { className: "effect", id: "effect-unsure" })),
-    el("section", { className: "group" }, el("h2", { textContent: "Absender" }),
-      el("div", { className: "pair" }, list("block", "Immer aussortieren", "Eine Adresse oder Domain je Zeile. firma.example gilt auch für mail.firma.example."),
-        list("allow", "Nie aussortieren", "Gilt nur, solange der Absender nicht nachweislich gefälscht ist."))),
+      slider("spam_threshold", t("In den Spamordner ab"), Math.min(.7, g.spam_threshold), 1), el("p", { id: "effect", className: "effect" }),
+      slider("unsure_threshold", t("Unsicher ab"), .5, .95), el("p", { className: "effect", id: "effect-unsure" })),
+    el("section", { className: "group" }, el("h2", { textContent: t("Absender") }),
+      el("div", { className: "pair" }, list("block", t("Immer aussortieren"), t("Eine Adresse oder Domain je Zeile. firma.example gilt auch für mail.firma.example.")),
+        list("allow", t("Nie aussortieren"), t("Gilt nur, solange der Absender nicht nachweislich gefälscht ist.")))),
     el("section", { className: "group" }, el("h2", { textContent: tone("Haltbarkeit", "Fristen") }), ...NUMBERS.times.map(count)),
-    el("section", { className: "group" }, el("h2", { textContent: "Aussehen" }),
-      el("label", { className: "line" }, el("input", { type: "checkbox", name: "serious", checked: g.serious }), el("span", { textContent: "Serious Mode" }),
+    el("section", { className: "group" }, el("h2", { textContent: t("Aussehen") }),
+      el("label", { className: "line" }, el("input", { type: "checkbox", name: "serious", checked: g.serious }), el("span", { textContent: t("Serious Mode") }),
         el("small", { textContent: tone("Ohne Dieter, ohne Witze, ohne Schinken. Für Vorgesetzte und Bildschirmfotos.", "Schlichte Oberfläche. Ausgeschaltet kommt Dieter zurück, und mit ihm die Witze.") })),
       drawColors(g),
-      el("div", { className: "themes", role: "radiogroup", "aria-label": "Hell oder dunkel" }, ...THEMES.map(([value, label]) =>
+      el("label", { className: "line" }, el("span", { textContent: t("Sprache") }), el("select", { name: "language" }, ...LANGUAGES.map(([value, label]) =>
+        el("option", { value, textContent: label, selected: g.language === value })))),
+      el("div", { className: "themes", role: "radiogroup", "aria-label": t("Hell oder dunkel") }, ...THEMES.map(([value, label]) =>
         el("label", {}, el("input", { type: "radio", name: "theme", value, checked: g.theme === value }), label)))),
-    el("section", { className: "group" }, el("h2", { textContent: "Impressum" }),
-      el("label", { className: "field" }, el("textarea", { name: "imprint", rows: 4, value: g.imprint, "aria-label": "Impressum", placeholder: "Name\nAnschrift\nMailadresse" }),
-        el("small", {}, "Nur nötig, wenn andere diese Seite erreichen und sie geschäftsmäßig betrieben wird. Es steht dann ohne Anmeldung auf der Seite ",
-          el("a", { href: "/impressum", textContent: "Impressum" }), "."))),
+    el("section", { className: "group" }, el("h2", { textContent: t("Impressum") }),
+      el("label", { className: "field" }, el("textarea", { name: "imprint", rows: 4, value: g.imprint, "aria-label": t("Impressum"), placeholder: t("Name\nAnschrift\nMailadresse") }),
+        el("small", {}, t("Nur nötig, wenn andere diese Seite erreichen und sie geschäftsmäßig betrieben wird. Es steht dann ohne Anmeldung hier:"), " ",
+          el("a", { href: "/impressum", textContent: t("Impressum") })))),
     el("details", { className: "group" }, el("summary", { textContent: tone("Für Küchenchefs", "Für Fortgeschrittene") }), ...NUMBERS.technical.map(count)),
-    el("div", { className: "save", hidden: true }, el("button", { className: "solid", textContent: "Speichern", "data-busy": "Wird gespeichert …" }),
-      el("button", { className: "plain", type: "button", textContent: "Verwerfen", on: { click: drawSettings } })));
+    el("div", { className: "save", hidden: true }, el("button", { className: "solid", textContent: t("Speichern"), "data-busy": t("Wird gespeichert …") }),
+      el("button", { className: "plain", type: "button", textContent: t("Verwerfen"), on: { click: drawSettings } })));
   drawSecret();
-  $("about").textContent = `Version ${state.overview.version}. Erreichbar unter ${state.settings.address}, Konfiguration in ${state.settings.file}.`;
+  $("about").textContent = t("Version {0}. Erreichbar unter {1}, Konfiguration in {2}.", state.overview.version, state.settings.address, state.settings.file);
   drawBooks();
   // Regler runden. Als geändert gilt nur, was danach anders dasteht.
   for (const input of $("general").querySelectorAll("[name]")) input.dataset.start = valueOf(input);
@@ -76,11 +78,11 @@ function drawSecret() {
   const { who } = state.overview, password = (id, label, complete) => el("label", { className: "field" }, el("span", { textContent: label }),
     el("input", { id, type: "password", autocomplete: complete, required: true, minLength: id === "secret-new" ? 8 : undefined }));
   $("secret").replaceChildren(el("h2", { textContent: tone("Dosenöffner", "Passwort dieser Oberfläche") }),
-    who ? el("p", { className: "help", textContent: `Dein Zugang zu ${who}. Er zeigt nur dieses Postfach. Das Passwort deines Mailkontos bleibt, wie es ist.` }) :
-    serious ? "" : el("p", { className: "help", textContent: "Das Passwort dieser Oberfläche." }),
+    who ? el("p", { className: "help", textContent: t("Dein Zugang zu {0}. Er zeigt nur dieses Postfach. Das Passwort deines Mailkontos bleibt, wie es ist.", who) }) :
+    serious ? "" : el("p", { className: "help", textContent: t("Das Passwort dieser Oberfläche.") }),
     el("input", { type: "text", autocomplete: "username", value: "spamshizzle", hidden: true }),   // für Passwortverwalter
-    el("div", { className: "pair" }, password("secret-old", "Bisheriges", "current-password"), password("secret-new", "Neues, mindestens 8 Zeichen", "new-password")),
-    el("button", { className: "verdict", textContent: "Passwort ändern" }));
+    el("div", { className: "pair" }, password("secret-old", t("Bisheriges"), "current-password"), password("secret-new", t("Neues, mindestens 8 Zeichen"), "new-password")),
+    el("button", { className: "verdict", textContent: t("Passwort ändern") }));
 }
 
 // --- Farben: Der Server rechnet aus der gewählten einen ganzen Anstrich, hier wird nur probeweise umgeschaltet ---
@@ -88,11 +90,11 @@ function drawSecret() {
 function drawColors(g) {
   const own = g.color && !COLORS.some(([value]) => value === g.color);
   const dot = color => { const node = el("i"); node.style.background = color; return node; };
-  const picker = el("input", { type: "color", value: g.color || COLORS[0][2], "aria-label": "Eigene Farbe auswählen", on: { input: () => {
+  const picker = el("input", { type: "color", value: g.color || COLORS[0][2], "aria-label": t("Eigene Farbe auswählen"), on: { input: () => {
     picker.previousElementSibling.checked = true;
     picker.previousElementSibling.value = picker.value;
   } } });
-  return el("div", { className: "colors", role: "radiogroup", "aria-label": "Farbe" }, ...COLORS.map(([value, label, shown]) =>
+  return el("div", { className: "colors", role: "radiogroup", "aria-label": t("Farbe") }, ...COLORS.map(([value, label, shown]) =>
     el("label", { className: "color" }, el("input", { type: "radio", name: "color", value, checked: g.color === value }), dot(shown || value), label)),
     el("label", { className: "color" }, el("input", { type: "radio", name: "color", value: own ? g.color : picker.value, checked: own }), picker, tone("Selbst angerührt", "Eigene")));
 }
@@ -107,8 +109,8 @@ function paint() {
 
 function drawBooks() {
   const packed = state.settings.moving.books.map(book => el("li", {}, el("strong", { textContent: book.name }),
-    el("p", { textContent: `${book.user}. Mitgebracht, es fehlt noch das Passwort.` }),
-    el("div", { className: "actions" }, el("button", { className: "plain", type: "button", textContent: "Eingeben", on: { click: () => {
+    el("p", { textContent: t("{0}. Mitgebracht, es fehlt noch das Passwort.", book.user) }),
+    el("div", { className: "actions" }, el("button", { className: "plain", type: "button", textContent: t("Eingeben"), on: { click: () => {
       const form = $("book-new");
       form.closest("details").open = true;
       form.elements.url.value = book.url;
@@ -128,14 +130,14 @@ function drawBooks() {
       refresh().catch(() => {});
     });
     return el("li", { className: book.problem ? "bad" : "" }, el("strong", { textContent: book.name }),
-      el("p", { textContent: `${book.user}, ${plural(book.count, "Adresse", "Adressen")}. ` +
-        (book.problem || (book.ok ? `Zuletzt abgeglichen ${ago(book.ok)}.` : "Wird gerade zum ersten Mal abgeglichen.")) }),
+      el("p", { textContent: sentences(`${book.user}, ${plural(book.count, "Adresse", "Adressen")}.`,
+        book.problem || (book.ok ? t("Zuletzt abgeglichen {0}.", ago(book.ok)) : t("Wird gerade zum ersten Mal abgeglichen."))) }),
       el("div", { className: "actions" },
-        el("button", { className: "plain", type: "button", textContent: "Abgleichen", "data-busy": "Läuft …", on: { click: act("books/sync", "Adressbuch abgeglichen.") } }),
-        el("button", { className: "plain", type: "button", textContent: "Entfernen", on: { click: async event => {
+        el("button", { className: "plain", type: "button", textContent: t("Abgleichen"), "data-busy": t("Läuft …"), on: { click: act("books/sync", t("Adressbuch abgeglichen.")) } }),
+        el("button", { className: "plain", type: "button", textContent: t("Entfernen"), on: { click: async event => {
           const button = event.target;
-          if (await ask("Adressbuch entfernen?", `Der Filter vergisst die Adressen aus ${book.name}. Am Adressbuch selbst ändert sich nichts.`, "Entfernen")) {
-            act("books/delete", "Adressbuch entfernt.")({ target: button });
+          if (await ask(t("Adressbuch entfernen?"), t("Der Filter vergisst die Adressen aus {0}. Am Adressbuch selbst ändert sich nichts.", book.name), t("Entfernen"))) {
+            act("books/delete", t("Adressbuch entfernt."))({ target: button });
           }
         } } })));
   }));
@@ -149,7 +151,7 @@ $("book-new").addEventListener("submit", async event => {
     form.closest("details").open = false;
     drawBooks();
     const { count } = state.settings.books.at(-1);
-    toast(tone(`${plural(count, "Stammgast steht", "Stammgäste stehen")} jetzt auf der Liste.`, `Abonniert, ${plural(count, "Adresse", "Adressen")} übernommen.`));
+    toast(tone(t("{0} jetzt auf der Liste.", plural(count, "Stammgast steht", "Stammgäste stehen")), t("Abonniert, {0} übernommen.", plural(count, "Adresse", "Adressen"))));
     await refresh();
   } catch (error) {
     complain(error);
@@ -163,15 +165,14 @@ $("restore-file").addEventListener("change", async event => {
   const [file] = event.target.files, { learned } = state.overview;
   event.target.value = "";
   if (!file || !await ask(tone("Kiste auspacken?", "Umzugsdatei einspielen?"),
-    `Sie ersetzt, was hier gelernt ist: ${number.format(learned.spam)} Spam-Mails und ${number.format(learned.ham)} erwünschte. ` +
-    "Postfächer von hier bleiben, mitgebrachte kommen dazu.", tone("Auspacken", "Einspielen"))) return;
+    t("Sie ersetzt, was hier gelernt ist: {0} Spam-Mails und {1} erwünschte. Postfächer von hier bleiben, mitgebrachte kommen dazu.", number.format(learned.spam), number.format(learned.ham)), tone("Auspacken", "Einspielen"))) return;
   try {
     const report = await busy($("restore"), () => api("restore", file));
     state.settings = report.settings;
     await refresh();
     drawSettings();
-    toast(tone("Angekommen! ", "Eingespielt. ") + `Der Filter kennt jetzt ${number.format(report.learned.spam)} Spam-Mails und ${number.format(report.learned.ham)} erwünschte.` +
-      (report.missing.length ? " Bitte noch die Passwörter der Postfächer eingeben." : ""));
+    toast(sentences(tone("Angekommen!", "Eingespielt."), t("Der Filter kennt jetzt {0} Spam-Mails und {1} erwünschte.", number.format(report.learned.spam), number.format(report.learned.ham)),
+      report.missing.length && t("Bitte noch die Passwörter der Postfächer eingeben.")));
     if (state.settings.moving.accounts.length) location.hash = "postfaecher";
   } catch (error) {
     complain(error);
@@ -191,6 +192,8 @@ function changes() {
       if (input.checked) out[input.name] = input.value;
     } else if (input.name === "imprint") {
       out.imprint = input.value;
+    } else if (input.matches("select")) {
+      out[input.name] = input.value;
     } else if (input.matches("textarea")) {
       const [before, now] = [input.dataset.start, input.value].map(entries);   // verglichen wird mit dem, was hier stand
       out[input.name] = { add: now.filter(s => !before.includes(s)), remove: before.filter(s => !now.includes(s)) };
@@ -208,16 +211,16 @@ function effect() {
   const unsureFrom = current(at.unsure_threshold), mails = state.dots.filter(d => d.learned);
   for (const input of [at.spam_threshold, at.unsure_threshold]) input.previousElementSibling.textContent = precise.format(current(input));
   const hits = from => mails.filter(d => d.score >= from), then = hits(spamFrom), before = hits(now.spam_threshold);
-  const wrong = then.filter(d => d.truth === "ham").length;
-  if (!serious) $("diet").textContent = spamFrom >= .97 ? "Feinschmecker: Dieter rührt nur an, was mit größter Sicherheit Spam ist. Mehr Spam bleibt liegen." :
-    spamFrom >= .85 ? "Gesunder Hunger: der beste Kompromiss für die meisten." :
-    "Allesfresser: Dieter erwischt mehr Spam, aber auch leichter eine Mail, die du behalten wolltest.";
-  $("effect").textContent = !mails.length ? "Je höher, desto vorsichtiger. Sobald Mails beurteilt sind, steht hier, was sich ändern würde." :
-    `In den letzten ${state.overview.days} Tagen: ${plural(then.length, "Mail", "Mails")} im Spamordner` +
-    (spamFrom === now.spam_threshold ? "" : ` statt ${number.format(before.length)}`) +
-    `, davon ${wrong ? plural(wrong, "bekannter Irrtum", "bekannte Irrtümer") : "kein bekannter Irrtum"}.`;
-  $("effect-unsure").textContent = !mails.length ? "Solche Mails bleiben im Posteingang und warten hier auf deine Entscheidung." :
-    `${plural(mails.filter(d => d.score >= unsureFrom && d.score < spamFrom).length, "Mail wäre", "Mails wären")} im selben Zeitraum zum Durchsehen gewesen.`;
+  const wrong = then.filter(d => d.truth === "ham").length, errors = wrong ? plural(wrong, "bekannter Irrtum", "bekannte Irrtümer") : t("kein bekannter Irrtum");
+  const between = mails.filter(d => d.score >= unsureFrom && d.score < spamFrom).length;
+  if (!serious) $("diet").textContent = spamFrom >= .97 ? t("Feinschmecker: Dieter rührt nur an, was mit größter Sicherheit Spam ist. Mehr Spam bleibt liegen.") :
+    spamFrom >= .85 ? t("Gesunder Hunger: der beste Kompromiss für die meisten.") :
+    t("Allesfresser: Dieter erwischt mehr Spam, aber auch leichter eine Mail, die du behalten wolltest.");
+  $("effect").textContent = !mails.length ? t("Je höher, desto vorsichtiger. Sobald Mails beurteilt sind, steht hier, was sich ändern würde.") :
+    spamFrom === now.spam_threshold ? t("In den letzten {0} Tagen: {1} im Spamordner, davon {2}.", state.overview.days, plural(then.length, "Mail", "Mails"), errors) :
+    t("In den letzten {0} Tagen: {1} im Spamordner statt {2}, davon {3}.", state.overview.days, plural(then.length, "Mail", "Mails"), number.format(before.length), errors);
+  $("effect-unsure").textContent = !mails.length ? t("Solche Mails bleiben im Posteingang und warten hier auf deine Entscheidung.") :
+    t("{0} im selben Zeitraum zum Durchsehen gewesen.", plural(between, "Mail wäre", "Mails wären"));
 }
 
 $("general").addEventListener("input", () => {
@@ -227,13 +230,14 @@ $("general").addEventListener("input", () => {
 });
 $("general").addEventListener("submit", async event => {
   event.preventDefault();
+  const before = state.settings.general.language;
   try {
     await busy(event.submitter || $("general").querySelector(".save .solid"), async () => {
       state.settings = await api("settings", changes());
     });
-    if (state.settings.general.serious !== serious) return location.reload();   // der Server liefert die andere Fassung
+    if (state.settings.general.serious !== serious || state.settings.general.language !== before) return location.reload();   // der Server liefert die andere Fassung
     drawSettings();
-    toast("Gespeichert." + tone(" Dieter hat sich eine Serviette umgebunden.", ""));
+    toast(tone("Gespeichert. Dieter hat sich eine Serviette umgebunden.", "Gespeichert."));
     await refresh();
   } catch (error) {
     complain(error);

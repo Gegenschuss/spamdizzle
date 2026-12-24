@@ -18,7 +18,7 @@ import unittest
 import zipfile
 from unittest import mock
 
-from spamshizzle import (addressbook, bayes, cli, config, corpus, engine, evaluate, imapbox, model, palette, service, tokenizer,
+from spamshizzle import (addressbook, bayes, cli, config, corpus, engine, evaluate, imapbox, language, model, palette, service, tokenizer,
                          transfer, web)
 from spamshizzle.store import CORPUS, FORMER, LIVE, Store
 from tests.mails import mail
@@ -513,6 +513,57 @@ class ModelTest(TempCase):
             store.reset(LIVE)
             self.assertFalse(store.renew_model())
             self.assertIsNone(store.model({"casino"}))   # alles vergessen heißt alles vergessen
+
+    def swapped(self, store, *swap):
+        """Lernt je 60 Mails, die mit diesen Nummern unter dem falschen Etikett"""
+        store.learn_all([("%s-%d" % (kind, n), tokenizer.tokenize(tokenizer.parse(mail(kind, n))),
+                          {"spam": "ham", "ham": "spam"}[kind] if (kind, n) in swap else kind) for n in range(60) for kind in ("spam", "ham")])
+        store.renew_model()
+
+    def test_without_itself(self):
+        """Mit abgezogenem eigenem Beitrag urteilt das Modell über eine gelernte Mail wie eines, das sie nie gesehen hat"""
+        mails = self.sample()
+        mails[4] = (False, mails[4][1])   # Spam, als erwünscht gelernt
+        known = model.train(mails)
+        self.assertEqual(model.misfits(known, 1), [4])
+        self.assertGreater(model.second_look(known, 4, mails[4][1], .5), .9)
+        for number, (is_spam, tokens) in enumerate(mails[:12]):
+            if number != 4:
+                rest = model.train(mails[:number] + mails[number + 1:])
+                self.assertEqual(model.score(rest, tokens, .5)[0] > .5, model.second_look(known, number, tokens, .5) > .5, number)
+
+    def test_doubts(self):
+        store = self.store()
+        self.assertEqual(store.doubts(), [])
+        self.swapped(store, ("spam", 7), ("ham", 11), ("ham", 12))
+        self.assertEqual({(d["key"], d["label"]) for d in store.doubts()}, {("spam-7", "ham"), ("ham-11", "spam"), ("ham-12", "spam")})
+        self.assertTrue(all(d["doubt"] >= .9 and d["places"] == {} and d["id"] is None for d in store.doubts()))
+        store.settle_doubt("spam-7", "spam")      # umgelernt
+        store.settle_doubt("ham-11", "spam")      # stimmt so
+        self.assertEqual((store.learned_as("spam-7"), store.learned_as("ham-11")), (("spam", LIVE), ("spam", LIVE)))
+        self.assertEqual([d["key"] for d in store.doubts()], ["ham-12"])
+        self.assertEqual(store.totals(), (62, 58))
+        store.learn("ham-12", store.learned_tokens("ham-12"), "ham")   # im Mailprogramm verschoben: hat sich erledigt
+        self.assertEqual(store.doubts(), [])
+        store.set("doubts", "0 0")
+        with mock.patch("spamshizzle.store.MODEL_PAUSE", 0):
+            self.assertTrue(store.renew_model())
+        self.assertEqual(store.doubts(), [])      # einmal bestätigt, nie wieder gefragt
+
+    def test_doubts_are_not_searched_all_the_time(self):
+        store = self.store()
+        with mock.patch("spamshizzle.store.MODEL_PAUSE", 0), mock.patch.object(model, "misfits", wraps=model.misfits) as search:
+            self.swapped(store)
+            store.learn("neu", {"a"}, "ham")
+            self.assertTrue(store.renew_model())
+            self.assertEqual(search.call_count, 1)
+            store.learn_all([("m%d" % n, {"wort%d" % n}, "ham") for n in range(20)])   # viel Neues
+            store.renew_model()
+            self.assertEqual(search.call_count, 2)
+            store.set("doubts", "%d 141" % (time.time() - 90000))                      # gestern
+            store.learn("noch eine", {"a"}, "ham")
+            store.renew_model()
+            self.assertEqual(search.call_count, 3)
 
     def test_model_changes_under_the_reader(self):
         """Ein anderer Prozess rechnet neu, während dieser urteilt: Gewichte und Nachbarn müssen zusammenpassen."""
@@ -1454,9 +1505,9 @@ class WebTest(TempCase):
         for path in ("/../config.py", "/%2e%2e/config.py", "/static/app.js", "/barlow-OFL.txt", "/web.py"):
             self.assertEqual(self.ask(path)[0].status, 404, path)
         text = "".join(body.decode() for kind, body, _ in list(self.site.files.values()) if "font" not in kind)
-        text += "".join(body.decode() for looks in self.site.pages.values() for body in looks)
+        text += "".join(self.site.page(name, code, serious).decode() for name in web.PAGES for code in language.LANGUAGES for serious in (False, True))
         self.assertNotRegex(text, r"innerHTML *=[^=]|outerHTML|insertAdjacentHTML|document\.write|\beval\b")   # fremde Betreffzeilen
-        self.assertNotRegex(text.replace("http://www.w3.org/2000/svg", ""), r"https?://")   # nichts aus dem Netz
+        self.assertNotRegex(text.replace("http://www.w3.org/2000/svg", ""), r"https?://\w")   # nichts aus dem Netz
 
     def test_pages_for_everyone(self):
         """Hilfe, Datenschutz und Impressum gibt es ohne Anmeldung, in beiden Fassungen, und kein Verweis führt ins Leere"""
@@ -1517,7 +1568,7 @@ class WebTest(TempCase):
                         self.assertGreaterEqual(palette.contrast(values[text], values[ground]), 4.5, (serious, color, text, ground))
 
     def test_serious_mode(self):
-        funny, plain = (body.decode() for body in self.site.pages["/"])
+        funny, plain = (self.site.page("index", "de", serious).decode() for serious in (False, True))
         self.assertNotRegex(funny + plain, r"\{\{|\}\}")
         self.assertIn("dieter.css", funny)
         self.assertNotRegex(plain, r"(?i)dieter|dose|schnupper|fressen")
@@ -1886,6 +1937,68 @@ class WebTest(TempCase):
         self.assertEqual([self.db.mail(ids[k])["subject"] for k in ("t-unsure", "t-spam", "u-ham")], ["", "", "Betreff u-ham"])
         self.cookie = guest
         self.assertEqual(self.ask("/api/overview")[0].status, 401)
+
+    def test_doubts_in_the_browser(self):
+        def learn(key, kind, label, layer=LIVE):
+            self.db.learn(key, tokenizer.tokenize(tokenizer.parse(mail(kind, 3, subject="Rechnung für den Dreh im November"))), label, layer)
+            with self.db.transaction() as db:
+                db.execute("INSERT INTO doubts VALUES(?,?,.95)", (key, label))
+        self.assertEqual(self.ask("/api/doubts")[0].status, 401)
+        self.login()
+        self.assertEqual(self.ask("/api/doubts")[1], [])
+        learn("a" * 40, "ham", "spam")
+        learn("b" * 40, "ham", "spam", CORPUS)
+        learn("c" * 40, "spam", "ham")
+        self.db.add_wanted("t", ["c" * 40])
+        found = {d["key"][0]: d for d in self.ask("/api/doubts")[1]}
+        self.assertEqual(set(found), set("abc"))
+        self.assertEqual((found["a"]["subject"], found["a"]["label"], "@" in found["a"]["sender"]), ("rechnung für den dreh november", "spam", True))
+        self.assertEqual(self.ask("/api/overview")[1]["doubts"], 3)
+        for data in ({"key": "x", "spam": True}, {"key": "a" * 40}, {"key": "a" * 40, "spam": 1}, {"key": ["a"], "spam": True}):
+            self.assertEqual(self.ask("/api/doubts", data)[0].status, 404, data)
+        self.write(extra="", password=self.PASSWORD)
+        with open(self.config, "a", encoding="utf-8") as f:
+            f.write("private = yes\nweb_password = nur-fuer-t\n")
+        self.reload()
+        self.assertEqual([d["key"][0] for d in self.ask("/api/doubts")[1]], ["b"])   # c gehört t, a vielleicht, b ist eingespielt
+        self.assertEqual(self.ask("/api/doubts", {"key": "c" * 40, "spam": True})[0].status, 404)
+        self.assertEqual(self.ask("/api/doubts", {"key": "b" * 40, "spam": False})[1], {"result": "learned"})
+        self.assertEqual((self.db.learned_as("b" * 40), self.ask("/api/doubts")[1]), (("ham", CORPUS), []))
+        admin, self.cookie = self.cookie, self.ask("/api/login", {"password": "nur-fuer-t"})[0].getheader("Set-Cookie").partition(";")[0]
+        self.assertEqual((self.ask("/api/doubts")[1], self.ask("/api/overview")[1]["doubts"]), ([], 0))
+        self.assertEqual(self.ask("/api/doubts", {"key": "c" * 40, "spam": True})[0].status, 403)
+        self.write()
+        self.reload()
+        self.cookie = admin
+        self.assertEqual(self.ask("/api/doubts", {"key": "a" * 40, "spam": True})[1], {"result": "kept"})
+        self.assertEqual([d["key"][0] for d in self.ask("/api/doubts")[1]], ["c"])
+
+    def test_remembered(self):
+        for subject, words in (("Ihre Rechnung", "ihre rechnung"), ("neu neu neu", "neu"), ("eins zwei drei zwei eins vier", None), ("", "")):
+            tokens = tokenizer.tokenize(tokenizer.parse(b"From: X <x@y.example>\r\nSubject: " + subject.encode() + b"\r\n\r\nText"))
+            sender, found = web._remembered(tokens)
+            self.assertEqual(sender, "x@y.example")
+            self.assertEqual(sorted(found.split()) if words is None else found, sorted(set(subject.split())) if words is None else words)
+        self.assertEqual(web._remembered([]), ("", ""))
+
+    def test_languages(self):
+        for header, code, title in (("de", "de", "Einstellungen"), ("en-US,en;q=0.9", "en", "Settings"), ("fr", "fr", "Réglages"), ("nl,xx", "en", "Settings")):
+            answer, page = self.ask("/", headers={"Accept-Language": header})
+            self.assertIn('<html lang="%s"' % code, page.decode())
+            self.assertIn(title, page.decode())
+            self.assertEqual(answer.getheader("Vary"), "Accept-Language")
+        self.assertEqual(self.ask("/api/overview", headers={"Accept-Language": "en"})[1], {"error": "Please sign in."})
+        self.login()
+        for code, text in (("de", "Unbekannte Einstellung: quatsch"), ("en", "Unknown setting: quatsch")):
+            self.assertEqual(self.ask("/api/settings", {"quatsch": 1}, headers={"Accept-Language": code})[1], {"error": text})
+        answer, found = self.ask("/api/settings", {"language": "xx"}, headers={"Accept-Language": "de"})
+        self.assertEqual((answer.status, "language" in found["error"]), (400, True))
+        self.assertEqual(self.ask("/api/settings", {"language": "es"})[0].status, 200)
+        self.reload()
+        self.assertIn("Ajustes", self.ask("/", headers={"Accept-Language": "de"})[1].decode())   # festgelegt geht vor
+        self.assertEqual(self.ask("/api/mails/77", headers={"Accept-Language": "de"})[0].status, 404)
+        for code in language.LANGUAGES[1:]:
+            self.assertGreater(len(self.ask("/%s.json" % code)[1]["page"]), 400)
 
     def test_own_access_needs_its_own_password(self):
         for password in ("kurz", self.PASSWORD):

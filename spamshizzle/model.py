@@ -36,8 +36,9 @@ class Model:
     """rows: {merkmal: (gewicht, nummern der mails, in denen es vorkommt)}; spam und norms gelten je Mail.
     Zum Beurteilen einer Mail genügen die Zeilen ihrer eigenen Merkmale."""
 
-    def __init__(self, spam, norms, rows):
+    def __init__(self, spam, norms, rows, apart=()):
         self.spam, self.norms, self.rows = spam, norms, rows
+        self.apart = apart   # nur gleich nach dem Rechnen: was die Maschine über jede Mail sagte, hätte sie diese nicht gelernt
 
 
 def _split(tokens):
@@ -73,14 +74,14 @@ def train(mails):
     many = sum(spam)
     if not many or many == len(spam):
         return None
-    weights = _separate(data, spam, len(places))
+    weights, apart = _separate(data, spam, len(places))
     rare = [math.log(len(spam) / len(p)) ** 2 if len(p) > 1 else 0.0 for p in places]
     norms = array("f", (math.sqrt(sum(rare[i] for _, ids in parts for i in ids)) or 1.0 for parts in data))
-    return Model(bytes(spam), norms, {token: (weights[i], places[i]) for token, i in numbers.items()})
+    return Model(bytes(spam), norms, {token: (weights[i], places[i]) for token, i in numbers.items()}, apart)
 
 
 def _separate(data, spam, size):
-    """Duale Koordinatensuche (Hsieh u. a. 2008): L2-Verlust, beide Sorten zählen gleich viel."""
+    """Duale Koordinatensuche (Hsieh u. a. 2008): L2-Verlust, beide Sorten zählen gleich viel. -> Gewichte, apart"""
     weights = [0.0] * size
     get, total, many = weights.__getitem__, len(spam), sum(spam)
     rows = []
@@ -88,7 +89,7 @@ def _separate(data, spam, size):
         parts = [(share, ids) for share, ids in parts if share]
         slack = (many if is_spam else total - many) / (STRICTNESS * total)
         rows.append([1 if is_spam else -1, parts, slack, sum(share * share * len(ids) for share, ids in parts) + slack, 0.0])
-    shuffle = random.Random(1).shuffle
+    order, shuffle = list(rows), random.Random(1).shuffle
     for _ in range(MAX_ROUNDS):
         shuffle(rows)
         worst = 0.0
@@ -110,11 +111,14 @@ def _separate(data, spam, size):
                         weights[i] += change
         if worst < PRECISION:
             break
-    return weights
+    # Was eine Mail selbst zu ihrem Urteil beigetragen hat, abgezogen. Das erspart, für jede ein eigenes Modell zu rechnen.
+    return weights, [sum(share * sum(map(get, ids)) for share, ids in parts) - side * own * (curve - slack)
+                     for side, parts, slack, curve, own in order]
 
 
-def _nearness(model, rows):
-    """Von -1, die ähnlichsten Mails sind erwünscht, bis 1, sie sind Spam. Ohne ähnliche nahe 0."""
+def _nearness(model, rows, without=None):
+    """Von -1, die ähnlichsten Mails sind erwünscht, bis 1, sie sind Spam. Ohne ähnliche nahe 0. without: Nummer einer Mail,
+    die nicht mitzählt"""
     alike, total, length = {}, len(model.spam), 0.0
     for _, places in rows.values():
         if 0 < len(places) < total:
@@ -122,6 +126,7 @@ def _nearness(model, rows):
             length += rare
             for row in places:
                 alike[row] = alike.get(row, 0.0) + rare
+    alike.pop(without, None)
     if not length:
         return 0.0
     norms, sides = model.norms, ([], [])
@@ -129,6 +134,27 @@ def _nearness(model, rows):
         sides[model.spam[row]].append(product * product / (norms[row] * norms[row]))
     ham, spam = (sum(sorted(side)[-NEIGHBOURS:]) / length for side in sides)
     return (spam - ham) / (spam + ham + 0.02 * NEIGHBOURS)
+
+
+def _value(model, margin, near, estimate):
+    estimate = min(max(estimate, 1e-6), 1 - 1e-6)
+    total = margin + NEAR_WEIGHT * near + BAYES_WEIGHT * math.log(estimate / (1 - estimate))
+    # Kennt der Filter wenig Erwünschtes, hält er Neues zu leicht für Spam. An echter Post sinken die Fehlalarme bei
+    # 1400 zu 200 dadurch von 0,5 auf 0,1 %.
+    many = sum(model.spam)
+    total -= CAUTION * max(0.0, math.log2(many / (len(model.spam) - many)))
+    return 1 / (1 + math.exp(-SLOPE * (total - MIDDLE)))
+
+
+def misfits(model, most):
+    """Nummern der gelernten Mails, die am schlechtesten zu ihrer Sorte passen, die auffälligsten zuerst"""
+    return sorted(range(len(model.apart)), key=lambda i: model.apart[i] if model.spam[i] else -model.apart[i])[:most]
+
+
+def second_look(model, number, tokens, estimate):
+    """Wert einer gelernten Mail, als wäre sie neu. estimate: Wortstatistik ohne sie"""
+    near = _nearness(model, {t: model.rows[t] for t in sorted(tokens) if t in model.rows}, number)
+    return _value(model, model.apart[number], near, estimate)
 
 
 def score(model, tokens, estimate):
@@ -144,13 +170,7 @@ def score(model, tokens, estimate):
                 margin += pull
                 clues.append((token, pull))
     near = _nearness(model, rows)
-    estimate = min(max(estimate, 1e-6), 1 - 1e-6)
-    total = margin + NEAR_WEIGHT * near + BAYES_WEIGHT * math.log(estimate / (1 - estimate))
-    # Kennt der Filter wenig Erwünschtes, hält er Neues zu leicht für Spam. An echter Post sinken die Fehlalarme bei
-    # 1400 zu 200 dadurch von 0,5 auf 0,1 %.
-    many = sum(model.spam)
-    total -= CAUTION * max(0.0, math.log2(many / (len(model.spam) - many)))
-    value = 1 / (1 + math.exp(-SLOPE * (total - MIDDLE)))
+    value = _value(model, margin, near, estimate)
     clues.sort(key=lambda c: (-abs(c[1]), c[0]))
     most = max((abs(pull) for _, pull in clues), default=0) or 1.0   # das stärkste Merkmal gibt das Maß vor
     alike = [("like:spam" if near > 0 else "like:ham", near)] if abs(near) >= 0.05 else []

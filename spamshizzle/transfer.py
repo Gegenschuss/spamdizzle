@@ -13,7 +13,7 @@ import zipfile
 
 from . import __version__, config
 
-LOOKS = ("serious", "theme", "color", "imprint")   # Adresse, Port und Passwort der Weboberfläche gehören zur Maschine
+LOOKS = ("serious", "theme", "color", "imprint", "language")   # Adresse, Port und Passwort der Weboberfläche gehören zur Maschine
 LEARNED, ABOUT = "gelernt.db", "umzug.json"
 MAX_BYTES = 2**30
 

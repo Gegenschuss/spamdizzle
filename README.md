@@ -6,6 +6,7 @@ Mailserver, und braucht nur Python ab 3.8: kein Docker, kein Datenbankserver, ke
 - **Lernt aus deinen Ordnern**, was Spam ist und was nicht. Es gibt keine mitgelieferten Regeln.
 - **Korrigieren heißt verschieben:** Mail in den Spamordner ziehen oder von dort zurück in den Posteingang.
 - **Weboberfläche** mit Übersicht, Begründung jeder Entscheidung, Postfächern und Einstellungen, auch fürs Telefon.
+  Auf Deutsch, Englisch, Spanisch, Französisch und Portugiesisch.
 - **Löscht nie.** Spam wandert in den Spamordner, und das erst, wenn du den Probelauf beendest.
 - **Reagiert sofort:** Neue Post meldet der Server per IDLE.
 - **Mehrere Maschinen** dürfen dasselbe Postfach gleichzeitig filtern.
@@ -77,10 +78,12 @@ ohne Dieter und ohne Witze. Er steht in den Einstellungen, oder gleich beim Inst
 - **Übersicht:** jede Mail der letzten 30 Tage zwischen erwünscht (Brief), unsicher (Ei) und Spam (Fleisch), dazu Post
   pro Tag, Zustand der Postfächer und woher der Spam kommt.
 - **Mails:** Liste und Suche, dazu in Worten, was den Ausschlag gab. „Spam" und „Erwünscht" verschieben die Mail im
-  Postfach, und beide Maschinen lernen daraus. Schneller geht es mit Pfeiltasten, `S` und `E`.
+  Postfach, und beide Maschinen lernen daraus. Schneller geht es mit Pfeiltasten, `S` und `E`. Passt eine gelernte Mail
+  nicht zu ihrer Sorte, fragt der Filter unter „Magengrummeln" (schlicht: „Zweifel") nach. So findet sich, was der
+  Anbieter oder ein früherer Filter falsch einsortiert hat.
 - **Postfächer:** hinzufügen, prüfen, ändern, entfernen. Mit dem Schalter bleibt ein einzelnes im Probelauf.
 - **Einstellungen:** Strenge mit Vorschau, was sie an der letzten Post geändert hätte, Sperr- und Freigabeliste, Fristen,
-  Farbe (sieben Vorschläge oder eine eigene, hell, dunkel oder wie das Gerät), Adressbuch, Umzug, Impressum.
+  Farbe (sieben Vorschläge oder eine eigene, hell, dunkel oder wie das Gerät), Sprache, Adressbuch, Umzug, Impressum.
 - **Hilfe, Datenschutz, Impressum:** wie alles funktioniert, was gespeichert wird und wer die Installation betreibt.
   Diese drei Seiten gibt es auch ohne Anmeldung.
 
@@ -174,8 +177,9 @@ spamshizzle import --spam privat/training/TrainSpam --ham privat/training/TrainG
 Eigene Trainingsmails gehören nach `privat`, das ignoriert Git. Wird der Repo-Ordner auf eine gemeinsame
 Freigabe gespiegelt, `privat` als Verweis auf einen geschützten Ordner außerhalb anlegen.
 
-**Auf saubere Einstufungen achten.** Wenige falsche genügen, um die Erkennung zu halbieren. `evaluate` und
-`explain` helfen, sie zu finden: Was als erwünscht geführt wird und trotzdem weit über 0,9 liegt, ist oft Spam.
+**Auf saubere Einstufungen achten.** Wenige falsche genügen, um die Erkennung zu halbieren. Der Filter sucht sie selbst
+und fragt in der Weboberfläche nach, die auffälligsten zuerst. Von einem Prozent absichtlich vertauschter Mails standen
+in Versuchen 83 bis 92 % unter den ersten 60 Fragen.
 
 **Aus einem anderen Filter umsteigen:** Gebraucht werden die Mails selbst, je Sorte ein Ordner. Exporte, die nur
 Wortzählungen enthalten, lassen sich nicht übernehmen.
@@ -309,6 +313,11 @@ jeder in Sekunden um, sein Versandprogramm wechselt kaum jemand.
 
 Ein Prozess je Maschine (`spamshizzle/service.py`) betreibt die Postfächer und die Weboberfläche (`spamshizzle/web.py`,
 `spamshizzle/static/`).
+
+Geschrieben ist die Oberfläche auf Deutsch, und jeder deutsche Text ist der Schlüssel für seine Übersetzung in
+`spamshizzle/static/en.json` und so weiter. Eine weitere Sprache braucht eine solche Datei, die drei langen Seiten und einen
+Eintrag in `spamshizzle/language.py`. `python3 tests/test_language.py en` nennt, was einer Sprache noch fehlt. Protokoll und
+Befehlszeile sprechen Deutsch.
 
 Dateien: Konfiguration in `~/.config/spamshizzle/`, Lerndaten in `~/.local/state/spamshizzle/`.
 Beide sind nur für den eigenen Nutzer lesbar. Die Datenbank enthält die gelernten Wörter und Absender,

@@ -14,7 +14,7 @@ import zlib
 from array import array
 from contextlib import contextmanager
 
-from . import model
+from . import bayes, model
 
 LIVE = 0     # aus den eigenen Postfächern gelernt
 CORPUS = 1   # importierter Fremdbestand, einzeln ersetz- und löschbar
@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS verdicts(id INTEGER PRIMARY KEY, ts REAL, account TEX
     sender TEXT, subject TEXT, label TEXT, score REAL, reason TEXT, action TEXT, clues TEXT,
     key TEXT, received TEXT, fixed TEXT);
 CREATE TABLE IF NOT EXISTS model(token TEXT PRIMARY KEY, weight REAL NOT NULL, mails BLOB NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS doubts(key TEXT PRIMARY KEY, label TEXT NOT NULL, doubt REAL NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS settled(key TEXT PRIMARY KEY) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS model_head(changes INT, ts REAL, seconds REAL, spam BLOB, norms BLOB);
 """
 
@@ -46,6 +48,8 @@ _COUNTS = "SELECT token, spam, ham FROM tokens WHERE token IN (%s)" % ",".join("
 _MODEL = "SELECT token, weight, mails FROM model WHERE token IN (%s)" % ",".join("?" * _CHUNK)
 MODEL_MAILS = 10_000   # so viele der neuesten je Sorte gehen ins Modell ein, damit es auch auf dem NAS schnell bleibt
 MODEL_PAUSE = 20       # Neu gerechnet wird höchstens ein Zwanzigstel der Zeit
+DOUBT = 0.9            # So sicher muss er sich sein, dass eine gelernte Mail zur anderen Sorte gehört, um nachzufragen
+CHECKED, MODEL_DOUBTS = 150, 40   # so viele sieht er sich dafür genauer an, und nach so vielen fragt er höchstens
 
 
 class Store:
@@ -253,9 +257,69 @@ class Store:
                                    ((t, w, places.tobytes()) for t, (w, places) in sorted(new.rows.items())))
                     db.execute("INSERT INTO model_head VALUES(?,?,?,?,?)",
                                (changes, began, time.time() - began, new.spam, new.norms.tobytes()))
+            if new:
+                self._look_again(new, rows)
             return bool(new)
         finally:
             self.training.release()
+
+    # --- Zweifel: gelernte Mails, die zur anderen Sorte zu gehören scheinen ---
+
+    def _look_again(self, new, rows):
+        """Welche Mails würde das neue Modell anders einordnen, wenn es sie nicht kennte? In Versuchen mit einem Prozent
+        absichtlich vertauschter Mails stehen fast alle davon unter den 100 auffälligsten. Einmal am Tag genügt, und sobald
+        viel dazugekommen ist."""
+        then, _, size = self.get("doubts", "0 0").partition(" ")
+        if 0 <= time.time() - float(then) < 86400 and abs(len(rows) - int(size)) * 10 <= len(rows):
+            return
+        spam, ham = self.totals()
+        settled, found = {key for key, in self._rows("SELECT key FROM settled")}, []
+        for number in model.misfits(new, CHECKED + len(settled)):
+            key, label, blob = rows[number]
+            if key in settled:
+                continue
+            tokens, own = json.loads(zlib.decompress(blob).decode("utf-8")), (1, 0) if label == "spam" else (0, 1)
+            counts = {t: (max(0, s - own[0]), max(0, h - own[1])) for t, (s, h) in self.counts(tokens).items()}
+            estimate, _ = bayes.score({t: pair for t, pair in counts.items() if any(pair)}, max(0, spam - own[0]), max(0, ham - own[1]))
+            value = model.second_look(new, number, tokens, estimate)
+            doubt = 1 - value if label == "spam" else value
+            if doubt >= DOUBT:
+                found.append((key, label, doubt))
+        found.sort(key=lambda one: -one[2])
+        with self.transaction() as db:
+            db.execute("DELETE FROM doubts")
+            db.executemany("INSERT INTO doubts VALUES(?,?,?)", found[:MODEL_DOUBTS])
+            db.execute("INSERT OR REPLACE INTO meta VALUES('doubts', ?)", ("%d %d" % (time.time(), len(rows)),))
+
+    def doubts(self):
+        """Offene Zweifel, die größten zuerst: [{key, label, layer, doubt, id, sender, subject, ts, places}]. id bis ts aus dem
+        Protokoll, falls dort noch etwas steht; places: {postfach: received oder None}, soweit bekannt"""
+        out = []
+        for key, label, layer, doubt in self._rows(
+                "SELECT d.key, d.label, l.layer, d.doubt FROM doubts d JOIN learned l ON l.key=d.key AND l.label=d.label "
+                "WHERE d.key NOT IN (SELECT key FROM settled) AND NOT EXISTS (SELECT 1 FROM verdicts v WHERE v.key=d.key AND v.fixed IS NOT NULL) "
+                "ORDER BY d.doubt DESC, d.key"):
+            log = self._rows("SELECT id, sender, subject, ts, account, received FROM verdicts WHERE key=? ORDER BY id DESC", (key,))
+            places = {account: None for account, in self._rows("SELECT account FROM wanted WHERE key=?", (key,))}
+            places.update(self._rows("SELECT account, received FROM junked WHERE key=?", (key,)))
+            places.update((row[4], row[5]) for row in log)
+            out.append(dict(zip(("id", "sender", "subject", "ts"), log[0] if log else (None, "", "", None)),
+                            key=key, label=label, layer=layer, doubt=doubt, places=places))
+        return out
+
+    def learned_tokens(self, key):
+        rows = self._rows("SELECT tokens FROM learned WHERE key=?", (key,))
+        return json.loads(zlib.decompress(rows[0][0]).decode("utf-8")) if rows else []
+
+    def settle_doubt(self, key, label):
+        """Ein Mensch hat entschieden. Danach fragt der Filter bei dieser Mail nie wieder."""
+        found = self.learned_as(key)
+        if found and found[0] != label:
+            self.learn(key, self.learned_tokens(key), label, found[1])
+        with self.transaction() as db:
+            db.execute("INSERT OR IGNORE INTO settled VALUES(?)", (key,))
+        if not self.doubts():   # alle beantwortet, also beim nächsten Rechnen gleich noch einmal nachsehen
+            self.set("doubts", "0 0")
 
     def model(self, tokens):
         """-> Model mit den Zeilen dieser Merkmale, oder None, solange es keines gibt"""

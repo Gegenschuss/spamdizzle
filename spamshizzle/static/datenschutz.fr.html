@@ -1,0 +1,112 @@
+<div class="opening">
+  <div>
+    <h1>Confidentialité</h1>
+    <p class="intro">{{Dieter est une boîte de conserve, et une conserve, c’est étanche : tout ce que le filtre sait reste sur la machine où il tourne.|Tout ce que le filtre sait reste sur la machine où il tourne.}}
+      Pas de cloud, pas de statistiques envoyées au fabricant, pas de publicité et aucun contenu venant de serveurs tiers.</p>
+  </div>
+{{<!--dieter-->|}}</div>
+<div class="reading">
+<nav class="toc" aria-label="Sommaire">
+  <a href="#verantwortlich">Qui est responsable</a>
+  <a href="#gespeichert">Ce qui est enregistré</a>
+  <a href="#verbindungen">Où il se connecte</a>
+  <a href="#browser">Ce qui se passe dans le navigateur</a>
+  <a href="#recht">Finalité et base juridique</a>
+  <a href="#andere">Si tu filtres pour d’autres</a>
+  <a href="#rechte">Tes droits</a>
+  <a href="#loeschen">Tout supprimer</a>
+</nav>
+<article>
+
+<section id="verantwortlich">
+  <h2>Qui est responsable</h2>
+  <p>Le responsable du traitement au sens du Règlement général sur la protection des données (RGPD) est la personne qui exploite cette installation. Son nom figure dans les <a href="/impressum">mentions légales</a>, si elles sont
+    renseignées. Les développeurs de spamshizzle ne savent rien de cette installation et ne reçoivent aucune donnée.</p>
+</section>
+
+<section id="gespeichert">
+  <h2>{{Ce qu’il y a dans la boîte|Ce qui est enregistré}}</h2>
+  <div class="wide"><table>
+    <thead><tr><th>Quoi</th><th>Pourquoi</th><th>Combien de temps</th></tr></thead>
+    <tbody>
+      <tr><td><b>Indices appris :</b> mots isolés, expéditeurs, domaines et données techniques de chaque mail appris, avec une somme de contrôle. Pas le texte lui-même, mais assez
+        pour deviner de quoi il s’agissait.</td><td>Reconnaître le spam</td><td>jusqu’à ce que tu <a href="#loeschen">supprimes tout</a></td></tr>
+      <tr><td><b>Journal :</b> expéditeur, objet, date et heure, verdict et raisons du verdict</td><td>Comprendre et corriger les décisions</td><td>90 jours.
+        Les mails écartés figurent aussi dans le journal du système, tant que celui-ci les conserve. Pour les boîtes mail qui <a href="#andere">appartiennent à quelqu’un d’autre</a>, moins de choses sont notées.</td></tr>
+      <tr><td><b>Contacts :</b> les adresses mail auxquelles tu as écrit et celles des carnets d’adresses auxquels tu es abonné</td><td>Ne jamais écarter les personnes connues</td><td>jusqu’à ce que tu supprimes tout,
+        pour les carnets d’adresses jusqu’à la fin de l’abonnement</td></tr>
+      <tr><td><b>Identifiants</b> des boîtes mail et des carnets d’adresses, en clair dans le fichier de configuration</td><td>Se connecter au serveur mail</td><td>jusqu’à ce que tu retires la boîte mail</td></tr>
+    </tbody>
+  </table></div>
+  <p>Tout se trouve dans deux dossiers que seul peut lire l’utilisateur sous lequel tourne le filtre : <code>~/.config/spamshizzle</code> et <code>~/.local/state/spamshizzle</code>.
+    Ils ne sont pas chiffrés ; si besoin, c’est au disque de s’en charger. Les mails restent sur le serveur mail. Le filtre leur y ajoute de petits marqueurs
+    (<code>sf-ham</code>, <code>sf-spam</code> et d’autres du même genre) pour que deux machines puissent se coordonner.</p>
+  <p>Un fichier de transfert contient ce qui est appris, les contacts et le journal. Traite-le avec la même confidentialité que la boîte mail et supprime-le après le transfert. Ce que la nouvelle machine avait
+    appris auparavant y reste sous le nom <code>vorher.db</code>.</p>
+</section>
+
+<section id="verbindungen">
+  <h2>{{À qui parle Dieter|Où il se connecte}}</h2>
+  <ul class="points">
+    <li><b>À ton serveur mail,</b> avec chiffrement, pour lire, marquer et déplacer les mails.</li>
+    <li><b>Au serveur de ton carnet d’adresses,</b> si tu es abonné à l’un d’eux : une fois par jour, avec chiffrement et en lecture seule.</li>
+  </ul>
+  <p>Il n’y a pas d’autres connexions. En particulier, le filtre n’ouvre aucun lien et ne charge aucune image des mails. {{Dieter est gourmand, mais pas bavard.|}}</p>
+</section>
+
+<section id="browser">
+  <h2>Ce qui se passe dans le navigateur</h2>
+  <p>Cette interface dépose un seul cookie, et seulement après la connexion. Il s’appelle <code>spamshizzle</code>, te garde connecté pendant 30 jours et est strictement nécessaire pour cela ; il ne demande donc
+    pas de consentement (art. 5, par. 3, de la directive ePrivacy ; en Allemagne, § 25, al. 2, n° 2 TDDDG). {{Les cookies aux pépites ne sont pas fournis.|}} Rien d’autre n’est stocké ni analysé dans le navigateur. Les polices et les images viennent de cette machine.
+    Le filtre n’enregistre pas les adresses IP des visiteurs ; un serveur web placé devant lui peut le faire.</p>
+</section>
+
+<section id="recht">
+  <h2>Finalité et base juridique</h2>
+  <ul class="points">
+    <li><b>Usage purement privé :</b> si tu ne filtres que ta propre boîte mail privée, le RGPD ne s’applique pas (art. 2, par. 2, point c).</li>
+    <li><b>Usage professionnel :</b> le filtre protège contre le courrier indésirable et frauduleux. C’est en règle générale un intérêt légitime au sens de l’art. 6, par. 1, point f RGPD, et en même temps une
+      mesure de sécurité au sens de l’art. 32. Le filtre n’entraîne aucun recours à un sous-traitant, car il ne transmet rien.</li>
+    <li><b>La seule décision automatique</b> porte sur le dossier où se trouve un mail. Chaque décision est motivée et s’annule d’un geste.</li>
+  </ul>
+</section>
+
+<section id="andere">
+  <h2>{{Quand on est plusieurs à table|Si tu filtres pour d’autres}}</h2>
+  <p>Toute personne qui connaît le mot de passe de cette interface voit l’expéditeur et l’objet des mails de toutes les boîtes configurées. Si l’une d’elles appartient à quelqu’un d’autre, par exemple dans ta famille ou ton équipe, coche l’option
+    correspondante pour cette <a href="/#postfaecher">boîte mail</a>. {{Dieter regarde alors ailleurs :|Voici ce qui s’applique alors :}}</p>
+  <ul class="points">
+    <li><b>Tu n’en vois que des chiffres :</b> combien de mails sont arrivés, combien de spam il y avait et si la connexion fonctionne.</li>
+    <li><b>L’expéditeur et l’objet des mails légitimes ne sont pas notés,</b> pas même dans le journal du système. Ce qui y figure déjà est effacé.</li>
+    <li><b>Un accès personnel</b> ne montre à la personne à qui appartient la boîte mail que celle-ci. L’expéditeur et l’objet des spams et des mails incertains y figurent alors aussi, pour qu’elle puisse
+      corriger le filtre. Sans accès personnel, ils ne sont pas notés non plus.</li>
+  </ul>
+  <p>Il y a deux limites. L’apprentissage est commun, des indices isolés du courrier des autres se trouvent donc dans la base de données commune. Et la personne qui exploite la machine peut techniquement toujours accéder aux boîtes mail,
+    car leurs mots de passe s’y trouvent. Pour exclure cela aussi, il faut une installation à part sur une machine à part.</p>
+  <p>En entreprise ou pour des clients, il faut en plus :</p>
+  <ul class="points">
+    <li><b>Prévenir avant,</b> de préférence par écrit : que le courrier est filtré, ce qui est enregistré et qui peut le voir (art. 13 RGPD).</li>
+    <li><b>Clarifier l’usage privé.</b> Si les boîtes mail peuvent servir à titre privé, y accéder peut toucher au secret des correspondances. En Allemagne, l’étendue de cette règle pour les employeurs est discutée.
+      S’il y a un comité d’entreprise, le sujet doit lui être soumis (en Allemagne, § 87, al. 1, n° 6 BetrVG).</li>
+    <li><b>L’inscrire au registre,</b> si tu tiens un registre des activités de traitement (art. 30 RGPD).</li>
+  </ul>
+  <p>Comme le filtre ne fait que déplacer, sans jamais supprimer ni retenir, chaque mail reste accessible à son destinataire.</p>
+</section>
+
+<section id="rechte">
+  <h2>Tes droits</h2>
+  <p>Si quelqu’un d’autre traite avec ce filtre des données qui te concernent, tu as envers cette personne un droit d’accès, de rectification, d’effacement et de limitation (art. 15 à 18 RGPD). Tu peux t’opposer au traitement pour des raisons
+    tenant à ta situation particulière (art. 21) et introduire une réclamation auprès d’une autorité de protection des données (art. 77).</p>
+</section>
+
+<section id="loeschen">
+  <h2>{{Rincer la boîte : tout supprimer|Tout supprimer}}</h2>
+  <p>Tu retires une boîte mail sous <a href="/#postfaecher">Boîtes mail</a>, son mot de passe est alors effacé. Pour tout oublier, arrête le filtre et supprime les deux dossiers cités plus haut.
+    Aucun mail n’est perdu.</p>
+</section>
+
+<p class="help">Cette page décrit ce que fait le logiciel. L’analyse juridique est une aide, pas un conseil juridique. Elle part du droit de l’UE et du droit allemand ; d’autres règles peuvent s’ajouter dans ton pays. Si tu en fais plus qu’un filtre anti-spam, par exemple avec un serveur web
+  placé devant ou pour beaucoup d’utilisateurs, tu dois la compléter.</p>
+
+</article>
+</div>
