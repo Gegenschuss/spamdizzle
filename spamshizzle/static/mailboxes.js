@@ -1,6 +1,6 @@
 // Postfächer: anlegen, prüfen, ändern, entfernen
 
-import { $, api, ask, busy, complain, el, fill, plural, refresh, state, toast } from "./core.js";
+import { $, api, ask, busy, complain, el, fill, plural, refresh, state, toast, tone } from "./core.js";
 import { health } from "./overview.js";
 
 let editing = null;   // Bezeichnung des geöffneten Postfachs, "" für ein neues
@@ -42,7 +42,7 @@ function drawList() {
     return el("li", { className: (bad ? "bad" : "") + (editing === account.name ? " picked" : "") },
       el("button", { className: "open-account", type: "button", on: { click: () => open(account.name) } },
         el("strong", { textContent: account.name }), el("span", { textContent: `${account.user} auf ${account.host}` }), el("p", { textContent: text })),
-      el("div", { className: "switch-box" }, toggle, el("span", { textContent: account.active ? "filtert mit" : "nur schnuppern" })));
+      el("div", { className: "switch-box" }, toggle, el("span", { textContent: account.active ? "filtert mit" : tone("nur schnuppern", "nur Probelauf") })));
   }));
   $("accounts").hidden = !state.settings.accounts.length;
 }
@@ -196,7 +196,7 @@ async function submit(event) {
       }
       state.settings = await api("accounts", data);
     });
-    toast(fresh ? "Der Tisch ist gedeckt. Der Filter lernt jetzt aus deinen Ordnern." : "Gespeichert.");
+    toast(fresh ? tone("Der Tisch ist gedeckt.", "Postfach eingerichtet.") + " Der Filter lernt jetzt aus deinen Ordnern." : "Gespeichert.");
     await refresh();
     if (editing === before) open(data.name); else drawList();   // inzwischen ein anderes geöffnet: dort nichts wegnehmen
   } catch (error) {
@@ -209,7 +209,8 @@ async function save(data, button) {
   try {
     state.settings = await api("accounts", data);
     await refresh();
-    toast(data.active ? `${data.name} filtert mit, sobald der Filter aktiv ist.` : `${data.name}: Dieter schnuppert nur, dort bleibt alles liegen.`);
+    toast(data.active ? `${data.name} filtert mit, sobald der Filter aktiv ist.` :
+      tone(`${data.name}: Dieter schnuppert nur, dort bleibt alles liegen.`, `${data.name} bleibt im Probelauf.`));
   } catch (error) {
     complain(error);
   }

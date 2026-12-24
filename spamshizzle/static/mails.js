@@ -1,7 +1,7 @@
 // Mails: Liste, Begründung und Korrektur
 
 import { chomp, spit } from "./dieter.js";
-import { $, api, clock, complain, dayName, el, kindOf, plural, refresh, score, shortDay, state, toast } from "./core.js";
+import { $, api, clock, complain, dayName, el, kindOf, plural, refresh, score, shortDay, state, toast, tone } from "./core.js";
 
 const PAGE = 50;
 const known = new Map();   // id -> Mail mit Begründung
@@ -12,11 +12,11 @@ let round = 0;             // nur die Antwort auf die letzte Suche zählt
 let stamp = "";
 
 const EMPTY = {
-  open: "Hier riecht nichts komisch: Es wartet keine unsichere Mail auf dich.",
-  spam: "Noch kein Spam erkannt. Dieter wetzt schon die Gabel.",
+  open: tone("Hier riecht nichts komisch: Es wartet keine unsichere Mail auf dich.", "Alles klar: Es wartet keine unsichere Mail auf deine Entscheidung."),
+  spam: "Noch kein Spam erkannt." + tone(" Dieter wetzt schon die Gabel.", ""),
   ham: "Noch keine erwünschte Mail beurteilt.",
-  wrong: "Kein Irrtum bekannt. Lag der Filter einmal falsch, steht es hier, und Dieter wird rot.",
-  all: "Noch keine Mail beurteilt. Der Teller ist leer.",
+  wrong: "Kein Irrtum bekannt. Lag der Filter einmal falsch, steht es hier" + tone(", und Dieter wird rot.", "."),
+  all: "Noch keine Mail beurteilt." + tone(" Der Teller ist leer.", ""),
 };
 
 export function resetMails() {
@@ -136,8 +136,9 @@ function verdictButtons(mail) {
 }
 
 const RESULTS = {
-  moved: ["Ausgespuckt: liegt jetzt im Posteingang. Gemerkt.", "Mampf. Liegt jetzt im Spamordner. Gemerkt."],
-  there: ["Bleibt im Posteingang. Gemerkt.", "Bleibt im Spamordner. Gemerkt."],
+  moved: [tone("Ausgespuckt: liegt jetzt im Posteingang. Gemerkt.", "Liegt jetzt im Posteingang. Der Filter lernt daraus."),
+    tone("Mampf. Liegt jetzt im Spamordner. Gemerkt.", "Liegt jetzt im Spamordner. Der Filter lernt daraus.")],
+  there: ["Bleibt im Posteingang. Der Filter lernt daraus.", "Bleibt im Spamordner. Der Filter lernt daraus."],
   gone: ["Als erwünscht vermerkt. Die Mail liegt weder im Posteingang noch im Spamordner.",
     "Als Spam vermerkt. Die Mail liegt weder im Posteingang noch im Spamordner."],
 };
@@ -151,7 +152,7 @@ function decide(mail, spam) {
     for (const one of [mail, known.get(mail.id), mails.find(m => m.id === mail.id)]) if (one) one.fixed = value;
   };
   set(wanted);
-  toast(spam ? "Happs …" : "Wird ausgespuckt …");
+  toast(tone(spam ? "Happs …" : "Wird ausgespuckt …", "Wird umsortiert …"));
   (spam ? chomp : spit)();
   let next = null;
   if (kind === "open" && position >= 0) {   // erledigt, weiter mit der nächsten
@@ -255,11 +256,11 @@ function drawDetail(mail) {
     senderLists(mail),
   ];
   if (mail.clues.length) {
-    parts.push(el("h3", { textContent: "Zutaten" }),
-      el("div", { className: "ends" }, el("span", { textContent: "schmeckt nach echter Post" }), el("span", { textContent: "schmeckt nach Spam" })));
+    parts.push(el("h3", { textContent: tone("Zutaten", "Was den Ausschlag gab") }),
+      el("div", { className: "ends" }, el("span", { textContent: tone("schmeckt nach echter Post", "spricht für erwünscht") }), el("span", { textContent: tone("schmeckt nach Spam", "spricht für Spam") })));
     const shown = mail.clues.slice(0, 12), rest = mail.clues.slice(12);
     parts.push(...shown.map(clue));
-    if (rest.length) parts.push(el("details", {}, el("summary", { textContent: plural(rest.length, "weitere Zutat", "weitere Zutaten") }), ...rest.map(clue)));
+    if (rest.length) parts.push(el("details", {}, el("summary", { textContent: tone(plural(rest.length, "weitere Zutat", "weitere Zutaten"), plural(rest.length, "weiteres Merkmal", "weitere Merkmale")) }), ...rest.map(clue)));
   }
   $("detail").replaceChildren(...parts.filter(Boolean));
   $("detail").classList.add("shown");

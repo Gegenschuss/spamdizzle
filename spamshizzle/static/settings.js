@@ -1,6 +1,6 @@
 // Einstellungen
 
-import { $, api, busy, complain, el, number, plural, refresh, state, toast } from "./core.js";
+import { $, api, busy, complain, el, number, plural, refresh, serious, state, toast, tone } from "./core.js";
 
 const precise = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const NUMBERS = {
@@ -37,30 +37,35 @@ function drawSettings() {
   const list = (key, label, help) => el("label", { className: "field" }, el("span", { textContent: label }),
     el("textarea", { name: key, rows: Math.min(12, Math.max(4, g[key].length + 1)), spellcheck: false, value: g[key].join("\n") }), el("small", { textContent: help }));
   $("general").replaceChildren(
-    el("section", { className: "group" }, el("h2", { textContent: "Appetit" }), el("p", { id: "diet", className: "help" }),
+    el("section", { className: "group" }, el("h2", { textContent: tone("Appetit", "Strenge") }), serious ? null : el("p", { id: "diet", className: "help" }),
       slider("spam_threshold", "In den Spamordner ab", Math.min(.7, g.spam_threshold), 1), el("p", { id: "effect", className: "effect" }),
       slider("unsure_threshold", "Unsicher ab", .5, .95), el("p", { className: "effect", id: "effect-unsure" })),
     el("section", { className: "group" }, el("h2", { textContent: "Absender" }),
       el("div", { className: "pair" }, list("block", "Immer aussortieren", "Eine Adresse oder Domain je Zeile. firma.example gilt auch für mail.firma.example."),
         list("allow", "Nie aussortieren", "Gilt nur, solange der Absender nicht nachweislich gefälscht ist."))),
-    el("section", { className: "group" }, el("h2", { textContent: "Haltbarkeit" }), ...NUMBERS.times.map(count)),
-    el("details", { className: "group" }, el("summary", { textContent: "Für Küchenchefs" }), ...NUMBERS.technical.map(count)),
+    el("section", { className: "group" }, el("h2", { textContent: tone("Haltbarkeit", "Fristen") }), ...NUMBERS.times.map(count)),
+    el("section", { className: "group" }, el("h2", { textContent: "Aussehen" }),
+      el("label", { className: "line" }, el("input", { type: "checkbox", name: "serious", checked: g.serious }), el("span", { textContent: "Serious Mode" }),
+        el("small", { textContent: tone("Ohne Dieter, ohne Witze, ohne Schinken. Für Vorgesetzte und Bildschirmfotos.", "Schlichte Oberfläche. Ausgeschaltet kommt Dieter zurück, und mit ihm die Witze.") }))),
+    el("details", { className: "group" }, el("summary", { textContent: tone("Für Küchenchefs", "Für Fortgeschrittene") }), ...NUMBERS.technical.map(count)),
     el("div", { className: "save", hidden: true }, el("button", { className: "solid", textContent: "Speichern", "data-busy": "Wird gespeichert …" }),
       el("button", { className: "plain", type: "button", textContent: "Verwerfen", on: { click: drawSettings } })));
   const password = (id, label, complete) => el("label", { className: "field" }, el("span", { textContent: label }),
     el("input", { id, type: "password", autocomplete: complete, required: true, minLength: id === "secret-new" ? 8 : undefined }));
-  $("secret").replaceChildren(el("h2", { textContent: "Dosenöffner" }), el("p", { className: "help", textContent: "Das Passwort dieser Oberfläche." }),
+  $("secret").replaceChildren(el("h2", { textContent: tone("Dosenöffner", "Passwort dieser Oberfläche") }),
+    serious ? "" : el("p", { className: "help", textContent: "Das Passwort dieser Oberfläche." }),
     el("input", { type: "text", autocomplete: "username", value: "spamshizzle", hidden: true }),   // für Passwortverwalter
     el("div", { className: "pair" }, password("secret-old", "Bisheriges", "current-password"), password("secret-new", "Neues, mindestens 8 Zeichen", "new-password")),
     el("button", { className: "verdict", textContent: "Passwort ändern" }));
   $("about").textContent = `Version ${state.overview.version}. Erreichbar unter ${state.settings.address}, Konfiguration in ${state.settings.file}.`;
   // Regler runden. Als geändert gilt nur, was danach anders dasteht.
-  for (const input of $("general").querySelectorAll("[name]")) input.dataset.start = input.value;
+  for (const input of $("general").querySelectorAll("[name]")) input.dataset.start = valueOf(input);
   effect();
 }
 
 const entries = text => text.split(/[\n,]/).map(s => s.trim().toLowerCase()).filter(Boolean);
-const touched = input => input.value !== input.dataset.start;
+const valueOf = input => input.type === "checkbox" ? String(input.checked) : input.value;
+const touched = input => valueOf(input) !== input.dataset.start;
 const current = input => touched(input) ? Number(input.value) : state.settings.general[input.name];
 
 function changes() {
@@ -71,7 +76,7 @@ function changes() {
       const [before, now] = [input.dataset.start, input.value].map(entries);   // verglichen wird mit dem, was hier stand
       out[input.name] = { add: now.filter(s => !before.includes(s)), remove: before.filter(s => !now.includes(s)) };
     } else {
-      out[input.name] = Number(input.value);
+      out[input.name] = input.type === "checkbox" ? input.checked : Number(input.value);
     }
   }
   return out;
@@ -85,7 +90,7 @@ function effect() {
   for (const input of [at.spam_threshold, at.unsure_threshold]) input.previousElementSibling.textContent = precise.format(current(input));
   const hits = from => mails.filter(d => d.score >= from), then = hits(spamFrom), before = hits(now.spam_threshold);
   const wrong = then.filter(d => d.truth === "ham").length;
-  $("diet").textContent = spamFrom >= .97 ? "Feinschmecker: Dieter rührt nur an, was mit größter Sicherheit Spam ist. Mehr Spam bleibt liegen." :
+  if (!serious) $("diet").textContent = spamFrom >= .97 ? "Feinschmecker: Dieter rührt nur an, was mit größter Sicherheit Spam ist. Mehr Spam bleibt liegen." :
     spamFrom >= .85 ? "Gesunder Hunger: der beste Kompromiss für die meisten." :
     "Allesfresser: Dieter erwischt mehr Spam, aber auch leichter eine Mail, die du behalten wolltest.";
   $("effect").textContent = !mails.length ? "Je höher, desto vorsichtiger. Sobald Mails beurteilt sind, steht hier, was sich ändern würde." :
@@ -106,8 +111,9 @@ $("general").addEventListener("submit", async event => {
     await busy(event.submitter || $("general").querySelector(".save .solid"), async () => {
       state.settings = await api("settings", changes());
     });
+    if (state.settings.general.serious !== serious) return location.reload();   // der Server liefert die andere Fassung
     drawSettings();
-    toast("Gespeichert. Dieter hat sich eine Serviette umgebunden.");
+    toast("Gespeichert." + tone(" Dieter hat sich eine Serviette umgebunden.", ""));
     await refresh();
   } catch (error) {
     complain(error);

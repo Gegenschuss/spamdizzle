@@ -43,6 +43,15 @@ MAX_CLIENTS = 64
 DAYS = 30
 
 
+def _dress(page, serious):
+    """In index.html steht {{lustig|schlicht}}, wo sich die beiden Fassungen unterscheiden."""
+    return re.sub(rb"\{\{(.*?)\|(.*?)\}\}", lambda m: m.group(2 if serious else 1), page, flags=re.S)
+
+
+def _tag(body):
+    return '"%s"' % hashlib.sha256(body).hexdigest()[:20]
+
+
 class Problem(Exception):
     """Antwort an den Browser, die kein Erfolg ist"""
 
@@ -146,12 +155,16 @@ class Site:
             if kind:
                 with open(os.path.join(STATIC, name), "rb") as f:
                     body = f.read()
-                self.files["/" + name] = kind, body, '"%s"' % hashlib.sha256(body).hexdigest()[:20]
-        self.files["/"] = self.files["/index.html"]
+                self.files["/" + name] = kind, body, _tag(body)
+        kind, page, _ = self.files.pop("/index.html")
+        self.pages = [(kind, body, _tag(body)) for body in (_dress(page, serious) for serious in (False, True))]
 
     @property
     def cfg(self):
         return self.service.cfg
+
+    def file(self, path):
+        return self.pages[self.cfg.web.serious] if path in ("/", "/index.html") else self.files.get(path)
 
     def account(self, name):
         account = next((a for a in self.cfg.accounts if a.name == name), None)
@@ -228,7 +241,7 @@ class Site:
         """Alles Einstellbare. Passwörter bleiben hier, der Browser erfährt nur, dass es eines gibt."""
         cfg = self.cfg
         return {
-            "general": {key: getattr(cfg, key) for key in GENERAL},
+            "general": dict({key: getattr(cfg, key) for key in GENERAL}, serious=cfg.web.serious),
             "accounts": [dict({key: getattr(a, key) for key in ("name", "inbox") + MAILBOX},
                               command=bool(a.password_command)) for a in cfg.accounts],
             "address": "%s Port %d" % (cfg.web.listen, cfg.web.port), "file": self.service.path,
@@ -275,16 +288,18 @@ class Site:
             raise Problem(400, str(e))
 
     def save_general(self, data):
-        unknown = set(data) - set(GENERAL)
+        unknown = set(data) - set(GENERAL) - {"serious"}
         if unknown or not data:
             raise Problem(400, "Unbekannte Einstellung: %s" % ", ".join(sorted(unknown)))
         with self.saving:
-            values = {}
+            values, web = {}, {"serious": _text(config.Web, "serious", data["serious"])} if "serious" in data else {}
             for key, value in data.items():
+                if key == "serious":
+                    continue
                 if key in ("allow", "block"):   # nur, was sich ändert: Ein anderes Gerät kann die Liste ergänzt haben
                     value = self._merged(key, value)
                 values[key] = _text(config.Config, key, value)
-            self.save({"filter": values})
+            self.save({section: part for section, part in (("filter", values), ("web", web)) if part})
         LOG.info("Weboberfläche: geändert: %s", ", ".join(sorted(data)))
         return self.settings()
 
@@ -433,8 +448,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         site, url = self.server.site, urlsplit(self.path)
-        if url.path in site.files:
-            kind, body, tag = site.files[url.path]
+        if site.file(url.path):
+            kind, body, tag = site.file(url.path)
             fresh = self.headers.get("If-None-Match") == tag
             # Der Browser fragt jedes Mal nach, ob sich etwas geändert hat: Nach einem Update passt alles zusammen.
             return self.reply(304 if fresh else 200, b"" if fresh else body, kind, ETag=tag, Cache_Control="no-cache")

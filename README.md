@@ -43,7 +43,7 @@ erwünschte aus dem jeweiligen Postfach. Ein später hinzugefügtes wartet also,
 
 Auf jeder Maschine, als normaler Nutzer:
 
-1. `deploy/install.sh` ausführen. Es zeigt Adresse und Passwort der Weboberfläche an.
+1. `deploy/install.sh` ausführen. Es zeigt Adresse und Passwort der Weboberfläche an. Mit `--serious` ist sie schlicht.
 2. Den Filter starten:
    - **Workstation:** `systemctl --user enable --now spamshizzle`, dazu `loginctl enable-linger`,
      damit er auch ohne Anmeldung läuft. Protokoll: `journalctl --user -u spamshizzle`.
@@ -52,7 +52,8 @@ Auf jeder Maschine, als normaler Nutzer:
      selbst wieder, und DSM meldet Störungen per E-Mail. Beim Wechsel ist er ein paar Sekunden lang weg.
 3. In der Weboberfläche die Postfächer hinzufügen. Sie prüft die Verbindung und zeigt, woraus der Filter lernt.
 4. Ein paar Tage im Probelauf zusehen. Dabei ändert er am Postfach nichts, und die Übersicht zeigt, was er aussortiert
-   hätte. Passt das, oben rechts von „Nur schnuppern" (Probelauf) auf „Fressen" (aktiv) stellen.
+   hätte. Passt das, oben rechts von „Nur schnuppern" auf „Fressen" stellen (im Serious Mode von „Probelauf" auf
+   „Aktiv").
 
 Ohne Browser geht es genauso: `~/.config/spamshizzle/config.ini` bearbeiten, dann `check`, `learn` und `evaluate`
 aufrufen, die am Postfach nichts ändern. Nach dem Probelauf `active = yes` setzen.
@@ -67,7 +68,8 @@ was dort nicht mehr liegt. Einen Import dann mit `import --replace` wiederholen.
 ## Weboberfläche
 
 Hausherr ist Dieter, die Dose. Er frisst den Spam, kommentiert die Lage und verträgt Anstupsen. Was der Filter wirklich
-getan hat, steht immer in schlichten Worten daneben.
+getan hat, steht immer in schlichten Worten daneben. Wem das zu bunt ist: Der **Serious Mode** zeigt dieselbe Oberfläche
+ohne Dieter und ohne Witze. Er steht in den Einstellungen, oder gleich beim Installieren: `deploy/install.sh --serious`.
 
 - **Übersicht:** jede Mail der letzten 30 Tage zwischen erwünscht (Brief), unsicher (Ei) und Spam (Fleisch), dazu Post
   pro Tag, Zustand der Postfächer und woher der Spam kommt.

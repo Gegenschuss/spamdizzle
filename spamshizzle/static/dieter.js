@@ -1,5 +1,6 @@
 // Dieter, die Dose: das Gesicht des Filters. Seine Miene zeigt, wie es gerade steht, und er hat zu allem etwas zu sagen.
-// Was der Filter wirklich getan hat, steht immer auch in schlichten Worten daneben.
+// Was der Filter wirklich getan hat, steht immer auch in schlichten Worten daneben. Im Serious Mode fehlt er auf der Seite,
+// dann tut hier nichts etwas.
 
 import { $, chosen, isOpen, isWrong, kindOf, number, state } from "./core.js";
 
@@ -52,6 +53,7 @@ function say(text, mood) {
 
 /** Nach jedem Abgleich. Er spricht nur, wenn sich etwas geändert hat. */
 export function wakeDieter() {
+  if (!dieter) return;
   const [mood, facts] = condition(), key = mood + facts.join();
   if (key === before) return;
   before = key;
@@ -62,6 +64,7 @@ export function wakeDieter() {
 }
 
 function play(name, ms) {
+  if (!dieter) return;
   dieter.classList.remove("chomp", "spit", "hop");
   void dieter.getBoundingClientRect();   // sonst startet dieselbe Bewegung nicht noch einmal
   dieter.classList.add(name);
@@ -100,32 +103,40 @@ function poke() {
   play("hop", 500);
   burp();
 }
-$("poke").addEventListener("click", poke);
-$("say").addEventListener("click", poke);
-
-// Er schaut dem Zeiger nach
-addEventListener("pointermove", event => {
-  if (calm.matches || event.pointerType === "touch") return;
-  const box = dieter.getBoundingClientRect();
-  if (!box.width) return;
-  const x = event.clientX - box.left - box.width / 2, y = event.clientY - box.top - box.height * .56, far = Math.hypot(x, y) || 1;
-  const reach = Math.min(1, far / 160) * 7;
-  dieter.style.setProperty("--x", x / far * reach + "px");
-  dieter.style.setProperty("--y", y / far * reach + "px");
-}, { passive: true });
-
 // --- Beim Anmelden ---
 
 /** Er steht vor der Tür oder auf der Übersicht, nie an zwei Orten zugleich */
 export function placeDieter(inside) {
+  if (!dieter) return;
   $(inside ? "poke" : "door").append(dieter);
   if (!inside) dieter.dataset.mood = "happy";
   before = "";
 }
-$("password").addEventListener("input", () => { dieter.dataset.mood = $("password").value ? "shy" : "happy"; });
-export const refuse = () => { dieter.dataset.mood = "happy"; play("spit", 700); };
+export function refuse() {
+  if (!dieter) return;
+  dieter.dataset.mood = "happy";
+  play("spit", 700);
+}
 
-if (today.getMonth() === 11 && today.getDate() >= 24 && today.getDate() <= 26) {
-  dieter.classList.add("xmas");
-  JOKES.splice(start, 0, "Frohe Weihnachten! Der Gewinnspiel-Weihnachtsmann war zäh, aber lecker.");
+if (dieter) {
+  $("poke").addEventListener("click", poke);
+  $("say").addEventListener("click", poke);
+
+  // Er schaut dem Zeiger nach
+  addEventListener("pointermove", event => {
+    if (calm.matches || event.pointerType === "touch") return;
+    const box = dieter.getBoundingClientRect();
+    if (!box.width) return;
+    const x = event.clientX - box.left - box.width / 2, y = event.clientY - box.top - box.height * .56, far = Math.hypot(x, y) || 1;
+    const reach = Math.min(1, far / 160) * 7;
+    dieter.style.setProperty("--x", x / far * reach + "px");
+    dieter.style.setProperty("--y", y / far * reach + "px");
+  }, { passive: true });
+
+  $("password").addEventListener("input", () => { dieter.dataset.mood = $("password").value ? "shy" : "happy"; });
+
+  if (today.getMonth() === 11 && today.getDate() >= 24 && today.getDate() <= 26) {
+    dieter.classList.add("xmas");
+    JOKES.splice(start, 0, "Frohe Weihnachten! Der Gewinnspiel-Weihnachtsmann war zäh, aber lecker.");
+  }
 }

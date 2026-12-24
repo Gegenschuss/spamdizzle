@@ -1175,9 +1175,31 @@ class WebTest(TempCase):
         self.assertEqual(self.ask("/", headers={"If-None-Match": answer.getheader("ETag")})[0].status, 304)
         for path in ("/../config.py", "/%2e%2e/config.py", "/static/app.js", "/barlow-OFL.txt", "/web.py"):
             self.assertEqual(self.ask(path)[0].status, 404, path)
-        text = "".join(body.decode() for name, (kind, body, _) in self.site.files.items() if "font" not in kind)
+        text = "".join(body.decode() for kind, body, _ in self.site.pages + list(self.site.files.values()) if "font" not in kind)
         self.assertNotRegex(text, r"innerHTML *=[^=]|outerHTML|insertAdjacentHTML|document\.write|\beval\b")   # fremde Betreffzeilen
         self.assertNotRegex(text.replace("http://www.w3.org/2000/svg", ""), r"https?://")   # nichts aus dem Netz
+
+    def test_serious_mode(self):
+        funny, plain = (body.decode() for _, body, _ in self.site.pages)
+        self.assertNotRegex(funny + plain, r"\{\{|\}\}")
+        self.assertIn("dieter.css", funny)
+        self.assertNotRegex(plain, r"(?i)dieter|dose|schnupper|fressen")
+        ids = [set(re.findall(r'\bid="([^"]+)"', page)) for page in (funny, plain)]
+        self.assertEqual((ids[0] - ids[1], ids[1] - ids[0]),
+                         ({"door", "dieter", "say", "poke", "facts-box", "facts-per", "facts", "m-ham", "m-unsure", "m-spam"}, {"learned"}))
+        self.assertEqual(self.ask("/")[1].decode(), funny)
+        self.login()
+        tag = self.ask("/")[0].getheader("ETag")
+        answer, settings = self.ask("/api/settings", {"serious": True, "ham_days": 5})
+        self.assertEqual((answer.status, settings["general"]["serious"], settings["general"]["ham_days"]), (200, True, 5))
+        cfg = config.load(self.config)
+        self.assertEqual((cfg.web.serious, cfg.ham_days, cfg.web.password), (True, 5, self.PASSWORD))
+        answer, page = self.ask("/", headers={"If-None-Match": tag})
+        self.assertEqual((answer.status, page.decode()), (200, plain))
+        for path in re.findall(r'(?:href|src)="([^"#]+)"', plain):
+            self.assertEqual(self.ask(path)[0].status, 200, path)
+        self.assertEqual(self.ask("/api/settings", {"serious": "ja"})[0].status, 400)
+        self.assertFalse(self.ask("/api/settings", {"serious": False})[1]["general"]["serious"])
 
     def test_lists_and_search(self):
         self.login()

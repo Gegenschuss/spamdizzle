@@ -1,6 +1,6 @@
 // Anmeldung, Bereiche und der regelmäßige Abgleich mit dem Filter
 
-import { $, api, ask, complain, el, isOpen, isWrong, number, chosen, state, toast } from "./core.js";
+import { $, api, ask, chosen, complain, el, isOpen, isWrong, number, state, toast, tone } from "./core.js";
 import { drawOverview, drawSieve } from "./overview.js";
 import { drawMails, resetMails } from "./mails.js";
 import { drawMailboxes, openMailboxes, resetMailboxes } from "./mailboxes.js";
@@ -159,8 +159,9 @@ async function poll() {
 
 async function activate(active) {
   if (state.overview.active === active) return;
-  if (active && !await ask("Dieter von der Leine lassen?",
-    "Der Filter legt Spam ab jetzt in den Spamordner. Gelöscht wird nie etwas, und du kannst jederzeit zurück auf „Nur schnuppern“.", "Fressen lassen")) return;
+  if (active && !await ask(tone("Dieter von der Leine lassen?", "Filter aktivieren?"),
+    `Der Filter legt Spam ab jetzt in den Spamordner. Gelöscht wird nie etwas, und du kannst jederzeit zurück auf „${tone("Nur schnuppern", "Probelauf")}“.`,
+    tone("Fressen lassen", "Aktivieren"))) return;
   try {
     state.settings = await api("settings", { active });
     changed++;
@@ -168,7 +169,8 @@ async function activate(active) {
     drawBar();
     draw(false);
     if (active) chomp();
-    toast(active ? "Mahlzeit! Spam kommt ab jetzt in den Spamordner." : "Gabel weg. Ab jetzt bleibt alles liegen.");
+    toast(active ? tone("Mahlzeit!", "Aktiv.") + " Spam kommt ab jetzt in den Spamordner." :
+      tone("Gabel weg.", "Probelauf.") + " Ab jetzt bleibt alles liegen.");
   } catch (error) {
     complain(error);
   }

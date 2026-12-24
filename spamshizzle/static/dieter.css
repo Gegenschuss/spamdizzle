@@ -1,0 +1,137 @@
+/* Dieters Kleid. Es liegt über app.css und fehlt im Serious Mode: Dort soll nichts von ihm zu sehen sein. */
+@font-face { font-family: Shrikhand; font-weight: 400; src: url(shrikhand.woff2) format("woff2"); font-display: swap; }
+
+/* Oben Frühstücksfleisch, darunter der Teller. Blau, Gelb und Rot heißen überall erwünscht, unsicher und Spam. */
+:root {
+  --plane: #fdeef0; --paper: #fff; --hover: #fff6f7; --picked: #ffe3b0;
+  --ink: #3b0a18; --ink-2: #7d4452; --line: #f3cfd6; --field: #b98591; --bad: #a00d30;
+  --ham: #2457d6; --unsure: #d99200; --spam: #d01440;
+  --solid: #3b0a18; --on-solid: #fff;
+  --band: #ffb1bd; --band-ink: #3b0a18; --band-ink-2: #6f2032; --band-line: #d97c8d;
+  --label: #ffd21f; --display: Shrikhand, "Barlow", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --plane: #1f0c13; --paper: #30151e; --hover: #3a1b26; --picked: #5a3a10;
+    --ink: #ffe9ed; --ink-2: #d9a3b0; --line: #4d2833; --field: #94606d; --bad: #ff9db0;
+    --ham: #5b8cff; --unsure: #c48f00; --spam: #f0416a;
+    --solid: #ffd21f; --on-solid: #3b0a18;
+  }
+}
+
+.view h1, .board h2, .group > h2, details.group summary, #editor h2, .confirm h2, .login h1, .bar strong, .lead h1 {
+  font-family: var(--display); font-weight: 400; }
+.band :focus-visible { outline-color: var(--ink); }
+
+.band { background: var(--band) url(muster.svg); --ink: #3b0a18; --ink-2: #6f2032; --solid: #3b0a18; --on-solid: #fff; }
+.band::after { content: ""; display: block; height: 18px; border-top: 3px solid #3b0a18; border-bottom: 3px solid #3b0a18;
+  background: repeating-linear-gradient(#e7eef1 0 3px, #aebcc4 3px 6px); }   /* der Dosenrand */
+.bar strong { font-size: 27px; line-height: 1; }
+#nav a { font-weight: 500; }
+#nav a:hover { color: var(--band-ink); text-decoration: underline; }
+#nav a[aria-current] { background: var(--band-ink); color: #fff; font-weight: 600; text-decoration: none; }
+.running:not(.off)::before { background: #0b7a45; }
+.mode { border-radius: 22px; background: var(--band-ink); }
+.mode button { border-radius: 19px; padding: 6px 15px; color: #ffc9d2; }
+.mode button[aria-pressed="true"] { background: var(--label); color: #3b0a18; }
+.mode :focus-visible { outline-color: #fff; outline-offset: -4px; }
+
+#hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); column-gap: 28px; align-items: center; }
+.lead { padding: 22px 0; grid-template-columns: none; align-items: normal; gap: 12px; justify-items: start; }
+.lead h1 { font-size: clamp(38px, 5.4vw, 70px); line-height: 1.02; letter-spacing: normal; max-width: 13ch; text-wrap: balance; }
+.lead p { grid-column: auto; font-size: 19px; max-width: 46ch; }
+.lead .solid { grid-area: auto; margin-top: 6px; background: var(--label); color: #3b0a18; border: 3px solid #3b0a18; border-radius: 30px; padding: 11px 22px;
+  font-size: 18px; }
+.lead .solid:hover { background: #fff; }
+
+/* --- Dieter --- */
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) 236px; align-items: center; padding-top: 6px; }
+.say { position: relative; justify-self: end; margin: 0 6px 60px 0; padding: 14px 18px; border: 3px solid #3b0a18; border-radius: 24px; background: #fff;
+  color: #3b0a18; font-size: 18px; line-height: 1.3; font-weight: 500; text-align: left; }
+.say::after { content: ""; position: absolute; right: -13px; bottom: 20px; width: 20px; height: 20px; background: #fff; transform: rotate(-45deg);
+  border: solid #3b0a18; border-width: 0 3px 3px 0; }
+.poke { border: 0; padding: 0; background: none; border-radius: 40px; }
+.dieter { display: block; width: 100%; height: auto; overflow: visible; }
+.pupils { transform: translate(var(--x, 0px), var(--y, 0px)); }
+.dieter :is(.shut, .glasses, .hat, .sniffs, .cheeks, [class^="mouth"]) { display: none; }
+.dieter[data-mood="happy"] :is(.mouth-happy, .cheeks), .dieter[data-mood="hungry"] .mouth-hungry, .dieter[data-mood="sniff"] :is(.mouth-flat, .sniffs),
+.dieter[data-mood="learn"] :is(.mouth-flat, .glasses), .dieter[data-mood="sick"] .mouth-sick, .dieter[data-mood="shy"] :is(.mouth-flat, .shut),
+.dieter.xmas .hat { display: inline; }
+.dieter.xmas .lid, .dieter[data-mood="shy"] :is(.eyes, .pupils) { display: none; }
+.dieter[data-mood="sick"] .can > path:nth-of-type(2) { fill: #b9cf5a; }
+.can { transform-origin: 120px 228px; }
+.dieter[data-mood="sniff"] .sniffs { animation: sniff 1.6s ease-in-out infinite; }
+.dieter[data-mood="shy"] .fork { transform: translateY(8px); }
+.dieter .eyes, .dieter .pupils { transform-origin: 120px 146px; }
+.dieter .eyes { animation: blink 5.3s infinite; }
+.dieter.chomp .can { animation: chomp .32s ease-in-out 4; }
+.dieter.chomp .fork { transform-origin: 54px 158px; animation: fork .64s ease-in-out 2; }
+.dieter.chomp .lid, .dieter.hop .lid { transform-origin: 176px 72px; animation: lid .32s ease-in-out 3; }
+.dieter.spit .can { animation: spit .22s linear 3; }
+.dieter.hop .can { animation: hop .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes sniff { 50% { transform: translateX(0) scaleX(1.03); opacity: .25; } }
+@keyframes blink { 0%, 96%, 100% { transform: none; } 98% { transform: scaleY(.1); } }
+@keyframes chomp { 50% { transform: scale(1.06, .9); } }
+@keyframes fork { 50% { transform: rotate(34deg); } }
+@keyframes lid { 50% { transform: rotate(-24deg); } }
+@keyframes spit { 25% { transform: translateX(-6px) rotate(-2deg); } 75% { transform: translateX(6px) rotate(2deg); } }
+@keyframes hop { 35% { transform: scale(1.1, .82); } 65% { transform: scale(.94, 1.1) translateY(-10px); } }
+
+.sieve { grid-column: 1 / -1; padding: 0 0 20px; }
+.sieve text.sum { fill: var(--band-ink); font-size: 16px; }
+.sieve .axis { stroke: var(--band-ink); stroke-width: 3; stroke-linecap: round; }
+.sieve use { cursor: pointer; transform-box: fill-box; transform-origin: center; }
+.sieve use:hover { transform: scale(1.5) rotate(-8deg); }
+.sieve .ring { fill: none; stroke: var(--band-ink); stroke-width: 2; pointer-events: none; }
+.sieve.fresh use { animation: fall .7s cubic-bezier(.3, .1, .5, 1.15) backwards; animation-delay: var(--wait); }
+.sieve.fresh .ring { animation: fall .1s backwards; animation-delay: 1.1s; }
+@keyframes fall { from { transform: translateY(-190px) rotate(70deg); opacity: 0; } }
+.dot { width: 16px; height: 16px; border-radius: 0; vertical-align: -2px; background: center / contain no-repeat; }
+.dot.ham { background-image: url(post.svg); } .dot.unsure { background-image: url(ei.svg); } .dot.spam { background-image: url(fleisch.svg); }
+.dot.ring { border: 2px solid var(--band-ink); border-radius: 50%; box-shadow: none; }
+
+.board h2 { font-size: 27px; line-height: 1.1; }
+.board h2 + .help { margin: -10px 0 14px; }
+.facts table { max-width: none; }
+.facts { padding: 14px 16px 12px; border: 3px solid var(--ink); background: var(--paper); }   /* wie auf jeder Dose */
+.facts h2 { margin: 0; font-size: 38px; }
+#facts-per { padding-bottom: 7px; border-bottom: 9px solid var(--ink); }
+.facts th { text-align: left; }
+.facts td { padding-right: 0; }
+.facts th, .facts td { border-top: 1px solid var(--ink); }
+.facts tr:first-child > * { border-top: 0; }
+.facts .part th { padding-left: 18px; color: var(--ink-2); }
+.facts .heavy > * { border-top-width: 5px; }
+.facts .trace { margin-top: 6px; padding-top: 8px; border-top: 5px solid var(--ink); font-size: 14px; color: var(--ink-2); }
+
+.open-mail { grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 10px; }
+.open-mail .dot { width: 18px; height: 18px; margin: 3px 0 0; }
+.view h1 { font-size: 36px; line-height: 1.1; }
+.group > h2, #editor h2 { font-size: 26px; }
+details.group summary { font-size: 26px; }
+
+.tip { border: 2px solid #3b0a18; border-radius: 10px; color: #3b0a18; box-shadow: none; }
+.tip .dot { width: 13px; height: 13px; }
+.tip strong { color: #3b0a18; }
+.tip span { color: #7d4452; }
+.toast { border: 3px solid #3b0a18; border-radius: 26px; background: var(--label); color: #3b0a18; font-weight: 500; box-shadow: none; }
+.toast.bad { background: #a00d30; border-color: #fff; color: #fff; }
+.confirm::backdrop { background: rgba(59, 10, 24, .6); }
+.confirm h2 { font-size: 28px; line-height: 1.15; }
+
+body:has(#login:not([hidden])) { background: #ffb1bd url(muster.svg); }
+.login { --ink: #3b0a18; --ink-2: #6f2032; --paper: #fff; --field: #3b0a18; --bad: #8f0a2a; --solid: #3b0a18; --on-solid: #fff; color: var(--ink);
+  width: min(340px, calc(100vw - 48px)); margin: 5vh auto 40px; display: grid; gap: 10px; }
+.login h1 { margin: 0; font-size: 50px; line-height: 1; text-align: center; }
+.login h1 + .help { margin-bottom: 10px; text-align: center; text-wrap: balance; }
+.door { width: 250px; justify-self: center; }
+
+@media (max-width: 900px) {
+  #hero { grid-template-columns: minmax(0, 1fr); }
+  .lead { padding: 10px 0 4px; }
+  .stage { grid-template-columns: minmax(0, 1fr) minmax(130px, 34%); }
+  .say { margin-bottom: 24px; font-size: 16px; }
+  .sheet { border-top: 3px solid #3b0a18; box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) { .sieve.fresh *, .dieter, .dieter * { animation: none !important; } }
+@media (forced-colors: active) { .dieter, .sieve use { forced-color-adjust: none; } }

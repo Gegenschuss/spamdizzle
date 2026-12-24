@@ -8,6 +8,10 @@ export const longDay = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: 
 export const shortDay = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short" });
 export const plural = (n, one, many) => `${number.format(n)} ${n === 1 ? one : many}`;
 
+// Der Serious Mode zeigt dieselbe Oberfläche ohne Dieter und ohne Witze. Welche gilt, entscheidet der Server.
+export const serious = document.documentElement.classList.contains("serious");
+export const tone = (funny, plain) => serious ? plain : funny;
+
 export const state = {
   overview: null,   // Stand des Filters
   dots: [],         // die Mails der letzten 30 Tage, je nur Wert, Urteil, Zeit und Postfach

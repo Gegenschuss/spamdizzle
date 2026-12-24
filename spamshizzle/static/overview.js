@@ -1,6 +1,6 @@
 // Übersicht: das Sieb, die Post pro Tag, der Zustand der Postfächer und woher der Spam kommt
 
-import { $, ago, api, chosen, el, fill, hideTip, isOpen, isWrong, kindOf, longDay, number, plural, score, shortDay, state, svg, tip } from "./core.js";
+import { $, ago, api, chosen, el, fill, hideTip, isOpen, isWrong, kindOf, longDay, number, plural, score, serious, shortDay, state, svg, tip, tone } from "./core.js";
 import { mailRow } from "./mails.js";
 import { wakeDieter } from "./dieter.js";
 
@@ -11,18 +11,20 @@ export function drawOverview() {
   const spam = counted.filter(d => d.label === "spam").length, open = all.filter(isOpen).length, wrong = all.filter(isWrong).length;
   const learned = o.learned, ready = Math.min(learned.spam, learned.ham) >= o.need;
   if (!o.accounts.length) {
-    $("headline").textContent = "Dieter hat Hunger.";
-    $("subline").textContent = "Richte dein erstes Postfach ein. Danach lernt der Filter aus deinen Ordnern. Verschoben wird erst etwas, wenn du oben auf „Fressen“ stellst.";
+    $("headline").textContent = tone("Dieter hat Hunger.", "Richte dein erstes Postfach ein.");
+    $("subline").textContent = tone("Richte dein erstes Postfach ein. ", "") +
+      `Danach lernt der Filter aus deinen Ordnern. Verschoben wird erst etwas, wenn du oben auf „${tone("Fressen", "Aktiv")}“ stellst.`;
   } else if (!counted.length) {
-    $("headline").textContent = !ready ? "Dieter geht noch zur Schule." : all.length ? "Frisch gedeckt." : "Der Teller ist leer.";
+    $("headline").textContent = !ready ? tone("Dieter geht noch zur Schule.", "Der Filter lernt noch.") :
+      tone(all.length ? "Frisch gedeckt." : "Der Teller ist leer.", `Noch keine Mail ${o.active ? "aussortiert" : "im Probelauf"}.`);
     $("subline").textContent = ready ? (o.active ? "Ab jetzt kommt Spam in den Spamordner. " : "Ab jetzt bleibt alles liegen. ") +
       (all.length ? "Unten siehst du die Post von vorher." : "Sobald neue Post kommt, erscheint sie hier.") :
       `Der Filter kennt ${plural(learned.spam, "Spam-Mail", "Spam-Mails")} und ${number.format(learned.ham)} erwünschte, nötig sind je ${number.format(o.need)}.`;
   } else {
     $("headline").textContent = `${number.format(spam)} von ${plural(counted.length, "Mail", "Mails")} ` +
-      (o.active ? "verputzt." : "zum Fressen gern.");
-    $("subline").textContent = (o.active ? `So viel Spam hat der Filter in den letzten ${o.days} Tagen aussortiert. ` :
-      `So viel Spam hätte der Filter in den letzten ${o.days} Tagen aussortiert. Im Probelauf bleibt alles liegen. `) +
+      (o.active ? tone("verputzt.", "aussortiert.") : tone("zum Fressen gern.", "hätte der Filter aussortiert."));
+    $("subline").textContent = tone(`So viel Spam ${o.active ? "hat" : "hätte"} der Filter in den letzten ${o.days} Tagen aussortiert. `, `In den letzten ${o.days} Tagen. `) +
+      (o.active ? "" : "Im Probelauf bleibt alles liegen. ") +
       (wrong ? `${plural(wrong, "Irrtum ist", "Irrtümer sind")} bekannt und gelernt.` : "Bisher ist kein Irrtum bekannt.");
   }
   $("review").hidden = Boolean(o.accounts.length) && !open;
@@ -34,7 +36,7 @@ export function drawOverview() {
   wakeDieter();
   drawDays(all);
   drawBoxes();
-  drawFacts(all);
+  if (serious) drawLearned(); else drawFacts(all);
   drawOrigins(all);
   drawWaiting(open);
 }
@@ -45,7 +47,7 @@ export function drawSieve(fresh = false) {
   const box = $("sieve"), dots = chosen(), o = state.overview;
   $("sieve-box").hidden = !dots.length;
   const width = Math.max(280, box.clientWidth || $("hero").clientWidth || 1000);
-  const small = width < 620, size = small ? 9 : 12, pitch = size + 2, rows = small ? 10 : 9;
+  const small = width < 620, [size, gap, rows] = serious ? (small ? [7, 3, 11] : [8, 3, 13]) : small ? [9, 2, 10] : [12, 2, 9], pitch = size + gap;
   const columns = Math.floor(width / pitch), top = 24, floor = top + rows * pitch, height = floor + 30;
   const left = (width - columns * pitch) / 2;
   box.setAttribute("viewBox", `0 0 ${width} ${height}`);
@@ -73,11 +75,12 @@ export function drawSieve(fresh = false) {
     // Hohe Stapel enden oben. Irrtümer zuerst, damit sie nie verschwinden, dann die neuesten.
     const shown = pile.length > rows ? [...pile].sort((a, b) => isWrong(b) - isWrong(a) || b.id - a.id).slice(0, rows) : pile;
     shown.forEach((dot, row) => {
-      const x = left + column * pitch + pitch / 2, y = floor - row * pitch - pitch / 2;
-      const mark = svg("use", { href: "#m-" + kindOf(dot), "data-id": dot.id, x: x - size / 2, y: y - size / 2, width: size, height: size });
+      const x = left + column * pitch + pitch / 2, y = floor - row * pitch - pitch / 2, wrong = isWrong(dot);
+      const mark = serious ? svg("circle", { class: kindOf(dot) + (wrong ? " wrong" : ""), "data-id": dot.id, cx: x, cy: y, r: size / 2 - (wrong ? 1 : 0) }) :
+        svg("use", { href: "#m-" + kindOf(dot), "data-id": dot.id, x: x - size / 2, y: y - size / 2, width: size, height: size });
       mark.style.setProperty("--wait", Math.round(row * 35 + Math.random() * 260) + "ms");
       marks.push(mark);
-      if (isWrong(dot)) marks.push(svg("circle", { class: "ring", cx: x, cy: y, r: pitch / 2 + 1 }));
+      if (wrong && !serious) marks.push(svg("circle", { class: "ring", cx: x, cy: y, r: pitch / 2 + 1 }));
     });
   });
   const title = $("sieve-title");
@@ -180,6 +183,12 @@ function drawBoxes() {
       el("span", { textContent: `${plural(mine.length, "Mail", "Mails")}, ${number.format(mine.filter(d => kindOf(d) === "spam").length)} Spam` }),
       el("p", { textContent: state_.text + (o.active && !account.active ? " Bleibt im Probelauf." : "") }));
   }));
+}
+
+function drawLearned() {
+  const { learned } = state.overview;
+  $("learned").textContent = `Gelernt aus ${number.format(learned.spam)} Spam-Mails und ${number.format(learned.ham)} erwünschten. ` +
+    `${plural(learned.contacts, "Kontakt", "Kontakte")} aus deinen gesendeten Mails.`;
 }
 
 // --- Nährwerte: die nackten Zahlen, etikettiert wie auf jeder Dose ---

@@ -1,7 +1,16 @@
 #!/bin/sh
 # Installiert oder aktualisiert den Spamfilter für den aktuellen Nutzer (ohne root).
+# Aufruf: deploy/install.sh [--serious]    --serious: schlichte Oberfläche ohne Dieter, die Dose
 # Workstation: richtet einen systemd-Nutzerdienst ein.  Synology: zeigt die Aufgabe für den Aufgabenplaner.
 set -eu
+
+serious=
+for option; do
+  case $option in
+    --serious) serious=1 ;;
+    *) echo "Aufruf: deploy/install.sh [--serious]" >&2; exit 2 ;;
+  esac
+done
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 app="$HOME/.local/share/spamshizzle"
@@ -26,6 +35,8 @@ if [ ! -e "$config" ]; then
   echo "Neue Konfiguration: $config"
 fi
 chmod 600 "$config"
+[ -z "$serious" ] || PYTHONPATH="$app" python3 -B -c 'import sys; from spamshizzle import config
+config.edit(sys.argv[1], {"web": {"serious": "yes"}})' "$config"
 echo "Installiert: $bin ($("$bin" --version))"
 if [ "$new" ]; then
   echo

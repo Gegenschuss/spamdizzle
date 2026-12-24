@@ -64,6 +64,7 @@ class Web:
     listen: str = "127.0.0.1"
     port: int = 8377
     password: str = ""
+    serious: bool = False
 
 
 @dataclass
