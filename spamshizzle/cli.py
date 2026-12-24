@@ -11,7 +11,7 @@ import secrets
 import sys
 import time
 
-from . import __version__, config, corpus, engine, evaluate, service, tokenizer
+from . import __version__, addressbook, config, corpus, engine, evaluate, service, tokenizer
 from .imapbox import Mailbox
 from .store import CORPUS, FORMER, LIVE, Store
 
@@ -84,6 +84,13 @@ def cmd_check(args, cfg, store):
             failed += 1
         finally:
             box.close()
+    for book in cfg.books if args.account is None else []:
+        print("== Adressbuch %s (%s)\n   Einstellungen:   %s" % (book.name, book.user, book.url))
+        try:
+            print("   Mailadressen:    %5d" % len(addressbook.fetch(book)))
+        except addressbook.ERRORS as e:
+            print("   FEHLER: %s" % engine.trouble(e))
+            failed += 1
     return 1 if failed else 0
 
 
@@ -161,6 +168,11 @@ def cmd_status(args, cfg, store):
     if store.outdated:
         print("           wird mit dieser Version beim nächsten Lauf neu gelernt")
     print("Kontakte:  %d" % store.contact_count())
+    known = store.books()
+    for book in cfg.books:
+        state = known.get(book.name) or {}
+        print("Adressbuch: %s, %d Adressen, %s" % (book.name, store.book_count(book.name), state.get("problem") or (
+            "zuletzt abgeglichen: " + time.strftime("%d.%m.%Y %H:%M", time.localtime(state["ok"])) if state.get("ok") else "noch nie abgeglichen")))
     for account in cfg.accounts:
         last = store.get("ok:" + account.name)
         print("Konto:     %s, zuletzt in Ordnung: %s" % (

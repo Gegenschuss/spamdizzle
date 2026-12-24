@@ -9,15 +9,17 @@ Mailserver, und braucht nur Python ab 3.8: kein Docker, kein Datenbankserver, ke
 - **Löscht nie.** Spam wandert in den Spamordner, und das erst, wenn du den Probelauf beendest.
 - **Reagiert sofort:** Neue Post meldet der Server per IDLE.
 - **Mehrere Maschinen** dürfen dasselbe Postfach gleichzeitig filtern.
-- **Schützt Kontakte:** Wem du selbst geschrieben hast, der landet nicht im Spam, außer der Absender ist
-  nachweislich gefälscht. Dafür `auth_server` setzen, wenn `check` einen Wert empfiehlt. Der Schutz endet, wenn du
+- **Schützt Kontakte:** Wem du selbst geschrieben hast oder wer in deinem [Adressbuch](#adressbuch) steht, der landet
+  nicht im Spam, außer der Absender ist nachweislich gefälscht. Dafür `auth_server` setzen, wenn `check` einen Wert empfiehlt. Der Schutz endet, wenn du
   mehr Mails des Kontakts in den Spamordner gezogen als gelesen behalten hast, oder sofort mit `block`.
 - **Merkt sich Absender:** Von wem schon Erwünschtes und noch nie Spam kam, der bleibt im Posteingang, sofern
   der Server die Echtheit bestätigt. Ist der Inhalt fast sicher Spam (ab 0,99), müssen es zwei erwünschte Mails
   gewesen sein. Eine Mail dieses Absenders in den Spamordner ziehen beendet das, bloßes Löschen nicht.
-- **Bleibt privat:** Es verlassen keine Daten die Maschine, außer zum eigenen IMAP-Server.
+- **Bleibt privat:** Es verlassen keine Daten die Maschine, außer zum eigenen IMAP-Server. Ein abonniertes
+  Adressbuch wird nur gelesen.
 
-Inhalt: [Einrichten](#einrichten) · [Weboberfläche](#weboberfläche) · [Befehle](#befehle) · [Woraus gelernt wird](#woraus-gelernt-wird) ·
+Inhalt: [Einrichten](#einrichten) · [Weboberfläche](#weboberfläche) · [Adressbuch](#adressbuch) ·
+[Befehle](#befehle) · [Woraus gelernt wird](#woraus-gelernt-wird) ·
 [Startbestand](#startbestand-importieren) · [Mehrere Postfächer](#mehrere-postfächer-ein-filter) ·
 [Mehrere Maschinen](#mehrere-maschinen-ein-postfach) ·
 [Grenzen](#grenzen) · [Alternativen](#alternativen) · [Technik](#technik)
@@ -92,6 +94,22 @@ Zunächst antwortet sie nur auf der Maschine selbst, unter `http://127.0.0.1:837
 - **Im Heimnetz:** `listen` auf die Adresse der Maschine setzen. Das Passwort geht dann unverschlüsselt durchs Netz.
 
 Nicht aus dem Internet erreichbar machen: Wer das Passwort hat, sieht Absender und Betreff deiner Post.
+
+## Adressbuch
+
+Unter Einstellungen lässt sich ein Adressbuch per CardDAV abonnieren. Wer darin steht, gilt als Kontakt, auch wenn du ihm
+noch nie geschrieben hast. Einmal am Tag gleicht der Filter ab, nur lesend, und merkt sich allein die Mailadressen.
+Ist der Server gestört, gilt der letzte Stand weiter.
+
+| Anbieter | Adresse | Passwort |
+| --- | --- | --- |
+| Synology Contacts | steht dort unter „CardDAV-Konto" | das des DSM-Kontos |
+| iCloud | `contacts.icloud.com` | app-spezifisch, anzulegen unter account.apple.com |
+| Nextcloud | die des Servers | App-Passwort aus den Sicherheitseinstellungen |
+
+Google verlangt für Adressbücher eine eigene App-Anmeldung, das geht hier nicht. Verschlüsselung ist Pflicht, außer der
+Server läuft auf derselben Maschine (`http://localhost:...`). Bei einem selbst ausgestellten Zertifikat in der
+Konfiguration `ca_file` im Abschnitt `[addressbook:NAME]` angeben.
 
 ## Befehle
 

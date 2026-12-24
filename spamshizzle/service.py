@@ -12,7 +12,7 @@ import socket
 import threading
 import time
 
-from . import config, engine, web
+from . import addressbook, config, engine, web
 
 LOG = logging.getLogger("spamshizzle")
 WATCH_SECONDS = 5     # so oft nachsehen, ob die Konfiguration geändert wurde
@@ -28,6 +28,7 @@ class Service:
         self.workers = []
         self.server = self.bound = None
         self.trouble = ""       # warum die Weboberfläche nicht startet
+        self.syncing = None     # gleicht gerade Adressbücher ab
         self.saved = False      # die Weboberfläche hat gerade gespeichert
 
     @property
@@ -60,6 +61,8 @@ class Service:
         healthy = all(w.healthy or (w.patience > time.monotonic() and not w.problem) for w in self.workers)
         self.finish(self.workers)
         self.close_web()
+        if self.syncing:
+            self.syncing.join(STOP_SECONDS)
         LOG.info("beendet")
         return 0 if healthy else 1
 
@@ -69,7 +72,7 @@ class Service:
         cfg = self.cfg
 
         def shared(c):   # die eigenen Adressen aller Postfächer kennt jeder Worker
-            return dataclasses.replace(c, web=None, accounts=[]), {a for one in c.accounts for a in one.own_addresses()}
+            return dataclasses.replace(c, web=None, accounts=[], books=[]), {a for one in c.accounts for a in one.own_addresses()}
         keep = [w for w in self.workers if w.account in cfg.accounts and shared(w.basis) == shared(cfg)]
         if not self.finish([w for w in self.workers if w not in keep]):
             return False
@@ -87,6 +90,7 @@ class Service:
         """-> True, sobald eine neue Konfiguration gilt, False am Ende"""
         while not self.signal.is_set() and time.monotonic() < end:
             self.open_web()
+            self.sync_books()
             engine.pause(max(0.0, min(WATCH_SECONDS, end - time.monotonic())), self.signal.fd)
             self.signal.drain()
             if self.signal.is_set():
@@ -106,6 +110,24 @@ class Service:
             worker.stop()
         end = time.monotonic() + STOP_SECONDS
         return all([worker.finish(max(0.5, end - time.monotonic())) for worker in workers])
+
+    def sync_books(self):
+        """Startet den Abgleich, wenn einer fällig ist. Er läuft nebenher, ein lahmer Server hält nichts auf."""
+        if self.syncing and self.syncing.is_alive():
+            return
+        books = addressbook.due(self.cfg, self.store)
+        if books:
+            self.syncing = threading.Thread(target=self._sync, args=(books,), daemon=True)
+            self.syncing.start()
+
+    def _sync(self, books):
+        for book in books:
+            if self.signal.is_set():
+                return
+            try:
+                addressbook.sync(self.store, book, engine.trouble)
+            except Exception:
+                LOG.exception("Adressbuch %s: unerwarteter Fehler", book.name)
 
     # --- Weboberfläche ---
 

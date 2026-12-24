@@ -188,7 +188,7 @@ function drawBoxes() {
 function drawLearned() {
   const { learned } = state.overview;
   $("learned").textContent = `Gelernt aus ${number.format(learned.spam)} Spam-Mails und ${number.format(learned.ham)} erwünschten. ` +
-    `${plural(learned.contacts, "Kontakt", "Kontakte")} aus deinen gesendeten Mails.`;
+    `${plural(learned.contacts, "bekannter Kontakt", "bekannte Kontakte")}.`;
 }
 
 // --- Nährwerte: die nackten Zahlen, etikettiert wie auf jeder Dose ---
@@ -204,7 +204,7 @@ function drawFacts(dots) {
     line("Irrtümer des Filters", number.format(dots.filter(isWrong).length), "part"),
     line("Gelernter Spam", number.format(o.learned.spam), "heavy"),
     line("Gelernte erwünschte Post", number.format(o.learned.ham)),
-    line("Kontakte aus Gesendetem", number.format(o.learned.contacts))));
+    line("Bekannte Kontakte", number.format(o.learned.contacts))));
 }
 
 // --- Woher der Spam kommt ---

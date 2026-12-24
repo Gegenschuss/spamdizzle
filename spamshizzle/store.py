@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS handled(purpose TEXT, account TEXT, folder TEXT, vali
     PRIMARY KEY(purpose, account, folder, validity, uid)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS wanted(account TEXT, key TEXT, PRIMARY KEY(account, key)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS contacts(address TEXT PRIMARY KEY) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS book_contacts(address TEXT, book TEXT, PRIMARY KEY(address, book)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS books(name TEXT PRIMARY KEY, source TEXT, tried REAL, ok REAL, problem TEXT);
 CREATE TABLE IF NOT EXISTS verdicts(id INTEGER PRIMARY KEY, ts REAL, account TEXT,
     sender TEXT, subject TEXT, label TEXT, score REAL, reason TEXT, action TEXT, clues TEXT,
     key TEXT, received TEXT, fixed TEXT);
@@ -351,10 +353,36 @@ class Store:
             db.executemany("INSERT OR IGNORE INTO contacts VALUES(?)", [(a,) for a in addresses])
 
     def is_contact(self, address):
-        return bool(self._rows("SELECT 1 FROM contacts WHERE address=?", (address,)))
+        return bool(self._rows("SELECT 1 FROM contacts WHERE address=? UNION ALL "
+                               "SELECT 1 FROM book_contacts WHERE address=? LIMIT 1", (address, address)))
 
     def contact_count(self):
-        return self._rows("SELECT count(*) FROM contacts")[0][0]
+        """Aus Gesendetem und Adressbüchern, jeder zählt einmal"""
+        return self._rows("SELECT count(*) FROM (SELECT address FROM contacts UNION SELECT address FROM book_contacts)")[0][0]
+
+    def books(self):
+        """{name: Stand des Abos}"""
+        rows = self._rows("SELECT name, source, tried, ok, problem FROM books")
+        return {row[0]: dict(zip(("source", "tried", "ok", "problem"), row[1:])) for row in rows}
+
+    def book_count(self, name):
+        return self._rows("SELECT count(*) FROM book_contacts WHERE book=?", (name,))[0][0]
+
+    def set_book(self, name, source, addresses, problem):
+        """addresses: alle, die jetzt darin stehen, oder None, wenn die bisherigen weiter gelten"""
+        now = time.time()
+        with self.transaction() as db:
+            before = db.execute("SELECT source, ok FROM books WHERE name=?", (name,)).fetchone()
+            if addresses is not None or (before and before[0] != source):   # ein anderes Adressbuch unter altem Namen
+                db.execute("DELETE FROM book_contacts WHERE book=?", (name,))
+                db.executemany("INSERT INTO book_contacts VALUES(?,?)", [(a, name) for a in sorted(addresses or ())])
+            db.execute("INSERT OR REPLACE INTO books VALUES(?,?,?,?,?)",
+                       (name, source, now, now if addresses is not None else before[1] if before and before[0] == source else None, problem))
+
+    def drop_book(self, name):
+        with self.transaction() as db:
+            db.execute("DELETE FROM book_contacts WHERE book=?", (name,))
+            db.execute("DELETE FROM books WHERE name=?", (name,))
 
     def add_verdicts(self, account, mails, action):
         """mails: [engine.Judged]"""

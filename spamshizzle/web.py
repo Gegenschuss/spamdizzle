@@ -23,7 +23,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, config, engine, tokenizer
+from . import __version__, addressbook, config, engine, tokenizer
 from .imapbox import Mailbox
 
 LOG = logging.getLogger("spamshizzle")
@@ -244,6 +244,7 @@ class Site:
             "general": dict({key: getattr(cfg, key) for key in GENERAL}, serious=cfg.web.serious),
             "accounts": [dict({key: getattr(a, key) for key in ("name", "inbox") + MAILBOX},
                               command=bool(a.password_command)) for a in cfg.accounts],
+            "books": self.books(),
             "address": "%s Port %d" % (cfg.web.listen, cfg.web.port), "file": self.service.path,
         }
 
@@ -401,6 +402,64 @@ class Site:
         LOG.info("Weboberfläche: Postfach %s aus der Konfiguration entfernt", account.name)
         return self.settings()
 
+    # --- Adressbücher ---
+
+    def books(self):
+        known = self.store.books()
+        return [dict({"ok": None, "problem": ""}, **{k: v for k, v in known.get(b.name, {}).items() if k in ("ok", "problem")},
+                     name=b.name, url=b.url, user=b.user, count=self.store.book_count(b.name)) for b in self.cfg.books]
+
+    def add_book(self, data):
+        url, user, password = (data.get(k) for k in ("url", "user", "password"))
+        if not all(isinstance(v, str) and v.strip() for v in (url, user, password)):
+            raise Problem(400, "Bitte Adresse, Benutzer und Passwort angeben.")
+        url = re.sub(r"^carddavs?://|^(?!https?://)", "https://", url.strip())
+        host = re.sub(r"[^\w.-]", "", urlsplit(url).netloc.rpartition("@")[2].partition(":")[0]) or "Adressbuch"
+        taken = {b.name for b in self.cfg.books}
+        name = next(n for n in [host] + ["%s %d" % (host, i) for i in range(2, len(taken) + 3)] if n not in taken)
+        book = config.Book(name=name, url=url, user=user.strip(), password=password)
+        try:
+            config.check_book(book)
+        except config.ConfigError as e:
+            raise Problem(400, str(e).partition("] ")[2])
+        if any(b.source() == book.source() for b in self.cfg.books):
+            raise Problem(400, "Dieses Adressbuch ist schon abonniert.")
+        found = self.fetch(book)   # kann dauern, darf solange nichts aufhalten
+        with self.saving:
+            if name in {b.name for b in self.cfg.books}:
+                raise Problem(409, "Gerade wurde anderswo ein Adressbuch abonniert. Bitte noch einmal versuchen.")
+            self.store.set_book(name, book.source(), found, "")
+            self.save({"addressbook:" + name: {"url": book.url, "user": book.user, "password": password}})
+        LOG.info("Weboberfläche: Adressbuch %s abonniert, %d Adressen", name, len(found))
+        return self.settings()
+
+    @staticmethod
+    def fetch(book):
+        try:
+            return addressbook.fetch(book)
+        except addressbook.ERRORS as e:
+            raise Problem(502, engine.trouble(e))
+
+    def _book(self, data):
+        book = next((b for b in self.cfg.books if b.name == data.get("name")), None)
+        if not book:
+            raise Problem(404, "Dieses Adressbuch gibt es nicht mehr.")
+        return book
+
+    def sync_book(self, data):
+        problem = addressbook.sync(self.store, self._book(data), engine.trouble)
+        if problem:
+            raise Problem(502, problem)
+        return self.settings()
+
+    def delete_book(self, data):
+        with self.saving:
+            book = self._book(data)
+            self.save({"addressbook:" + book.name: None})
+            self.store.drop_book(book.name)
+        LOG.info("Weboberfläche: Adressbuch %s abbestellt", book.name)
+        return self.settings()
+
     def new_password(self, data):
         self.login(data.get("old"))
         password = data.get("new")
@@ -492,7 +551,8 @@ class Handler(BaseHTTPRequestHandler):
         if one and one.group(2) and data.get("list") in ("allow", "block"):
             return self.answer(lambda: site.sort_sender(int(one.group(1)), data["list"]))
         work = {"/api/settings": site.save_general, "/api/accounts": site.save_account,
-                "/api/accounts/check": site.check_account, "/api/accounts/delete": site.delete_account}.get(self.path)
+                "/api/accounts/check": site.check_account, "/api/accounts/delete": site.delete_account,
+                "/api/books": site.add_book, "/api/books/sync": site.sync_book, "/api/books/delete": site.delete_book}.get(self.path)
         return self.answer(lambda: work(data)) if work else self.reply(400, {"error": "Unbekannte Anfrage."})
 
     def enter(self, work):

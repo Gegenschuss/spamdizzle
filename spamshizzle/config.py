@@ -25,6 +25,18 @@ def default_state_dir():
     return os.path.expanduser("~/.local/state/spamshizzle")
 
 
+def _secret(section, password, command):
+    if not command:
+        return password
+    try:
+        out = subprocess.run(shlex.split(command), stdout=subprocess.PIPE, check=True, timeout=30)
+        return out.stdout.decode("utf-8").rstrip("\r\n")
+    except (OSError, ValueError, subprocess.SubprocessError) as e:   # ohne den Befehl, darin kann ein Zugang stehen
+        why = ("Rückgabewert %d" % e.returncode if isinstance(e, subprocess.CalledProcessError) else
+               "keine Antwort" if isinstance(e, subprocess.TimeoutExpired) else getattr(e, "strerror", None) or type(e).__name__)
+        raise ConfigError("[%s] password_command fehlgeschlagen: %s" % (section, why)) from None
+
+
 @dataclass
 class Account:
     name: str
@@ -45,18 +57,27 @@ class Account:
     active: bool = True   # no: dieses Postfach bleibt im Probelauf, auch wenn der Filter aktiv ist
 
     def secret(self):
-        if not self.password_command:
-            return self.password
-        try:
-            out = subprocess.run(shlex.split(self.password_command), stdout=subprocess.PIPE, check=True, timeout=30)
-            return out.stdout.decode("utf-8").rstrip("\r\n")
-        except (OSError, ValueError, subprocess.SubprocessError) as e:   # ohne den Befehl, darin kann ein Zugang stehen
-            why = ("Rückgabewert %d" % e.returncode if isinstance(e, subprocess.CalledProcessError) else
-                   "keine Antwort" if isinstance(e, subprocess.TimeoutExpired) else getattr(e, "strerror", None) or type(e).__name__)
-            raise ConfigError("[account:%s] password_command fehlgeschlagen: %s" % (self.name, why)) from None
+        return _secret("account:" + self.name, self.password, self.password_command)
 
     def own_addresses(self):
         return {a.lower() for a in self.addresses + [self.user] if "@" in a}
+
+
+@dataclass
+class Book:
+    """Ein abonniertes Adressbuch (CardDAV)"""
+    name: str
+    url: str
+    user: str
+    password: str = ""
+    password_command: str = ""
+    ca_file: str = ""
+
+    def secret(self):
+        return _secret("addressbook:" + self.name, self.password, self.password_command)
+
+    def source(self):
+        return "%s %s" % (self.user, self.url)
 
 
 @dataclass
@@ -82,6 +103,7 @@ class Config:
     allow: list = field(default_factory=list)
     block: list = field(default_factory=list)
     accounts: list = field(default_factory=list)
+    books: list = field(default_factory=list)
     web: Web = field(default_factory=Web)
 
 
@@ -177,7 +199,29 @@ def _trouble(e):
 
 
 def _has_password(cfg):
-    return bool(cfg.web.password or any(a.password for a in cfg.accounts))
+    return bool(cfg.web.password or any(a.password for a in cfg.accounts + cfg.books))
+
+
+def check_book(book):
+    name = "addressbook:" + book.name
+    if not book.password and not book.password_command:
+        raise ConfigError("[%s] password oder password_command fehlt" % name)
+    if not re.match(r"https://[^/\s@]+(/\S*)?$|http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(/\S*)?$", book.url):
+        raise ConfigError("[%s] url muss mit https:// beginnen, sonst ginge das Passwort offen durchs Netz" % name)
+    if re.search(r"[^\x21-\x7e]", re.sub(r"^https?://[^/]*", "", book.url)):
+        raise ConfigError("[%s] url enthält Zeichen, die in einer Adresse nicht vorkommen" % name)
+
+
+def _book(name, section, others):
+    values = _fill(section, Book, skip=("name",))
+    for key in ("url", "user"):
+        if not values.get(key):
+            raise ConfigError("[%s] %s fehlt" % (name, key))
+    book = Book(name=name[12:].strip(), **values)
+    if any(b.name == book.name for b in others):
+        raise ConfigError("[%s] gibt es zweimal" % name)
+    check_book(book)
+    return book
 
 
 def load(path):
@@ -191,7 +235,7 @@ def load(path):
     except (OSError, UnicodeDecodeError, configparser.Error) as e:
         raise ConfigError("Konfiguration nicht lesbar: %s" % _trouble(e))
 
-    cfg = Config(**_fill(parser["filter"], Config, skip=("accounts", "web"))) if parser.has_section("filter") else Config()
+    cfg = Config(**_fill(parser["filter"], Config, skip=("accounts", "books", "web"))) if parser.has_section("filter") else Config()
     if parser.has_section("web"):
         cfg.web = Web(**_fill(parser["web"], Web))
         if cfg.web.password and len(cfg.web.password) < 8:
@@ -201,8 +245,11 @@ def load(path):
     for name in parser.sections():
         if name in ("filter", "web"):
             continue
+        if name.startswith("addressbook:") and name[12:].strip():
+            cfg.books.append(_book(name, parser[name], cfg.books))
+            continue
         if not name.startswith("account:") or not name[8:].strip():
-            raise ConfigError("Unbekannter Abschnitt [%s]; erwartet [filter], [web] oder [account:NAME]" % name)
+            raise ConfigError("Unbekannter Abschnitt [%s]; erwartet [filter], [web], [account:NAME] oder [addressbook:NAME]" % name)
         values = _fill(parser[name], Account, skip=("name", "section"))
         for key in ("host", "user"):
             if not values.get(key):

@@ -1,6 +1,8 @@
 import argparse
+import base64
 import contextlib
 import http.client
+import http.server
 import imaplib
 import io
 import json
@@ -15,7 +17,8 @@ import time
 import unittest
 from unittest import mock
 
-from spamshizzle import bayes, cli, config, corpus, engine, evaluate, imapbox, model, service, tokenizer, web
+from spamshizzle import (addressbook, bayes, cli, config, corpus, engine, evaluate, imapbox, model, service, tokenizer,
+                         web)
 from spamshizzle.store import CORPUS, FORMER, LIVE, Store
 from tests.mails import mail
 
@@ -1053,6 +1056,129 @@ class CorpusTest(TempCase):
         self.assertRaises(corpus.CorpusError, corpus.import_corpus, s, [self.dir + "/x.plist"], [])
 
 
+class FakeDav(http.server.BaseHTTPRequestHandler):
+    """Ein CardDAV-Server, der sich so umständlich gibt wie die echten: Umleitung, Benutzer, Sammlung, Buch"""
+    protocol_version = "HTTP/1.1"
+    cards, moved, broken, seen = {}, "", None, []
+
+    def log_message(self, *args):
+        pass
+
+    def send(self, status, body="", **headers):
+        self.send_response(status)
+        for key, value in headers.items():
+            self.send_header(key, value)
+        self.send_header("Content-Length", str(len(body.encode())))
+        self.end_headers()
+        self.wfile.write(body.encode())
+
+    def handle_dav(self):
+        body = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        self.seen.append((self.command, self.path, self.headers["Authorization"]))
+        if self.broken is not None:
+            return self.send(207, self.broken)
+        if self.headers["Authorization"] != "Basic " + base64.b64encode("anna:schlüssel".encode()).decode():
+            return self.send(401)
+        if self.path == "/.well-known/carddav":
+            return self.send(301, Location=self.moved or "/dav/")
+
+        def answer(*parts):
+            self.send(207, '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav">%s'
+                           "</d:multistatus>" % "".join(
+                               "<d:response><d:href>%s</d:href><d:propstat><d:prop>%s</d:prop><d:status>HTTP/1.1 200 OK</d:status>"
+                               "</d:propstat></d:response>" % part for part in parts))
+        folder = "<d:resourcetype><d:collection/></d:resourcetype>"
+        book = "<d:resourcetype><d:collection/><card:addressbook/></d:resourcetype>"
+        if self.path == "/dav/":
+            return answer(("/dav/", folder + "<d:current-user-principal><d:href>/dav/anna/</d:href></d:current-user-principal>"))
+        if self.path == "/dav/anna/":
+            return answer(("/dav/anna/", folder + "<card:addressbook-home-set><d:href>/books/</d:href></card:addressbook-home-set>"))
+        if self.path == "/books/":
+            return answer(("/books/", folder), ("/books/a%20b/", book), ("/books/kalender/", folder))
+        if self.path == "/books/a%20b/" and self.command == "PROPFIND":
+            return answer(("/books/a%20b/", book), *((href, "<d:getetag>1</d:getetag><d:resourcetype/>") for href in self.cards))
+        if self.path == "/books/a%20b/" and self.command == "REPORT":
+            wanted = re.findall(r"<D:href>(.*?)</D:href>", body)
+            return answer(*((href, "<card:address-data>%s</card:address-data>" % self.cards[href]) for href in wanted))
+        return self.send(404)
+
+    do_PROPFIND = do_REPORT = handle_dav
+
+
+class AddressbookTest(TempCase):
+    def setUp(self):
+        super().setUp()
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeDav)
+        threading.Thread(target=self.server.serve_forever, args=(0.05,), daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        FakeDav.cards = {"/books/a%%20b/%d.vcf" % i: "BEGIN:VCARD\r\nFN:N%d\r\nEMAIL;TYPE=WORK:N%d@Kunde.example\r\nEND:VCARD" % (i, i)
+                         for i in range(120)}
+        FakeDav.moved, FakeDav.broken, FakeDav.seen = "", None, []
+        self.url = "http://127.0.0.1:%d/" % self.server.server_port
+
+    def book(self, **changes):
+        return config.Book(**dict({"name": "b", "url": self.url, "user": "anna", "password": "schlüssel"}, **changes))
+
+    def test_emails(self):
+        card = ('BEGIN:VCARD\r\nitem1.EMAIL;type=INTERNET;type="a:b":Anna@Kunde.example\r\nEMAIL:mailto:b@x.example\r\n'
+                "email;TYPE=home:lang-lang-lang@\r\n  weit.example\r\nNOTE:EMAIL:c@x.example\r\nEMAIL:\r\nEMAIL:kein name\r\nEND:VCARD")
+        self.assertEqual(addressbook.emails(card.replace("\r\n  ", "\r\n ")),
+                         {"anna@kunde.example", "b@x.example", "lang-lang-lang@weit.example"})
+        self.assertEqual(addressbook.emails("X:1\nEMAIL;PREF=1:a@x.example\nEND:VCARD"), {"a@x.example"})
+
+    def test_finds_the_book_and_reads_all_cards(self):
+        found = {"n%d@kunde.example" % i for i in range(120)}
+        for url in (self.url, self.url + "dav/anna/", self.url + "books/a%20b/"):
+            self.assertEqual(addressbook.fetch(self.book(url=url)), found, url)
+        self.assertEqual({command for command, _, _ in FakeDav.seen}, {"PROPFIND", "REPORT"})   # nur lesend
+
+    def test_password_stays_with_its_server(self):
+        other = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeDav)
+        self.addCleanup(other.server_close)
+        for place in ("http://localhost:%d/dav/" % other.server_port, "https://fremd.example/dav/", "http://127.0.0.1.fremd.example/",
+                      "ftp://127.0.0.1/", "http://127.0.0.1:99999/"):
+            FakeDav.moved, FakeDav.seen = place, []
+            with self.assertRaises(addressbook.BookError):
+                addressbook.fetch(self.book())
+            self.assertEqual([path for _, path, _ in FakeDav.seen], ["/", "/.well-known/carddav"], place)
+        for url in ("http://kunde.example/", "https://a@b.example/", "ftp://x.example/", "https://x.example/\u00e4", "x"):
+            with self.assertRaises(config.ConfigError):
+                config.check_book(self.book(url=url))
+        config.check_book(self.book(url="https://nas.example:5001/carddav/a%20b/"))
+
+    def test_nonsense_from_the_server(self):
+        for nonsense in ("", "<a>", "kein XML", '<!DOCTYPE a [<!ENTITY b "c">]><a>&b;</a>', "<a/>"):
+            FakeDav.broken = nonsense
+            with self.assertRaises(addressbook.BookError):
+                addressbook.fetch(self.book())
+        FakeDav.broken = None
+        with self.assertRaisesRegex(addressbook.BookError, "app-spezifisch"):
+            addressbook.fetch(self.book(password="falsch"))
+
+    def test_sync_keeps_the_last_good_state(self):
+        db, book = self.store(), self.book()
+        cfg = config.Config(books=[book])
+        self.assertEqual(addressbook.due(cfg, db), [book])
+        self.assertEqual(addressbook.sync(db, book), "")
+        db.add_contacts(["n1@kunde.example", "sonst@wer.example"])
+        self.assertEqual((db.is_contact("n7@kunde.example"), db.contact_count(), db.book_count("b")), (True, 121, 120))
+        self.assertEqual(addressbook.due(cfg, db), [])
+        FakeDav.cards = {}
+        self.assertIn("leer", addressbook.sync(db, book))
+        self.assertEqual((db.book_count("b"), addressbook.due(cfg, db)), (120, []))   # erst in einer Stunde wieder
+        FakeDav.cards = {"/books/a%20b/1.vcf": "EMAIL:neu@kunde.example"}
+        self.assertEqual(addressbook.sync(db, book), "")
+        self.assertEqual((db.is_contact("neu@kunde.example"), db.is_contact("n7@kunde.example"), db.is_contact("n1@kunde.example")),
+                         (True, False, True))
+        elsewhere = self.book(user="otto")
+        self.assertEqual(addressbook.due(config.Config(books=[elsewhere]), db), [elsewhere])
+        self.assertTrue(addressbook.sync(db, elsewhere))   # anderes Buch unter altem Namen: Das alte gilt nicht mehr
+        self.assertEqual((db.book_count("b"), db.books()["b"]["ok"]), (0, None))
+        addressbook.due(config.Config(), db)
+        self.assertEqual(db.books(), {})
+
+
 class WebTest(TempCase):
     PASSWORD = "richtig-lang"
 
@@ -1200,6 +1326,34 @@ class WebTest(TempCase):
             self.assertEqual(self.ask(path)[0].status, 200, path)
         self.assertEqual(self.ask("/api/settings", {"serious": "ja"})[0].status, 400)
         self.assertFalse(self.ask("/api/settings", {"serious": False})[1]["general"]["serious"])
+
+    def test_addressbooks(self):
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeDav)
+        threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        FakeDav.moved, FakeDav.broken, FakeDav.seen = "", None, []
+        FakeDav.cards = {"/books/a%20b/1.vcf": "EMAIL:anna@kunde.example"}
+        entry = {"url": "http://127.0.0.1:%d" % server.server_port, "user": "anna", "password": "schlüssel"}
+        self.assertEqual(self.ask("/api/books", entry)[0].status, 401)
+        self.login()
+        for bad in ({}, dict(entry, user=" "), dict(entry, password=5), dict(entry, url="http://kunde.example"), dict(entry, url="a b")):
+            self.assertEqual(self.ask("/api/books", bad)[0].status, 400, bad)
+        answer, body = self.ask("/api/books", dict(entry, password="falsch"))
+        self.assertEqual((answer.status, config.load(self.config).books), (502, []))
+        answer, body = self.ask("/api/books", entry)
+        self.assertEqual((answer.status, body["books"][0]["count"], body["books"][0]["problem"]), (200, 1, ""))
+        self.assertNotIn("schlüssel", json.dumps(body, ensure_ascii=False))
+        self.assertTrue(self.db.is_contact("anna@kunde.example"))
+        saved = config.load(self.config).books
+        self.assertEqual([(b.name, b.user, b.password) for b in saved], [("127.0.0.1", "anna", "schlüssel")])
+        self.assertEqual(self.ask("/api/books", entry)[0].status, 400)   # schon abonniert
+        FakeDav.cards = {"/books/a%20b/1.vcf": "EMAIL:otto@kunde.example"}
+        self.assertEqual(self.ask("/api/books/sync", {"name": "127.0.0.1"})[0].status, 200)
+        self.assertFalse(self.db.is_contact("anna@kunde.example"))
+        self.assertEqual(self.ask("/api/books/sync", {"name": "x"})[0].status, 404)
+        answer, body = self.ask("/api/books/delete", {"name": "127.0.0.1"})
+        self.assertEqual((answer.status, body["books"], self.db.contact_count(), config.load(self.config).books), (200, [], 0, []))
 
     def test_lists_and_search(self):
         self.login()

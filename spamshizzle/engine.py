@@ -34,7 +34,7 @@ import threading
 import time
 from dataclasses import dataclass, field, replace
 
-from . import bayes, model, tokenizer
+from . import addressbook, bayes, model, tokenizer
 from .config import ConfigError
 from .imapbox import LoginError, Mailbox, MailboxError, imap_date, imap_day, pause
 from .store import CORPUS
@@ -799,7 +799,7 @@ class Worker(threading.Thread):
 
 
 def run_once(cfg, store):
-    failed = 0
+    failed = sum(bool(addressbook.sync(store, book, trouble)) for book in addressbook.due(cfg, store))
     for account in cfg.accounts:
         box = None
         worker = Filter(cfg, account, store)

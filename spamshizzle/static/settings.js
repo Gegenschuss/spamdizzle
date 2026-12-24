@@ -1,6 +1,6 @@
 // Einstellungen
 
-import { $, api, busy, complain, el, number, plural, refresh, serious, state, toast, tone } from "./core.js";
+import { $, ago, api, ask, busy, complain, el, number, plural, refresh, serious, state, toast, tone } from "./core.js";
 
 const precise = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const NUMBERS = {
@@ -58,10 +58,55 @@ function drawSettings() {
     el("div", { className: "pair" }, password("secret-old", "Bisheriges", "current-password"), password("secret-new", "Neues, mindestens 8 Zeichen", "new-password")),
     el("button", { className: "verdict", textContent: "Passwort ändern" }));
   $("about").textContent = `Version ${state.overview.version}. Erreichbar unter ${state.settings.address}, Konfiguration in ${state.settings.file}.`;
+  drawBooks();
   // Regler runden. Als geändert gilt nur, was danach anders dasteht.
   for (const input of $("general").querySelectorAll("[name]")) input.dataset.start = valueOf(input);
   effect();
 }
+
+// --- Adressbücher ---
+
+function drawBooks() {
+  $("book-list").replaceChildren(...state.settings.books.map(book => {
+    const act = (path, done) => event => busy(event.target, async () => {
+      try {
+        state.settings = await api(path, { name: book.name });
+        toast(done);
+      } catch (error) {
+        complain(error);
+        state.settings = await api("settings").catch(() => state.settings);
+      }
+      drawBooks();
+      refresh().catch(() => {});
+    });
+    return el("li", { className: book.problem ? "bad" : "" }, el("strong", { textContent: book.name }),
+      el("p", { textContent: `${book.user}, ${plural(book.count, "Adresse", "Adressen")}. ` +
+        (book.problem || (book.ok ? `Zuletzt abgeglichen ${ago(book.ok)}.` : "Wird gerade zum ersten Mal abgeglichen.")) }),
+      el("div", { className: "actions" },
+        el("button", { className: "plain", type: "button", textContent: "Abgleichen", "data-busy": "Läuft …", on: { click: act("books/sync", "Adressbuch abgeglichen.") } }),
+        el("button", { className: "plain", type: "button", textContent: "Entfernen", on: { click: async event => {
+          const button = event.target;
+          if (await ask("Adressbuch entfernen?", `Der Filter vergisst die Adressen aus ${book.name}. Am Adressbuch selbst ändert sich nichts.`, "Entfernen")) {
+            act("books/delete", "Adressbuch entfernt.")({ target: button });
+          }
+        } } })));
+  }));
+}
+$("book-new").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.target, data = Object.fromEntries(new FormData(form));
+  try {
+    await busy(form.querySelector("button"), async () => { state.settings = await api("books", data); });
+    form.reset();
+    form.closest("details").open = false;
+    drawBooks();
+    const { count } = state.settings.books.at(-1);
+    toast(tone(`${plural(count, "Stammgast steht", "Stammgäste stehen")} jetzt auf der Liste.`, `Abonniert, ${plural(count, "Adresse", "Adressen")} übernommen.`));
+    await refresh();
+  } catch (error) {
+    complain(error);
+  }
+});
 
 const entries = text => text.split(/[\n,]/).map(s => s.trim().toLowerCase()).filter(Boolean);
 const valueOf = input => input.type === "checkbox" ? String(input.checked) : input.value;
