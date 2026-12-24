@@ -25,7 +25,7 @@ python3 -c 'import sys, sqlite3, ssl; sys.exit(sys.version_info < (3, 8) or sqli
 
 mkdir -p "$app" "$HOME/.local/bin" "$(dirname "$config")"
 rm -rf "$app/spamshizzle"
-cp -R "$here/spamshizzle" "$here/bin" "$here/config.example.ini" "$app/"
+cp -R "$here/spamshizzle" "$here/bin" "$here/config.example.ini" "$here/LICENSE" "$app/"
 chmod 755 "$app/bin/spamshizzle"
 ln -sf "$app/bin/spamshizzle" "$bin"
 new=

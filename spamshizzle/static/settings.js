@@ -17,6 +17,11 @@ const NUMBERS = {
   ],
 };
 
+const COLORS = serious ? [["", "Königsblau", "#1c2b63"], ["#1f5a43", "Tannengrün"], ["#0f5563", "Petrol"], ["#6a1f35", "Bordeaux"], ["#4b2a66", "Aubergine"], ["#37414f", "Schiefer"],
+  ["#7a3d1a", "Kupfer"]] : [["", "Frühstücks\u00adfleisch", "#ffb1bd"], ["#a9cf6a", "Erbseneintopf"], ["#8fc1d9", "Ölsardine"], ["#c3a6ea", "Blaukraut"], ["#ffb066", "Kürbissuppe"], ["#f0cf4a", "Senfgurke"],
+  ["#cfc8bf", "Haferschleim"]];
+const THEMES = [["auto", "wie das Gerät"], ["light", "immer hell"], ["dark", "immer dunkel"]];
+
 /** Beim Öffnen frisch vom Filter: Ein anderes Gerät kann inzwischen etwas geändert haben. */
 export async function openSettings() {
   try {
@@ -46,7 +51,14 @@ function drawSettings() {
     el("section", { className: "group" }, el("h2", { textContent: tone("Haltbarkeit", "Fristen") }), ...NUMBERS.times.map(count)),
     el("section", { className: "group" }, el("h2", { textContent: "Aussehen" }),
       el("label", { className: "line" }, el("input", { type: "checkbox", name: "serious", checked: g.serious }), el("span", { textContent: "Serious Mode" }),
-        el("small", { textContent: tone("Ohne Dieter, ohne Witze, ohne Schinken. Für Vorgesetzte und Bildschirmfotos.", "Schlichte Oberfläche. Ausgeschaltet kommt Dieter zurück, und mit ihm die Witze.") }))),
+        el("small", { textContent: tone("Ohne Dieter, ohne Witze, ohne Schinken. Für Vorgesetzte und Bildschirmfotos.", "Schlichte Oberfläche. Ausgeschaltet kommt Dieter zurück, und mit ihm die Witze.") })),
+      drawColors(g),
+      el("div", { className: "themes", role: "radiogroup", "aria-label": "Hell oder dunkel" }, ...THEMES.map(([value, label]) =>
+        el("label", {}, el("input", { type: "radio", name: "theme", value, checked: g.theme === value }), label)))),
+    el("section", { className: "group" }, el("h2", { textContent: "Impressum" }),
+      el("label", { className: "field" }, el("textarea", { name: "imprint", rows: 4, value: g.imprint, "aria-label": "Impressum", placeholder: "Name\nAnschrift\nMailadresse" }),
+        el("small", {}, "Nur nötig, wenn andere diese Seite erreichen und sie geschäftsmäßig betrieben wird. Es steht dann ohne Anmeldung auf der Seite ",
+          el("a", { href: "/impressum", textContent: "Impressum" }), "."))),
     el("details", { className: "group" }, el("summary", { textContent: tone("Für Küchenchefs", "Für Fortgeschrittene") }), ...NUMBERS.technical.map(count)),
     el("div", { className: "save", hidden: true }, el("button", { className: "solid", textContent: "Speichern", "data-busy": "Wird gespeichert …" }),
       el("button", { className: "plain", type: "button", textContent: "Verwerfen", on: { click: drawSettings } })));
@@ -62,6 +74,27 @@ function drawSettings() {
   // Regler runden. Als geändert gilt nur, was danach anders dasteht.
   for (const input of $("general").querySelectorAll("[name]")) input.dataset.start = valueOf(input);
   effect();
+  paint();
+}
+
+// --- Farben: Der Server rechnet aus der gewählten einen ganzen Anstrich, hier wird nur probeweise umgeschaltet ---
+
+function drawColors(g) {
+  const own = g.color && !COLORS.some(([value]) => value === g.color);
+  const dot = color => { const node = el("i"); node.style.background = color; return node; };
+  const picker = el("input", { type: "color", value: g.color || COLORS[0][2], "aria-label": "Eigene Farbe auswählen", on: { input: () => {
+    picker.previousElementSibling.checked = true;
+    picker.previousElementSibling.value = picker.value;
+  } } });
+  return el("div", { className: "colors", role: "radiogroup", "aria-label": "Farbe" }, ...COLORS.map(([value, label, shown]) =>
+    el("label", { className: "color" }, el("input", { type: "radio", name: "color", value, checked: g.color === value }), dot(shown || value), label)),
+    el("label", { className: "color" }, el("input", { type: "radio", name: "color", value: own ? g.color : picker.value, checked: own }), picker, tone("Selbst angerührt", "Eigene")));
+}
+
+function paint() {
+  const { color, theme } = Object.fromEntries(new FormData($("general"))), now = state.settings.general;
+  const wanted = color === now.color && theme === now.theme ? "/farbe.css" : "/farbe.css?" + new URLSearchParams({ color, theme });
+  if ($("paint").getAttribute("href") !== wanted) $("paint").href = wanted;
 }
 
 // --- Adressbücher ---
@@ -140,15 +173,19 @@ $("restore-file").addEventListener("change", async event => {
 });
 
 const entries = text => text.split(/[\n,]/).map(s => s.trim().toLowerCase()).filter(Boolean);
-const valueOf = input => input.type === "checkbox" ? String(input.checked) : input.value;
+const valueOf = input => input.type === "checkbox" ? String(input.checked) : input.type === "radio" ? input.checked && input.value : input.value;
 const touched = input => valueOf(input) !== input.dataset.start;
 const current = input => touched(input) ? Number(input.value) : state.settings.general[input.name];
 
 function changes() {
   const out = {};
   for (const input of $("general").querySelectorAll("[name]")) {
-    if (!touched(input)) continue;
-    if (input.matches("textarea")) {
+    if (String(valueOf(input)) === input.dataset.start) continue;
+    if (input.type === "radio") {
+      if (input.checked) out[input.name] = input.value;
+    } else if (input.name === "imprint") {
+      out.imprint = input.value;
+    } else if (input.matches("textarea")) {
       const [before, now] = [input.dataset.start, input.value].map(entries);   // verglichen wird mit dem, was hier stand
       out[input.name] = { add: now.filter(s => !before.includes(s)), remove: before.filter(s => !now.includes(s)) };
     } else {
@@ -179,6 +216,7 @@ function effect() {
 
 $("general").addEventListener("input", () => {
   effect();
+  paint();
   $("general").querySelector(".save").hidden = !Object.keys(changes()).length;
 });
 $("general").addEventListener("submit", async event => {

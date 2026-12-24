@@ -10,6 +10,8 @@ import tempfile
 import threading
 from dataclasses import dataclass, field
 
+from . import palette
+
 LOG = logging.getLogger("spamshizzle")
 
 
@@ -86,6 +88,8 @@ class Web:
     port: int = 8377
     password: str = ""
     serious: bool = False
+    theme: str = "auto"
+    color: str = ""
     imprint: str = ""   # Zeilen mit | getrennt
 
 
@@ -254,6 +258,11 @@ def load(path):
             raise ConfigError("[web] password muss mindestens 8 Zeichen haben")
         if not 1 <= cfg.web.port <= 65535:
             raise ConfigError("[web] port muss zwischen 1 und 65535 liegen")
+        cfg.web.color = cfg.web.color.lower()
+        if cfg.web.color and not palette.HEX.fullmatch(cfg.web.color):
+            raise ConfigError("[web] color muss eine Farbe wie #1c2b63 sein oder leer")
+        if cfg.web.theme not in palette.THEMES:
+            raise ConfigError("[web] theme muss auto, light oder dark sein")
     for name in parser.sections():
         if name in ("filter", "web"):
             continue

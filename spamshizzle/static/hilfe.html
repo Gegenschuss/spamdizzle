@@ -1,0 +1,175 @@
+<div class="opening">
+  <div>
+    <h1>Hilfe</h1>
+    <p class="intro">{{Dieter ist eine Dose Frühstücksfleisch, die Spam frisst. Was nach einem Witz klingt, ist ein lernender Filter|spamshizzle ist ein lernender Spamfilter}}
+      für IMAP-Postfächer. Er läuft auf deiner eigenen Maschine, lernt aus deiner Post und legt Spam in den Spamordner. Gelöscht wird nie etwas.</p>
+  </div>
+{{<!--dieter-->|}}</div>
+<div class="reading">
+<nav class="toc" aria-label="Inhalt">
+  <a href="#start">Startklar in fünf Schritten</a>
+  <a href="#weg">Der Weg einer Mail</a>
+  <a href="#verfahren">Drei Meinungen, ein Urteil</a>
+  <a href="#wert">Was der Wert bedeutet</a>
+  <a href="#lernen">Woraus er lernt</a>
+  <a href="#pflege">Was du tun solltest</a>
+  <a href="#oberflaeche">Was wo steht</a>
+  <a href="#fragen">Was tun, wenn …</a>
+  <a href="#vergleich">Was ihn von anderen unterscheidet</a>
+  <a href="#grenzen">Was er nicht kann</a>
+</nav>
+<article>
+
+<section id="start">
+  <h2>{{Dose öffnen: startklar in fünf Schritten|Startklar in fünf Schritten}}</h2>
+  <ol class="steps">
+    <li><b>Postfach hinzufügen.</b> Unter <a href="/#postfaecher">Postfächer</a> Benutzer, Passwort und Server eintragen. Der Filter prüft die Verbindung
+      und zeigt, aus welchen Ordnern er lernen kann.</li>
+    <li><b>Lernen lassen.</b> Er braucht 200 Spam-Mails und 200 erwünschte, davon mindestens 100 erwünschte aus dem Postfach selbst. Was in Spamordner,
+      Posteingang und Archiv liegt, liest er sofort. {{Reicht das nicht, hat er noch Hunger|Fehlt noch etwas}}: Zieh weiter Spam in den Spamordner, oder spiel einen
+      Startbestand oder die Umzugsdatei einer anderen Maschine ein.</li>
+    <li><b>Zusehen.</b> Zuerst steht er auf „{{Nur schnuppern|Probelauf}}“: Er beurteilt neue Post, lässt aber alles liegen. Unter
+      <a href="/#mails">Mails</a> steht, was er getan hätte und warum.</li>
+    <li><b>Andere Filter abschalten.</b> Den Werbefilter von Apple Mail oder den Junk-Filter von Thunderbird. Zwei Filter am selben Postfach
+      verschieben sich gegenseitig die Mails, und dieser hier hielte es für deine Entscheidung.</li>
+    <li><b>Einschalten.</b> Oben rechts auf „{{Fressen|Aktiv}}“. Ab jetzt kommt Spam in den Spamordner. Zurück geht es jederzeit am selben Schalter.</li>
+  </ol>
+</section>
+
+<section id="weg">
+  <h2>{{Vom Teller in den Magen: der Weg einer Mail|Der Weg einer Mail}}</h2>
+  <ol class="steps">
+    <li><b>Sie trifft ein.</b> Der Mailserver meldet neue Post sofort. Angefasst werden nur ungelesene Mails, die höchstens drei Tage alt sind.</li>
+    <li><b>Klare Fälle zuerst.</b> Steht der Absender auf deiner Sperrliste, ist es Spam. Steht er auf der Freigabeliste oder im Adressbuch, hast du ihm schon einmal
+      geschrieben oder kam von ihm bisher nur Erwünschtes, bleibt die Mail. Das gilt nicht, wenn der Absender nachweislich gefälscht ist.</li>
+    <li><b>Der Rest wird {{gekostet|beurteilt}}.</b> Der Filter zerlegt die Mail in Merkmale: Wörter, Betreff, Absender, Links, Bauart, Zustellweg, Echtheitsprüfung.
+      Drei Verfahren bilden sich daraus gemeinsam ein Urteil, einen Wert zwischen 0 und 1.</li>
+    <li><b>Der Wert entscheidet.</b> Ab 0,9 kommt sie in den Spamordner. Zwischen 0,5 und 0,9 bleibt sie liegen und wartet unter „{{Riecht komisch|Wartet auf dich}}“
+      auf deine Entscheidung. Alles darunter bleibt einfach im Posteingang.</li>
+  </ol>
+</section>
+
+<section id="verfahren">
+  <h2>Drei Meinungen, ein Urteil</h2>
+  <p>Jedes Verfahren irrt sich auf seine eigene Art. Zusammen irren sie sich deutlich seltener als jedes allein.</p>
+  <dl class="trio">
+    <div><dt>{{Die Zunge: |}}Wörter zählen</dt>
+      <dd>Wie oft stand ein Wort bisher in Spam, wie oft in erwünschter Post? „Gewinnspiel“ spricht für Spam, „Drehplan“ dagegen. So arbeiten die meisten
+        lernenden Filter, und dabei bleiben sie stehen.</dd></div>
+    <div><dt>{{Die Nase: |}}Muster gewichten</dt>
+      <dd>Eine Stützvektormaschine sucht die Grenze, die beide Sorten am besten trennt. Dabei zählt auch, was man nicht liest: wie die Mail gebaut ist, worüber sie kam,
+        ob ein Link woandershin führt als angezeigt.</dd></div>
+    <div><dt>{{Das Gedächtnis: |}}Ähnliches vergleichen</dt>
+      <dd>Welchen schon gelernten Mails ähnelt diese am meisten? Kaltakquise nach Baukasten erkennt er so wieder, auch wenn Absender und Wortlaut jedes Mal andere sind.</dd></div>
+  </dl>
+  <p>Ein Beispiel aus der Praxis: An elf Monaten echter Geschäftspost, bei der er immer nur die Vortage kannte, fand das Zusammenspiel 81 von 100 Spam-Mails und verschob
+    eine von 2.538 erwünschten. Wörter zählen allein kam auf 67 von 100 und irrte sich zehnmal.</p>
+  <p>Warum eine bestimmte Mail so beurteilt wurde, steht unter <a href="/#mails">Mails</a>, sobald du sie anklickst: die stärksten Hinweise, in Worten.</p>
+</section>
+
+<section id="wert">
+  <h2>Was der Wert bedeutet</h2>
+  <div class="ruler" role="img" aria-label="Skala von 0 bis 1: bis 0,5 bleibt die Mail, bis 0,9 gilt sie als unsicher, darüber kommt sie in den Spamordner">
+    <span class="ham">bleibt</span><span class="unsure">unsicher</span><span class="spam">Spam</span>
+    <i>0</i><i>0,5</i><i>0,9</i><i>1</i>
+  </div>
+  <p>Die Grenzen lassen sich unter <a href="/#einstellungen">Einstellungen</a> verschieben. Dort siehst du gleich, was das an der Post der letzten 30 Tage geändert hätte.
+    Voreingestellt ist er vorsichtig, denn eine verpasste Rechnung ist schlimmer als ein {{Prinz mit Goldproblemen|Spam}} im Posteingang.</p>
+</section>
+
+<section id="lernen">
+  <h2>{{Speiseplan: woraus er lernt|Woraus er lernt}}</h2>
+  <div class="wide"><table>
+    <thead><tr><th>Was er sieht</th><th>Was er daraus schließt</th></tr></thead>
+    <tbody>
+      <tr><td>Du oder dein Anbieter legen eine Mail in den Spamordner</td><td>Spam, sofort</td></tr>
+      <tr><td>Er hat sie selbst dorthin gelegt, und niemand holt sie zurück</td><td>Spam, nach sieben Tagen</td></tr>
+      <tr><td>Du holst eine Mail aus dem Spamordner zurück</td><td>erwünscht, sofort</td></tr>
+      <tr><td>Sie liegt drei Tage gelesen im Posteingang</td><td>erwünscht</td></tr>
+      <tr><td>Sie liegt im Archiv oder in einem Ordner, den du dafür ausgewählt hast</td><td>erwünscht</td></tr>
+      <tr><td>Du drückst hier „Spam“ oder „Erwünscht“</td><td>genau das, sofort</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="pflege">
+  <h2>{{Dieter richtig füttern|Was du tun solltest}}</h2>
+  <ul class="points">
+    <li><b>Durchgerutschten Spam in den Spamordner ziehen.</b> Bleibt er gelesen im Posteingang, lernt der Filter ihn als erwünscht.</li>
+    <li><b>Einmal in der Woche in den Spamordner sehen</b> und zurückholen, was dort nicht hingehört. Auch dein Anbieter sortiert vor, und auch er irrt sich.</li>
+    <li><b>Ordner für Erwünschtes auswählen.</b> Newsletter und Belege, die du woanders ablegst, kennt der Filter sonst nicht und hält sie leicht für Werbung.
+      Das geht unter <a href="/#postfaecher">Postfächer</a>.</li>
+    <li><b>Unsichere Mails entscheiden.</b> {{Zehn Sekunden Kosten helfen ihm mehr als hundert klare Fälle.|Daraus lernt er mehr als aus den klaren Fällen.}}</li>
+  </ul>
+</section>
+
+<section id="oberflaeche">
+  <h2>Was wo steht</h2>
+  <dl class="terms">
+    <dt>Übersicht</dt><dd>Jede Mail der letzten 30 Tage {{als Brief, Ei oder Scheibe|als Punkt}}, von links (erwünscht) nach rechts (Spam). Die Farbe sagt, was sie ist, der Ort, wofür der
+      Filter sie hielt. Ein Ring heißt: Er lag falsch. Darunter die Post pro Tag und alles, was auf dich wartet.</dd>
+    <dt>Mails</dt><dd>Jede Entscheidung mit Begründung. „Spam“ und „Erwünscht“ verbessern den Filter und verschieben die Mail gleich mit. Tastatur: Mit
+      <kbd>↓</kbd> und <kbd>↑</kbd> durch die Liste, <kbd>S</kbd> heißt Spam, <kbd>E</kbd> erwünscht, <kbd>/</kbd> sucht.</dd>
+    <dt>Postfächer</dt><dd>Zugang, Ordner und weitere eigene Adressen. Der Schalter lässt ein einzelnes Postfach im Probelauf.</dd>
+    <dt>Einstellungen</dt><dd>Strenge, Sperr- und Freigabeliste, Fristen, Farben, Adressbuch, Umzug und das Passwort dieser Oberfläche.</dd>
+  </dl>
+</section>
+
+<section id="fragen">
+  <h2>Was tun, wenn …</h2>
+  <details><summary>eine erwünschte Mail im Spamordner liegt?</summary>
+    <p>Zurück in den Posteingang ziehen, oder hier unter Mails auf „Erwünscht“ drücken. Der Filter lernt es und lässt sie künftig in Ruhe. Soll der Absender nie wieder
+      aussortiert werden, in der Begründung „Absender freigeben“ wählen.</p></details>
+  <details><summary>Spam durchrutscht?</summary>
+    <p>In den Spamordner ziehen oder hier auf „Spam“ drücken. Beim nächsten seiner Art sieht es anders aus. Kommt immer derselbe Absender durch, setz ihn auf die Sperrliste.</p></details>
+  <details><summary>gar nichts passiert?</summary>
+    <p>Meist steht der Filter noch auf „{{Nur schnuppern|Probelauf}}“, hat noch nicht genug gelernt, oder ein Postfach ist gestört. Alle drei Fälle stehen auf der Übersicht.
+      Mails, die du schon gelesen hast oder die älter als drei Tage sind, rührt er nicht an.</p></details>
+  <details><summary>die Anmeldung beim Postfach scheitert?</summary>
+    <p>Gmail und iCloud verlangen ein App-Passwort, das du im jeweiligen Konto anlegst. Outlook.com und Microsoft 365 lassen Benutzername und Passwort nicht mehr zu, dort
+      funktioniert der Filter nicht.</p></details>
+  <details><summary>immer wieder derselbe Newsletter aussortiert wird?</summary>
+    <p>Den Absender auf die Freigabeliste setzen. Bestellst du viele, leg sie in einem eigenen Ordner ab und wähl ihn beim Postfach als einen, in dem nur Erwünschtes liegt.</p></details>
+  <details><summary>ich zwei Maschinen habe?</summary>
+    <p>Dann filtern beide dasselbe Postfach und sprechen sich über Markierungen an den Mails ab. Fällt eine aus, arbeitet die andere weiter. Einstellungen gelten je Maschine.</p></details>
+  <details><summary>die Maschine umzieht?</summary>
+    <p>Unter Einstellungen „{{Kiste packen|Exportieren}}“, auf der neuen Maschine „{{Kiste auspacken|Einspielen}}“, Passwörter der Postfächer eingeben. Fertig.</p></details>
+  <details><summary>ich das Passwort dieser Oberfläche vergessen habe?</summary>
+    <p>Auf der Maschine <code>spamshizzle password</code> ausführen, das setzt ein neues.</p></details>
+</section>
+
+<section id="vergleich">
+  <h2>Was ihn von anderen unterscheidet</h2>
+  <p>spamshizzle ist für einen bestimmten Fall gebaut: normale IMAP-Postfächer bei einem Anbieter und eine eigene kleine Maschine, die immer läuft. Dafür gibt es sonst wenig.</p>
+  <div class="wide"><table class="versus">
+    <thead><tr><th></th><th>spamshizzle</th><th>Filter im Mailprogramm</th><th>Rspamd, SpamAssassin</th></tr></thead>
+    <tbody>
+      <tr><th>Läuft</th><td>auf NAS, Server oder Rechner mit Linux, rund um die Uhr</td><td>nur, solange das Programm offen ist</td><td>auf einem Mailserver</td></tr>
+      <tr><th>Hilft auch auf dem Telefon</th><td>ja, sortiert wird im Postfach</td><td>nur, solange der Rechner läuft</td><td>ja</td></tr>
+      <tr><th>Braucht</th><td>Python, sonst nichts</td><td>nichts Weiteres</td><td>einen eigenen Mailserver oder Zusatzprogramme</td></tr>
+      <tr><th>Lernt</th><td>nebenbei aus deinen Ordnern, drei Verfahren zusammen</td><td>aus deinen Klicks</td><td>aus Zuruf, dazu feste Regeln</td></tr>
+      <tr><th>Nennt seine Gründe</th><td>ja, in Worten</td><td>meist nicht</td><td>ja, als Liste ausgelöster Regeln</td></tr>
+      <tr><th>Weltweite Sperrlisten</th><td>nein</td><td>meist nicht</td><td>ja</td></tr>
+      <tr><th>Viele Nutzer mit eigener Anmeldung</th><td>nein</td><td>nein</td><td>ja</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>Der Filter deines Anbieters</b> ist kein Gegner, sondern der Türsteher davor: Er kennt die Post von Tausenden, prüft Sperrlisten und fängt das Grobe ab. Was dann noch
+    durchkommt, ist auf dich zugeschnitten, und dafür braucht es einen Filter, der dich kennt.</p>
+  <p><b>Filter im Mailprogramm</b> lernen ebenfalls aus der eigenen Post. Wer am liebsten alles am Mac erledigt, ist dort gut aufgehoben.
+    spamshizzle gehört dorthin, wo kein Mac durchläuft.</p>
+  <p><b>Nimm etwas anderes,</b> wenn du einen eigenen Mailserver betreibst (Rspamd), viele Leute mit eigenen Regeln versorgen willst oder deine Post bei Outlook.com liegt.</p>
+  <p class="help">Stand Dezember 2026, nach den Angaben der Projekte. Genannte Namen gehören ihren Inhabern.</p>
+</section>
+
+<section id="grenzen">
+  <h2>{{Was er nicht verträgt|Was er nicht kann}}</h2>
+  <ul class="points">
+    <li>Postfächer bei Outlook.com und Microsoft 365, weil sie nur OAuth zulassen.</li>
+    <li>Vor Schadsoftware schützen. Er prüft keine Anhänge auf Viren.</li>
+    <li>Alles finden. Etwa jede fünfte Spam-Mail rutscht durch, meist Kaltakquise von Absendern, die es gestern noch nicht gab.</li>
+    <li>{{Löschen. Er hat nur einen Magen, und der heißt Spamordner.|Löschen. Das bleibt dir oder deinem Anbieter überlassen.}}</li>
+  </ul>
+</section>
+
+</article>
+</div>

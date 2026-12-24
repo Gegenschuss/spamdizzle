@@ -10,6 +10,7 @@ Text ein, und die Content-Security-Policy verbietet dem Browser alles, was nicht
 import dataclasses
 import hashlib
 import hmac
+import html
 import imaplib
 import json
 import logging
@@ -26,7 +27,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, addressbook, config, engine, tokenizer, transfer
+from . import __version__, addressbook, config, engine, palette, tokenizer, transfer
 from .imapbox import Mailbox
 
 LOG = logging.getLogger("spamshizzle")
@@ -46,8 +47,11 @@ MAX_CLIENTS = 64
 DAYS = 30
 
 
+PAGES = {"index": "", "hilfe": "Hilfe", "datenschutz": "Datenschutz", "impressum": "Impressum"}
+
+
 def _dress(page, serious):
-    """In index.html steht {{lustig|schlicht}}, wo sich die beiden Fassungen unterscheiden."""
+    """In den Seiten steht {{lustig|schlicht}}, wo sich die beiden Fassungen unterscheiden."""
     return re.sub(rb"\{\{(.*?)\|(.*?)\}\}", lambda m: m.group(2 if serious else 1), page, flags=re.S)
 
 
@@ -159,15 +163,59 @@ class Site:
                 with open(os.path.join(STATIC, name), "rb") as f:
                     body = f.read()
                 self.files["/" + name] = kind, body, _tag(body)
-        kind, page, _ = self.files.pop("/index.html")
-        self.pages = [(kind, body, _tag(body)) for body in (_dress(page, serious) for serious in (False, True))]
+        self.pages = self._pages()
+        colors = [palette.defaults(self.files[name][1].decode()) for name in ("/app.css", "/dieter.css")]
+        self.colors = tuple(dict(a, **b) for a, b in zip(*colors)), colors[0]
 
     @property
     def cfg(self):
         return self.service.cfg
 
-    def file(self, path):
-        return self.pages[self.cfg.web.serious] if path in ("/", "/index.html") else self.files.get(path)
+    def _pages(self):
+        """{pfad: (lustig, schlicht)}, zusammengesetzt aus den Teilen in static/"""
+        parts = {name: self.files.pop("/%s.html" % name)[1] for name in ("dieter", "seite") + tuple(PAGES)}
+        try:
+            with open(os.path.join(os.path.dirname(os.path.dirname(STATIC)), "LICENSE"), "rb") as f:
+                license_ = f.read().strip()
+        except OSError:
+            license_ = b"MIT"
+        out = {}
+        for name, title in PAGES.items():
+            page = parts[name]
+            if title:
+                link = b'href="/%s"' % name.encode()
+                page = parts["seite"].replace(link, link + b' aria-current="page"').replace(b"<!--titel-->", title.encode()).replace(b"<!--inhalt-->", page)
+            page = page.replace(b"<!--dieter-->", parts["dieter"]).replace(b"<!--version-->", __version__.encode()).replace(b"<!--lizenz-->", license_)
+            out["/" if name == "index" else "/" + name] = tuple(_dress(page, serious) for serious in (False, True))
+        return out
+
+    def file(self, path, query=""):
+        """-> (Typ, Inhalt, Kennung) oder None. Nichts davon ist geheim, es kommt auch ohne Anmeldung."""
+        if path in self.pages:
+            body = self.pages[path][self.cfg.web.serious].replace(b"<!--impressum-->", self.imprint())
+            return TYPES["html"], body, _tag(body)
+        if path == "/farbe.css":
+            body = self.paint(parse_qs(query)).encode()
+            return TYPES["css"], body, _tag(body)
+        return self.files.get(path)
+
+    def imprint(self):
+        lines = [html.escape(line.strip()) for line in self.cfg.web.imprint.split("|")]
+        if not any(lines):
+            return ("<p>Hier ist kein Impressum hinterlegt. Wer den Filter nur für sich selbst betreibt, braucht auch keines. Ist diese Seite für andere erreichbar und "
+                    "wird geschäftsmäßig betrieben, verlangt § 5 des Digitale-Dienste-Gesetzes Name, Anschrift und eine schnelle elektronische "
+                    "Kontaktmöglichkeit. Eintragen lässt sich das unter <a href=\"/#einstellungen\">Einstellungen</a>.</p>").encode()
+        return ("<p>%s</p>" % "<br>\n".join(re.sub(r"[^\s@<>&;:]+@[^\s@<>&;:]+\.\w+", r'<a href="mailto:\g<0>">\g<0></a>', line) for line in lines)).encode()
+
+    def paint(self, query):
+        """Die gewählten Farben. Mit ?color=...&theme=... zur Probe, bevor sie gespeichert sind."""
+        web = self.cfg.web
+        color, theme = (query.get(key, [getattr(web, key)])[0] for key in ("color", "theme"))
+        if "color" not in query and "theme" in query:
+            color = ""
+        if color and not palette.HEX.fullmatch(color) or theme not in palette.THEMES:
+            color, theme = web.color, web.theme
+        return palette.stylesheet(self.colors[web.serious], color, theme, web.serious)
 
     def account(self, name):
         account = next((a for a in self.cfg.accounts if a.name == name), None)
@@ -244,7 +292,8 @@ class Site:
         """Alles Einstellbare. Passwörter bleiben hier, der Browser erfährt nur, dass es eines gibt."""
         cfg = self.cfg
         return {
-            "general": dict({key: getattr(cfg, key) for key in GENERAL}, serious=cfg.web.serious),
+            "general": dict({key: getattr(cfg, key) for key in GENERAL}, serious=cfg.web.serious, theme=cfg.web.theme,
+                            color=cfg.web.color, imprint="\n".join(line.strip() for line in cfg.web.imprint.split("|"))),
             "accounts": [dict({key: getattr(a, key) for key in ("name", "inbox") + MAILBOX},
                               command=bool(a.password_command)) for a in cfg.accounts],
             "books": self.books(), "moving": self.brought(),
@@ -292,13 +341,16 @@ class Site:
             raise Problem(400, str(e))
 
     def save_general(self, data):
-        unknown = set(data) - set(GENERAL) - {"serious"}
+        unknown = set(data) - set(GENERAL) - set(transfer.LOOKS)
         if unknown or not data:
             raise Problem(400, "Unbekannte Einstellung: %s" % ", ".join(sorted(unknown)))
         with self.saving:
-            values, web = {}, {"serious": _text(config.Web, "serious", data["serious"])} if "serious" in data else {}
+            values, web = {}, {}
             for key, value in data.items():
-                if key == "serious":
+                if key in transfer.LOOKS:
+                    web[key] = _text(config.Web, key, value)
+                    if key == "imprint":
+                        web[key] = " | ".join(line.strip() for line in web[key].replace("|", "/").splitlines())
                     continue
                 if key in ("allow", "block"):   # nur, was sich ändert: Ein anderes Gerät kann die Liste ergänzt haben
                     value = self._merged(key, value)
@@ -554,8 +606,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         site, url = self.server.site, urlsplit(self.path)
-        if site.file(url.path):
-            kind, body, tag = site.file(url.path)
+        found = site.file(url.path, url.query)
+        if found:
+            kind, body, tag = found
             fresh = self.headers.get("If-None-Match") == tag
             # Der Browser fragt jedes Mal nach, ob sich etwas geändert hat: Nach einem Update passt alles zusammen.
             return self.reply(304 if fresh else 200, b"" if fresh else body, kind, ETag=tag, Cache_Control="no-cache")

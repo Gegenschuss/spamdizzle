@@ -23,7 +23,7 @@ Inhalt: [Einrichten](#einrichten) · [Weboberfläche](#weboberfläche) · [Adres
 [Befehle](#befehle) · [Woraus gelernt wird](#woraus-gelernt-wird) ·
 [Startbestand](#startbestand-importieren) · [Mehrere Postfächer](#mehrere-postfächer-ein-filter) ·
 [Mehrere Maschinen](#mehrere-maschinen-ein-postfach) · [Umzug](#umzug-auf-eine-andere-maschine) ·
-[Grenzen](#grenzen) · [Alternativen](#alternativen) · [Technik](#technik)
+[Grenzen](#grenzen) · [Alternativen](#alternativen) · [Technik](#technik) · [Lizenz](#lizenz)
 
 ## So arbeitet er
 
@@ -79,7 +79,10 @@ ohne Dieter und ohne Witze. Er steht in den Einstellungen, oder gleich beim Inst
 - **Mails:** Liste und Suche, dazu in Worten, was den Ausschlag gab. „Spam" und „Erwünscht" verschieben die Mail im
   Postfach, und beide Maschinen lernen daraus. Schneller geht es mit Pfeiltasten, `S` und `E`.
 - **Postfächer:** hinzufügen, prüfen, ändern, entfernen. Mit dem Schalter bleibt ein einzelnes im Probelauf.
-- **Einstellungen:** Strenge mit Vorschau, was sie an der letzten Post geändert hätte, Sperr- und Freigabeliste, Fristen.
+- **Einstellungen:** Strenge mit Vorschau, was sie an der letzten Post geändert hätte, Sperr- und Freigabeliste, Fristen,
+  Farbe (sieben Vorschläge oder eine eigene, hell, dunkel oder wie das Gerät), Adressbuch, Umzug, Impressum.
+- **Hilfe, Datenschutz, Impressum:** wie alles funktioniert, was gespeichert wird und wer die Installation betreibt.
+  Diese drei Seiten gibt es auch ohne Anmeldung.
 
 Sie ist nur mit Passwort erreichbar, holt nichts aus dem Netz und zeigt gespeicherte Passwörter nie an. Ein neues
 Passwort setzt `spamshizzle password`. Ohne Passwort in der Konfiguration startet sie nicht.
@@ -289,7 +292,7 @@ Urteil des Anbieters (`X-Spam-Flag`, `X-Spamd-Bar` und ähnliche) sind normale M
 wird (`spamshizzle/tokenizer.py`).
 
 Ein Prozess je Maschine (`spamshizzle/service.py`) betreibt die Postfächer und die Weboberfläche (`spamshizzle/web.py`,
-`spamshizzle/static/`). Die Schriften Barlow und Shrikhand stehen unter der SIL Open Font License.
+`spamshizzle/static/`).
 
 Dateien: Konfiguration in `~/.config/spamshizzle/`, Lerndaten in `~/.local/state/spamshizzle/`.
 Beide sind nur für den eigenen Nutzer lesbar. Die Datenbank enthält die gelernten Wörter und Absender,
@@ -297,3 +300,10 @@ alle Adressen, an die du geschrieben hast, und das Protokoll der letzten 90 Tage
 
 Tests: `DOVECOT=/usr/sbin/dovecot tests/run.sh` (Dovecot 2.3, wird als normaler Nutzer in `/tmp` gestartet).
 Ohne `DOVECOT` laufen nur die Unit-Tests.
+
+## Lizenz
+
+[MIT](LICENSE). Die Schriften Barlow und Shrikhand stehen unter der SIL Open Font License, die Texte liegen bei den Schriften.
+
+SPAM® ist eine eingetragene Marke der Hormel Foods Corporation für Fleischkonserven. Dieses Projekt hat mit Hormel Foods
+nichts zu tun, „Spam" meint hier unerwünschte E-Mail. Dieter ist frei erfunden.

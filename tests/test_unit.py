@@ -18,7 +18,7 @@ import unittest
 import zipfile
 from unittest import mock
 
-from spamshizzle import (addressbook, bayes, cli, config, corpus, engine, evaluate, imapbox, model, service, tokenizer,
+from spamshizzle import (addressbook, bayes, cli, config, corpus, engine, evaluate, imapbox, model, palette, service, tokenizer,
                          transfer, web)
 from spamshizzle.store import CORPUS, FORMER, LIVE, Store
 from tests.mails import mail
@@ -1403,12 +1403,71 @@ class WebTest(TempCase):
         self.assertEqual(self.ask("/", headers={"If-None-Match": answer.getheader("ETag")})[0].status, 304)
         for path in ("/../config.py", "/%2e%2e/config.py", "/static/app.js", "/barlow-OFL.txt", "/web.py"):
             self.assertEqual(self.ask(path)[0].status, 404, path)
-        text = "".join(body.decode() for kind, body, _ in self.site.pages + list(self.site.files.values()) if "font" not in kind)
+        text = "".join(body.decode() for kind, body, _ in list(self.site.files.values()) if "font" not in kind)
+        text += "".join(body.decode() for looks in self.site.pages.values() for body in looks)
         self.assertNotRegex(text, r"innerHTML *=[^=]|outerHTML|insertAdjacentHTML|document\.write|\beval\b")   # fremde Betreffzeilen
         self.assertNotRegex(text.replace("http://www.w3.org/2000/svg", ""), r"https?://")   # nichts aus dem Netz
 
+    def test_pages_for_everyone(self):
+        """Hilfe, Datenschutz und Impressum gibt es ohne Anmeldung, in beiden Fassungen, und kein Verweis führt ins Leere"""
+        for serious in (False, True):
+            self.service.cfg.web.serious = serious
+            for path in ("/", "/hilfe", "/datenschutz", "/impressum"):
+                answer, page = self.ask(path)
+                text = page.decode()
+                self.assertEqual((answer.status, answer.getheader("Content-Type")), (200, "text/html; charset=utf-8"), path)
+                self.assertNotRegex(text, r"\{\{|\}\}|<!--| style=|<script>", path)
+                self.assertEqual(("Dieter" in text, 'id="dieter"' in text), (not serious or path == "/" and "Dieter" in text, not serious), path)
+                ids = re.findall(r'\bid="([^"]+)"', text)
+                self.assertEqual(len(ids), len(set(ids)), path)
+                for target in re.findall(r'href="([^"]+)"', text):
+                    page_, _, anchor = target.partition("#")
+                    if anchor and page_ in ("", path) and path != "/":
+                        self.assertIn(anchor, ids, path)
+                    elif page_ and not page_.startswith(("mailto:", "/api/")):
+                        self.assertEqual(self.ask(page_)[0].status, 200, target)
+        self.assertIn("§ 5", self.ask("/impressum")[1].decode())
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "LICENSE"), encoding="utf-8") as f:
+            self.assertIn(f.read().strip(), self.ask("/impressum")[1].decode())
+
+    def test_imprint(self):
+        self.login()
+        answer, settings = self.ask("/api/settings", {"imprint": "Erika <b>Muster</b>\r\nWeg 1 | Hof\n\n12345 Ort\nerika@muster.example"})
+        self.assertEqual((answer.status, settings["general"]["imprint"]), (200, "Erika <b>Muster</b>\nWeg 1 / Hof\n\n12345 Ort\nerika@muster.example"))
+        page = self.ask("/impressum")[1].decode()
+        self.assertIn('Erika &lt;b&gt;Muster&lt;/b&gt;<br>\nWeg 1 / Hof<br>\n<br>\n12345 Ort<br>\n<a href="mailto:erika@muster.example">', page)
+        self.assertNotIn("§ 5", page)
+
+    def test_colors(self):
+        self.assertEqual(self.ask("/farbe.css")[1], b"")
+        self.login()
+        for bad in ({"color": "rot"}, {"color": "#12345"}, {"color": "#1f5a43; } body { display: none"}, {"theme": "bunt"}, {"color": 5}):
+            self.assertEqual(self.ask("/api/settings", bad)[0].status, 400, bad)
+        self.assertEqual(self.ask("/farbe.css?color=%23zz&theme=dark")[1], b"")
+        trial = self.ask("/farbe.css?color=%231f5a43&theme=auto")[1].decode()
+        self.assertIn("prefers-color-scheme: dark", trial)
+        self.assertEqual(self.ask("/farbe.css")[1], b"")   # nur zur Probe
+        settings = self.ask("/api/settings", {"color": "#1F5A43", "theme": "dark"})[1]
+        self.assertEqual((settings["general"]["color"], settings["general"]["theme"]), ("#1f5a43", "dark"))
+        paint = self.ask("/farbe.css")[1].decode()
+        self.assertIn("color-scheme: dark;", paint)
+        self.assertNotIn("@media", paint)
+        self.assertNotEqual(paint, trial)
+        self.ask("/api/settings", {"color": "", "theme": "light"})
+        self.assertIn("--band: #ffb1bd;", self.ask("/farbe.css")[1].decode())   # die eingebauten Farben, nur eben immer hell
+
+    def test_every_color_stays_readable(self):
+        for serious in (False, True):
+            plain = self.site.colors[serious]
+            for color in ("#000000", "#ffffff", "#ff0000", "#00ff00", "#0000ff", "#ffff00", "#00ffff", "#ff00ff", "#808080", "#f0cf4a", "#26bf9f"):
+                for part in palette._shades(color, serious):
+                    values = {k: "#ffffff" if v == "#fff" else v for k, v in dict(plain[0], **part).items()}
+                    for text, ground in (("ink", "plane"), ("ink", "paper"), ("ink", "picked"), ("ink-2", "plane"), ("ink-2", "paper"),
+                                         ("on-solid", "solid"), ("band-ink", "band"), ("band-ink-2", "band")):
+                        self.assertGreaterEqual(palette.contrast(values[text], values[ground]), 4.5, (serious, color, text, ground))
+
     def test_serious_mode(self):
-        funny, plain = (body.decode() for _, body, _ in self.site.pages)
+        funny, plain = (body.decode() for body in self.site.pages["/"])
         self.assertNotRegex(funny + plain, r"\{\{|\}\}")
         self.assertIn("dieter.css", funny)
         self.assertNotRegex(plain, r"(?i)dieter|dose|schnupper|fressen")
@@ -1424,8 +1483,6 @@ class WebTest(TempCase):
         self.assertEqual((cfg.web.serious, cfg.ham_days, cfg.web.password), (True, 5, self.PASSWORD))
         answer, page = self.ask("/", headers={"If-None-Match": tag})
         self.assertEqual((answer.status, page.decode()), (200, plain))
-        for path in re.findall(r'(?:href|src)="([^"#]+)"', plain):
-            self.assertEqual(self.ask(path)[0].status, 200, path)
         self.assertEqual(self.ask("/api/settings", {"serious": "ja"})[0].status, 400)
         self.assertFalse(self.ask("/api/settings", {"serious": False})[1]["general"]["serious"])
 

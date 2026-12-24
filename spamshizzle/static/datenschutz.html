@@ -1,0 +1,103 @@
+<div class="opening">
+  <div>
+    <h1>Datenschutz</h1>
+    <p class="intro">{{Dieter ist eine Dose, und Dosen halten dicht: Alles, was der Filter weiß, bleibt auf der Maschine, auf der er läuft.|Alles, was der Filter weiß, bleibt auf der Maschine, auf der er läuft.}}
+      Es gibt keine Cloud, keine Statistik an den Hersteller, keine Werbung und keine Inhalte von fremden Servern.</p>
+  </div>
+{{<!--dieter-->|}}</div>
+<div class="reading">
+<nav class="toc" aria-label="Inhalt">
+  <a href="#verantwortlich">Wer verantwortlich ist</a>
+  <a href="#gespeichert">Was gespeichert wird</a>
+  <a href="#verbindungen">Wohin er sich verbindet</a>
+  <a href="#browser">Was im Browser passiert</a>
+  <a href="#recht">Zweck und Rechtsgrundlage</a>
+  <a href="#andere">Wenn du für andere filterst</a>
+  <a href="#rechte">Deine Rechte</a>
+  <a href="#loeschen">Alles löschen</a>
+</nav>
+<article>
+
+<section id="verantwortlich">
+  <h2>Wer verantwortlich ist</h2>
+  <p>Verantwortlich im Sinne der Datenschutz-Grundverordnung (DSGVO) ist, wer diese Installation betreibt. Wer das ist, steht im <a href="/impressum">Impressum</a>, falls eines
+    hinterlegt ist. Die Entwickler von spamshizzle bekommen von dieser Installation nichts mit und erhalten keine Daten.</p>
+</section>
+
+<section id="gespeichert">
+  <h2>{{Was in der Dose ist|Was gespeichert wird}}</h2>
+  <div class="wide"><table>
+    <thead><tr><th>Was</th><th>Wozu</th><th>Wie lange</th></tr></thead>
+    <tbody>
+      <tr><td><b>Gelernte Merkmale:</b> einzelne Wörter, Absender, Domains und technische Angaben jeder gelernten Mail, dazu eine Prüfsumme. Nicht der Text selbst, aber genug,
+        um zu ahnen, worum es ging.</td><td>Spam erkennen</td><td>bis du <a href="#loeschen">alles löschst</a></td></tr>
+      <tr><td><b>Protokoll:</b> Absender, Betreff, Zeitpunkt, Urteil und die Gründe dafür</td><td>Entscheidungen nachvollziehen und korrigieren</td><td>90 Tage.
+        Aussortiertes steht zusätzlich im Protokoll des Systems, solange dieses es aufhebt.</td></tr>
+      <tr><td><b>Kontakte:</b> Mailadressen, an die du geschrieben hast, und die aus abonnierten Adressbüchern</td><td>Bekannte nie aussortieren</td><td>bis du alles löschst,
+        Adressbücher bis zum Abbestellen</td></tr>
+      <tr><td><b>Zugangsdaten</b> der Postfächer und Adressbücher, im Klartext in der Konfigurationsdatei</td><td>beim Mailserver anmelden</td><td>bis du das Postfach entfernst</td></tr>
+    </tbody>
+  </table></div>
+  <p>Alles liegt in zwei Ordnern, die nur der Benutzer lesen darf, unter dem der Filter läuft: <code>~/.config/spamshizzle</code> und <code>~/.local/state/spamshizzle</code>.
+    Verschlüsselt sind sie nicht, dafür sorgt bei Bedarf die Festplatte. Die Mails bleiben auf dem Mailserver. Dort hängt der Filter ihnen kleine Markierungen an
+    (<code>sf-ham</code>, <code>sf-spam</code> und ähnliche), damit zwei Maschinen sich absprechen können.</p>
+  <p>Eine Umzugsdatei enthält Gelerntes, Kontakte und Protokoll. Behandle sie so vertraulich wie das Postfach und lösch sie nach dem Umzug. Was die neue Maschine vorher
+    gelernt hatte, bleibt dort als <code>vorher.db</code> liegen.</p>
+</section>
+
+<section id="verbindungen">
+  <h2>{{Mit wem Dieter spricht|Wohin er sich verbindet}}</h2>
+  <ul class="points">
+    <li><b>Zu deinem Mailserver,</b> verschlüsselt, um Mails zu lesen, zu markieren und zu verschieben.</li>
+    <li><b>Zu deinem Adressbuch-Server,</b> falls du eines abonniert hast: einmal am Tag, verschlüsselt und nur lesend.</li>
+  </ul>
+  <p>Mehr Verbindungen gibt es nicht. Insbesondere öffnet der Filter keine Links und lädt keine Bilder aus Mails. {{Dieter ist verfressen, aber kein Plappermaul.|}}</p>
+</section>
+
+<section id="browser">
+  <h2>Was im Browser passiert</h2>
+  <p>Diese Oberfläche setzt ein einziges Cookie, und zwar erst nach dem Anmelden. Es heißt <code>spamshizzle</code>, hält dich 30 Tage angemeldet und ist dafür unbedingt nötig, deshalb
+    braucht es keine Einwilligung (§ 25 Abs. 2 Nr. 2 TDDDG). {{Vollkornkekse gibt es hier nicht.|}} Sonst wird im Browser nichts abgelegt und nichts ausgewertet. Schriften und Bilder kommen von dieser Maschine.
+    IP-Adressen von Besuchern schreibt der Filter nicht mit; ein vorgeschalteter Webserver kann das tun.</p>
+</section>
+
+<section id="recht">
+  <h2>Zweck und Rechtsgrundlage</h2>
+  <ul class="points">
+    <li><b>Rein privat:</b> Filterst du nur dein eigenes, privates Postfach, gilt die DSGVO dafür nicht (Art. 2 Abs. 2 lit. c).</li>
+    <li><b>Beruflich:</b> Der Filter schützt vor unerwünschter und betrügerischer Post. Das ist in der Regel ein berechtigtes Interesse nach Art. 6 Abs. 1 lit. f DSGVO und zugleich eine
+      Schutzmaßnahme im Sinne von Art. 32. Eine Zusammenarbeit mit Dienstleistern entsteht durch den Filter nicht, denn er gibt nichts weiter.</li>
+    <li><b>Automatisch entschieden</b> wird nur, in welchem Ordner eine Mail liegt. Jede Entscheidung ist begründet und mit einem Handgriff rückgängig zu machen.</li>
+  </ul>
+</section>
+
+<section id="andere">
+  <h2>{{Wenn mehrere aus der Dose essen|Wenn du für andere filterst}}</h2>
+  <p>Wer das Passwort dieser Oberfläche kennt, sieht Absender und Betreff aller eingerichteten Postfächer. Gehören sie Kolleginnen, Kollegen oder Kunden, dann:</p>
+  <ul class="points">
+    <li><b>Vorher Bescheid sagen,</b> am besten schriftlich: dass gefiltert wird, was gespeichert wird und wer es sehen kann (Art. 13 DSGVO).</li>
+    <li><b>Private Nutzung klären.</b> Dürfen die Postfächer privat benutzt werden, kann der Zugriff darauf das Fernmeldegeheimnis berühren. Wie weit das für Arbeitgeber gilt, ist umstritten.
+      Zu einem Betriebsrat gehört das Thema auf den Tisch (§ 87 Abs. 1 Nr. 6 BetrVG).</li>
+    <li><b>Zugriff beschränken.</b> Oder für jede Person eine eigene Installation mit eigenem Passwort einrichten.</li>
+    <li><b>Ins Verzeichnis eintragen,</b> falls du ein Verzeichnis von Verarbeitungstätigkeiten führst (Art. 30 DSGVO).</li>
+  </ul>
+  <p>Weil der Filter nur verschiebt und nie löscht oder zurückhält, bleibt jede Mail für den Empfänger erreichbar.</p>
+</section>
+
+<section id="rechte">
+  <h2>Deine Rechte</h2>
+  <p>Verarbeitet jemand anderes mit diesem Filter Daten über dich, hast du ihm gegenüber das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung (Art. 15 bis 18 DSGVO), kannst aus Gründen
+    deiner besonderen Situation widersprechen (Art. 21) und dich bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77).</p>
+</section>
+
+<section id="loeschen">
+  <h2>{{Dose auswaschen: alles löschen|Alles löschen}}</h2>
+  <p>Ein Postfach entfernst du unter <a href="/#postfaecher">Postfächer</a>, sein Passwort ist damit gelöscht. Um alles zu vergessen, den Filter anhalten und die beiden Ordner oben löschen.
+    Mails gehen dabei nicht verloren.</p>
+</section>
+
+<p class="help">Diese Seite beschreibt, was die Software tut. Die rechtliche Einordnung ist eine Hilfe, keine Rechtsberatung. Wer mehr daraus macht als einen Spamfilter, etwa mit einem vorgeschalteten
+  Webserver oder für viele Nutzer, muss sie ergänzen.</p>
+
+</article>
+</div>

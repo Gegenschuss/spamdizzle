@@ -13,6 +13,7 @@ import zipfile
 
 from . import __version__, config
 
+LOOKS = ("serious", "theme", "color", "imprint")   # Adresse, Port und Passwort der Weboberfläche gehören zur Maschine
 LEARNED, ABOUT = "gelernt.db", "umzug.json"
 MAX_BYTES = 2**30
 
@@ -32,8 +33,7 @@ def _sections(path):
 def export(store, config_path, target, secrets=False):
     """Schreibt die Umzugsdatei nach target, auch während der Filter läuft"""
     sections = _sections(config_path)
-    # Adresse, Port und Passwort der Weboberfläche gehören zur Maschine
-    sections["web"] = {k: v for k, v in sections.get("web", {}).items() if k in ("serious", "imprint")}
+    sections["web"] = {k: v for k, v in sections.get("web", {}).items() if k in LOOKS}
     for values in sections.values():
         values.pop("password_command", None)   # gilt nur auf dieser Maschine, und aus einer Datei kommt kein Befehl
         if not secrets:
@@ -96,7 +96,7 @@ def restore(store, config_path, source, edit=config.edit):
         here, changes, missing = _sections(config_path), {}, {}
         for name, values in about["sections"].items():
             if name in ("filter", "web"):
-                values = {k: v for k, v in values.items() if name == "filter" or k in ("serious", "imprint")}
+                values = {k: v for k, v in values.items() if name == "filter" or k in LOOKS}
                 # Ob gefiltert wird, entscheidet jede Maschine selbst, sonst ginge es sofort ohne Probelauf los
                 values.pop("active", None)
                 if values:
