@@ -26,7 +26,7 @@ export function drawOverview() {
   $("review").href = o.accounts.length ? "#mails" : "#postfaecher/neu";
   $("review").textContent = !o.accounts.length ? "Postfach hinzufügen" :
     open === 1 ? "Eine unsichere Mail ansehen" : `${number.format(open)} unsichere Mails durchsehen`;
-  $("uebersicht").classList.toggle("bare", !o.accounts.length);
+  $("view-uebersicht").classList.toggle("bare", !o.accounts.length);
 
   drawDays(all);
   drawBoxes();

@@ -261,7 +261,7 @@ function clue([text, p]) {
 }
 
 addEventListener("keydown", event => {
-  if ($("app").hidden || $("mails").hidden || $("confirm").open || event.ctrlKey || event.metaKey || event.altKey) return;
+  if ($("app").hidden || $("view-mails").hidden || $("confirm").open || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.key === "Escape") {
     if (event.target === $("search")) $("search").blur();
     else if (picked) close();

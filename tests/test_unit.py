@@ -1,6 +1,7 @@
 import argparse
 import contextlib
 import http.client
+import imaplib
 import io
 import json
 import os
@@ -645,7 +646,9 @@ class EditTest(TempCase):
                               ("[filter]\n", {"filter": {"ham_days": "0"}}), ("[filter]\n", {"filter": {"quatsch": "1"}}),
                               ("[filter]\n", {"account:a": {"password": "x\n[web]"}}), ("[filter]\n", {"account:a": {"password": " x"}}),
                               ("[filter]\n", {"account:a": {"host": None}}), ("[filter]\n", {"account:]\n[web": {"password": "x"}}),
-                              ("[web]\npassword = kurz\n", {"filter": {"active": "yes"}})):
+                              ("[web]\npassword = kurz\n", {"filter": {"active": "yes"}}),
+                              # gilt danach trotzdem noch, aus dem Abschnitt für alle
+                              ("[DEFAULT]\nactive = no\n[filter]\nactive = yes\n", {"filter": {"active": None}})):
             text += self.ACCOUNT
             with self.assertRaises(config.ConfigError):
                 self.edit(text, changes)
@@ -1170,6 +1173,16 @@ class WebTest(TempCase):
         self.cookie = answer.getheader("Set-Cookie").partition(";")[0]
         self.assertEqual(self.ask("/api/overview")[0].status, 200)
         self.assertEqual(config.load(self.config).web.password, "neu-und-lang")
+
+    def test_one_dropped_connection_is_no_trouble(self):
+        box = mock.Mock()
+        for outcome, times in (([imaplib.IMAP4.abort("EOF"), box], 2), ([box], 1)):
+            with mock.patch.object(web, "Mailbox", side_effect=outcome) as connect:
+                self.assertIs(self.site.open(self.account()), box)
+            self.assertEqual(connect.call_count, times)
+        with mock.patch.object(web, "Mailbox", side_effect=imapbox.LoginError("x")) as connect:   # nie doppelt falsch anmelden
+            self.assertRaises(imapbox.LoginError, self.site.open, self.account())
+        self.assertEqual(connect.call_count, 1)
 
     def test_mail_server_trouble_is_reported(self):
         self.login()

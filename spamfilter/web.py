@@ -10,6 +10,7 @@ Text ein, und die Content-Security-Policy verbietet dem Browser alles, was nicht
 import dataclasses
 import hashlib
 import hmac
+import imaplib
 import json
 import logging
 import os
@@ -232,6 +233,13 @@ class Site:
             "address": "%s Port %d" % (cfg.web.listen, cfg.web.port), "file": self.service.path,
         }
 
+    @staticmethod
+    def open(account):
+        try:
+            return Mailbox(account)
+        except imaplib.IMAP4.abort:   # unter Last lässt mancher Server eine Verbindung gleich wieder fallen
+            return Mailbox(account)
+
     # --- Mails umsortieren ---
 
     def correct(self, id_, spam):
@@ -241,7 +249,7 @@ class Site:
         account, box = self.account(mail["account"]), None
         try:
             with self.moving:
-                box = Mailbox(account)
+                box = self.open(account)
                 worker = engine.Filter(self.cfg, account, self.store).prepare(box)
                 result = worker.correct(box, mail["key"], mail["received"], spam)
         except engine.ERRORS as e:
@@ -321,7 +329,7 @@ class Site:
         """Verbindet sich und berichtet, was der Filter dort vorfindet. Ändert nichts."""
         box = None
         try:
-            box = Mailbox(account)
+            box = self.open(account)
             folders = sorted(name for flags, name in box.own_folders(box.folders()) if rb"\noselect" not in flags)
             try:
                 worker = engine.Filter(self.cfg, account, self.store).prepare(box)

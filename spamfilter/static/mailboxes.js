@@ -131,7 +131,8 @@ function drawAuth(a) {
 
 function drawLook(message, bad) {
   const line = (good, text) => el("li", { className: good ? "good" : "weak", textContent: text });
-  $("look").replaceChildren(!found ? el("p", { className: bad ? "look bad" : "look", textContent: message }) :
+  const again = bad && editing ? el("button", { className: "plain", type: "button", textContent: "Noch einmal prüfen", on: { click: look } }) : "";
+  $("look").replaceChildren(!found ? el("div", { className: bad ? "look bad" : "look" }, el("p", { textContent: message }), again) :
     el("ul", { className: "look" },
       found.problem ? line(false, found.problem) : null,
       ...(found.material || []).map(([n, label, folder]) => line(n > 0, `${plural(n, "Mail", "Mails")} zum Lernen als ${label === "spam" ? "Spam" : "erwünscht"} in ${folder}`)),

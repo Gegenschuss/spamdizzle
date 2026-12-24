@@ -49,7 +49,8 @@ class Service:
             signal.signal(number, self.signal)
         end = float("inf") if seconds is None else time.monotonic() + seconds
         if not self.cfg.accounts and not self.cfg.web.password:
-            raise config.ConfigError("Kein [account:NAME] in %s" % self.path)
+            raise config.ConfigError("Weder ein Postfach noch ein Passwort für die Weboberfläche in %s; \"imap-spamfilter password\" "
+                                     "setzt eines" % self.path)
         self.adapt(patience=0)
         while self.wait(end):
             LOG.info("Konfiguration geändert, sie gilt ab jetzt")

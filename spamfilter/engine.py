@@ -87,7 +87,8 @@ def trouble(e):
                        (ConnectionRefusedError, "Der Server nimmt auf diesem Port keine Verbindung an."),
                        (socket.timeout, "Der Server antwortet nicht. Stimmen Port und Verschlüsselung?"),
                        (ssl.SSLCertVerificationError, "Das Zertifikat gehört nicht zu diesem Servernamen, oder ihm ist nicht zu trauen."),
-                       (ssl.SSLError, "Keine verschlüsselte Verbindung möglich. Passt die Verschlüsselung zum Port?")):
+                       (ssl.SSLError, "Keine verschlüsselte Verbindung möglich. Passt die Verschlüsselung zum Port?"),
+                       ((ConnectionError, imaplib.IMAP4.abort), "Die Verbindung zum Server ist abgerissen.")):
         if isinstance(e, kind):
             return text
     return str(e) or type(e).__name__
@@ -790,4 +791,3 @@ def run_once(cfg, store):
             if box:
                 box.close()
     return 1 if failed else 0
-

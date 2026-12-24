@@ -44,7 +44,7 @@ const view = () => VIEWS.includes(location.hash.slice(1).split("/")[0]) ? locati
 
 function show() {
   const name = view();
-  for (const id of VIEWS) $(id).hidden = id !== name;
+  for (const id of VIEWS) $("view-" + id).hidden = id !== name;   // sonst spränge der Browser zum Ziel des Verweises
   $("hero").hidden = name !== "uebersicht";
   for (const link of $("nav").children) {
     if (link.hash === "#" + name) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
