@@ -98,7 +98,7 @@ export async function api(path, body) {
   let response;
   try {
     response = await fetch("/api/" + path, body === undefined ? {} :
-      body instanceof File ? { method: "POST", headers: { "Content-Type": "application/zip" }, body } :
+      body instanceof Blob ? { method: "POST", headers: { "Content-Type": path === "restore" ? "application/zip" : "message/rfc822" }, body } :
       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   } catch {
     throw new Error(t("Der Filter antwortet nicht."));

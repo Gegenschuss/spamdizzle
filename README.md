@@ -80,8 +80,11 @@ ohne Dieter und ohne Witze. Er steht in den Einstellungen, oder gleich beim Inst
 - **Mails:** Liste und Suche, dazu in Worten, was den Ausschlag gab. „Spam" und „Erwünscht" verschieben die Mail im
   Postfach, und beide Maschinen lernen daraus. Schneller geht es mit Pfeiltasten, `S` und `E`. Passt eine gelernte Mail
   nicht zu ihrer Sorte, fragt der Filter unter „Magengrummeln" (schlicht: „Zweifel") nach. So findet sich, was der
-  Anbieter oder ein früherer Filter falsch einsortiert hat.
-- **Postfächer:** hinzufügen, prüfen, ändern, entfernen. Mit dem Schalter bleibt ein einzelnes im Probelauf.
+  Anbieter oder ein früherer Filter falsch einsortiert hat. Die „Riechprobe" (schlicht: „Mail prüfen") beurteilt eine
+  einzelne eingeworfene Mail, ohne sie zu behalten.
+- **Postfächer:** hinzufügen, prüfen, ändern, entfernen. Mit dem Schalter bleibt ein einzelnes im Probelauf. Auf Wunsch
+  liegt dort montags ein Wochenbericht im Posteingang: Zahlen und die knappsten Urteile. Verschickt wird dafür nichts,
+  der Filter legt die Mail selbst ab, auch bei zwei Maschinen nur einmal.
 - **Einstellungen:** Strenge mit Vorschau, was sie an der letzten Post geändert hätte, Sperr- und Freigabeliste, Fristen,
   Farbe (sieben Vorschläge oder eine eigene, hell, dunkel oder wie das Gerät), Sprache, Adressbuch, Umzug, Impressum.
 - **Hilfe, Datenschutz, Impressum:** wie alles funktioniert, was gespeichert wird und wer die Installation betreibt.

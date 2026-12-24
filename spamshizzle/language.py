@@ -14,6 +14,7 @@ import os
 import re
 
 LANGUAGES = ("de", "en", "es", "fr", "pt")
+FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 
 _TAG = re.compile(r"(<[^>]*>)")
 _SHOWN = re.compile(r'\b(title|aria-label|placeholder|data-busy)="([^"]*)"')
@@ -83,5 +84,9 @@ class Catalog:
         return "".join(out)
 
 
-def load(folder):
-    return {code: Catalog(None if code == "de" else os.path.join(folder, code + ".json")) for code in LANGUAGES}
+def load(folder=FOLDER):
+    return {code: catalog(code, folder) for code in LANGUAGES}
+
+
+def catalog(code, folder=FOLDER):
+    return Catalog(None if code == "de" else os.path.join(folder, code + ".json"))

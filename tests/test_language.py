@@ -45,7 +45,7 @@ def page_texts():
 def server_texts():
     """Alles, was der Filter melden kann und der Browser anzeigt"""
     out = {web.NO_IMPRINT} | set(web._FIXED.values()) | {text for _, text in web._PATTERNS}
-    for name in ("web", "config", "transfer", "addressbook", "imapbox", "engine", "service"):
+    for name in ("web", "config", "transfer", "addressbook", "imapbox", "engine", "service", "report"):
         with open(os.path.join(ROOT, "spamshizzle", name + ".py"), encoding="utf-8") as f:
             tree = ast.parse(f.read())
         for node in ast.walk(tree):
@@ -62,6 +62,8 @@ def server_texts():
                 for part in ast.walk(value):
                     if isinstance(part, ast.Constant) and isinstance(part.value, str) and " " in part.value and re.search(r"[^\W\d_]{3}", part.value):
                         out.add(part.value)
+            if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "tell":   # der Wochenbericht
+                out.update(part.value for part in node.args[:2])
     return out - {"] "}
 
 

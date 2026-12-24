@@ -13,7 +13,7 @@ class CorpusError(Exception):
     pass
 
 
-def _emlx(data):
+def emlx(data):
     """Apple Mail: erste Zeile ist die Länge, hinter der Mail hängt eine plist."""
     first, _, rest = data.partition(b"\n")
     return rest[:int(first)] if first.strip().isdigit() else data
@@ -52,7 +52,7 @@ def iter_raw(path):
     for name in sorted(files):
         with open(name, "rb") as f:
             if name.lower().endswith(".emlx"):
-                yield _emlx(f.read(tokenizer.MAX_BYTES + 20))
+                yield emlx(f.read(tokenizer.MAX_BYTES + 20))
             else:
                 yield f.read(tokenizer.MAX_BYTES)
 

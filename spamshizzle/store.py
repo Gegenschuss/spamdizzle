@@ -156,6 +156,7 @@ class Store:
                 boot = "boot:%s:" % account
                 db.execute("DELETE FROM meta WHERE key IN (?,?) OR substr(key,1,?)=?",
                            ("ok:" + account, "nomarks:" + account, len(boot), boot))
+                db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", ("since:" + account, str(time.time())))
             db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", ("owner:" + account, owner))
 
     # --- Lernen ---
@@ -492,8 +493,7 @@ class Store:
             db.execute("DELETE FROM books WHERE name=?", (name,))
 
     def add_verdicts(self, account, mails, action, hush=()):
-        """hush: bei diesen Urteilen Absender, Betreff und Gründe nicht aufschreiben"""
-        """mails: [engine.Judged]"""
+        """mails: [engine.Judged]. hush: bei diesen Urteilen Absender, Betreff und Gründe nicht aufschreiben"""
         with self.transaction() as db:
             db.executemany("INSERT INTO verdicts(ts,account,sender,subject,label,score,reason,action,clues,key,received) "
                            "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
@@ -549,6 +549,13 @@ class Store:
         return self._rows("SELECT id, score, label, truth, action, ts, account, sender, reason"
                           + self._MAILS + "WHERE ts>? ORDER BY id",
                           (time.time() - days * 86400,))
+
+    def period(self, account, start, end):
+        """[(label, action, truth, score, sender, subject)] eines Postfachs in dieser Zeit. Hieß vorher ein anderes so,
+        geht dessen Post den neuen Besitzer nichts an."""
+        start = max(start, float(self.get("since:" + account, 0)))
+        return self._rows("SELECT label, action, truth, score, sender, subject" + self._MAILS + "WHERE account=? AND ts>=? AND ts<? ORDER BY id",
+                          (account, start, end))
 
     def fix(self, id_, label):
         with self.transaction() as db:

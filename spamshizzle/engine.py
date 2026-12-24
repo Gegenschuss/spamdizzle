@@ -34,7 +34,7 @@ import threading
 import time
 from dataclasses import dataclass, field, replace
 
-from . import addressbook, bayes, model, tokenizer
+from . import addressbook, bayes, language, model, report, tokenizer
 from .config import ConfigError
 from .imapbox import LoginError, Mailbox, MailboxError, imap_date, imap_day, pause
 from .store import CORPUS
@@ -165,6 +165,7 @@ class Filter:
         self.warned_untrained = False
         self.junk_uids = set()   # was beim letzten Nachsehen im Spamordner lag
         self.refused = False     # der Server gibt gerade nichts heraus (z. B. Tageslimit erreicht)
+        self.trash = None
 
     # --- Vorbereitung ---
 
@@ -199,6 +200,7 @@ class Filter:
         for folder in self.ham_folders:
             if rb"\all" in names[folder]:   # Gmail: „Alle Nachrichten“ enthält auch Ungelesenes
                 raise MailboxError("%s enthält auch den Posteingang und taugt nicht für ham_folders" % folder)
+        self.trash = box.find_special("trash", own)
         self.marks = time.time() - float(self.store.get("nomarks:" + account.name, 0)) > NO_MARKS_SECONDS
         # Nur schreibbar geöffnet nennt der Server, ob es geht. Das löscht allenfalls das veraltete \Recent.
         for folder in (self.spam_folder, account.inbox):
@@ -269,6 +271,8 @@ class Filter:
         """(schlüssel, tokens, msg) oder None. Eine unlesbare Mail darf nie das ganze Konto aufhalten."""
         try:
             msg = tokenizer.parse(message.raw)
+            if report.is_report(msg):   # der eigene Wochenbericht: weder beurteilen noch daraus lernen
+                return None
             return tokenizer.message_key(msg), tokenizer.tokenize(msg, self.account.auth_server), msg
         except Exception:
             self.log.exception("Mail %d in %s ist nicht auswertbar und bleibt unberührt", message.uid, folder)
@@ -640,6 +644,45 @@ class Filter:
         return target
 
 
+    # --- Wochenbericht ---
+
+    def report(self, box):
+        """Legt auf Wunsch einmal in der Woche einen Bericht in den Posteingang, auch bei zwei Maschinen nur einen."""
+        account, monday = self.account, report.week()
+        done = "report:" + account.name
+        if not account.report or not self.cfg.active or self.store.get(done) == str(monday):
+            return
+        raw = report.write(account, language.catalog(account.report), self.cfg.web.serious, monday,
+                           self.store.period(account.name, *report.span(monday)))
+        there = not raw or self.reported(box, monday)
+        if self.stop.is_set():
+            return
+        self.store.set(done, monday)   # schon vorher: Reißt die Verbindung dabei ab, soll das nicht bei jedem Versuch passieren
+        if there:
+            return
+        try:
+            box.put(account.inbox, raw)
+            box.select(account.inbox, readonly=False)
+            for uid in self.find_report(box, monday)[1:]:   # beide im selben Moment: der erste bleibt
+                box.drop(uid)
+            self.log.info("Wochenbericht abgelegt")
+        except imaplib.IMAP4.abort:
+            raise
+        except (MailboxError, imaplib.IMAP4.error) as e:   # z. B. Postfach voll: nächste Woche wieder
+            self.log.warning("Wochenbericht abgelehnt: %s", e)
+
+    def find_report(self, box, monday):
+        return box.search("UNDELETED", "HEADER", "Message-ID", '"%s"' % report.message_id(self.account, monday))
+
+    def reported(self, box, monday):
+        """Hat die andere Maschine ihn schon abgelegt? Auch gelöscht oder archiviert gilt das."""
+        pause(random.uniform(0, 3), self.stop.fd)   # beide wachen mit derselben Mail auf
+        for folder in [f for f in [self.trash] + self.ham_folders if f] + [self.account.inbox]:
+            box.select(folder)
+            if self.find_report(box, monday):
+                return True
+        return False
+
     # --- Vom Nutzer in der Weboberfläche entschieden ---
 
     def correct(self, box, key, received, spam):
@@ -784,6 +827,7 @@ class Worker(threading.Thread):
             self.problem = "" if self.healthy else "Der Server gibt gerade keine Mails heraus"
             if self.healthy:
                 self.store.set("ok:" + self.account.name, time.time())
+                worker.report(box)
             # Während der Arbeit kam etwas dazu, oder es ist noch der Spamordner offen: gleich noch einmal
             # nachsehen. Begrenzt, weil manche Server die Anzahl bei jedem Befehl melden.
             again += 1
@@ -816,6 +860,7 @@ def run_once(cfg, store):
                 failed += 1
             else:
                 store.set("ok:" + account.name, time.time())
+                worker.report(box)
         except ERRORS as e:
             worker.log.error("%s", e)
             failed += 1

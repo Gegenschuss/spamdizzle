@@ -40,7 +40,8 @@
   </table></div>
   <p>Everything is in two folders that only the user account running the filter may read: <code>~/.config/spamshizzle</code> and <code>~/.local/state/spamshizzle</code>.
     They are not encrypted, use disk encryption if you need that. The emails stay on the mail server. There the filter attaches small flags to them
-    (<code>sf-ham</code>, <code>sf-spam</code> and similar) so that two machines can coordinate.</p>
+    (<code>sf-ham</code>, <code>sf-spam</code> and similar) so that two machines can coordinate.
+    If you want, it also puts a weekly report there, which contains a few senders and subjects from the log.</p>
   <p>A transfer file contains what has been learned, the contacts and the log. Treat it as confidentially as the mailbox itself, and delete it after the move. Whatever the new machine had
     learned before stays there as <code>vorher.db</code>.</p>
 </section>

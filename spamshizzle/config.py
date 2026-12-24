@@ -59,6 +59,7 @@ class Account:
     active: bool = True   # no: dieses Postfach bleibt im Probelauf, auch wenn der Filter aktiv ist
     private: bool = False   # gehört jemand anderem: Wer den Filter betreibt, sieht davon nur Zahlen
     web_password: str = ""  # eigener Zugang zur Weboberfläche, der nur dieses Postfach zeigt
+    report: str = ""        # Sprache des Wochenberichts, der montags in den Posteingang kommt. Leer: keiner
 
     def secret(self):
         return _secret("account:" + self.name, self.password, self.password_command)
@@ -297,6 +298,8 @@ def load(path):
             account.port = 143
         if account.security not in ("ssl", "starttls"):
             raise ConfigError("[%s] security muss ssl oder starttls sein" % name)
+        if account.report and account.report not in language.LANGUAGES:
+            raise ConfigError("[%s] report muss leer sein oder eine dieser Sprachen: %s" % (name, ", ".join(language.LANGUAGES)))
         if account.web_password and (len(account.web_password) < 8 or account.web_password in
                                      [cfg.web.password] + [a.web_password for a in cfg.accounts]):
             raise ConfigError("[%s] web_password muss mindestens 8 Zeichen haben und darf nur hier vorkommen" % name)

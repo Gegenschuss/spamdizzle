@@ -105,6 +105,9 @@ function drawEditor() {
     el("label", { className: "line whose" }, el("input", { type: "checkbox", name: "private", checked: a.private }), el("span", { textContent: t("Gehört jemand anderem") }),
       el("small", { textContent: tone("Dann schaut Dieter weg, und du siehst von diesem Postfach nur Zahlen. Absender und Betreff erwünschter Mails werden gar nicht erst aufgeschrieben, vorhandene gelöscht.",
         "Du siehst von diesem Postfach dann nur Zahlen. Absender und Betreff erwünschter Mails werden gar nicht erst aufgeschrieben, vorhandene gelöscht.") })),
+    el("label", { className: "line whose" }, el("input", { type: "checkbox", name: "report", checked: Boolean(a.report) }), el("span", { textContent: t("Wochenbericht") }),
+      el("small", { textContent: tone("Montags legt Dieter eine kurze Mail in dieses Postfach: was er verputzt hat und wo er sich kaum getraut hat. Nur, wenn er auch wirklich aussortiert.",
+        "Montags liegt eine kurze Mail in diesem Postfach: Zahlen der Woche und die knappsten Urteile. Nur, solange der Filter aktiv ist.") })),
     el("div", { id: "access" }),
     el("div", { className: "actions" },
       el("button", { className: "solid", id: "account-save", textContent: old ? t("Speichern") : t("Prüfen und speichern"), "data-busy": t("Wird geprüft …") }),
@@ -188,7 +191,8 @@ function drawLook(message, bad) {
 
 function values(form) {
   const at = form.elements, data = { name: editing || at.name.value.trim(), user: at.user.value.trim(), host: at.host.value.trim(),
-    port: Number(at.port.value), security: at.security.value, private: at.private.checked, addresses: at.addresses.value.split(",").map(s => s.trim()).filter(Boolean) };
+    port: Number(at.port.value), security: at.security.value, private: at.private.checked, report: at.report.checked ? byName(editing)?.report || document.documentElement.lang : "",
+    addresses: at.addresses.value.split(",").map(s => s.trim()).filter(Boolean) };
   if (at.password.value) data.password = at.password.value;
   if (at.auth_server) data.auth_server = at.auth_server.value.trim();
   if (at.spam_folder) {

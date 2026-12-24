@@ -1,6 +1,9 @@
 import argparse
 import base64
 import contextlib
+import datetime
+import email
+import email.policy
 import http.client
 import http.server
 import imaplib
@@ -18,8 +21,8 @@ import unittest
 import zipfile
 from unittest import mock
 
-from spamshizzle import (addressbook, bayes, cli, config, corpus, engine, evaluate, imapbox, language, model, palette, service, tokenizer,
-                         transfer, web)
+from spamshizzle import (addressbook, bayes, cli, config, corpus, engine, evaluate, imapbox, language, model, palette, report,
+                         service, tokenizer, transfer, web)
 from spamshizzle.store import CORPUS, FORMER, LIVE, Store
 from tests.mails import mail
 
@@ -1259,6 +1262,72 @@ class TransferTest(TempCase):
         self.assertEqual(self.there.totals(), before[0])
 
 
+class ReportTest(TempCase):
+    MONDAY = datetime.date(2026, 12, 14)
+    ROWS = [("ham", "behalten", None, .01, "anna@example.de", "Geheimes")] * 5 + [
+        ("spam", "verschoben", None, .93, "a@shop.example", "Knapp www.shop.example <b>"), ("spam", "andere Maschine", None, .91, "b@shop.example", "Noch knapper"),
+        ("spam", "verschoben", "spam", .999, "c@shop.example", "Eindeutig"), ("spam", "verschoben", "ham", .9, "d@example.org", "Zurückgeholt"),
+        ("spam", "nicht verschiebbar", None, .9, "e@example.org", "Liegt noch da"), ("unsure", "behalten", None, .6, "f@example.org", ""),
+        ("unsure", "behalten", "ham", .7, "g@example.org", "Schon entschieden")]
+
+    def write(self, code="de", serious=False, rows=None, **options):
+        account = config.Account(name="t", host="imap.example.de", user="max@example.de", report=code, **options)
+        raw = report.write(account, language.catalog(code), serious, self.MONDAY, self.ROWS if rows is None else rows)
+        return raw and (raw, email.message_from_bytes(raw, policy=email.policy.default))
+
+    def test_week(self):
+        at = lambda *when: report.week(datetime.datetime(*when).timestamp())
+        self.assertEqual(at(2026, 12, 21, 7), self.MONDAY)
+        self.assertEqual(at(2026, 12, 27, 23, 59), self.MONDAY)
+        self.assertEqual(at(2026, 12, 21, 6, 59), datetime.date(2026, 12, 7))
+        self.assertEqual(at(2027, 1, 4, 12), datetime.date(2026, 12, 28))
+        start, end = report.span(datetime.date(2026, 10, 19))   # in Deutschland endet darin die Sommerzeit
+        self.assertEqual([datetime.datetime.fromtimestamp(t).isoformat() for t in (start, end)], ["2026-10-19T00:00:00", "2026-10-26T00:00:00"])
+
+    def test_what_it_says(self):
+        for code in language.LANGUAGES:
+            for serious in (False, True):
+                raw, msg = self.write(code, serious)
+                self.assertTrue(raw.isascii() if hasattr(raw, "isascii") else True)
+                self.assertLess(max(map(len, raw.split(b"\r\n"))), 999)
+                text, page = (msg.get_body((kind,)).get_content().replace("\u2060", "") for kind in ("plain", "html"))
+                self.assertIn("4", msg["Subject"])
+                self.assertEqual("Dieter" in raw.decode() + text + page, not serious)
+                self.assertEqual([p.get_content_type() for p in msg.walk()].count("image/png"), int(not serious))
+                self.assertRegex(page, '<html lang="%s">' % code)
+                for shown in (text, page):
+                    self.assertLess(shown.index("Noch knapper"), shown.index("a@shop.example"))
+                    self.assertIn("f@example.org", shown)
+                    for hidden in ("Geheimes", "anna@", "Eindeutig", "Zurückgeholt", "Schon entschieden", "%s"):
+                        self.assertNotIn(hidden, shown)
+                self.assertIn("&lt;b&gt;", page)
+                self.assertNotRegex(page, "https?:")
+        numbers = [line.split(": ")[1] for line in text.splitlines() if re.search(r": \d+$", line)]
+        self.assertEqual(numbers, ["12", "4", "2", "1"])
+        self.assertNotIn("www.shop.example", msg.get_body(("html",)).get_content())   # sonst machte das Mailprogramm einen Link daraus
+
+    def test_nothing_to_say(self):
+        self.assertIsNone(self.write(rows=[]))
+        rows = [(*r[:4], "", "") for r in self.ROWS]
+        for serious in (False, True):
+            text = self.write("de", serious, rows)[1].get_body(("plain",)).get_content()
+            self.assertIn("nicht auf", text)
+            self.assertNotIn("\n- ", text)
+
+    def test_recognised_only_if_never_sent(self):
+        raw, _ = self.write()
+        self.assertTrue(report.is_report(tokenizer.parse(raw)))
+        self.assertFalse(report.is_report(tokenizer.parse(b"Received: from evil.example by mx.example.de; Thu, 1 Jan 2026 00:00:00 +0000\r\n" + raw)))
+        for number in range(5):
+            self.assertFalse(report.is_report(tokenizer.parse(mail("spam", number))))
+        self.assertFalse(report.is_report(tokenizer.parse(b"")))
+
+    def test_same_identity_on_both_machines(self):
+        one, other = (config.Account(name=n, host=h, user="max@example.de") for n, h in (("a", "imap.example.de"), ("b", "IMAP.example.de")))
+        self.assertEqual(report.message_id(one, self.MONDAY), report.message_id(other, self.MONDAY))
+        self.assertNotEqual(report.message_id(one, self.MONDAY), report.message_id(one, datetime.date(2026, 12, 21)))
+
+
 class FakeDav(http.server.BaseHTTPRequestHandler):
     """Ein CardDAV-Server, der sich so umständlich gibt wie die echten: Umleitung, Benutzer, Sammlung, Buch"""
     protocol_version = "HTTP/1.1"
@@ -1433,6 +1502,29 @@ class WebTest(TempCase):
         self.db.add_verdicts("t", [engine.Judged(1, key, "", (), sender, subject,
                                                  engine.Verdict(label, score, "gelernt", list(clues)))], action)
         return self.db.verdicts(1)[0][0]
+
+    def test_sniffing_a_mail(self):
+        """Eine eingeworfene Mail wird beurteilt, aber nicht behalten"""
+        path, kind, raw = "/api/sniff?account=t", "message/rfc822", mail("spam", 500)
+        self.assertEqual(self.ask(path, raw, kind)[0].status, 401)
+        self.login()
+        self.assertEqual(self.ask(path, raw, kind)[0].status, 409)   # noch nichts gelernt
+        self.db.learn_all([("%s%d" % (label, i), tokens(mail(label, i)), label) for label in ("spam", "ham") for i in range(210)])
+        self.db.add_wanted("t", ["ham%d" % i for i in range(210)])
+        self.db.renew_model()
+        before = self.db.totals()
+        for label, body in (("spam", raw), ("ham", mail("ham", 500)), ("spam", b"\n\n" + raw), ("spam", b"%d\n" % len(raw) + raw + b"<?xml version=...")):
+            answer, found = self.ask(path, body, kind)
+            self.assertEqual((answer.status, found["label"], found["account"]), (200, label, "t"))
+            self.assertTrue(found["clues"] and found["sender"] and found["subject"])
+        self.assertEqual((self.db.totals(), self.db.verdicts()), (before, []))
+        for body in (b"", b"nur Text", b"\x00\xff" * 50, b"Gruss: an alle\n\nText"):
+            self.assertEqual(self.ask(path, body, kind)[0].status, 400)
+        self.assertEqual(self.ask("/api/sniff?account=gibtsnicht", raw, kind)[0].status, 404)
+        self.assertEqual(self.ask(path, raw + b"x" * 150_000, kind)[0].status, 200)
+        self.assertEqual(self.ask(path, raw + b"x" * 200_000, kind)[0].status, 413)
+        self.assertEqual(self.ask(path, raw, "text/plain")[0].status, 415)   # das könnte eine fremde Seite schicken
+        self.assertEqual(self.ask("/api/mails/1", raw, kind)[0].status, 415)
 
     def test_nothing_without_password(self):
         paths = ("/api/overview", "/api/dots", "/api/mails", "/api/mails/1", "/api/settings", "/api/gibt-es-nicht")

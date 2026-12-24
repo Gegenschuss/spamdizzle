@@ -343,16 +343,28 @@ class Mailbox:
                 return None
             self._ok(self.imap.uid("COPY", str(uid), _quote(target)), "COPY")
             self._ok(self.imap.uid("STORE", str(uid), "+FLAGS.SILENT", r"(\Deleted)"), "STORE")
-            # Ohne UIDPLUS bleibt sie als gelöscht markiert liegen: ein allgemeines EXPUNGE
-            # würde auch fremde, vom Nutzer nur vorgemerkte Mails endgültig löschen.
-            if "UIDPLUS" in self.caps:
-                self._ok(self.imap.uid("EXPUNGE", str(uid)), "EXPUNGE")
+            self._expunge(uid)
         copied = re.fullmatch(rb"(\d+) \d+ (\d+)", self.imap.response("COPYUID")[1][-1] or b"")
         if copied:
             return int(copied.group(1)), int(copied.group(2))
         # COPYUID ist nur empfohlen (RFC 4315). Hat der Server dabei etwas entfernt, war die Mail noch da.
         gone = "MOVE" in self.caps and "UIDPLUS" in self.caps and self.imap.response("EXPUNGE")[1] == [None]
         return None if gone else (0, 0)
+
+    def _expunge(self, uid):
+        """Ohne UIDPLUS bleibt sie als gelöscht markiert liegen: ein allgemeines EXPUNGE
+        würde auch fremde, vom Nutzer nur vorgemerkte Mails endgültig löschen."""
+        if "UIDPLUS" in self.caps:
+            self._ok(self.imap.uid("EXPUNGE", str(uid)), "EXPUNGE")
+
+    def put(self, folder, raw):
+        """Legt eine selbst geschriebene Mail ab, ungelesen"""
+        self._ok(self.imap.append(_quote(folder), None, None, raw), "APPEND")
+
+    def drop(self, uid):
+        """Löscht eine Mail endgültig, nur für selbst geschriebene"""
+        self._ok(self.imap.uid("STORE", str(uid), "+FLAGS.SILENT", r"(\Deleted)"), "STORE")
+        self._expunge(uid)
 
     # --- Warten auf neue Post ---
 

@@ -27,7 +27,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, addressbook, config, engine, language, palette, tokenizer, transfer
+from . import __version__, addressbook, config, corpus, engine, language, palette, tokenizer, transfer
 from .imapbox import Mailbox
 from .store import CORPUS
 
@@ -165,7 +165,7 @@ GENERAL = ("active", "spam_threshold", "unsure_threshold", "min_trained", "max_a
            "learn_max", "check_interval", "learn_interval", "allow", "block")
 CONNECTION = ("host", "port", "security", "user")
 FOLDERS = ("spam_folder", "sent_folder", "ham_folders")
-MAILBOX = CONNECTION + FOLDERS + ("addresses", "auth_server", "active", "private")
+MAILBOX = CONNECTION + FOLDERS + ("addresses", "auth_server", "active", "private", "report")
 
 
 def _text(cls, key, value):
@@ -406,6 +406,18 @@ class Site:
         for private in ("key", "received"):
             del mail[private]
         return mail
+
+    def sniff(self, raw, account, words=language.Catalog()):
+        """Beurteilt eine eingeworfene Mail. Sie wird weder gespeichert noch gelernt."""
+        worker, msg = engine.Filter(self.cfg, self.account(account), self.store), tokenizer.parse(corpus.emlx(raw).lstrip())
+        if not (msg["From"] or msg["Subject"]):
+            raise Problem(400, "Das ist keine vollständige Mail. Gebraucht wird ihr Quelltext mitsamt den Kopfzeilen.")
+        if not worker.trained():
+            raise Problem(409, "Für ein Urteil hat der Filter in diesem Postfach noch zu wenig gelernt.")
+        verdict = worker.classify(msg)
+        return {"label": verdict.label, "score": verdict.score, "reason": verdict.reason, "account": account,
+                "sender": engine.clean(tokenizer.sender(msg)[1]), "subject": engine.clean(tokenizer.subject(msg)),
+                "clues": [[describe(engine.clean(token), words), p] for token, p in verdict.clues[:25]]}
 
     def settings(self, who=""):
         """Alles Einstellbare. Passwörter bleiben hier, der Browser erfährt nur, dass es eines gibt."""
@@ -816,10 +828,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self.restore(int(length))
             self.close_connection = True
             return self.reply(401, {"error": "Bitte anmelden."})
-        if not re.fullmatch(r"[0-9]{1,6}", length) or int(length) > MAX_BODY:
+        url = urlsplit(self.path)
+        mail = url.path == "/api/sniff" and self.headers.get("Content-Type") == "message/rfc822"
+        if mail and site.known(self.session()) != "":
+            self.close_connection = True
+            return self.reply(401, {"error": "Bitte anmelden."})
+        if not re.fullmatch(r"[0-9]{1,6}", length) or int(length) > (tokenizer.MAX_BYTES if mail else MAX_BODY):
             self.close_connection = True
             return self.reply(413, {"error": "Die Anfrage ist zu groß."})
         body = self.rfile.read(int(length))
+        if mail:
+            account = parse_qs(url.query).get("account", [""])[0]
+            return self.answer(lambda: site.sniff(body, account, site.words[self.spoken]))
         # Fremde Seiten können kein JSON schicken, ohne dass der Browser vorher hier fragt, und das lehnt der Server ab.
         if self.headers.get("Content-Type", "").partition(";")[0].strip().lower() != "application/json":
             return self.reply(415, {"error": "Nur JSON."})

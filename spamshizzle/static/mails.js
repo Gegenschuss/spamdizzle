@@ -1,7 +1,7 @@
 // Mails: Liste, Begründung und Korrektur
 
 import { chomp, spit } from "./dieter.js";
-import { $, api, clock, complain, dayName, el, isToday, kindOf, number, plural, refresh, score, shortDay, state, t, toast, tone } from "./core.js";
+import { $, api, busy, clock, complain, dayName, el, isToday, kindOf, number, plural, refresh, score, shortDay, state, t, toast, tone } from "./core.js";
 
 const PAGE = 50;
 const known = new Map();   // id -> Mail mit Begründung
@@ -64,6 +64,7 @@ function select(next) {
   kind = next;
   for (const button of $("kinds").children) button.setAttribute("aria-pressed", button.dataset.kind === kind);
   $("search").hidden = kind === "doubt";
+  $("sniff").hidden = Boolean(state.overview.who);
   drawDoubts();
 }
 
@@ -280,6 +281,7 @@ function result(mail) {
     "verschoben": t("kam in den Spamordner"), "behalten": t("blieb im Posteingang"),
     "andere Maschine": t("entschieden hat das die andere Maschine"), "war schon weg": t("war beim Verschieben schon weg"),
     "nicht verschiebbar": t("der Mailserver hat das Verschieben abgelehnt"),
+    "Probe": mail.label === "spam" ? t("käme in den Spamordner") : t("bliebe im Posteingang"),
   }[mail.action] || mail.action;
   return t("Wert {0}, {1}: {2}.", score.format(mail.score), name, where);
 }
@@ -336,8 +338,15 @@ function drawDetail(mail) {
     el("p", { className: "result", textContent: mail.reason === "gelernt" ? result(mail) : REASONS[mail.reason] || mail.reason }),
     el("div", { className: "choice" }, ...verdictButtons(mail)),
     el("p", { className: "help", textContent: t("Spam kommt in den Spamordner, Erwünschtes in den Posteingang. Beides lernt der Filter.") }),
-    senderLists(mail),
+    senderLists(mail), ...ingredients(mail),
   ];
+  $("detail").replaceChildren(...parts.filter(Boolean));
+  $("detail").classList.add("shown");
+  $("detail").scrollTop = 0;
+}
+
+function ingredients(mail) {
+  const parts = [];
   if (mail.clues.length) {
     parts.push(el("h3", { textContent: tone("Zutaten", "Was den Ausschlag gab") }),
       el("div", { className: "ends" }, el("span", { textContent: tone("schmeckt nach echter Post", "spricht für erwünscht") }), el("span", { textContent: tone("schmeckt nach Spam", "spricht für Spam") })));
@@ -345,9 +354,7 @@ function drawDetail(mail) {
     parts.push(...shown.map(clue));
     if (rest.length) parts.push(el("details", {}, el("summary", { textContent: tone(plural(rest.length, "weitere Zutat", "weitere Zutaten"), plural(rest.length, "weiteres Merkmal", "weitere Merkmale")) }), ...rest.map(clue)));
   }
-  $("detail").replaceChildren(...parts.filter(Boolean));
-  $("detail").classList.add("shown");
-  $("detail").scrollTop = 0;
+  return parts;
 }
 
 function clue([text, p]) {
@@ -357,6 +364,59 @@ function clue([text, p]) {
     el("div", { className: "what" }, el("span", { textContent: text }), el("span", { textContent: Math.abs(p - .5) > .3 ? t("stark") : Math.abs(p - .5) > .12 ? t("mittel") : t("schwach") })),
     el("div", { className: "scale" }, bar));
 }
+
+// --- Eine Mail einwerfen und nur beurteilen lassen ---
+
+const LARGEST = 200000;   // mehr sieht sich der Filter von keiner Mail an
+
+function drawSniff() {
+  picked = null;
+  drawList();
+  const source = el("textarea", { rows: 8, spellcheck: false, placeholder: t("Quelltext der Mail mit allen Kopfzeilen"), "aria-label": t("Quelltext der Mail mit allen Kopfzeilen") });
+  const file = el("input", { type: "file", accept: ".eml,.emlx,message/rfc822", hidden: true, on: { change: () => file.files[0] && sniff(file.files[0]) } });
+  const button = el("button", { id: "sniff-go", className: "solid", type: "submit", textContent: tone("Schnuppern", "Prüfen"), "data-busy": tone("Schnupper, schnupper …", "Wird geprüft …") });
+  $("detail").replaceChildren(
+    el("button", { className: "plain close", type: "button", textContent: t("Schließen"), on: { click: close } }),
+    el("h2", { textContent: tone("Riechprobe", "Mail prüfen") }),
+    el("p", { className: "help", textContent: tone("Halt Dieter eine Mail unter die Nase, und er sagt, was er davon hält. Er behält nichts davon und lernt auch nichts daraus.",
+      "Der Filter beurteilt eine Mail und nennt seine Gründe. Sie wird weder gespeichert noch gelernt.") }),
+    el("form", { className: "sniffing", on: { submit: event => { event.preventDefault(); if (source.value.trim()) sniff(new Blob([source.value])); else source.focus(); } } }, source,
+      el("div", { className: "actions" }, button, el("button", { className: "plain", type: "button", textContent: t("Datei auswählen"), on: { click: () => file.click() } }), file)),
+    el("p", { className: "help dragging", textContent: t("Eine .eml-Datei lässt sich auch einfach auf diese Seite ziehen.") }),
+    el("div", { id: "sniffed" }));
+  $("detail").classList.add("shown");
+  $("detail").scrollTop = 0;
+}
+
+async function sniff(blob) {
+  const account = state.account || state.overview.accounts[0]?.name;
+  if (!account) return toast(t("Dafür braucht es erst ein Postfach."), true);
+  $("toast").hidden = true;   // ein früherer Fehlversuch
+  try {
+    const mail = { ...await busy($("sniff-go"), () => api("sniff?" + new URLSearchParams({ account }), blob.slice(0, LARGEST))), action: "Probe" };
+    if (!$("sniffed")) return;   // inzwischen eine andere Mail geöffnet
+    $("sniffed").replaceChildren(
+      el("h3", { textContent: { spam: tone("Igitt, Dosenfleisch!", "Spam"), unsure: tone("Hm. Riecht komisch.", "Unsicher"), ham: tone("Duftet nach echter Post.", "Erwünscht") }[mail.label] }),
+      el("p", { className: "from", textContent: t("{0} von {1}, Postfach {2}", mail.subject || t("(ohne Betreff)"), mail.sender || t("ohne Absender"), mail.account) }),
+      el("p", { className: "result", textContent: mail.reason === "gelernt" ? result(mail) : REASONS[mail.reason] || mail.reason }), ...ingredients(mail));
+    $("detail").scrollTop = $("sniffed").offsetTop - 90;
+  } catch (error) {
+    $("sniffed")?.replaceChildren();
+    complain(error);
+  }
+}
+
+$("sniff").addEventListener("click", drawSniff);
+const carried = event => !state.overview?.who && event.dataTransfer?.types.includes("Files");
+$("view-mails").addEventListener("dragover", event => { if (carried(event)) event.preventDefault(); });
+$("view-mails").addEventListener("drop", event => {
+  if (!carried(event)) return;
+  event.preventDefault();
+  const [file] = event.dataTransfer.files;
+  if (!file) return;
+  drawSniff();
+  sniff(file);
+});
 
 addEventListener("keydown", event => {
   if ($("app").hidden || $("view-mails").hidden || $("confirm").open || event.ctrlKey || event.metaKey || event.altKey) return;

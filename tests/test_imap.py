@@ -1,6 +1,7 @@
 """Tests gegen einen echten Dovecot 2.3:  DOVECOT=/usr/sbin/dovecot python3 -m unittest tests.test_imap"""
 
 import contextlib
+import datetime
 import http.client
 import imaplib
 import io
@@ -16,7 +17,7 @@ import time
 import unittest
 from unittest import mock
 
-from spamshizzle import cli, config, engine, imapbox, service, tokenizer, web
+from spamshizzle import cli, config, engine, imapbox, report, service, tokenizer, web
 from spamshizzle.config import Account, Config
 from spamshizzle.store import Store
 from tests.mails import mail
@@ -871,6 +872,106 @@ class TwoMachinesTest(ImapCase):
         self.assertIn(spam, self.content("INBOX"))
         for worker, _ in (a, b):
             self.assertEqual(worker.store.totals(), (30, 31))   # beide haben die Korrektur gelernt
+
+
+class ReportTest(ImapCase):
+    """Der Wochenbericht: einer je Woche, auch bei zwei Maschinen, und er selbst zählt nicht als Mail"""
+
+    def machine(self, *args, **options):
+        worker, box = super().machine(*args, account=self.account(report="de", **options))
+        week = report.span(report.week())
+        with worker.store.transaction() as db:
+            db.execute("INSERT INTO verdicts(ts,account,sender,subject,label,score,reason,action,clues,key,received) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                       (week[0] + 5000, "t", "a@shop.example", "Knapp daneben", "spam", .92, "gelernt", "verschoben", "[]", "k", "r"))
+        return worker, box
+
+    def setUp(self):
+        super().setUp()
+        patch = mock.patch.object(engine.random, "uniform", lambda *_: 0)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def reports(self, folder="INBOX"):
+        self.me.select('"%s"' % folder)
+        return self.me.uid("SEARCH", "HEADER", "Message-ID", "spamshizzle.invalid")[1][0].split()
+
+    def test_one_a_week(self):
+        (a, box_a), (b, box_b) = self.machine("a"), self.machine("b")
+        for worker, box in ((a, box_a), (b, box_b), (a, box_a), (b, box_b)):
+            worker.report(box)
+            self.assertEqual(len(self.reports()), 1)
+        _, data = self.me.uid("FETCH", self.reports()[0], "(FLAGS BODY.PEEK[])")
+        self.assertIn(b"Dieters Wochenbericht", data[0][1])
+        self.assertNotIn(b"\\Seen", data[0][0])
+        with mock.patch.object(report, "week", lambda: datetime.date(2020, 1, 6)):   # eine Woche, in der nichts war
+            a.report(box_a)
+        self.assertEqual(len(self.reports()), 1)
+
+    def test_deleted_or_archived_is_no_reason_for_another(self):
+        self.me.create("Trash")
+        (a, box_a), (b, box_b) = self.machine("a"), self.machine("b")
+        a.report(box_a)
+        self.user_move("week.", "INBOX", "Trash")
+        b.report(box_b)
+        self.assertEqual((len(self.reports()), len(self.reports("Trash"))), (0, 1))
+
+    def test_both_at_the_same_moment(self):
+        (a, box_a), (b, box_b) = self.machine("a"), self.machine("b")
+        with mock.patch.object(a, "reported", lambda *_: b.report(box_b)):   # die andere kommt nach dem Nachsehen dazwischen
+            a.report(box_a)
+        self.assertEqual(len(self.reports()), 1)
+
+    def test_only_if_wanted_and_active(self):
+        for active, wanted in ((False, "de"), (True, "")):
+            worker, box = self.machine("a%d" % active, active)
+            worker.account.report = wanted
+            worker.report(box)
+            self.assertEqual(self.reports(), [])
+
+    def test_neither_judged_nor_learned(self):
+        worker, box = self.machine()
+        self.train()
+        worker.learn(box)
+        before = worker.store.totals()
+        worker.report(box)
+        self.assertEqual(worker.check(box), 1)
+        self.assertEqual(worker.check(box), 0)
+        self.assertEqual(len(self.reports()), 1)
+        self.assertEqual(len(worker.store.verdicts()), 1)
+        self.me.uid("STORE", self.reports()[0], "+FLAGS", r"(\Seen)")
+        for folder in ("Archive", "Junk"):
+            self.user_move("week.", "INBOX" if folder == "Archive" else "Archive", folder)
+            worker.cfg.max_age_days = worker.cfg.confirm_days = 0
+            worker.learn(box)
+            self.assertEqual(worker.store.totals(), before)
+
+    def test_refused_or_cut_off_only_once(self):
+        worker, box = self.machine()
+        for trouble in (imapbox.MailboxError("Postfach voll"), imaplib.IMAP4.error("BAD")):
+            worker.store.set("report:t", "")
+            with mock.patch.object(box, "put", side_effect=trouble) as put:
+                worker.report(box)
+                worker.report(box)
+            self.assertEqual(put.call_count, 1)
+        worker.store.set("report:t", "")
+        with mock.patch.object(box, "put", side_effect=imaplib.IMAP4.abort("weg")):
+            self.assertRaises(imaplib.IMAP4.abort, worker.report, box)
+        worker.report(box)
+        self.assertEqual(self.reports(), [])
+
+    def test_stopped_before_writing(self):
+        worker, box = self.machine()
+        with mock.patch.object(worker, "reported", lambda *_: worker.stop()):
+            worker.report(box)
+        self.assertEqual(self.reports(), [])
+        self.assertIsNone(worker.store.get("report:t"))
+
+    def test_nothing_about_a_former_mailbox(self):
+        worker, box = self.machine()
+        worker.store.settle("t", "jemand anderes")
+        worker.store.settle("t", "der Neue")
+        worker.report(box)
+        self.assertEqual(self.reports(), [])
 
 
 class WebTest(ImapCase):

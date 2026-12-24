@@ -225,6 +225,10 @@ input[type=checkbox] { flex: none; width: 17px; height: 17px; margin: 0; transfo
 .access .plain { margin-right: 14px; }
 .offer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; font-size: 15px; }
 .sheet .actions { margin-top: 24px; }
+.sniffing { margin: 14px 0; }
+.sniffing .actions { margin-top: 14px; }
+.sniffing textarea { font-size: 15px; line-height: 1.4; resize: vertical; }
+@media (hover: none) { .dragging { display: none; } }
 
 /* --- Einstellungen --- */
 .settings > * { max-width: 780px; }
