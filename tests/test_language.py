@@ -13,9 +13,9 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from spamshizzle import engine, language, web  # noqa: E402
+from spamdizzle import engine, language, web  # noqa: E402
 
-STATIC = os.path.join(ROOT, "spamshizzle", "static")
+STATIC = os.path.join(ROOT, "spamdizzle", "static")
 TEXT = r'"(?:[^"\\]|\\.)*"'
 RAISED = ("Problem", "ConfigError", "TransferError", "BookError", "MailboxError", "LoginError")
 FOREIGN = [code for code in language.LANGUAGES if code != "de"]
@@ -39,14 +39,14 @@ def page_texts():
             page = web._dress(read(name).encode(), serious).decode()
             out.update(" ".join(part.split()) for part in language._TAG.split(page)[::2])
             out.update(text for _, text in language._SHOWN.findall(page))
-    return {text for text in out if re.search(r"[^\W\d_]{2}", text) and text not in ("spamshizzle", "· spamshizzle", "contacts.icloud.com")}
+    return {text for text in out if re.search(r"[^\W\d_]{2}", text) and text not in ("spamdizzle", "· spamdizzle", "contacts.icloud.com")}
 
 
 def server_texts():
     """Alles, was der Filter melden kann und der Browser anzeigt"""
     out = {web.NO_IMPRINT} | set(web._FIXED.values()) | {text for _, text in web._PATTERNS}
     for name in ("web", "config", "transfer", "addressbook", "imapbox", "engine", "service", "report"):
-        with open(os.path.join(ROOT, "spamshizzle", name + ".py"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "spamdizzle", name + ".py"), encoding="utf-8") as f:
             tree = ast.parse(f.read())
         for node in ast.walk(tree):
             found = []

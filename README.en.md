@@ -1,4 +1,4 @@
-# spamshizzle
+# spamdizzle
 
 [Deutsch](README.md)
 
@@ -62,8 +62,8 @@ On each machine, as a normal user:
 
 1. Run `deploy/install.sh`. It shows the address and password of the web interface. With `--serious` the interface is plain.
 2. Start the filter:
-   - **Workstation:** `systemctl --user enable --now spamshizzle`, plus `loginctl enable-linger` so that it runs without
-     anyone being logged in. Log: `journalctl --user -u spamshizzle`.
+   - **Workstation:** `systemctl --user enable --now spamdizzle`, plus `loginctl enable-linger` so that it runs without
+     anyone being logged in. Log: `journalctl --user -u spamdizzle`.
    - **Synology:** create a task in the DSM Task Scheduler, `install.sh` shows the values. It starts the filter every
      15 minutes for 895 seconds. That way it comes back by itself after a restart, a crash or a DSM update, and DSM reports
      problems by email. During the handover it is away for a few seconds.
@@ -72,7 +72,7 @@ On each machine, as a normal user:
    would have sorted out. If you are happy with it, switch from “Just sniff” to “Eat” at the top right (in Serious Mode
    from “Trial run” to “Active”).
 
-It works without a browser too: edit `~/.config/spamshizzle/config.ini`, then run `check`, `learn` and `evaluate`, none of
+It works without a browser too: edit `~/.config/spamdizzle/config.ini`, then run `check`, `learn` and `evaluate`, none of
 which change anything in the mailbox. After the trial run, set `active = yes`.
 
 Changes take effect immediately when made in the web interface, and after about ten seconds when the file was edited by
@@ -104,7 +104,7 @@ the same interface without Dieter and without jokes. You find it in the settings
   available without signing in.
 
 The interface is only accessible with a password, loads nothing from the internet and never shows stored passwords.
-`spamshizzle password` sets a new password. Without a password in the configuration it does not start.
+`spamdizzle password` sets a new password. Without a password in the configuration it does not start.
 
 At first it only answers on the machine itself, at `http://127.0.0.1:8377/`. From other devices:
 
@@ -184,7 +184,7 @@ can be exchanged with `--replace` without losing what the filter learned by itse
 them from emails takes precedence.
 
 ```sh
-spamshizzle import --spam privat/training/TrainSpam --ham privat/training/TrainGood \
+spamdizzle import --spam privat/training/TrainSpam --ham privat/training/TrainGood \
                    --senders privat/training/absender.txt
 ```
 
@@ -229,7 +229,7 @@ their passwords are stored there. The privacy page of the web interface has more
 Each machine has its own learned data but learns from the same folders. What has been judged is recorded on the email as an
 IMAP keyword (`sf-ham`, `sf-unsure`, `sf-claim`, `sf-spam`) and applies to all of them. Before moving an email, a machine
 reserves it so that it doesn't end up in the spam folder twice. `status` then shows “andere Maschine” (other machine) on the
-other one. The exact interplay is described at the top of `spamshizzle/engine.py`.
+other one. The exact interplay is described at the top of `spamdizzle/engine.py`.
 
 Both configurations should be the same, above all `active`, `allow` and `block`. The web interface only changes that of its own
 machine.
@@ -241,8 +241,8 @@ easiest way is the settings page of the web interface: export here, load there, 
 command line:
 
 ```sh
-spamshizzle export move.zip          # old machine, even while it is running
-spamshizzle restore move.zip         # new machine, stop the filter first
+spamdizzle export move.zip          # old machine, even while it is running
+spamdizzle restore move.zip         # new machine, stop the filter first
 ```
 
 - **Passwords** are not included. `export --with-passwords` adds them, and the file is then as confidential as the mailboxes
@@ -315,23 +315,23 @@ For comparison, the public SpamAssassin corpus (6,046 emails, early 2000s, Engli
 
 ## Internals
 
-Three methods judge together (`spamshizzle/model.py`): a linear support vector machine, a comparison with the five most similar
-learned emails of each kind, and the word statistics by Robinson and Fisher as in SpamBayes (`spamshizzle/bayes.py`). All of it is
+Three methods judge together (`spamdizzle/model.py`): a linear support vector machine, a comparison with the five most similar
+learned emails of each kind, and the word statistics by Robinson and Fisher as in SpamBayes (`spamdizzle/bayes.py`). All of it is
 written from scratch and needs no maths library: 5,000 emails are learned in little more than a second on a current computer.
 The model is recalculated after learning, using at most a twentieth of the time. Peculiarities such as a failed DMARC check,
 hidden text, mismatched link targets, the delivery route or the provider's verdict (`X-Spam-Flag`, `X-Spamd-Bar` and the like)
-are normal features whose weight is learned (`spamshizzle/tokenizer.py`). In addition there is the way an email is built: the
+are normal features whose weight is learned (`spamdizzle/tokenizer.py`). In addition there is the way an email is built: the
 order of the headers, template and fonts, the shape of the links, the salutation, a faked reply or your own name as the
 sender. Anyone can rewrite a text in seconds these days, but hardly anyone changes their mailing software.
 
-One process per machine (`spamshizzle/service.py`) runs the mailboxes and the web interface (`spamshizzle/web.py`,
-`spamshizzle/static/`).
+One process per machine (`spamdizzle/service.py`) runs the mailboxes and the web interface (`spamdizzle/web.py`,
+`spamdizzle/static/`).
 
-The interface is written in German, and every German text is the key to its translation in `spamshizzle/static/en.json` and so
-on. Another language needs such a file, the three long pages and an entry in `spamshizzle/language.py`.
+The interface is written in German, and every German text is the key to its translation in `spamdizzle/static/en.json` and so
+on. Another language needs such a file, the three long pages and an entry in `spamdizzle/language.py`.
 `python3 tests/test_language.py en` names what a language is still missing.
 
-Files: configuration in `~/.config/spamshizzle/`, learned data in `~/.local/state/spamshizzle/`. Both are readable only by your
+Files: configuration in `~/.config/spamdizzle/`, learned data in `~/.local/state/spamdizzle/`. Both are readable only by your
 own user. The database contains the learned words and senders, all addresses you have written to, and the log of the last
 90 days including subjects.
 

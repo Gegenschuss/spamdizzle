@@ -17,9 +17,9 @@ import time
 import unittest
 from unittest import mock
 
-from spamshizzle import cli, config, engine, imapbox, model, report, service, tokenizer, web
-from spamshizzle.config import Account, Config
-from spamshizzle.store import Store
+from spamdizzle import cli, config, engine, imapbox, model, report, service, tokenizer, web
+from spamdizzle.config import Account, Config
+from spamdizzle.store import Store
 from tests.mails import mail
 
 OLD = '"01-Dec-2025 10:00:00 +0100"'
@@ -583,7 +583,7 @@ class FlowTest(ImapCase):
             if "Gift" in engine.tokenizer.subject(msg):
                 raise ValueError("kaputt")
             return original(msg, *args)
-        with mock.patch.object(engine.tokenizer, "tokenize", tokenize), self.assertLogs("spamshizzle", "ERROR"):
+        with mock.patch.object(engine.tokenizer, "tokenize", tokenize), self.assertLogs("spamdizzle", "ERROR"):
             worker, box = self.machine()
             self.assertEqual(worker.learn(box), {"spam": 30, "ham": 30})
             poison, spam = self.new("spam", subject="Gift"), self.new("spam")
@@ -885,7 +885,7 @@ class SecondLookTest(ImapCase):
 
     def setUp(self):
         super().setUp()
-        patch = mock.patch("spamshizzle.store.MODEL_PAUSE", 0)
+        patch = mock.patch("spamdizzle.store.MODEL_PAUSE", 0)
         patch.start()
         self.addCleanup(patch.stop)
         self.train()
@@ -981,7 +981,7 @@ class ReportTest(ImapCase):
 
     def reports(self, folder="INBOX"):
         self.me.select('"%s"' % folder)
-        return self.me.uid("SEARCH", "HEADER", "Message-ID", "spamshizzle.invalid")[1][0].split()
+        return self.me.uid("SEARCH", "HEADER", "Message-ID", "spamdizzle.invalid")[1][0].split()
 
     def test_one_a_week(self):
         (a, box_a), (b, box_b) = self.machine("a"), self.machine("b")
@@ -1232,7 +1232,7 @@ class WebTest(ImapCase):
         self.both_learn()
         self.assertEqual(self.labels("ham-700@"), ["spam", "spam"])
         self.a.store.set("doubts", "0 0")
-        with mock.patch("spamshizzle.store.MODEL_PAUSE", 0):
+        with mock.patch("spamdizzle.store.MODEL_PAUSE", 0):
             self.a.store.learn("noch eine", {"wort"}, "ham")
             self.a.store.renew_model()
         doubt = [d for d in site.doubts() if d["label"] == "spam"][0]

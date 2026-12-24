@@ -1,0 +1,113 @@
+<div class="opening">
+  <div>
+    <h1>Privacidade</h1>
+    <p class="intro">{{O Dieter é uma lata, e lata boa não vaza: tudo o que o filtro sabe fica na máquina em que ele roda.|Tudo o que o filtro sabe fica na máquina em que ele roda.}}
+      Não há nuvem, nem estatísticas para o fabricante, nem publicidade, nem conteúdo de outros servidores.</p>
+  </div>
+{{<!--dieter-->|}}</div>
+<div class="reading">
+<nav class="toc" aria-label="Conteúdo">
+  <a href="#verantwortlich">Quem é responsável</a>
+  <a href="#gespeichert">O que é guardado</a>
+  <a href="#verbindungen">Com quem ele se conecta</a>
+  <a href="#browser">O que acontece no navegador</a>
+  <a href="#recht">Finalidade e base legal</a>
+  <a href="#andere">Se você filtra para outras pessoas</a>
+  <a href="#rechte">Seus direitos</a>
+  <a href="#loeschen">Apagar tudo</a>
+</nav>
+<article>
+
+<section id="verantwortlich">
+  <h2>Quem é responsável</h2>
+  <p>Responsável, no sentido do Regulamento Geral sobre a Proteção de Dados da União Europeia (RGPD), é quem opera esta instalação. No Brasil vale em seu lugar a LGPD. Quem é essa pessoa está no
+    <a href="/impressum">aviso legal</a>, se houver um preenchido. Quem desenvolve o spamdizzle não fica sabendo desta instalação e não recebe dados.</p>
+</section>
+
+<section id="gespeichert">
+  <h2>{{O que há dentro da lata|O que é guardado}}</h2>
+  <div class="wide"><table>
+    <thead><tr><th>O quê</th><th>Para quê</th><th>Por quanto tempo</th></tr></thead>
+    <tbody>
+      <tr><td><b>Sinais aprendidos:</b> palavras soltas, remetentes, domínios e dados técnicos de cada e-mail aprendido, além de uma soma de verificação. Não o texto em si, mas o bastante
+        para imaginar do que se tratava.</td><td>reconhecer spam</td><td>até você <a href="#loeschen">apagar tudo</a></td></tr>
+      <tr><td><b>Registro:</b> remetente, assunto, horário, decisão e os motivos dela</td><td>entender e corrigir decisões</td><td>90 dias.
+        O que foi para o spam também aparece no registro do sistema, enquanto ele o guardar. De contas que <a href="#andere">são de outra pessoa</a>, menos coisas são anotadas.</td></tr>
+      <tr><td><b>Contatos:</b> endereços de e-mail para os quais você já escreveu e os das agendas de contatos assinadas</td><td>nunca mandar conhecidos para o spam</td><td>até você apagar tudo;
+        agendas de contatos, até você as remover</td></tr>
+      <tr><td><b>Dados de acesso</b> das contas e agendas de contatos, em texto simples no arquivo de configuração</td><td>entrar no servidor de e-mail</td><td>até você remover a conta</td></tr>
+    </tbody>
+  </table></div>
+  <p>Tudo fica em duas pastas que só o usuário do sistema que roda o filtro pode ler: <code>~/.config/spamdizzle</code> e <code>~/.local/state/spamdizzle</code>.
+    Elas não são criptografadas; se for preciso, isso é tarefa do disco. Os e-mails ficam no servidor de e-mail. Lá, o filtro põe pequenas marcações neles
+    (<code>sf-ham</code>, <code>sf-spam</code> e parecidas), para que duas máquinas possam se coordenar.
+    Se você quiser, ele também deixa lá um relatório semanal com alguns remetentes e assuntos do registro.</p>
+  <p>Um arquivo de mudança contém o que foi aprendido, os contatos e o registro. Trate-o com o mesmo sigilo que a conta e apague-o depois da mudança. O que a máquina nova
+    tinha aprendido antes continua lá como <code>vorher.db</code>.</p>
+</section>
+
+<section id="verbindungen">
+  <h2>{{Com quem o Dieter fala|Com quem ele se conecta}}</h2>
+  <ul class="points">
+    <li><b>Com o seu servidor de e-mail,</b> de forma criptografada, para ler, marcar e mover e-mails.</li>
+    <li><b>Com o servidor da sua agenda de contatos,</b> se você assinou uma: uma vez por dia, de forma criptografada e só para leitura.</li>
+  </ul>
+  <p>Não há outras conexões. Em especial, o filtro não abre links nem carrega imagens dos e-mails. {{O Dieter é comilão, mas não é fofoqueiro.|}}</p>
+</section>
+
+<section id="browser">
+  <h2>O que acontece no navegador</h2>
+  <p>Esta interface usa um único cookie, e só depois que você entra. Ele se chama <code>spamdizzle</code>, mantém você conectado por 30 dias e é estritamente necessário para isso. Por isso
+    não precisa de consentimento (art. 5(3) da Diretiva ePrivacy; na Alemanha, § 25 (2) n.º 2 da lei TDDDG). {{Biscoito integral não temos.|}} Fora isso, nada é guardado no navegador e nada é analisado. Fontes e imagens vêm desta máquina.
+    O filtro não registra endereços IP de visitantes; um servidor web colocado na frente pode fazer isso.</p>
+</section>
+
+<section id="recht">
+  <h2>Finalidade e base legal</h2>
+  <ul class="points">
+    <li><b>Uso só particular:</b> se você filtra apenas a sua própria conta particular, o RGPD não se aplica (art. 2.º, n.º 2, alínea c).</li>
+    <li><b>Uso profissional:</b> o filtro protege contra e-mails indesejados e fraudulentos. Em regra, isso é um interesse legítimo segundo o art. 6.º, n.º 1, alínea f, do RGPD e também uma
+      medida de segurança no sentido do art. 32.º. O filtro não cria nenhuma relação com prestadores de serviço, porque não repassa nada.</li>
+    <li><b>De forma automática</b> só se decide em que pasta fica um e-mail. Cada decisão tem um motivo e pode ser desfeita com um gesto.</li>
+  </ul>
+</section>
+
+<section id="andere">
+  <h2>{{Quando mais gente come da mesma lata|Se você filtra para outras pessoas}}</h2>
+  <p>Quem sabe a senha desta interface vê remetente e assunto de todas as contas configuradas. Se uma delas é de outra pessoa, por exemplo na família ou na equipe, marque isso
+    nessa <a href="/#postfaecher">conta</a>. {{Aí o Dieter olha para o outro lado:|Então vale o seguinte:}}</p>
+  <ul class="points">
+    <li><b>Você só vê números dela:</b> quantos e-mails chegaram, quantos eram spam e se a conexão está de pé.</li>
+    <li><b>Remetente e assunto de e-mails desejados não são anotados,</b> nem no registro do sistema. O que já existia é apagado.</li>
+    <li><b>Um acesso próprio</b> mostra à pessoa dona da conta só essa conta. Aí também aparecem remetente e assunto de spam e de e-mails em dúvida, para que ela possa corrigir o
+      filtro. Sem acesso próprio, esses também não são anotados.</li>
+  </ul>
+  <p>Isso tem dois limites. O aprendizado é conjunto, então sinais soltos de e-mails de outras pessoas ficam no banco de dados comum. E quem opera a máquina sempre consegue, tecnicamente, chegar às contas,
+    porque as senhas estão lá. Quem quer excluir também isso precisa de uma instalação própria em uma máquina própria.</p>
+  <p>Em uma empresa ou para clientes, também é preciso:</p>
+  <ul class="points">
+    <li><b>Avisar antes,</b> de preferência por escrito: que há um filtro, o que é guardado e quem pode ver (art. 13.º do RGPD).</li>
+    <li><b>Esclarecer o uso particular.</b> Se as contas podem ser usadas para fins particulares, o acesso a elas pode tocar no sigilo das telecomunicações. Na Alemanha, até onde isso vale para empregadores é controverso.
+      Se há uma comissão de trabalhadores, o assunto deve ser levado a ela (na Alemanha, § 87 (1) n.º 6 da lei BetrVG).</li>
+    <li><b>Incluir no registro,</b> se você mantém um registro das atividades de tratamento (art. 30.º do RGPD).</li>
+  </ul>
+  <p>Como o filtro só move e nunca apaga nem retém nada, cada e-mail continua acessível a quem o recebeu.</p>
+</section>
+
+<section id="rechte">
+  <h2>Seus direitos</h2>
+  <p>Se outra pessoa trata dados sobre você com este filtro, você tem diante dela o direito de acesso, retificação, apagamento e limitação (arts. 15.º a 18.º do RGPD), pode se opor por motivos
+    ligados à sua situação particular (art. 21.º) e pode apresentar queixa a uma autoridade de proteção de dados (art. 77.º).</p>
+</section>
+
+<section id="loeschen">
+  <h2>{{Lavar a lata: apagar tudo|Apagar tudo}}</h2>
+  <p>Você remove uma conta em <a href="/#postfaecher">Contas</a>, e a senha dela é apagada junto. Para esquecer tudo, pare o filtro e apague as duas pastas citadas acima.
+    Nenhum e-mail se perde com isso.</p>
+</section>
+
+<p class="help">Esta página descreve o que o software faz. Ela parte do direito da União Europeia e da Alemanha; em outros países podem valer outras regras. A parte jurídica é uma ajuda, não é consultoria jurídica. Quem faz dele mais do que um filtro de spam, por exemplo com um
+  servidor web na frente ou para muitos usuários, precisa completá-la.</p>
+
+</article>
+</div>

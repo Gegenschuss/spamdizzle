@@ -13,9 +13,9 @@ for option; do
 done
 
 here=$(cd "$(dirname "$0")/.." && pwd)
-app="$HOME/.local/share/spamshizzle"
-bin="$HOME/.local/bin/spamshizzle"
-config="$HOME/.config/spamshizzle/config.ini"
+app="$HOME/.local/share/spamdizzle"
+bin="$HOME/.local/bin/spamdizzle"
+config="$HOME/.config/spamdizzle/config.ini"
 
 [ "$(id -u)" -ne 0 ] || { echo "Bitte als normaler Nutzer ausführen, nicht als root." >&2; exit 1; }
 [ -w "$HOME" ] || { echo "Kein beschreibbares Home-Verzeichnis ($HOME). Synology: Systemsteuerung > Benutzer und
@@ -24,10 +24,10 @@ python3 -c 'import sys, sqlite3, ssl; sys.exit(sys.version_info < (3, 8) or sqli
   { echo "Python 3.8 oder neuer (mit sqlite3 und ssl) wird gebraucht." >&2; exit 1; }
 
 mkdir -p "$app" "$HOME/.local/bin" "$(dirname "$config")"
-rm -rf "$app/spamshizzle"
-cp -R "$here/spamshizzle" "$here/bin" "$here/config.example.ini" "$here/LICENSE" "$app/"
-chmod 755 "$app/bin/spamshizzle"
-ln -sf "$app/bin/spamshizzle" "$bin"
+rm -rf "$app/spamdizzle"
+cp -R "$here/spamdizzle" "$here/bin" "$here/config.example.ini" "$here/LICENSE" "$app/"
+chmod 755 "$app/bin/spamdizzle"
+ln -sf "$app/bin/spamdizzle" "$bin"
 new=
 if [ ! -e "$config" ]; then
   new=1
@@ -35,7 +35,7 @@ if [ ! -e "$config" ]; then
   echo "Neue Konfiguration: $config"
 fi
 chmod 600 "$config"
-[ -z "$serious" ] || PYTHONPATH="$app" python3 -B -c 'import sys; from spamshizzle import config
+[ -z "$serious" ] || PYTHONPATH="$app" python3 -B -c 'import sys; from spamdizzle import config
 config.edit(sys.argv[1], {"web": {"serious": "yes"}})' "$config"
 echo "Installiert: $bin ($("$bin" --version))"
 if [ "$new" ]; then
@@ -59,13 +59,13 @@ Synology: in DSM unter Systemsteuerung > Aufgabenplaner anlegen
 TEXT
 elif command -v systemctl >/dev/null && systemctl --user show-environment >/dev/null 2>&1; then
   mkdir -p "$HOME/.config/systemd/user"
-  cp "$here/deploy/spamshizzle.service" "$HOME/.config/systemd/user/"
+  cp "$here/deploy/spamdizzle.service" "$HOME/.config/systemd/user/"
   systemctl --user daemon-reload
-  if systemctl --user is-active --quiet spamshizzle; then
-    systemctl --user restart spamshizzle
+  if systemctl --user is-active --quiet spamdizzle; then
+    systemctl --user restart spamdizzle
     echo "Dienst neu gestartet."
   else
-    echo "Starten:                            systemctl --user enable --now spamshizzle"
+    echo "Starten:                            systemctl --user enable --now spamdizzle"
     echo "Auch ohne Anmeldung laufen lassen:  loginctl enable-linger"
   fi
 fi

@@ -1,0 +1,917 @@
+"""Weboberfläche: Entscheidungen ansehen, begründen und korrigieren.
+
+Sie läuft im selben Prozess wie die Postfächer (service.py). Korrekturen laufen über das Postfach, genau wie im
+Mailprogramm, und werden dort von allen Maschinen gelernt.
+
+Betreffzeilen und Absender stammen von Fremden. Der Server liefert sie nur als JSON, die Skripte setzen sie als
+Text ein, und die Content-Security-Policy verbietet dem Browser alles, was nicht aus diesem Programm kommt.
+"""
+
+import dataclasses
+import hashlib
+import hmac
+import html
+import imaplib
+import json
+import logging
+import os
+import re
+import secrets
+import socket
+import shutil
+import socketserver
+import sqlite3
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
+
+from . import __version__, addressbook, config, corpus, engine, language, palette, tokenizer, transfer
+from .imapbox import Mailbox
+from .store import CORPUS
+
+LOG = logging.getLogger("spamdizzle")
+STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
+TYPES = {"html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8", "js": "text/javascript; charset=utf-8",
+         "woff2": "font/woff2", "svg": "image/svg+xml", "json": "application/json; charset=utf-8"}
+HEADERS = {
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; "
+                               "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",
+}
+SESSION_SECONDS = 30 * 86400
+MAX_BODY = 10_000
+MAX_CLIENTS = 64
+DAYS = 30
+
+
+PAGES = {"index": "", "hilfe": "Hilfe", "datenschutz": "Datenschutz", "impressum": "Impressum"}
+
+
+NO_IMPRINT = ("Hier ist kein Impressum hinterlegt. Wer den Filter nur für sich selbst betreibt, braucht auch keines. Ist diese Seite für andere erreichbar und "
+              "wird geschäftsmäßig betrieben, verlangt § 5 des Digitale-Dienste-Gesetzes Name, Anschrift und eine schnelle elektronische "
+              "Kontaktmöglichkeit. Eintragen lässt sich das unter <a href=\"/#einstellungen\">Einstellungen</a>.")
+
+
+def _remembered(tokens):
+    """(Absender, Betreff) einer gelernten Mail, soweit sie sich aus den Merkmalen wieder zusammensetzen lassen"""
+    sender = next((address for kind, _, address in (t.partition(":") for t in sorted(tokens)) if kind in ("from", "forged") and "@" in address[1:]), "")
+    after = {}
+    for pair in sorted(t[3:] for t in tokens if t.startswith("s2:")):
+        first, _, second = pair.partition("_")
+        after.setdefault(first, []).append(second)
+    follows = {word for words in after.values() for word in words}
+    left, out = {t[2:] for t in tokens if t.startswith("s:") and t[2:3] != "!"}, []
+    for start in sorted(left, key=lambda word: (word in follows, word)):
+        word = start
+        while word in left:
+            left.discard(word)
+            out.append(word)
+            word = next((w for w in after.get(word, ()) if w in left), None)
+    return sender, " ".join(out)
+
+
+def _dress(page, serious):
+    """In den Seiten steht {{lustig|schlicht}}, wo sich die beiden Fassungen unterscheiden."""
+    return re.sub(rb"\{\{(.*?)\|(.*?)\}\}", lambda m: m.group(2 if serious else 1), page, flags=re.S)
+
+
+def _tag(body):
+    return '"%s"' % hashlib.sha256(body).hexdigest()[:20]
+
+
+class Problem(Exception):
+    """Antwort an den Browser, die kein Erfolg ist"""
+
+    def __init__(self, status, text):
+        super().__init__(text)
+        self.status = status
+
+
+# --- Merkmale in Worten ---
+
+_FIXED = {
+    "like:spam": "ähnelt gelerntem Spam", "like:ham": "ähnelt gelernten erwünschten Mails",
+    "s:!empty": "Betreff fehlt", "s:!caps": "Betreff in Großbuchstaben", "s:!symbol": "Symbol oder Emoji im Betreff",
+    "name:!other-address": "Absendername nennt eine fremde Adresse", "from:missing": "Absender fehlt",
+    "replyto:same": "Antworten gehen an dieselbe Domain", "replyto:other": "Antworten gehen an eine andere Domain",
+    "rpath:same": "Rücksendeadresse passt zum Absender", "rpath:other": "Rücksendeadresse passt nicht zum Absender",
+    "to:none": "kein Empfänger genannt", "to:1": "genau ein Empfänger", "to:few": "wenige Empfänger",
+    "to:many": "viele Empfänger", "auth:pass": "Absender nachweislich echt", "auth:fail": "Absender nachweislich falsch",
+    "auth:none": "Echtheit des Absenders unklar", "auth:missing": "Echtheit nicht geprüft",
+    "mid:missing": "Mail-Kennung fehlt", "mid:same": "Mail-Kennung passt zum Absender",
+    "mid:other": "Mail-Kennung von anderer Domain", "date:missing": "Datum fehlt", "date:zone:none": "Zeitzone fehlt",
+    "relay:unknown": "kam über einen unbekannten Server", "mime:html-only": "nur HTML, kein Text",
+    "mime:no-text": "kein lesbarer Text", "body:empty": "leere Mail", "html:hidden-text": "versteckter Text",
+    "html:script": "enthält ein Skript", "html:form": "enthält ein Formular", "html:image-only": "besteht nur aus Bildern",
+    "html:link-mismatch": "Link führt woandershin als angezeigt", "att:double-extension": "Anhang mit doppelter Endung",
+    "att:none": "Anhang ohne Endung", "text:zero-width": "unsichtbare Zeichen im Text",
+    "text:mixed-script": "gemischte Schriften in einem Wort", "text:crypto-wallet": "Adresse einer Krypto-Geldbörse",
+    "url:!ip-address": "Link auf eine nackte IP-Adresse", "url:!punycode": "Link mit verschleierter Domain",
+    "url:!port": "Link mit ungewöhnlichem Port", "hdr:list-unsubscribe": "hat einen Abmeldelink für Verteiler",
+    "+re:own-name": "gibt sich mit deinem Namen als Absender aus", "+re:own-address": "deine Adresse steht im Betreff",
+    "+re:thread": "Antwort in einem laufenden Gespräch", "+re:thread-only": "gehört zu einem Gespräch, ohne sich Antwort zu nennen",
+    "+re:fake-reply": "nennt sich Antwort, bezieht sich aber auf nichts",
+    "+re:fake-forward": "nennt sich weitergeleitet, bezieht sich aber auf nichts",
+    "+re:unsubscribe-click": "Abmelden mit einem Klick möglich", "+re:unsubscribe-old": "Abmelden nur auf die alte Art",
+    "+re:unsubscribe-text": "Abmelden nur im Text erwähnt", "+re:phone-only": "Telefonnummer, aber kein Link",
+    "+an:name0": "dein Name kommt im Text nicht vor", "+an:name1": "dein Name kommt im Text vor",
+    "+an:firm0": "deine Domain kommt im Text nicht vor", "+an:firm1": "deine Domain kommt im Text vor",
+    "+an:phone0": "keine Telefonnummer im Text", "+an:phone1": "Telefonnummer im Text", "+an:start:": "kein Text am Anfang",
+    "+an:start2:": "kein Text am Anfang", "+an:ask0": "keine Fragezeichen", "+an:shout0": "keine Ausrufezeichen", "+an:links0": "keine Links",
+}
+_PATTERNS = [(re.compile(p, re.S), text) for p, text in (
+    (r"\+ho:(.*)>(.*)", "Reihenfolge der Kopfzeilen: %s vor %s"), (r"\+st:class:(.*)", "Baustein „%s“ in der Vorlage"),
+    (r"\+st:color:(.*)", "Farbe %s"), (r"\+st:font:(.*)", "Schrift „%s“"), (r"\+li:host:(.*)", "Links auf Server namens „%s“"),
+    (r"\+li:path:(.*)", "Bauart der Links: %s"), (r"\+li:first:(.*)", "Links beginnen mit „/%s“"),
+    (r"\+li:query:(.*)", "Links tragen die Angabe „%s“"), (r"\+an:start2?:(.*)", "Text beginnt mit „%s“"),
+    (r"\+an:long(.*)", "Länge des Textes: Stufe %s"), (r"\+an:ask(.*)", "Fragezeichen im Text: %s"),
+    (r"\+an:shout(.*)", "Ausrufezeichen im Text: %s"), (r"\+an:links(.*)", "Menge der Links: Stufe %s"),
+    (r"s2:([^_]*)_(.*)", "Betreff: „%s %s“"), (r"s:(.*)", "Betreff: „%s“"), (r"name:(.*)", "Absendername: „%s“"),
+    (r"from:@(.*)", "Absender-Domain %s"), (r"from:tld:(.*)", "Absender-Domain endet auf .%s"),
+    (r"from:local:(.*)", "Adresse beginnt mit „%s“"), (r"from:labels:(.*)", "Absender-Domain aus %s Teilen"),
+    (r"from:(.*)", "Absender %s"), (r"forged:@(.*)", "gefälscht im Namen von %s"), (r"forged:(.*)", "gefälscht im Namen von %s"), (r"to:(.*)", "Empfänger %s"), (r"replyto:@(.*)", "Antworten gehen an %s"),
+    (r"rpath:@(.*)", "Rücksendeadresse bei %s"), (r"auth:(\w+)=(.*)", "Echtheitsprüfung %s: %s"),
+    (r"list:(.*)", "Verteiler %s"), (r"hdr:(.*)", "Kopfzeile %s"), (r"mailer:(.*)", "Versandprogramm „%s“"),
+    (r"mid:form:(.*)", "Bauart der Mail-Kennung: %s"), (r"date:zone:(.*)", "Zeitzone %s"),
+    (r"hops:(.*)", "%s Stationen unterwegs"), (r"relay:(.*)", "kam über %s"), (r"ip:(.*)", "aus dem Netz %s"),
+    (r"mime:form:(.*)", "Bauart der Mail: %s"), (r"mime:(.*)", "Format %s"), (r"att:type:(.*)", "Anhang vom Typ %s"),
+    (r"att:(.*)", "Anhang .%s"), (r"charset:(.*)", "Zeichensatz %s"), (r"url:tld:(.*)", "Link auf eine .%s-Domain"),
+    (r"url:(.*)", "Link zu %s"), (r"img:tld:(.*)", "Bild von einer .%s-Domain"), (r"img:(.*)", "Bild von %s"),
+    (r"mail:@(.*)", "Mailadresse bei %s im Text"), (r"text:amount:(.*)", "Betrag in %s"),
+    (r"text:(.)\1", "Zeichenfolge „%s“ mehrfach"), (r"long:(.):(.*)", "sehr langes Wort mit %s (ab %s Zeichen)"),
+    (r"(x-[^:]*|[^:]*spam[^:]*):(.*)", "Prüfvermerk %s: %s"))]
+
+
+def describe(token, words=language.Catalog()):
+    """Ein Merkmal, wie es ein Mensch nennen würde"""
+    if token in _FIXED:
+        return words.say(_FIXED[token])
+    for pattern, text in _PATTERNS:
+        m = pattern.fullmatch(token)
+        if m:
+            return words.fill(text, m.groups())
+    return "„%s“" % token
+
+
+# --- Was die Oberfläche kann ---
+
+# Über den Browser nicht änderbar: listen und port (wer sich vertippt, sperrt sich aus) und password_command, denn
+# damit könnte jeder mit dem Passwort der Oberfläche beliebige Programme starten.
+GENERAL = ("active", "spam_threshold", "unsure_threshold", "min_trained", "max_age_days", "confirm_days", "ham_days",
+           "learn_max", "check_interval", "learn_interval", "allow", "block")
+CONNECTION = ("host", "port", "security", "user")
+FOLDERS = ("spam_folder", "sent_folder", "ham_folders")
+MAILBOX = CONNECTION + FOLDERS + ("addresses", "auth_server", "active", "private", "report")
+
+
+def _text(cls, key, value):
+    """Ein Wert aus dem Browser, wie er in der Konfiguration stünde"""
+    kind = cls.__dataclass_fields__[key].type
+    if kind is bool and isinstance(value, bool):
+        return "yes" if value else "no"
+    if kind is list and isinstance(value, list) and all(isinstance(v, str) for v in value):
+        if any("," in v or "\n" in v for v in value):
+            raise Problem(400, "Ein Komma im Namen geht hier nicht: %s" % ", ".join(v for v in value if "," in v))
+        return ", ".join(v.strip() for v in value if v.strip())
+    if kind is int and isinstance(value, int) and not isinstance(value, bool):
+        return str(value)
+    if kind is float and isinstance(value, (int, float)) and not isinstance(value, bool):
+        return "%g" % value
+    if kind is str and isinstance(value, str):
+        return value.strip()
+    raise Problem(400, "Ungültiger Wert für %s." % key)
+
+
+class Site:
+    def __init__(self, service):
+        self.service, self.store = service, service.store
+        self.guessing = threading.Lock()   # Anmeldeversuche nacheinander, sonst hülfe die Wartezeit nichts
+        self.moving = threading.Lock()
+        self.saving = threading.Lock()
+        self.secret = self.store.get("web-secret")
+        if not self.secret:
+            self.secret = secrets.token_hex(32)
+            self.store.set("web-secret", self.secret)
+        self.files = {}
+        for name in os.listdir(STATIC):
+            kind = TYPES.get(name.rpartition(".")[2])
+            if kind:
+                with open(os.path.join(STATIC, name), "rb") as f:
+                    body = f.read()
+                self.files["/" + name] = kind, body, _tag(body)
+        self.words = language.load(STATIC)
+        self.parts = {name[1:-5]: self.files.pop(name)[1] for name in list(self.files) if name.endswith(".html")}
+        self.pages = {}   # {(name, sprache, schlicht): fertige Seite}, entstehen beim ersten Aufruf
+        colors = [palette.defaults(self.files[name][1].decode()) for name in ("/app.css", "/dieter.css")]
+        self.colors = tuple(dict(a, **b) for a, b in zip(*colors)), colors[0]
+
+    @property
+    def cfg(self):
+        return self.service.cfg
+
+    def page(self, name, code="de", serious=False):
+        """Zusammengesetzt aus den Teilen in static/, in einer der Sprachen und Fassungen"""
+        key = name, code, serious
+        if key not in self.pages:
+            words, page = self.words[code], _dress(self.parts["seite" if PAGES[name] else "index"], serious)
+            page = words.page(page.decode(), code).encode()
+            if PAGES[name]:
+                link = b'href="/%s"' % name.encode()
+                text = _dress(self.parts.get("%s.%s" % (name, code), self.parts[name]), serious)
+                title = words.page_words.get(PAGES[name], PAGES[name])
+                page = page.replace(link, link + b' aria-current="page"').replace(b"<!--titel-->", title.encode()).replace(b"<!--inhalt-->", text)
+            try:
+                with open(os.path.join(os.path.dirname(os.path.dirname(STATIC)), "LICENSE"), "rb") as f:
+                    license_ = f.read().strip()
+            except OSError:
+                license_ = b"MIT"
+            for mark, part in ((b"dieter", self.parts["dieter"]), (b"version", __version__.encode()), (b"lizenz", license_)):
+                page = page.replace(b"<!--%s-->" % mark, part)
+            self.pages[key] = page
+        return self.pages[key]
+
+    def spoken(self, header):
+        """Welche Sprache ein Browser bekommt, der das im Kopf mitschickt"""
+        wanted = self.cfg.web.language
+        return language.preferred(header) if wanted == "auto" else wanted
+
+    def file(self, path, query="", code="de"):
+        """-> (Typ, Inhalt, Kennung) oder None. Nichts davon ist geheim, es kommt auch ohne Anmeldung."""
+        name = "index" if path == "/" else path[1:]
+        if name in PAGES and path != "/index":
+            body = self.page(name, code, self.cfg.web.serious).replace(b"<!--impressum-->", self.imprint(self.words[code]))
+            return TYPES["html"], body, _tag(body)
+        if path == "/farbe.css":
+            body = self.paint(parse_qs(query)).encode()
+            return TYPES["css"], body, _tag(body)
+        return self.files.get(path)
+
+    def imprint(self, words):
+        lines = [html.escape(line.strip()) for line in self.cfg.web.imprint.split("|")]
+        if not any(lines):
+            return ("<p>%s</p>" % words.say(NO_IMPRINT)).encode()
+        return ("<p>%s</p>" % "<br>\n".join(re.sub(r"[^\s@<>&;:]+@[^\s@<>&;:]+\.\w+", r'<a href="mailto:\g<0>">\g<0></a>', line) for line in lines)).encode()
+
+    def paint(self, query):
+        """Die gewählten Farben. Mit ?color=...&theme=... zur Probe, bevor sie gespeichert sind."""
+        web = self.cfg.web
+        color, theme = (query.get(key, [getattr(web, key)])[0] for key in ("color", "theme"))
+        if "color" not in query and "theme" in query:
+            color = ""
+        if color and not palette.HEX.fullmatch(color) or theme not in palette.THEMES:
+            color, theme = web.color, web.theme
+        return palette.stylesheet(self.colors[web.serious], color, theme, web.serious)
+
+    def account(self, name):
+        account = next((a for a in self.cfg.accounts if a.name == name), None)
+        if not account:
+            raise Problem(404, "Das Postfach %s steht nicht mehr in der Konfiguration." % name)
+        return account
+
+    # --- Anmeldung ---
+    #
+    # Zwei Sorten Zugang: Das Passwort der Oberfläche öffnet alles (wer = ""), das eigene eines Postfachs nur dieses
+    # (wer = sein Name). Was der eine vom Postfach des anderen sieht, entscheidet sich allein hier auf dem Server.
+
+    def _keys(self):
+        """[(passwort, wer)]"""
+        return [(self.cfg.web.password, "")] * bool(self.cfg.web.password) + [(a.web_password, a.name) for a in self.cfg.accounts if a.web_password]
+
+    def _sign(self, until, password):
+        text = "%d\n%s" % (until, password)   # ein neues Passwort beendet alle Anmeldungen
+        return "%d.%s" % (until, hmac.new(self.secret.encode(), text.encode("utf-8"), hashlib.sha256).hexdigest())
+
+    def _check(self, password):
+        """-> wer. Falsche Versuche dauern."""
+        with self.guessing:
+            given = password.encode("utf-8", "replace") if isinstance(password, str) else b""
+            found = [who for key, who in self._keys() if hmac.compare_digest(given, key.encode("utf-8"))]
+            if not found:
+                time.sleep(1)
+                LOG.warning("Weboberfläche: falsches Passwort")
+                raise Problem(403, "Das Passwort stimmt nicht.")
+            return found[0]
+
+    def login(self, password):
+        self._check(password)
+        return self._sign(int(time.time()) + SESSION_SECONDS, password)
+
+    def known(self, session):
+        """-> wer, oder None"""
+        until = session.partition(".")[0]
+        if re.fullmatch(r"[0-9]{1,12}", until) and int(until) > time.time():
+            for password, who in self._keys():
+                if hmac.compare_digest(session.encode(), self._sign(int(until), password).encode()):
+                    return who
+        return None
+
+    def _hidden(self, who):
+        """Postfächer, deren Absender und Betreffzeilen wer nicht sehen darf"""
+        here = {a.name: a.private for a in self.cfg.accounts}
+        if who:
+            return [name for name in here if name != who]
+        return [name for name, private in here.items() if private] + sorted(self.store.private() - set(here))
+
+    # --- Auskünfte ---
+
+    def overview(self, who=""):
+        cfg, store = self.cfg, self.store
+        spam, ham = store.totals()
+        accounts = []
+        for account in cfg.accounts:
+            if who not in ("", account.name):
+                continue
+            last, worker = store.get("ok:" + account.name), self.service.worker(account.name)
+            accounts.append({"name": account.name, "user": account.user, "active": account.active, "private": account.private,
+                             "ok": float(last) if last else None, "wanted": store.wanted(account.name),
+                             "problem": worker.problem if worker else "", "healthy": bool(worker and worker.healthy)})
+        rows = [row for row in store.outcomes(DAYS) if who in ("", row[6])]
+        return {
+            "who": who, "version": __version__, "machine": socket.gethostname().partition(".")[0], "days": DAYS,
+            "active": cfg.active, "spam_from": cfg.spam_threshold, "unsure_from": cfg.unsure_threshold,
+            "need": cfg.min_trained, "need_wanted": cfg.min_trained // 2, "error": "" if who else self.service.watch.error,
+            "learned": {"spam": spam, "ham": ham, "contacts": store.contact_count()}, "accounts": accounts,
+            "doubts": 0 if who else len(self._doubts()),
+            # Ändert sich dieser Wert, holt der Browser Punkte und Liste neu.
+            "stamp": "%d %d %d %d" % (rows[-1][0] if rows else 0, len(rows), spam, ham),
+        }
+
+    def dots(self, who=""):
+        """Je Mail nur, was die Übersicht zum Zeichnen und Zählen braucht. dry: im Probelauf beurteilt, hidden: gehört
+        jemand anderem"""
+        hidden = self._hidden(who)
+        return [{"id": id_, "score": round(score, 4), "label": label, "truth": truth, "ts": int(ts), "account": account,
+                 "dry": action == "Probelauf", "learned": reason == "gelernt", "hidden": account in hidden,
+                 "from": tokenizer.base_domain(tokenizer.domain_of(sender)) if "spam" in (label, truth) and account not in hidden else ""}
+                for id_, score, label, truth, action, ts, account, sender, reason in self.store.outcomes(DAYS) if who in ("", account)]
+
+    def mails(self, query, who=""):
+        kind, before = query.get("kind", "all"), query.get("before", "")
+        if kind not in self.store.KINDS or not re.fullmatch(r"[0-9]{0,15}", before):
+            raise Problem(400, "Unbekannte Auswahl.")
+        mails = self.store.mails(kind, query.get("text", "")[:100], int(before) if before else None,
+                                 account=who or query.get("account", ""), without=self._hidden(who))
+        return [dict(mail, hushed=self._hushed(mail)) for mail in mails]
+
+    # --- Zweifel an Gelerntem ---
+
+    def _doubts(self):
+        """Ohne Mails, die zu einem Postfach von jemand anderem gehören oder gehören könnten"""
+        hidden = set(self._hidden(""))
+        return [d for d in self.store.doubts() if not hidden & set(d["places"]) and (d["places"] or d["layer"] == CORPUS or not hidden)]
+
+    def doubts(self):
+        out = []
+        for doubt in self._doubts():
+            sender, subject = _remembered(self.store.learned_tokens(doubt["key"]))
+            out.append({"key": doubt["key"], "label": doubt["label"], "sender": doubt["sender"] or sender,
+                        "subject": doubt["subject"] or subject, "ts": doubt["ts"]})
+        return out
+
+    def settle(self, data):
+        """-> 'kept', 'moved', 'there', 'gone' oder 'learned' (nur umgelernt, wo die Mail liegt, ist nicht bekannt)"""
+        doubt = next((d for d in self._doubts() if d["key"] == data.get("key")), None)
+        if not doubt or not isinstance(data.get("spam"), bool):
+            raise Problem(404, "Diese Entscheidung ist nicht mehr gespeichert.")
+        label, result = "spam" if data["spam"] else "ham", "kept"
+        if label != doubt["label"]:
+            result, names = "learned", [a.name for a in self.cfg.accounts]
+            for name, received in doubt["places"].items():
+                if received and name in names:
+                    result = self._move(self.account(name), doubt["key"], received, data["spam"])
+            if doubt["id"]:
+                self.store.fix(doubt["id"], label)
+        self.store.settle_doubt(doubt["key"], label)
+        LOG.info("Weboberfläche: Gelernte Mail bestätigt oder umgelernt (%s)", result)
+        return {"result": result}
+
+    @staticmethod
+    def _hushed(mail):
+        """Absender und Betreff stehen absichtlich nicht im Protokoll"""
+        return not mail["sender"] and not mail["subject"]
+
+    def _mail(self, id_, who):
+        mail = self.store.mail(id_)
+        if not mail or who not in ("", mail["account"]):
+            raise Problem(404, "Diese Entscheidung ist nicht mehr gespeichert.")
+        if mail["account"] in self._hidden(who):
+            raise Problem(403, "Dieses Postfach gehört jemand anderem. Du siehst davon nur Zahlen.")
+        return mail
+
+    def mail(self, id_, who="", words=language.Catalog()):
+        mail = self._mail(id_, who)
+        mail["hushed"] = self._hushed(mail)
+        mail["clues"] = [[describe(engine.clean(token), words), p] for token, p in mail["clues"]]
+        for private in ("key", "received"):
+            del mail[private]
+        return mail
+
+    def sniff(self, raw, account, words=language.Catalog()):
+        """Beurteilt eine eingeworfene Mail. Sie wird weder gespeichert noch gelernt."""
+        worker, msg = engine.Filter(self.cfg, self.account(account), self.store), tokenizer.parse(corpus.emlx(raw).lstrip())
+        if not (msg["From"] or msg["Subject"]):
+            raise Problem(400, "Das ist keine vollständige Mail. Gebraucht wird ihr Quelltext mitsamt den Kopfzeilen.")
+        if not worker.trained():
+            raise Problem(409, "Für ein Urteil hat der Filter in diesem Postfach noch zu wenig gelernt.")
+        verdict = worker.classify(msg)
+        return {"label": verdict.label, "score": verdict.score, "reason": verdict.reason, "account": account,
+                "sender": engine.clean(tokenizer.sender(msg)[1]), "subject": engine.clean(tokenizer.subject(msg)),
+                "clues": [[describe(engine.clean(token), words), p] for token, p in verdict.clues[:25]]}
+
+    def settings(self, who=""):
+        """Alles Einstellbare. Passwörter bleiben hier, der Browser erfährt nur, dass es eines gibt."""
+        cfg = self.cfg
+        if who:   # nur, was zum Anzeigen nötig ist
+            return {"general": {"allow": [], "block": [], "serious": cfg.web.serious, "theme": cfg.web.theme, "color": cfg.web.color}, "accounts": [], "books": [],
+                    "moving": {"accounts": [], "books": []}}
+        return {
+            "general": dict({key: getattr(cfg, key) for key in GENERAL}, serious=cfg.web.serious, theme=cfg.web.theme,
+                            language=cfg.web.language, color=cfg.web.color, imprint="\n".join(line.strip() for line in cfg.web.imprint.split("|"))),
+            "accounts": [dict({key: getattr(a, key) for key in ("name", "inbox") + MAILBOX},
+                              command=bool(a.password_command), access=bool(a.web_password)) for a in cfg.accounts],
+            "books": self.books(), "moving": self.brought(),
+            "address": "%s Port %d" % (cfg.web.listen, cfg.web.port), "file": self.service.path,
+        }
+
+    @staticmethod
+    def open(account):
+        try:
+            return Mailbox(account)
+        except imaplib.IMAP4.abort:   # unter Last lässt mancher Server eine Verbindung gleich wieder fallen
+            return Mailbox(account)
+
+    # --- Mails umsortieren ---
+
+    def correct(self, id_, spam, who=""):
+        mail = self._mail(id_, who)
+        result = self._move(self.account(mail["account"]), mail["key"], mail["received"], spam)
+        self.store.fix(id_, "spam" if spam else "ham")
+        LOG.info("Weboberfläche: Mail %d ist %s (%s)", id_, "Spam" if spam else "erwünscht", result)
+        return {"result": result}
+
+    def _move(self, account, key, received, spam):
+        box = None
+        try:
+            with self.moving:
+                box = self.open(account)
+                result = engine.Filter(self.cfg, account, self.store).prepare(box).correct(box, key, received, spam)
+        except engine.ERRORS as e:
+            LOG.warning("Weboberfläche: [%s] Mail nicht umsortiert: %s", account.name, e)
+            raise Problem(502, "Nicht umsortiert. %s" % engine.trouble(e))
+        finally:
+            if box:
+                box.close()
+        running = self.service.worker(account.name)
+        if running:
+            running.learn_soon()
+        return result
+
+    # --- Einstellungen ---
+
+    def save(self, changes):
+        try:
+            self.service.edit(changes)
+        except config.ConfigError as e:
+            raise Problem(400, str(e))
+
+    def save_general(self, data):
+        unknown = set(data) - set(GENERAL) - set(transfer.LOOKS)
+        if unknown or not data:
+            raise Problem(400, "Unbekannte Einstellung: %s" % ", ".join(sorted(unknown)))
+        with self.saving:
+            values, web = {}, {}
+            for key, value in data.items():
+                if key in transfer.LOOKS:
+                    web[key] = _text(config.Web, key, value)
+                    if key == "imprint":
+                        web[key] = " | ".join(line.strip() for line in web[key].replace("|", "/").splitlines())
+                    continue
+                if key in ("allow", "block"):   # nur, was sich ändert: Ein anderes Gerät kann die Liste ergänzt haben
+                    value = self._merged(key, value)
+                values[key] = _text(config.Config, key, value)
+            self.save({section: part for section, part in (("filter", values), ("web", web)) if part})
+        LOG.info("Weboberfläche: geändert: %s", ", ".join(sorted(data)))
+        return self.settings()
+
+    def _merged(self, key, change):
+        parts = [change.get(k, []) if isinstance(change, dict) else None for k in ("add", "remove")]
+        if any(not isinstance(p, list) or not all(isinstance(v, str) for v in p) for p in parts):
+            raise Problem(400, "Ungültiger Wert für %s." % key)
+        kept = [v for v in getattr(self.cfg, key) if v not in parts[1]]
+        return kept + [v for v in dict.fromkeys(p.strip() for p in parts[0]) if v not in kept]
+
+    def sort_sender(self, id_, listed):
+        """Den Absender einer Mail auf die Sperr- oder Freigabeliste setzen und von der anderen nehmen"""
+        address = self._mail(id_, "")["sender"].lower()
+        if not re.fullmatch(r"[^\s@*,…]+@[^\s@*,…]+", address):
+            raise Problem(400, "Diese Mail hat keine brauchbare Absenderadresse.")
+        with self.saving:
+            lists = {key: [e for e in getattr(self.cfg, key) if e != address] for key in ("allow", "block")}
+            lists[listed].append(address)
+            self.save({"filter": {key: ", ".join(entries) for key, entries in lists.items()}})
+        LOG.info("Weboberfläche: Absender auf die Liste %s gesetzt", listed)
+        return {"address": address}
+
+    def _mailbox(self, data):
+        """-> (bisheriges Konto oder None, neues Konto, was sich daran ändert)"""
+        name = data.get("name")
+        old = next((a for a in self.cfg.accounts if a.name == name), None)
+        section = "account:%s" % name
+        waiting = {} if old else transfer.waiting(self.store, self.cfg)   # beim Umzug mitgebracht
+        packed = waiting.get(section, {})
+        if not old and section not in waiting and not (isinstance(name, str) and re.fullmatch(r"[^\W_][\w .@+-]{0,39}", name) and name == name.strip()):
+            raise Problem(400, "Die Bezeichnung darf aus Buchstaben, Ziffern, Leerzeichen und . - _ @ + bestehen.")
+        base = old or config.unpack(section, packed)
+        texts = {key: _text(config.Account, key, data[key]) for key in MAILBOX if key in data}
+        changed = {key: value for key, value in texts.items()
+                   if value != _text(config.Account, key, getattr(base, key))}
+        changed = dict(packed, **changed)
+        if not old or "security" in changed:   # sonst nähme die Datei den üblichen Port, nicht den geprüften
+            changed["port"] = texts.get("port") or packed.get("port") or ("993" if texts.get("security", base.security) == "ssl" else "143")
+        password = data.get("password") or ""
+        if not isinstance(password, str):
+            raise Problem(400, "Ungültiges Passwort.")
+        if password:
+            changed.update(password=password, password_command=None)
+        elif old is None:
+            raise Problem(400, "Bitte das Passwort eingeben.")
+        elif set(changed) & set(CONNECTION):   # sonst ließe sich das gespeicherte an einen fremden Server schicken
+            raise Problem(400, "Server oder Benutzer sind neu. Bitte dazu das Passwort eingeben.")
+        values = {"port": int(changed["port"])} if "port" in changed else {}
+        for key in (set(changed) & set(texts)) - {"port"}:
+            value = data[key]
+            values[key] = (value.strip() if isinstance(value, str) else
+                           [v.strip() for v in value if v.strip()] if isinstance(value, list) else value)
+        account = dataclasses.replace(base, **values)
+        if password:
+            account = dataclasses.replace(account, password=password, password_command="")
+        if old and old.web_password and account.owner() != old.owner():   # sonst öffnete der bisherige Zugang ein fremdes Postfach
+            changed["web_password"] = None
+            account = dataclasses.replace(account, web_password="")
+        if not account.host or not account.user:
+            raise Problem(400, "Bitte Server und Benutzer angeben.")
+        return old, account, changed
+
+    def look(self, account):
+        """Verbindet sich und berichtet, was der Filter dort vorfindet. Ändert nichts."""
+        box = None
+        try:
+            box = self.open(account)
+            folders = sorted(name for flags, name in box.own_folders(box.folders()) if rb"\noselect" not in flags)
+            try:
+                worker = engine.Filter(self.cfg, account, self.store).prepare(box)
+            except engine.MailboxError as e:   # etwa kein Spamordner gefunden: dann muss man ihn auswählen können
+                return {"folders": folders, "problem": str(e)}
+            return dict(engine.inspect(worker, box), problem="")
+        except engine.ERRORS as e:
+            raise Problem(502, engine.trouble(e))
+        finally:
+            if box:
+                box.close()
+
+    def check_account(self, data):
+        return self.look(self._mailbox(data)[1])
+
+    def save_account(self, data):
+        old, account, changed = self._mailbox(data)
+        if data.get("new") and old:
+            raise Problem(400, "Ein Postfach mit dieser Bezeichnung gibt es schon.")
+        if not data.get("new") and not old:
+            raise Problem(404, "Dieses Postfach gibt es nicht mehr.")
+        if set(changed) & set(CONNECTION + FOLDERS + ("password",)):   # kann dauern, darf solange nichts aufhalten
+            found = self.look(account)
+            if found["problem"]:
+                raise Problem(400, found["problem"])
+        with self.saving:
+            if next((a for a in self.cfg.accounts if a.name == account.name), None) != old:
+                raise Problem(409, "Das Postfach wurde gerade anderswo geändert. Bitte noch einmal speichern.")
+            if changed:
+                self.save({account.section: changed})
+            transfer.forget(self.store, account.section)
+        LOG.info("Weboberfläche: Postfach %s gespeichert", account.name)
+        return self.settings()
+
+    def delete_account(self, data):
+        with self.saving:
+            packed = "account:%s" % data.get("name")
+            if packed in transfer.waiting(self.store, self.cfg):   # mitgebracht, soll aber nicht einziehen
+                transfer.forget(self.store, packed)
+                return self.settings()
+            account = self.account(data.get("name"))
+            self.save({account.section: None})
+        LOG.info("Weboberfläche: Postfach %s aus der Konfiguration entfernt", account.name)
+        return self.settings()
+
+    def access(self, data):
+        """Eigenen Zugang zu einem Postfach anlegen oder entziehen. Das Passwort erscheint nur dieses eine Mal."""
+        with self.saving:
+            account = self.account(data.get("name"))
+            password = secrets.token_urlsafe(9) if data.get("on") is True else None
+            self.save({account.section: {"web_password": password}})
+        LOG.info("Weboberfläche: eigener Zugang zu %s %s", account.name, "angelegt" if password else "entzogen")
+        return dict(self.settings(), password=password)
+
+    # --- Adressbücher ---
+
+    def books(self):
+        known = self.store.books()
+        return [dict({"ok": None, "problem": ""}, **{k: v for k, v in known.get(b.name, {}).items() if k in ("ok", "problem")},
+                     name=b.name, url=b.url, user=b.user, count=self.store.book_count(b.name)) for b in self.cfg.books]
+
+    def add_book(self, data):
+        url, user, password = (data.get(k) for k in ("url", "user", "password"))
+        if not all(isinstance(v, str) and v.strip() for v in (url, user, password)):
+            raise Problem(400, "Bitte Adresse, Benutzer und Passwort angeben.")
+        url = re.sub(r"^carddavs?://|^(?!https?://)", "https://", url.strip())
+        host = re.sub(r"[^\w.-]", "", urlsplit(url).netloc.rpartition("@")[2].partition(":")[0]) or "Adressbuch"
+        taken = {b.name for b in self.cfg.books}
+        name = next(n for n in [host] + ["%s %d" % (host, i) for i in range(2, len(taken) + 3)] if n not in taken)
+        book = config.Book(name=name, url=url, user=user.strip(), password=password)
+        try:
+            config.check_book(book)
+        except config.ConfigError as e:
+            raise Problem(400, str(e).partition("] ")[2])
+        if any(b.source() == book.source() for b in self.cfg.books):
+            raise Problem(400, "Dieses Adressbuch ist schon abonniert.")
+        found = self.fetch(book)   # kann dauern, darf solange nichts aufhalten
+        with self.saving:
+            if name in {b.name for b in self.cfg.books}:
+                raise Problem(409, "Gerade wurde anderswo ein Adressbuch abonniert. Bitte noch einmal versuchen.")
+            self.store.set_book(name, book.source(), found, "")
+            self.save({"addressbook:" + name: {"url": book.url, "user": book.user, "password": password}})
+            for section, values in transfer.waiting(self.store, self.cfg).items():
+                if (values.get("url"), values.get("user")) == (book.url, book.user):
+                    transfer.forget(self.store, section)
+        LOG.info("Weboberfläche: Adressbuch %s abonniert, %d Adressen", name, len(found))
+        return self.settings()
+
+    @staticmethod
+    def fetch(book):
+        try:
+            return addressbook.fetch(book)
+        except addressbook.ERRORS as e:
+            raise Problem(502, engine.trouble(e))
+
+    def _book(self, data):
+        book = next((b for b in self.cfg.books if b.name == data.get("name")), None)
+        if not book:
+            raise Problem(404, "Dieses Adressbuch gibt es nicht mehr.")
+        return book
+
+    def sync_book(self, data):
+        problem = addressbook.sync(self.store, self._book(data), engine.trouble)
+        if problem:
+            raise Problem(502, problem)
+        return self.settings()
+
+    def delete_book(self, data):
+        with self.saving:
+            book = self._book(data)
+            self.save({"addressbook:" + book.name: None})
+            self.store.drop_book(book.name)
+        LOG.info("Weboberfläche: Adressbuch %s abbestellt", book.name)
+        return self.settings()
+
+    # --- Umzug ---
+
+    def brought(self):
+        """Mitgebrachte Postfächer und Adressbücher, denen noch das Passwort fehlt"""
+        out = {"accounts": [], "books": []}
+        for section, values in sorted(transfer.waiting(self.store, self.cfg).items()):
+            try:
+                one = config.unpack(section, values)
+            except config.ConfigError:
+                continue
+            keys = ("name",) + MAILBOX if section.startswith("account:") else ("name", "url", "user")
+            out["accounts" if section.startswith("account:") else "books"].append({key: getattr(one, key) for key in keys})
+        return out
+
+    def temporary(self):
+        return tempfile.TemporaryDirectory(prefix=".umzug-", dir=os.path.dirname(self.store.path))
+
+    def restore(self, path):
+        try:
+            with self.saving:
+                report = transfer.restore(self.store, self.service.path, path, lambda _, changes: self.save(changes))
+        except transfer.TransferError as e:
+            raise Problem(400, str(e))
+        self.service.renew()
+        LOG.info("Weboberfläche: Umzugsdatei eingespielt")
+        return dict(report, learned=dict(zip(("spam", "ham"), self.store.totals())), settings=self.settings())
+
+    def new_password(self, data, who=""):
+        password = data.get("new")
+        if self._check(data.get("old")) != who:
+            raise Problem(403, "Das Passwort stimmt nicht.")
+        if not isinstance(password, str) or len(password) < 8:
+            raise Problem(400, "Das neue Passwort muss mindestens 8 Zeichen haben.")
+        with self.saving:
+            if any(password == key and one != who for key, one in self._keys()):
+                time.sleep(1)   # sonst ließen sich hier fremde Passwörter durchprobieren
+                raise Problem(400, "Bitte ein anderes Passwort wählen.")
+            self.save({self.account(who).section: {"web_password": password}} if who else {"web": {"password": password}})
+        LOG.info("Weboberfläche: neues Passwort")
+        return self.login(password)
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version, sys_version = "spamdizzle", ""
+    timeout = 60
+
+    def log_message(self, text, *args):
+        LOG.debug("Weboberfläche: " + text, *args)
+
+    @property
+    def spoken(self):
+        return self.server.site.spoken(self.headers.get("Accept-Language", ""))
+
+    def translate(self, body):
+        """Störungen kommen auf Deutsch hierher, auch die in den Listen"""
+        if isinstance(body, dict):
+            say = self.server.site.words[self.spoken].say
+            for one in [body] + body.get("accounts", []) + body.get("books", []):
+                one.update({key: say(one[key]) for key in ("error", "problem") if one.get(key)})
+            self.translate(body.get("settings"))
+
+    def reply(self, status, body, kind="application/json; charset=utf-8", **headers):
+        size = None
+        if hasattr(body, "fileno"):   # eine offene Datei
+            size = os.fstat(body.fileno()).st_size
+        elif not isinstance(body, bytes):
+            self.translate(body)
+            body = json.dumps(body, ensure_ascii=False).encode("utf-8", "replace")
+        self.send_response(status)
+        for name, value in dict(HEADERS, **{k.replace("_", "-"): v for k, v in headers.items()}).items():
+            self.send_header(name, value)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body) if size is None else size))
+        self.end_headers()
+        if size is None:
+            self.wfile.write(body)
+        else:
+            shutil.copyfileobj(body, self.wfile, 2**20)
+
+    def session(self):
+        m = re.search(r"(?:^|;\s*)spamdizzle=([0-9a-f.]{1,100})(?:;|$)", self.headers.get("Cookie", ""))
+        return m.group(1) if m else ""
+
+    def answer(self, work):
+        try:
+            self.reply(200, work())
+        except Problem as e:
+            self.reply(e.status, {"error": str(e)})
+        except ConnectionError:
+            self.close_connection = True
+        except Exception:
+            LOG.exception("Weboberfläche: unerwarteter Fehler")
+            self.reply(500, {"error": "Unerwarteter Fehler, Einzelheiten stehen im Protokoll."})
+
+    def do_GET(self):
+        site, url = self.server.site, urlsplit(self.path)
+        found = site.file(url.path, url.query, self.spoken)
+        if found:
+            kind, body, tag = found
+            fresh = self.headers.get("If-None-Match") == tag
+            # Der Browser fragt jedes Mal nach, ob sich etwas geändert hat: Nach einem Update passt alles zusammen.
+            return self.reply(304 if fresh else 200, b"" if fresh else body, kind, ETag=tag, Cache_Control="no-cache", Vary="Accept-Language")
+        if not url.path.startswith("/api/"):
+            return self.reply(404, {"error": "Diese Seite gibt es nicht."})
+        who = site.known(self.session())
+        if who is None:
+            return self.reply(401, {"error": "Bitte anmelden."})
+        if url.path == "/api/export" and not who:
+            return self.export()
+        query = {k: v[0] for k, v in parse_qs(url.query).items()}
+        one = re.fullmatch(r"/api/mails/([0-9]{1,15})", url.path)
+        work = {"/api/overview": lambda: site.overview(who), "/api/dots": lambda: site.dots(who), "/api/settings": lambda: site.settings(who),
+                "/api/mails": lambda: site.mails(query, who), "/api/doubts": lambda: [] if who else site.doubts()}.get(url.path) or (one and (lambda: site.mail(int(one.group(1)), who, site.words[self.spoken])))
+        return self.answer(work) if work else self.reply(404, {"error": "Diese Seite gibt es nicht."})
+
+    def export(self):
+        site = self.server.site
+        try:
+            with site.temporary() as folder:
+                path = os.path.join(folder, "umzug.zip")
+                transfer.export(site.store, site.service.path, path)
+                with open(path, "rb") as f:
+                    self.reply(200, f, "application/zip", Content_Disposition='attachment; filename="spamdizzle-umzug-%s.zip"'
+                               % time.strftime("%Y-%m-%d"))
+        except ConnectionError:
+            self.close_connection = True
+        except (OSError, sqlite3.Error) as e:
+            LOG.error("Weboberfläche: Export gescheitert: %s", e)
+            self.reply(500, {"error": "Export gescheitert: %s" % (getattr(e, "strerror", None) or e)})
+
+    def restore(self, length):
+        """Nimmt eine Umzugsdatei entgegen. Sie darf groß sein und landet deshalb auf der Platte, nicht im Speicher."""
+        site = self.server.site
+
+        def work():
+            if length > transfer.MAX_BYTES:
+                raise Problem(413, "Die Datei ist zu groß.")
+            with site.temporary() as folder:
+                path, left = os.path.join(folder, "umzug.zip"), length
+                with open(path, "wb") as f:
+                    while left:
+                        part = self.rfile.read(min(left, 2**20))
+                        if not part:
+                            raise ConnectionError
+                        f.write(part)
+                        left -= len(part)
+                return site.restore(path)
+        self.close_connection = True   # bei einem Fehler steht der Rest der Datei noch in der Leitung
+        return self.answer(work)
+
+    def do_POST(self):
+        site, length = self.server.site, self.headers.get("Content-Length", "")
+        if self.path == "/api/restore" and re.fullmatch(r"[0-9]{1,12}", length):
+            # Auch diesen Inhaltstyp schickt der Browser für fremde Seiten nicht ungefragt
+            if self.headers.get("Content-Type") == "application/zip" and site.known(self.session()) == "":
+                return self.restore(int(length))
+            self.close_connection = True
+            return self.reply(401, {"error": "Bitte anmelden."})
+        url = urlsplit(self.path)
+        mail = url.path == "/api/sniff" and self.headers.get("Content-Type") == "message/rfc822"
+        if mail and site.known(self.session()) != "":
+            self.close_connection = True
+            return self.reply(401, {"error": "Bitte anmelden."})
+        if not re.fullmatch(r"[0-9]{1,6}", length) or int(length) > (tokenizer.MAX_BYTES if mail else MAX_BODY):
+            self.close_connection = True
+            return self.reply(413, {"error": "Die Anfrage ist zu groß."})
+        body = self.rfile.read(int(length))
+        if mail:
+            account = parse_qs(url.query).get("account", [""])[0]
+            return self.answer(lambda: site.sniff(body, account, site.words[self.spoken]))
+        # Fremde Seiten können kein JSON schicken, ohne dass der Browser vorher hier fragt, und das lehnt der Server ab.
+        if self.headers.get("Content-Type", "").partition(";")[0].strip().lower() != "application/json":
+            return self.reply(415, {"error": "Nur JSON."})
+        try:
+            data = json.loads(body.decode("utf-8"))
+        except ValueError:
+            data = None
+        if not isinstance(data, dict):
+            return self.reply(400, {"error": "Kein gültiges JSON."})
+        if self.path == "/api/login":
+            return self.enter(lambda: site.login(data.get("password")))
+        who = site.known(self.session())
+        if who is None:
+            return self.reply(401, {"error": "Bitte anmelden."})
+        if self.path == "/api/logout":
+            return self.enter(lambda: "")
+        if self.path == "/api/password":
+            return self.enter(lambda: site.new_password(data, who))
+        one = re.fullmatch(r"/api/mails/([0-9]{1,15})(/sender)?", self.path)
+        if one and not one.group(2) and isinstance(data.get("spam"), bool):
+            return self.answer(lambda: site.correct(int(one.group(1)), data["spam"], who))
+        if who:   # ab hier geht es um den ganzen Filter
+            return self.reply(403, {"error": "Das darf nur, wer den Filter betreibt."})
+        if one and one.group(2) and data.get("list") in ("allow", "block"):
+            return self.answer(lambda: site.sort_sender(int(one.group(1)), data["list"]))
+        work = {"/api/settings": site.save_general, "/api/accounts": site.save_account,
+                "/api/accounts/check": site.check_account, "/api/accounts/delete": site.delete_account,
+                "/api/accounts/access": site.access, "/api/doubts": site.settle,
+                "/api/books": site.add_book, "/api/books/sync": site.sync_book, "/api/books/delete": site.delete_book}.get(self.path)
+        return self.answer(lambda: work(data)) if work else self.reply(400, {"error": "Unbekannte Anfrage."})
+
+    def enter(self, work):
+        """Antwortet mit einem neuen Anmelde-Cookie, einem leeren zum Abmelden"""
+        try:
+            session = work()
+        except Problem as e:
+            return self.reply(e.status, {"error": str(e)})
+        secure = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
+        self.reply(200, {}, Set_Cookie="spamdizzle=%s; Max-Age=%d; Path=/; HttpOnly; SameSite=Strict%s"
+                   % (session, SESSION_SECONDS if session else 0, secure))
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, site, listen, port):
+        self.site, self.slots = site, threading.BoundedSemaphore(MAX_CLIENTS)
+        self.address_family = socket.AF_INET6 if ":" in listen else socket.AF_INET
+        super().__init__((listen, port), Handler)
+
+    def server_bind(self):   # HTTPServer fragte hier das DNS nach dem eigenen Namen, das kann dauern
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+    def process_request(self, request, client_address):
+        if self.slots.acquire(blocking=False):
+            super().process_request(request, client_address)
+        else:
+            self.shutdown_request(request)
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.slots.release()
+
+    def handle_error(self, request, client_address):
+        LOG.debug("Weboberfläche: Verbindung abgebrochen", exc_info=True)

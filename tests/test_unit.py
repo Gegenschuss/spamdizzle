@@ -22,9 +22,9 @@ import unittest
 import zipfile
 from unittest import mock
 
-from spamshizzle import (addressbook, bayes, cli, config, corpus, engine, evaluate, imapbox, language, model, palette, report,
+from spamdizzle import (addressbook, bayes, cli, config, corpus, engine, evaluate, imapbox, language, model, palette, report,
                          service, tokenizer, transfer, web)
-from spamshizzle.store import CORPUS, FORMER, LIVE, Store
+from spamdizzle.store import CORPUS, FORMER, LIVE, Store
 from tests.mails import mail
 
 
@@ -536,7 +536,7 @@ class ModelTest(TempCase):
         self.assertFalse(store.renew_model())
         store.learn("neu", {"casino"}, "ham")
         self.assertFalse(store.renew_model())   # eben erst gerechnet
-        with mock.patch("spamshizzle.store.MODEL_PAUSE", 0):
+        with mock.patch("spamdizzle.store.MODEL_PAUSE", 0):
             before = store.model({"casino"}).rows["casino"][0]
             self.assertTrue(store.renew_model())
             self.assertNotEqual(store.model({"casino"}).rows["casino"][0], before)
@@ -577,7 +577,7 @@ class ModelTest(TempCase):
         store.learn("ham-12", store.learned_tokens("ham-12"), "ham")   # im Mailprogramm verschoben: hat sich erledigt
         self.assertEqual(store.doubts(), [])
         store.set("doubts", "0 0")
-        with mock.patch("spamshizzle.store.MODEL_PAUSE", 0):
+        with mock.patch("spamdizzle.store.MODEL_PAUSE", 0):
             self.assertTrue(store.renew_model())
         self.assertEqual(store.doubts(), [])      # einmal bestätigt, nie wieder gefragt
 
@@ -614,7 +614,7 @@ class ModelTest(TempCase):
 
     def test_doubts_are_not_searched_all_the_time(self):
         store = self.store()
-        with mock.patch("spamshizzle.store.MODEL_PAUSE", 0), mock.patch.object(model, "misfits", wraps=model.misfits) as search:
+        with mock.patch("spamdizzle.store.MODEL_PAUSE", 0), mock.patch.object(model, "misfits", wraps=model.misfits) as search:
             self.swapped(store)
             store.learn("neu", {"a"}, "ham")
             self.assertTrue(store.renew_model())
@@ -637,7 +637,7 @@ class ModelTest(TempCase):
         store.model({"casino"})
         for n in range(3):
             other.learn("m%d" % n, {"casino", "nur-hier%d" % n}, "spam")
-            with mock.patch("spamshizzle.store.MODEL_PAUSE", 0):
+            with mock.patch("spamdizzle.store.MODEL_PAUSE", 0):
                 other.renew_model()
             known = store.model({"casino", "nur-hier%d" % n})
             self.assertEqual(len(known.spam), len(mails) + n + 1)
@@ -912,12 +912,12 @@ class ConfigTest(TempCase):
         write(good % "no")
         self.assertEqual([watch.changed() for _ in range(3)], [False, True, False])   # erst, wenn fertig gespeichert ist
         write("[filter]\nactive = vielleicht\n")
-        with self.assertLogs("spamshizzle", "ERROR") as log:
+        with self.assertLogs("spamdizzle", "ERROR") as log:
             self.assertEqual([watch.changed() for _ in range(3)], [False] * 3)
         self.assertEqual(len(log.output), 1)
         write(good % "no")
         os.chmod(path, 0o644)
-        with self.assertLogs("spamshizzle", "ERROR"):
+        with self.assertLogs("spamdizzle", "ERROR"):
             self.assertEqual([watch.changed() for _ in range(3)], [False] * 3)
         self.assertIn("chmod 600", watch.error)
         os.chmod(path, 0o600)   # genau das hilft dann auch
@@ -1644,8 +1644,8 @@ class WebTest(TempCase):
         future = "%d." % (time.time() + 1000)
         self.login()
         good = self.cookie
-        for bad in ("", "spamshizzle=", "spamshizzle=" + future + "0" * 64, "spamshizzle=%s" % good.partition(".")[2],
-                    good[:-1] + ("0" if good[-1] != "0" else "1"), "spamshizzle=9" + good.partition("=")[2]):
+        for bad in ("", "spamdizzle=", "spamdizzle=" + future + "0" * 64, "spamdizzle=%s" % good.partition(".")[2],
+                    good[:-1] + ("0" if good[-1] != "0" else "1"), "spamdizzle=9" + good.partition("=")[2]):
             self.cookie = bad
             for path in paths:
                 self.assertEqual(self.ask(path)[0].status, 401, (bad, path))
@@ -2294,7 +2294,7 @@ class WebTest(TempCase):
             self.write(extra="")
             config.edit(self.config, {"web": {"port": str(other.getsockname()[1])}, "account:t": None})
             running = service.Service(self.config, self.db)
-            with self.assertLogs("spamshizzle", "ERROR") as log, mock.patch.object(service, "WATCH_SECONDS", .05):
+            with self.assertLogs("spamdizzle", "ERROR") as log, mock.patch.object(service, "WATCH_SECONDS", .05):
                 self.assertEqual(running.run(.3), 0)
             self.assertEqual(len(log.output), 1)
             self.assertIn("schon belegt", log.output[0])
@@ -2303,7 +2303,7 @@ class WebTest(TempCase):
         for listen in ("0.0.0.0  # auch von anderen Geräten aus erreichbar, etwa vom Telefon im Heimnetz aus", "a..b", "x" * 80):
             config.edit(self.config, {"web": {"listen": listen}, "account:t": None})
             running = service.Service(self.config, self.db)
-            with self.assertLogs("spamshizzle", "ERROR"), mock.patch.object(service, "WATCH_SECONDS", .05):
+            with self.assertLogs("spamdizzle", "ERROR"), mock.patch.object(service, "WATCH_SECONDS", .05):
                 self.assertEqual(running.run(.2), 0, listen)
             self.write()
 
