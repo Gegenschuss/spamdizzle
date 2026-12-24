@@ -7,7 +7,7 @@
 <title>Spamfilter</title>
 <link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/app.css">
-<script src="/app.js" defer></script>
+<script type="module" src="/app.js"></script>
 </head>
 <body>
 
@@ -18,7 +18,7 @@
   <input id="password" type="password" autocomplete="current-password" required>
   <p id="login-error" class="login-error" role="alert"></p>
   <button class="solid">Anmelden</button>
-  <p class="login-help">Es steht in der Konfiguration unter [web].</p>
+  <p class="help">Vergessen? „imap-spamfilter password“ setzt auf dieser Maschine ein neues.</p>
 </form>
 
 <div id="app" hidden>
@@ -26,7 +26,12 @@
     <div class="wrap">
       <div class="bar">
         <strong>Spamfilter</strong>
-        <span id="machine"></span>
+        <nav id="nav" aria-label="Bereiche">
+          <a href="#uebersicht">Übersicht</a>
+          <a href="#mails">Mails</a>
+          <a href="#postfaecher">Postfächer</a>
+          <a href="#einstellungen">Einstellungen</a>
+        </nav>
         <span id="running" class="running"></span>
         <div class="mode" role="group" aria-label="Betriebsart">
           <button id="mode-dry" type="button">Probelauf</button>
@@ -34,26 +39,52 @@
         </div>
       </div>
       <p id="trouble" class="trouble" role="alert" hidden></p>
-      <div class="lead">
-        <h1 id="headline"></h1>
-        <p id="subline"></p>
-        <button id="review" class="solid" type="button" hidden></button>
+      <div id="hero">
+        <div class="lead">
+          <h1 id="headline"></h1>
+          <p id="subline"></p>
+          <a id="review" class="solid" href="#mails" hidden></a>
+        </div>
+        <figure class="sieve" id="sieve-box">
+          <svg id="sieve" role="img" aria-labelledby="sieve-title"><title id="sieve-title"></title></svg>
+          <figcaption>
+            <span><i class="dot ham"></i>erwünscht</span>
+            <span><i class="dot unsure"></i>unsicher</span>
+            <span><i class="dot spam"></i>Spam</span>
+            <span><i class="dot ring"></i>Filter lag falsch</span>
+            <span class="hint">Ein Punkt ist eine Mail, hohe Stapel sind gekürzt. Anklicken zeigt, warum sie dort liegt.</span>
+          </figcaption>
+        </figure>
       </div>
-      <figure class="sieve" id="sieve-box">
-        <svg id="sieve" role="img" aria-labelledby="sieve-title"><title id="sieve-title"></title></svg>
-        <figcaption>
-          <span><i class="dot ham"></i>erwünscht</span>
-          <span><i class="dot unsure"></i>unsicher</span>
-          <span><i class="dot spam"></i>Spam</span>
-          <span><i class="dot ring"></i>Filter lag falsch</span>
-          <span class="hint">Ein Punkt ist eine Mail, hohe Stapel sind gekürzt. Anklicken zeigt, warum sie dort liegt.</span>
-        </figcaption>
-      </figure>
     </div>
   </header>
 
-  <main class="wrap desk">
-    <section class="list" aria-label="Entscheidungen">
+  <label id="account-box" class="wrap account-box" hidden>Postfach <select id="account"></select></label>
+
+  <main id="uebersicht" class="wrap view board" hidden>
+    <section class="wide" id="days-box">
+      <h2>Post pro Tag</h2>
+      <svg id="days" role="img" aria-label="Mails pro Tag, die Zahlen stehen in der Tabelle darunter"></svg>
+      <details><summary>Als Tabelle</summary><div class="scroll"><table id="days-table"></table></div></details>
+    </section>
+    <section id="boxes-box">
+      <h2>Postfächer</h2>
+      <ul id="boxes" class="boxes"></ul>
+      <p id="learned" class="help"></p>
+    </section>
+    <section class="wide" id="waiting-box">
+      <h2>Wartet auf dich</h2>
+      <ol id="waiting" class="mails"></ol>
+      <p id="waiting-empty" class="empty" hidden>Keine unsichere Mail offen.</p>
+    </section>
+    <section id="origins-box">
+      <h2>Woher der Spam kommt</h2>
+      <ul id="origins" class="origins"></ul>
+    </section>
+  </main>
+
+  <main id="mails" class="wrap view desk" hidden>
+    <section aria-label="Entscheidungen">
       <div class="tools">
         <div id="kinds" class="kinds" role="group" aria-label="Auswahl">
           <button type="button" data-kind="open">Unsicher <b id="count-open"></b></button>
@@ -64,21 +95,31 @@
         </div>
         <input id="search" type="search" placeholder="Absender oder Betreff" aria-label="Suchen nach Absender oder Betreff">
       </div>
-      <ol id="mails"></ol>
+      <ol id="list" class="mails"></ol>
       <p id="empty" class="empty" hidden></p>
       <button id="more" class="plain" type="button" hidden>Ältere anzeigen</button>
     </section>
-    <aside id="detail" class="detail" aria-label="Begründung" aria-live="polite"></aside>
+    <aside id="detail" class="sheet detail" aria-label="Begründung" aria-live="polite"></aside>
   </main>
 
-  <footer class="foot">
-    <div class="wrap">
-      <h2>Postfächer</h2>
-      <ul id="accounts"></ul>
-      <p id="learned"></p>
-      <p class="foot-line"><span id="version"></span><button id="logout" class="plain" type="button">Abmelden</button></p>
-    </div>
-  </footer>
+  <main id="postfaecher" class="wrap view desk" hidden>
+    <section>
+      <div class="head"><h1>Postfächer</h1><button id="add" class="solid" type="button">Postfach hinzufügen</button></div>
+      <ul id="accounts" class="accounts"></ul>
+      <p class="help">Alle Postfächer lernen gemeinsam, denn Spam sieht überall ähnlich aus. Jedes hat seine eigene Verbindung:
+        Fällt eines aus, laufen die anderen weiter.</p>
+    </section>
+    <aside id="editor" class="sheet" aria-label="Postfach bearbeiten"></aside>
+  </main>
+
+  <main id="einstellungen" class="wrap view settings" hidden>
+    <h1>Einstellungen</h1>
+    <p class="help">Sie gelten für diese Maschine, sofort nach dem Speichern. Läuft der Filter noch auf einer anderen, dort dasselbe eintragen.</p>
+    <form id="general"></form>
+    <form id="secret" class="group"></form>
+    <p class="help" id="about"></p>
+    <button id="logout" class="plain" type="button">Abmelden</button>
+  </main>
 </div>
 
 <div id="tip" class="tip" hidden></div>

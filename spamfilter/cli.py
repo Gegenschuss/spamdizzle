@@ -1,26 +1,29 @@
 """Kommandozeile."""
 
 import argparse
-import collections
 import dataclasses
 import json
 import logging
 import logging.handlers
 import os
 import re
+import secrets
 import sys
 import time
 
-from . import __version__, config, corpus, engine, evaluate, tokenizer, web
+from . import __version__, config, corpus, engine, evaluate, service, tokenizer
 from .imapbox import Mailbox
 from .store import CORPUS, FORMER, LIVE, Store
 
 LOG = logging.getLogger("spamfilter")
-SAMPLE = 20   # so viele der neuesten Mails sieht sich check an
+HANDOVER_SECONDS = 60   # so lange wartet run --for darauf, dass der vorige Lauf endet
 
 
 def _accounts(cfg, name):
     chosen = [a for a in cfg.accounts if name in (None, a.name)]
+    if not cfg.accounts:
+        raise config.ConfigError("Noch kein Postfach eingerichtet: in der Weboberfläche oder als [account:NAME] in der "
+                                 "Konfiguration")
     if not chosen:
         raise config.ConfigError("Kein Konto %r. Vorhanden: %s" % (name, ", ".join(a.name for a in cfg.accounts)))
     return chosen
@@ -51,21 +54,6 @@ def _each(cfg, args, store, work):
     return failed
 
 
-def _auth_advice(names, configured):
-    """names: von wem je Mail die oberste Prüfung stammt. Steht nicht über jeder Mail derselbe Server, kann der
-    Name auch von einem Verteiler oder vom Absender kommen: dann nicht zum Eintragen empfehlen."""
-    if configured:
-        hits = sum(tokenizer.same_server(n, configured.lower()) for n in names)
-        return "auth_server steht über %d der letzten %d Mails" % (hits, len(names))
-    if not any(names):
-        return "Server liefert keine Authentication-Results"
-    name, count = collections.Counter(names).most_common(1)[0]
-    if name and len(names) >= 5 and all(tokenizer.same_server(n, name) for n in names):
-        return "%s  (als auth_server eintragbar)" % engine.clean(name)
-    return "nicht eindeutig (%s über %d von %d Mails), auth_server besser leer lassen" % (
-        engine.clean(name) or "keine", count, len(names))
-
-
 def cmd_check(args, cfg, store):
     failed = 0
     for account in _accounts(cfg, args.account):
@@ -77,24 +65,20 @@ def cmd_check(args, cfg, store):
             failed += 1
             continue
         try:
-            print("   Spamordner:      %s" % worker.spam_folder)
-            print("   Gesendet:        %s" % (worker.sent_folder or "nicht gefunden (Kontakte werden nicht erkannt)"))
-            print("   Erwünscht aus:   %s" % ", ".join([account.inbox + " (gelesen)"] + worker.ham_folders))
-            if worker.unused_folders:
+            found = engine.inspect(worker, box)
+            print("   Spamordner:      %s" % found["spam"])
+            print("   Gesendet:        %s" % (found["sent"] or "nicht gefunden (Kontakte werden nicht erkannt)"))
+            print("   Erwünscht aus:   %s" % ", ".join([account.inbox + " (gelesen)"] + found["ham"]))
+            if found["unused"]:
                 print("   Nicht genutzt:   %s  (liegt dort nur Erwünschtes: als ham_folders eintragen)"
-                      % engine.clean(", ".join(worker.unused_folders), 2000))
-            print("   Markierungen:    %s" % ("ja" if worker.marks else "nein (jede Maschine merkt sich selbst, was erledigt ist)"))
+                      % engine.clean(", ".join(found["unused"]), 2000))
+            print("   Markierungen:    %s" % ("ja" if found["marks"] else "nein (jede Maschine merkt sich selbst, was erledigt ist)"))
             print("   Eigene Adressen: %s" % (", ".join(sorted(account.own_addresses())) or
                                               "keine bekannt, bitte addresses setzen (Schutz vor Fälschungen)"))
-            print("   MOVE / IDLE:     %s / %s" % tuple("ja" if c in box.caps else "nein" for c in ("MOVE", "IDLE")))
-            for folder, label, criteria in worker.training_sets(box):
-                box.select(folder)
-                print("   Lernmaterial:    %5d %s in %s" % (len(box.search(*criteria)),
-                                                           "Spam" if label == "spam" else "erwünscht", folder))
-            box.select(account.inbox)
-            names = [tokenizer.auth_server_of(tokenizer.parse(message.raw))
-                     for message in box.fetch(box.search("ALL")[-SAMPLE:], "BODY.PEEK[HEADER]", 50_000)]
-            print("   Echtheitsprüfung: %s" % _auth_advice(names, account.auth_server))
+            print("   MOVE / IDLE:     %s / %s" % tuple("ja" if found[c] else "nein" for c in ("move", "idle")))
+            for count, label, folder in found["material"]:
+                print("   Lernmaterial:    %5d %s in %s" % (count, "Spam" if label == "spam" else "erwünscht", folder))
+            print("   Echtheitsprüfung: %s" % found["auth_text"])
         except engine.ERRORS as e:
             print("   FEHLER: %s" % e)
             failed += 1
@@ -146,7 +130,10 @@ def cmd_evaluate(args, cfg, store):
 
 
 def cmd_run(args, cfg, store):
-    lock = engine.lock(args.state)
+    lock, began = engine.lock(args.state), time.monotonic()
+    while not lock and args.seconds and time.monotonic() - began < HANDOVER_SECONDS:
+        time.sleep(0.5)   # auf dem NAS löst ein Lauf den vorigen ab
+        lock = engine.lock(args.state)
     if not lock:
         LOG.info("läuft auf dieser Maschine bereits")
         return 0
@@ -154,8 +141,9 @@ def cmd_run(args, cfg, store):
         LOG.warning("Mails werden mit dieser Version anders ausgewertet: lerne aus den Ordnern neu. Einen Import bitte "
                     "mit --replace wiederholen")
         store.adopt()
-    return engine.run_once(cfg, store) if args.once else engine.run_forever(
-        cfg, store, args.seconds, args.watch.changed)
+    if args.once:
+        return engine.run_once(cfg, store)
+    return service.Service(args.config, store).run(args.seconds and args.seconds - (time.monotonic() - began))
 
 
 def cmd_status(args, cfg, store):
@@ -177,6 +165,8 @@ def cmd_status(args, cfg, store):
         last = store.get("ok:" + account.name)
         print("Konto:     %s, zuletzt in Ordnung: %s" % (
             account.name, time.strftime("%d.%m.%Y %H:%M", time.localtime(float(last))) if last else "noch nie"))
+        if cfg.active and not account.active:
+            print("           bleibt im Probelauf (active = no in diesem Abschnitt)")
         if store.wanted(account.name) < cfg.min_trained // 2:
             print("           filtert noch nicht: erst %d von %d erwünschten Mails aus diesem Postfach gelernt"
                   % (store.wanted(account.name), cfg.min_trained // 2))
@@ -191,12 +181,11 @@ def cmd_status(args, cfg, store):
     return 0
 
 
-def cmd_web(args, cfg, store):
-    lock = engine.lock(args.state, "web.lock")
-    if not lock:
-        LOG.info("Weboberfläche läuft auf dieser Maschine bereits")
-        return 0
-    return web.serve(args.config, args.state, store, args.seconds)
+def cmd_password(args, cfg, store):
+    password = secrets.token_urlsafe(9)
+    print("Weboberfläche: %s\nPasswort:      %s" % (service.address(config.edit(args.config, {"web": {"password": password}}).web),
+                                                   password))
+    return 0
 
 
 def _print_clues(clues):
@@ -265,8 +254,7 @@ def main(argv=None):
     group.add_argument("--for", dest="seconds", type=float, metavar="SEKUNDEN", help="nach dieser Zeit sauber beenden")
     p = command("status", cmd_status, "Lernstand und letzte Entscheidungen", account=False)
     p.add_argument("--last", type=int, default=20, metavar="N", help="so viele Entscheidungen zeigen (%(default)s)")
-    p = command("web", cmd_web, "Weboberfläche starten (Adresse und Passwort unter [web] in der Konfiguration)", account=False)
-    p.add_argument("--for", dest="seconds", type=float, metavar="SEKUNDEN", help="nach dieser Zeit sauber beenden")
+    command("password", cmd_password, "neues Passwort für die Weboberfläche setzen und anzeigen", account=False)
     p = command("explain", cmd_explain, "Entscheidung begründen: Nummer aus status, .eml-Datei oder - für stdin")
     p.add_argument("what", metavar="NR|DATEI")
     p = command("import", cmd_import, "Rohmails als Startbestand einlernen (.eml, .emlx, mbox, Maildir)", account=False)
@@ -293,7 +281,6 @@ def main(argv=None):
                         format="%(asctime)s %(levelname)s %(message)s")
     store = None
     try:
-        args.watch = config.Watch(args.config)
         cfg = config.load(args.config)
         store = Store(os.path.join(args.state, "spamfilter.db"), engine.SIGNATURE)
         code = args.func(args, cfg, store)

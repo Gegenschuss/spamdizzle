@@ -19,12 +19,21 @@ rm -rf "$app/spamfilter"
 cp -R "$here/spamfilter" "$here/imap-spamfilter" "$here/config.example.ini" "$app/"
 chmod 755 "$app/imap-spamfilter"
 ln -sf "$app/imap-spamfilter" "$bin"
+new=
 if [ ! -e "$config" ]; then
+  new=1
   (umask 077 && cp "$here/config.example.ini" "$config")
   echo "Neue Konfiguration: $config"
 fi
 chmod 600 "$config"
 echo "Installiert: $bin ($("$bin" --version))"
+if [ "$new" ]; then
+  echo
+  "$bin" password
+  echo "Dort richtest du die Postfächer ein, sobald der Filter läuft."
+elif ! awk '/^\[/ { web = /^\[web\]/ } web && /^password *[=:] *[^ ]/ { found = 1 } END { exit !found }' "$config"; then
+  echo "Weboberfläche einschalten: $bin password"
+fi
 
 if [ -e /etc/synoinfo.conf ]; then
   cat <<TEXT
@@ -35,7 +44,7 @@ Synology: in DSM unter Systemsteuerung > Aufgabenplaner anlegen
   Zeitplan:   täglich, alle 15 Minuten, erste Ausführung 00:00, letzte 23:45
   Einstellungen: Ausführungsdetails nur bei abnormaler Beendigung per E-Mail senden
   Skript:
-    $bin --log $app/filter.log run --for 870
+    $bin --log $app/filter.log run --for 895
 TEXT
 elif command -v systemctl >/dev/null && systemctl --user show-environment >/dev/null 2>&1; then
   mkdir -p "$HOME/.config/systemd/user"
@@ -45,7 +54,7 @@ elif command -v systemctl >/dev/null && systemctl --user show-environment >/dev/
     systemctl --user restart imap-spamfilter
     echo "Dienst neu gestartet."
   else
-    echo "Starten, sobald die Konfiguration steht:  systemctl --user enable --now imap-spamfilter"
-    echo "Auch ohne Anmeldung laufen lassen:        loginctl enable-linger"
+    echo "Starten:                            systemctl --user enable --now imap-spamfilter"
+    echo "Auch ohne Anmeldung laufen lassen:  loginctl enable-linger"
   fi
 fi

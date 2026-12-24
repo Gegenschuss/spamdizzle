@@ -1,11 +1,14 @@
 """Tests gegen einen echten Dovecot 2.3:  DOVECOT=/usr/sbin/dovecot python3 -m unittest tests.test_imap"""
 
 import contextlib
+import http.client
 import imaplib
 import io
 import itertools
+import json
 import logging
 import os
+import socket
 import ssl
 import tempfile
 import threading
@@ -13,7 +16,7 @@ import time
 import unittest
 from unittest import mock
 
-from spamfilter import cli, engine, imapbox, tokenizer, web
+from spamfilter import cli, config, engine, imapbox, service, tokenizer, web
 from spamfilter.config import Account, Config
 from spamfilter.store import Store
 from tests.mails import mail
@@ -51,7 +54,7 @@ class ImapCase(unittest.TestCase):
         self.number = itertools.count(1000)
         from tests.server import retry
         self.connect = lambda account: retry(lambda: imapbox.Mailbox(account))
-        for module in (cli, engine):
+        for module in (cli, engine, web):
             patch = mock.patch.object(module, "Mailbox", self.connect)
             patch.start()
             self.addCleanup(patch.stop)
@@ -947,9 +950,8 @@ class WebTest(ImapCase):
         os.chmod(path, 0o600)
         start = self.new("spam")
         self.a.check(self.box_a)
-        site = web.Site(path, self._dir.name, self.a.store)
-        with mock.patch.object(web, "Mailbox", self.connect):
-            self.assertEqual(site.correct(self.a.store.mails()[0]["id"], False), {"result": "moved"})
+        site = web.Site(service.Service(path, self.a.store))
+        self.assertEqual(site.correct(self.a.store.mails()[0]["id"], False), {"result": "moved"})
         self.assertEqual(self.a.store.mails("wrong")[0]["fixed"], "ham")
         self.assertIn(start, self.content("INBOX"))
 
@@ -1040,6 +1042,19 @@ class ConnectionTest(ImapCase):
                     self.connect(self.account(**dict(good, **wrong)))
 
 
+    def test_trouble_in_words(self):
+        with socket.socket() as closed:
+            closed.bind(("127.0.0.1", 0))
+            refused = closed.getsockname()[1]
+        site = web.Site.__new__(web.Site)
+        for options, text in (({"port": refused}, "keine Verbindung an"), ({"port": self.server.plain}, "Passt die Verschlüsselung"),
+                              ({"ca_file": ""}, "Zertifikat"), ({"host": "gibt-es-nicht.invalid"}, "nicht gefunden"),
+                              ({"password": "falsch"}, "Anmeldung abgelehnt: [")):
+            with mock.patch.object(web, "Mailbox", imapbox.Mailbox), self.assertRaises(web.Problem) as caught:
+                site.look(self.account(**options))
+            self.assertIn(text, str(caught.exception))
+
+
 class DaemonTest(ImapCase):
     def start(self, account=None, **options):
         worker, _ = self.machine(**options)
@@ -1108,6 +1123,97 @@ class DaemonTest(ImapCase):
         self.me = self.server.client(self.user)
         spam = self.new("spam")
         self.wait(lambda: spam in self.content("Junk"))
+
+
+class ServiceTest(ImapCase):
+    """Alles in einem Prozess, bedient nur über den Browser"""
+
+    def ask(self, path, data=None):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
+        try:
+            connection.request("GET" if data is None else "POST", "/api/" + path, data and json.dumps(data),
+                               {"Content-Type": "application/json", "Cookie": self.cookie})
+            answer = connection.getresponse()
+            body = json.loads(answer.read().decode())
+            self.assertEqual(answer.status, 200, (path, body))
+            self.cookie = (answer.getheader("Set-Cookie") or self.cookie).partition(";")[0]
+            return body
+        finally:
+            connection.close()
+
+    def wait(self, condition, seconds=15):
+        end = time.time() + seconds
+        while not condition():
+            self.assertLess(time.time(), end, "Zeit abgelaufen")
+            time.sleep(0.05)
+
+    def test_from_nothing_to_filtering(self):
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            self.port, self.cookie = free.getsockname()[1], ""
+        path = os.path.join(self._dir.name, "c.ini")
+        with open(path, "w") as f:
+            f.write("# Kommentar\n[filter]\nmin_trained = 20\n[web]\npassword = lang-genug\nport = %d\n" % self.port)
+        os.chmod(path, 0o600)
+        self.train()
+        store, failed = Store(os.path.join(self._dir.name, "state", "a.db"), engine.SIGNATURE), []
+        self.addCleanup(store.close)
+        running = service.Service(path, store)
+
+        def user():
+            try:
+                self.wait(lambda: running.server)
+                self.ask("login", {"password": "lang-genug"})
+                self.assertEqual(self.ask("overview")["accounts"], [])
+                new = {"name": "studio", "host": "localhost", "port": self.server.port, "user": self.user, "password": "geheim"}
+                found = self.ask("accounts/check", new)
+                self.assertEqual((found["spam"], found["marks"], found["move"], found["problem"]), ("Junk", True, True, ""))
+                self.ask("accounts", dict(new, new=True))
+                state = lambda name="studio": next(a for a in self.ask("overview")["accounts"] if a["name"] == name)
+                self.wait(lambda: state()["healthy"])
+                first = running.worker("studio")
+
+                spam = self.new("spam")   # Probelauf
+                self.wait(lambda: len(self.ask("mails")) == 1)
+                self.assertIn(spam, self.content("INBOX"))
+                self.ask("settings", {"active": True})
+                self.wait(lambda: running.worker("studio") not in (None, first) and state()["healthy"])
+                early, spam = spam, self.new("spam")
+                self.wait(lambda: spam in self.content("Junk"))
+                self.assertIn(early, self.content("INBOX"))   # was im Probelauf blieb, bleibt
+
+                second = running.worker("studio")   # ein zweites, gestörtes Postfach stört das erste nicht
+                config.edit(path, {"account:kaputt": {"host": "localhost", "port": str(self.server.port), "user": "x", "password": "falsch"}})
+                self.wait(lambda: running.worker("kaputt") and "Anmeldung" in state("kaputt")["problem"])
+                self.assertIs(running.worker("studio"), second)
+                self.ask("accounts/delete", {"name": "kaputt"})
+                self.wait(lambda: not running.worker("kaputt"))
+
+                mine = next(m["id"] for m in self.ask("mails?kind=spam"))   # eine Korrektur wird gleich gelernt, nicht erst in 15 min
+                self.assertEqual(self.ask("mails/%d" % mine, {"spam": False}), {"result": "moved"})
+                self.wait(lambda: self.ask("overview")["learned"]["ham"] == 31)
+                self.assertIn(spam, self.content("INBOX"))
+
+                self.ask("accounts", {"name": "studio", "active": False})   # nur dieses Postfach in den Probelauf
+                self.wait(lambda: running.worker("studio") is not second and state()["healthy"])
+                other = self.new("spam")
+                self.wait(lambda: len(self.ask("mails?kind=spam")) == 3)
+                self.assertIn(other, self.content("INBOX"))
+            except BaseException as e:
+                failed.append(e)
+            finally:
+                running.signal()
+
+        with mock.patch.object(service, "WATCH_SECONDS", 0.1), mock.patch.dict(os.environ, SSL_CERT_FILE=self.server.ca):
+            thread = threading.Thread(target=user)
+            thread.start()
+            code = running.run(60)
+            thread.join()
+        if failed:
+            raise failed[0]
+        self.assertEqual(code, 0)
+        with open(path) as f:
+            self.assertTrue(f.read().startswith("# Kommentar\n"))
 
 
 class CliTest(ImapCase):
@@ -1183,10 +1289,11 @@ class CliTest(ImapCase):
         self.assertEqual(self.run_cli("run", "--for", "4")[0], 0)   # Zeit genug auch auf ausgelasteten Rechnern
         change = threading.Timer(1, self.write_config, kwargs={"active": "no"})
         change.start()
-        started = time.monotonic()
-        with mock.patch.object(engine, "WATCH_SECONDS", 0.1):
-            code, out = self.run_cli("run", "--for", "30")
-        self.assertEqual((code, "Konfiguration geändert" in out, time.monotonic() - started < 15), (0, True, True), out)
+        with mock.patch.object(service, "WATCH_SECONDS", 0.1):
+            code, out = self.run_cli("run", "--for", "5")
+        self.assertEqual((code, "Konto/Konten, aktiv" in out, "Konto/Konten, Probelauf" in out), (0, True, True), out)
+        self.assertIn("Passwort: ", self.run_cli("password")[1])
+        self.assertGreaterEqual(len(config.load(self.config).web.password), 12)
         for what in ("²", "9" * 30, "999"):
             self.assertEqual(self.run_cli("explain", what)[0], 1)
         self.assertEqual(self.run_cli("--log", "/gibt/es/nicht/x.log", "status")[0], 2)
@@ -1196,7 +1303,7 @@ class CliTest(ImapCase):
         for command in (["check"], ["learn"], ["run", "--once"]):
             code, out = self.run_cli(*command)
             self.assertEqual(code, 1)
-            self.assertIn("Anmeldung abgelehnt", out)
+            self.assertIn("Anmeldung abgelehnt: [AUTH", out)
             self.assertNotIn("Traceback", out)
         self.config = "/gibt/es/nicht"
         self.assertEqual(self.run_cli("status")[0], 2)

@@ -1,0 +1,208 @@
+// Übersicht: das Sieb, die Post pro Tag, der Zustand der Postfächer und woher der Spam kommt
+
+import { $, ago, api, chosen, el, fill, hideTip, isOpen, isWrong, kindOf, longDay, number, plural, score, shortDay, state, svg, tip } from "./core.js";
+import { mailRow } from "./mails.js";
+
+const DAY = 86400;
+
+export function drawOverview() {
+  const { overview: o } = state, all = chosen(), counted = all.filter(d => d.dry !== o.active);   // nicht vermischen, was wäre und was war
+  const spam = counted.filter(d => d.label === "spam").length, open = all.filter(isOpen).length, wrong = all.filter(isWrong).length;
+  const learned = o.learned, ready = Math.min(learned.spam, learned.ham) >= o.need;
+  if (!o.accounts.length) {
+    $("headline").textContent = "Richte dein erstes Postfach ein.";
+    $("subline").textContent = "Danach lernt der Filter aus deinen Ordnern. Verschoben wird erst etwas, wenn du ihn aktivierst.";
+  } else if (!counted.length) {
+    $("headline").textContent = ready ? `Noch keine Mail ${o.active ? "aussortiert" : "im Probelauf"}.` : "Der Filter lernt noch.";
+    $("subline").textContent = ready ? "Sobald neue Post kommt, erscheint sie hier." :
+      `Er kennt ${plural(learned.spam, "Spam-Mail", "Spam-Mails")} und ${number.format(learned.ham)} erwünschte, nötig sind je ${number.format(o.need)}.`;
+  } else {
+    $("headline").textContent = `${number.format(spam)} von ${plural(counted.length, "Mail", "Mails")} ` +
+      (o.active ? "aussortiert." : "hätte der Filter aussortiert.");
+    $("subline").textContent = `In den letzten ${o.days} Tagen. ` + (o.active ? "" : "Im Probelauf bleibt alles liegen. ") +
+      (wrong ? `${plural(wrong, "Irrtum ist", "Irrtümer sind")} bekannt und gelernt.` : "Bisher ist kein Irrtum bekannt.");
+  }
+  $("review").hidden = Boolean(o.accounts.length) && !open;
+  $("review").href = o.accounts.length ? "#mails" : "#postfaecher/neu";
+  $("review").textContent = !o.accounts.length ? "Postfach hinzufügen" :
+    open === 1 ? "Eine unsichere Mail ansehen" : `${number.format(open)} unsichere Mails durchsehen`;
+  $("uebersicht").classList.toggle("bare", !o.accounts.length);
+
+  drawDays(all);
+  drawBoxes();
+  drawOrigins(all);
+  drawWaiting(open);
+}
+
+// --- Das Sieb: jede Mail ein Punkt auf der Skala von erwünscht bis Spam ---
+
+export function drawSieve(fresh = false) {
+  const box = $("sieve"), dots = chosen(), o = state.overview;
+  $("sieve-box").hidden = !dots.length;
+  const width = Math.max(280, box.clientWidth || $("hero").clientWidth || 1000);
+  const small = width < 620, size = small ? 7 : 8, pitch = size + 3, rows = small ? 11 : 13;
+  const columns = Math.floor(width / pitch), top = 24, floor = top + rows * pitch, height = floor + 30;
+  const left = (width - columns * pitch) / 2;
+  box.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  box.style.height = height + "px";
+  // Jeder Bereich bekommt ganze Spalten, damit kein Punkt auf der falschen Seite einer Schwelle steht.
+  const values = [0, o.unsure_from, o.spam_from, 1], edges = values.map(v => Math.round(v * columns));
+  const columnOf = value => {
+    const zone = value >= values[2] ? 2 : value >= values[1] ? 1 : 0, from = edges[zone], many = Math.max(1, edges[zone + 1] - from);
+    const part = (value - values[zone]) / (values[zone + 1] - values[zone] || 1);
+    return Math.min(columns - 1, from + Math.min(many - 1, Math.floor(part * many)));
+  };
+  const piles = Array.from({ length: columns }, () => []);
+  for (const dot of dots) piles[columnOf(dot.score)].push(dot);
+  const marks = [svg("line", { class: "axis", x1: 0, x2: width, y1: floor + 2, y2: floor + 2 })];
+  for (const [zone, name] of [[1, "unsicher"], [2, "Spam"]]) {
+    const value = values[zone], at = Math.round(left + edges[zone] * pitch) - .5;
+    marks.push(svg("line", { class: "limit", x1: at, x2: at, y1: top - 6, y2: floor + 2 }),
+      svg("text", { x: at, y: top - 12, "text-anchor": value > .7 && small ? "end" : "middle" }, `${name} ab ${String(value).replace(".", ",")}`));
+  }
+  const many = label => number.format(dots.filter(dot => dot.label === label).length), below = floor + 22;
+  marks.push(svg("text", { class: "sum", x: 0, y: below }, many("ham") + " erwünscht"),
+    svg("text", { class: "sum", x: Math.min(left + (edges[1] + edges[2]) / 2 * pitch, width - 125), y: below, "text-anchor": "middle" }, many("unsure") + " unsicher"),
+    svg("text", { class: "sum", x: width, y: below, "text-anchor": "end" }, many("spam") + " Spam"));
+  piles.forEach((pile, column) => {
+    // Hohe Stapel enden oben. Irrtümer zuerst, damit sie nie verschwinden, dann die neuesten.
+    const shown = pile.length > rows ? [...pile].sort((a, b) => isWrong(b) - isWrong(a) || b.id - a.id).slice(0, rows) : pile;
+    shown.forEach((dot, row) => {
+      const wrong = isWrong(dot), mark = svg("circle", { class: kindOf(dot) + (wrong ? " wrong" : ""), "data-id": dot.id,
+        r: wrong ? size / 2 - 1 : size / 2, cx: left + column * pitch + pitch / 2, cy: floor - row * pitch - pitch / 2 });
+      mark.style.setProperty("--wait", Math.round(row * 35 + Math.random() * 260) + "ms");
+      marks.push(mark);
+    });
+  });
+  const title = $("sieve-title");
+  title.textContent = `${plural(dots.length, "Mail", "Mails")} nach ihrem Wert von 0, erwünscht, bis 1, Spam. Alle stehen auch in der Liste unter Mails.`;
+  box.replaceChildren(title, ...marks);
+  $("sieve-box").classList.toggle("fresh", fresh);
+}
+
+const seen = new Map();
+let hovered = null;
+$("sieve").addEventListener("pointerover", async event => {
+  const id = hovered = Number(event.target.dataset?.id) || null;
+  hideTip();
+  if (!id) return;
+  if (!seen.has(id)) seen.set(id, await api("mails/" + id).catch(() => null));
+  const mail = seen.get(id);
+  if (mail && hovered === id) tip(event.target, el("b", { textContent: mail.subject || "(ohne Betreff)" }),
+    el("span", { textContent: mail.sender }), el("span", { textContent: "Wert " + score.format(mail.score) }));
+});
+$("sieve").addEventListener("pointerleave", () => { hovered = null; hideTip(); });
+$("sieve").addEventListener("click", event => {
+  if (event.target.dataset?.id) { hideTip(); location.hash = "mails/" + event.target.dataset.id; }
+});
+
+// --- Post pro Tag ---
+
+const KINDS = [["ham", "erwünscht"], ["unsure", "unsicher"], ["spam", "Spam"]];
+
+function drawDays(dots) {
+  $("days-box").hidden = !dots.length;
+  if (!dots.length) return;
+  const days = [], today = new Date();
+  for (let back = state.overview.days - 1; back >= 0; back--) {
+    days.push({ date: new Date(today.getFullYear(), today.getMonth(), today.getDate() - back), ham: 0, unsure: 0, spam: 0, sum: 0 });
+  }
+  const index = new Map(days.map((day, i) => [day.date.toDateString(), i]));
+  for (const dot of dots) {
+    const day = days[index.get(new Date(dot.ts * 1000).toDateString())];
+    if (day) { day[kindOf(dot)]++; day.sum++; }
+  }
+  const box = $("days"), width = Math.max(280, box.clientWidth), height = 210, left = 34, top = 10, floor = height - 26;
+  const most = Math.max(...days.map(d => d.sum)), step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(s => most / s <= 3) || most;
+  const ceiling = Math.max(step, Math.ceil(most / step) * step), y = n => floor - n / ceiling * (floor - top);
+  const slot = (width - left) / days.length, bar = Math.min(24, slot * .68);
+  box.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  const marks = [];
+  for (let n = 0; n <= ceiling; n += step) {
+    marks.push(svg("line", { class: n ? "grid" : "base", x1: left, x2: width, y1: Math.round(y(n)) + .5, y2: Math.round(y(n)) + .5 }),
+      svg("text", { x: left - 8, y: y(n) + 4, "text-anchor": "end" }, number.format(n)));
+  }
+  days.forEach((day, i) => {
+    const x = left + i * slot + (slot - bar) / 2, group = svg("g", { "data-day": i }), used = KINDS.filter(([kind]) => day[kind]);
+    let from = 0;
+    used.forEach(([kind], at) => {
+      const bottom = y(from) - (at ? 2 : 0), upper = Math.min(bottom - 1, y(from += day[kind])), last = at === used.length - 1;
+      const r = last ? Math.min(4, bar / 2, bottom - upper) : 0;
+      group.append(svg("path", { class: kind, d: `M${x},${bottom}V${upper + r}Q${x},${upper} ${x + r},${upper}H${x + bar - r}` +
+        `Q${x + bar},${upper} ${x + bar},${upper + r}V${bottom}Z` }));
+    });
+    group.append(svg("rect", { class: "hit", x: left + i * slot, y: top, width: slot, height: floor - top }));
+    marks.push(group);
+    const every = width < 520 ? 10 : 5;
+    if ((days.length - 1 - i) % every === 0) {
+      const edge = i === days.length - 1;
+      marks.push(svg("text", { x: edge ? width : x + bar / 2, y: height - 6, "text-anchor": edge ? "end" : "middle" }, edge ? "heute" : shortDay.format(day.date)));
+    }
+  });
+  box.replaceChildren(...marks);
+  box.onpointerover = event => {
+    const day = days[event.target.closest("g")?.dataset.day];
+    if (!day) return hideTip();
+    tip(event.target, el("b", { textContent: longDay.format(day.date) }), ...KINDS.toReversed().map(([kind, name]) =>
+      el("span", {}, el("i", { className: "dot " + kind }), el("strong", { textContent: number.format(day[kind]) }), " " + name)));
+  };
+  box.onpointerleave = hideTip;
+  $("days-table").replaceChildren(
+    el("thead", {}, el("tr", {}, ...["Tag", ...KINDS.map(k => k[1])].map(name => el("th", { textContent: name, scope: "col" })))),
+    el("tbody", {}, ...days.toReversed().map(day => el("tr", {}, el("th", { textContent: longDay.format(day.date), scope: "row" }),
+      ...KINDS.map(([kind]) => el("td", { textContent: number.format(day[kind]) }))))));
+}
+
+// --- Postfächer ---
+
+export function health(account) {
+  const { overview: o } = state;
+  if (account.problem) return { bad: true, text: account.problem };
+  if (account.wanted < o.need_wanted) {
+    return { text: `Lernt noch: ${number.format(account.wanted)} von ${number.format(o.need_wanted)} erwünschten Mails aus diesem Postfach.` };
+  }
+  return { text: account.ok === null ? "Wird gerade zum ersten Mal geprüft." : `Zuletzt geprüft ${ago(account.ok)}.` };
+}
+
+function drawBoxes() {
+  const { overview: o } = state;
+  $("boxes-box").hidden = !o.accounts.length;
+  fill($("boxes"), ...o.accounts.map(account => {
+    const mine = state.dots.filter(d => d.account === account.name), state_ = health(account);
+    return el("li", { className: state_.bad ? "bad" : "" },
+      el("a", { href: "#postfaecher/" + encodeURIComponent(account.name), textContent: account.name }),
+      el("span", { textContent: `${plural(mine.length, "Mail", "Mails")}, ${number.format(mine.filter(d => kindOf(d) === "spam").length)} Spam` }),
+      el("p", { textContent: state_.text + (o.active && !account.active ? " Bleibt im Probelauf." : "") }));
+  }));
+  $("learned").textContent = `Gelernt aus ${number.format(o.learned.spam)} Spam-Mails und ${number.format(o.learned.ham)} erwünschten. ` +
+    `${plural(o.learned.contacts, "Kontakt", "Kontakte")} aus deinen gesendeten Mails.`;
+}
+
+// --- Woher der Spam kommt ---
+
+function drawOrigins(dots) {
+  const count = new Map();
+  for (const dot of dots) if (kindOf(dot) === "spam" && dot.from) count.set(dot.from, (count.get(dot.from) || 0) + 1);
+  const top = [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 7);
+  $("origins-box").hidden = !top.length;
+  fill($("origins"), ...top.map(([domain, n]) => {
+    const bar = el("i", {});
+    bar.style.width = n / top[0][1] * 100 + "%";
+    return el("li", {}, el("span", { textContent: domain }), el("b", { textContent: number.format(n) }), el("div", {}, bar));
+  }));
+}
+
+// --- Wartet auf dich ---
+
+let asked = "";
+async function drawWaiting(open) {
+  $("waiting-box").hidden = !state.overview.accounts.length || !state.dots.length;
+  const key = [open, state.account, state.overview.stamp].join();
+  if (key === asked) return;
+  asked = key;
+  const mails = open ? await api("mails?" + new URLSearchParams({ kind: "open", account: state.account })).catch(() => []) : [];
+  if (key !== asked) return;
+  $("waiting").replaceChildren(...mails.slice(0, 5).map(mail => mailRow(mail, { dated: true, buttons: true })));
+  $("waiting").hidden = !mails.length;
+  $("waiting-empty").hidden = mails.length > 0;
+}

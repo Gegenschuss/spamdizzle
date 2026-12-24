@@ -296,13 +296,13 @@ class Store:
     KINDS = {"all": "1", "spam": "label='spam'", "ham": "label='ham'", "open": "label='unsure' AND truth IS NULL",
               "wrong": "label IN ('spam', 'ham') AND truth <> label"}
 
-    def mails(self, kind="all", text="", before=None, limit=50):
+    def mails(self, kind="all", text="", before=None, limit=50, account=""):
         """Entscheidungen, neueste zuerst, als Wörterbücher"""
         like = "%" + re.sub(r"([\\%_])", r"\\\1", text) + "%"
         rows = self._rows("SELECT id, ts, account, sender, subject, label, score, reason, action, truth, fixed"
                           + self._MAILS + "WHERE " + self.KINDS[kind] + " AND id<? AND (sender LIKE ? ESCAPE '\\' "
-                          "OR subject LIKE ? ESCAPE '\\') ORDER BY id DESC LIMIT ?",
-                          (2**62 if before is None else before, like, like, limit))
+                          "OR subject LIKE ? ESCAPE '\\') AND ? IN ('', account) ORDER BY id DESC LIMIT ?",
+                          (2**62 if before is None else before, like, like, account, limit))
         names = "id ts account sender subject label score reason action truth fixed".split()
         return [dict(zip(names, row)) for row in rows]
 
@@ -314,8 +314,9 @@ class Store:
         return dict(zip(names, rows[0]), clues=json.loads(rows[0][11])) if rows else None
 
     def outcomes(self, days=30):
-        """[(id, score, label, truth, action)] der letzten Tage, älteste zuerst"""
-        return self._rows("SELECT id, score, label, truth, action" + self._MAILS + "WHERE ts>? ORDER BY id",
+        """[(id, score, label, truth, action, ts, account, sender, reason)] der letzten Tage, älteste zuerst"""
+        return self._rows("SELECT id, score, label, truth, action, ts, account, sender, reason"
+                          + self._MAILS + "WHERE ts>? ORDER BY id",
                           (time.time() - days * 86400,))
 
     def fix(self, id_, label):

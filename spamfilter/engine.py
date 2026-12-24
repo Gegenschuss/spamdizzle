@@ -18,6 +18,7 @@ Zustellung im Posteingang auf und ist dort verschwunden, hat der Nutzer sie zur�
 bei Mails, die der Anbieter aussortiert hatte, und notfalls ganz ohne Markierungen.
 """
 
+import collections
 import datetime
 import fcntl
 import imaplib
@@ -25,11 +26,13 @@ import logging
 import os
 import random
 import re
-import signal
+import select
+import socket
 import sqlite3
+import ssl
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from . import bayes, tokenizer
 from .config import ConfigError
@@ -41,8 +44,7 @@ SIGNATURE = "%d:%d:%d" % (tokenizer.VERSION, tokenizer.MAX_BYTES, tokenizer.MAX_
 
 HAM, UNSURE, CLAIM, SPAM = MARKS = ("sf-ham", "sf-unsure", "sf-claim", "sf-spam")
 STUCK_SECONDS = 120    # so alt muss eine Reservierung sein, bis sie als steckengeblieben gilt
-STOP_SECONDS = 20      # so lange warten beim Beenden alle Konten zusammen auf hängende Verbindungen
-WATCH_SECONDS = 5      # so oft nachsehen, ob die Konfiguration geändert wurde
+SAMPLE = 20            # so viele der neuesten Mails sieht sich inspect an
 TWIN_SECONDS = 10      # so schnell holt niemand eine Mail zurück: dann ist es eine zweite Zustellung
 GIVE_UP_SECONDS = 2 * 86400   # so lange darf der Server eine Mail verweigern, bis sie übersprungen wird
 DAY = 86400
@@ -79,6 +81,18 @@ def clean(text, limit=80):
     return text if len(text) <= limit else text[:limit - 1] + "…"
 
 
+def trouble(e):
+    """Eine Störung in Worten, mit denen man etwas anfangen kann"""
+    for kind, text in ((socket.gaierror, "Server nicht gefunden. Stimmt der Name, und ist das Netz da?"),
+                       (ConnectionRefusedError, "Der Server nimmt auf diesem Port keine Verbindung an."),
+                       (socket.timeout, "Der Server antwortet nicht. Stimmen Port und Verschlüsselung?"),
+                       (ssl.SSLCertVerificationError, "Das Zertifikat gehört nicht zu diesem Servernamen, oder ihm ist nicht zu trauen."),
+                       (ssl.SSLError, "Keine verschlüsselte Verbindung möglich. Passt die Verschlüsselung zum Port?")):
+        if isinstance(e, kind):
+            return text
+    return str(e) or type(e).__name__
+
+
 def on_list(entries, address):
     domain = tokenizer.domain_of(address)
     for entry in entries:
@@ -94,21 +108,34 @@ class Stop:
     """Stoppsignal, das auch ein laufendes select() weckt."""
 
     def __init__(self):
-        self.event = threading.Event()
+        self.stopped = False
         self.fd, self._write = os.pipe()
+        os.set_blocking(self._write, False)
 
     def __call__(self, *_):
-        if not self.event.is_set():
-            self.event.set()
-            os.write(self._write, b"x")
+        self.stopped = True
+        self.wake()
 
     def is_set(self):
-        return self.event.is_set()
+        return self.stopped
 
-    def on_signals(self):
-        signal.signal(signal.SIGTERM, self)
-        signal.signal(signal.SIGINT, self)
-        return self
+    def wake(self):
+        """Nur aufwecken, nicht anhalten"""
+        try:
+            os.write(self._write, b"x")
+        except BlockingIOError:   # so voll, dass er ohnehin aufwacht
+            pass
+
+    def drain(self):
+        """Nach dem Aufwachen: sonst käme jedes weitere Warten sofort zurück. Ein Stopp bleibt stehen."""
+        if not self.stopped and select.select([self.fd], [], [], 0)[0]:
+            os.read(self.fd, 65536)
+        if self.stopped:   # er kann eben dazwischengekommen sein
+            self.wake()
+
+    def __del__(self):
+        for fd in (self.fd, self._write):
+            os.close(fd)
 
 
 def lock(state, name="lock"):
@@ -126,7 +153,8 @@ class Filter:
     """Alles, was zu einem Konto gehört. box ist eine offene Verbindung."""
 
     def __init__(self, cfg, account, store, stop=None):
-        self.cfg, self.account, self.store = cfg, account, store
+        self.cfg = replace(cfg, active=cfg.active and account.active)
+        self.account, self.store = account, store
         self.stop = stop or Stop()
         self.log = logging.LoggerAdapter(LOG, {})
         self.log.process = lambda msg, kw: ("[%s] %s" % (account.name, msg), kw)
@@ -142,6 +170,7 @@ class Filter:
         account, listing = self.account, box.folders()
         names = {name: flags for flags, name in listing}
         own = box.own_folders(listing)
+        self.folders = sorted(name for flags, name in own if rb"\noselect" not in flags)
 
         def resolve(setting, kind):
             if setting.lower() == "auto":
@@ -626,15 +655,54 @@ class Filter:
                 if m.received == received and tokenizer.message_key(tokenizer.parse(m.raw)) == key]
 
 
+def auth_advice(names, configured):
+    """names: von wem je Mail die oberste Prüfung stammt. Steht nicht über jeder Mail derselbe Server, kann der
+    Name auch von einem Verteiler oder vom Absender kommen: dann nicht zum Eintragen empfehlen.
+    -> (Name zum Eintragen oder "", Erklärung)"""
+    if configured:
+        hits = sum(tokenizer.same_server(n, configured.lower()) for n in names)
+        return "", "auth_server steht über %d der letzten %d Mails" % (hits, len(names))
+    if not any(names):
+        return "", "Server liefert keine Authentication-Results"
+    name, count = collections.Counter(names).most_common(1)[0]
+    if name and len(names) >= 5 and all(tokenizer.same_server(n, name) for n in names):
+        return clean(name), "%s  (als auth_server eintragbar)" % clean(name)
+    return "", "nicht eindeutig (%s über %d von %d Mails), auth_server besser leer lassen" % (
+        clean(name) or "keine", count, len(names))
+
+
+def inspect(worker, box):
+    """Was check und die Weboberfläche über ein vorbereitetes Postfach zeigen"""
+    account, material = worker.account, []
+    for folder, label, criteria in worker.training_sets(box):
+        box.select(folder)
+        material.append([len(box.search(*criteria)), label, folder])
+    box.select(account.inbox)
+    names = [tokenizer.auth_server_of(tokenizer.parse(message.raw))
+             for message in box.fetch(box.search("ALL")[-SAMPLE:], "BODY.PEEK[HEADER]", 50_000)]
+    entry, text = auth_advice(names, account.auth_server)
+    return {"folders": worker.folders, "spam": worker.spam_folder, "sent": worker.sent_folder, "ham": worker.ham_folders,
+            "unused": worker.unused_folders, "marks": worker.marks, "move": "MOVE" in box.caps, "idle": "IDLE" in box.caps,
+            "material": material, "auth": entry, "auth_text": text}
+
+
 class Worker(threading.Thread):
     """Hält ein Konto dauerhaft offen und verbindet sich nach Störungen neu."""
 
-    def __init__(self, cfg, account, store, stop):
+    def __init__(self, cfg, account, store, stop=None):
         super().__init__(name=account.name, daemon=True)
-        self.cfg, self.account, self.stop = cfg, account, stop
-        self.filter = Filter(cfg, account, store, stop)
+        self.basis = cfg
+        self.account, self.stop = account, stop or Stop()
+        self.filter = Filter(cfg, account, store, self.stop)
         self.store = store
         self.healthy = False
+        self.problem = ""     # was gerade nicht geht, in Worten für die Weboberfläche
+        self.due = False      # gleich lernen, nicht erst beim nächsten Mal
+        self.patience = 0.0   # bis dahin gilt er nicht als gestört, nur weil er noch nicht verbunden ist
+
+    def learn_soon(self):
+        self.due = True
+        self.stop.wake()
 
     RETRY = 10   # Sekunden bis zum ersten neuen Versuch, danach jeweils doppelt so lang
 
@@ -648,38 +716,47 @@ class Worker(threading.Thread):
                 break
             except LoginError as e:
                 self.filter.log.error("%s", e)
+                self.problem = str(e)
                 delay = 1800   # nicht weiter anklopfen, sonst sperrt der Anbieter
             except ERRORS as e:
                 if self.healthy:
                     delay = self.RETRY
                 self.filter.log.warning("%s: %s; neuer Versuch in %d s", type(e).__name__, e, delay)
-            except Exception:
+                self.problem = trouble(e)
+            except Exception as e:
                 self.filter.log.exception("unerwarteter Fehler; neuer Versuch in 15 min")
+                self.problem = "Unerwarteter Fehler (%s), Einzelheiten stehen im Protokoll" % type(e).__name__
                 delay = 900
             finally:
                 if box:
                     box.close()
             self.healthy = False
             pause(delay, self.stop.fd)
+            self.stop.drain()
             delay = min(delay * 2, 900)
 
     def session(self, box):
-        cfg, worker = self.cfg, self.filter
+        cfg, worker = self.basis, self.filter
         worker.prepare(box)
         next_learn = 0.0
         again = hasty = 0
         while not self.stop.is_set():
-            if time.monotonic() >= next_learn:
+            if self.due or time.monotonic() >= next_learn:
+                self.due = False
                 worker.learn(box)
                 next_learn = time.monotonic() + cfg.learn_interval
             box.reset_news()
             found = worker.check(box)
             self.healthy = not worker.refused
+            self.problem = "" if self.healthy else "Der Server gibt gerade keine Mails heraus"
             if self.healthy:
                 self.store.set("ok:" + self.account.name, time.time())
             # Während der Arbeit kam etwas dazu, oder es ist noch der Spamordner offen: gleich noch einmal
             # nachsehen. Begrenzt, weil manche Server die Anzahl bei jedem Befehl melden.
             again += 1
+            self.stop.drain()
+            if self.due:
+                continue
             if (box.has_news() or box.folder != self.account.inbox) and again < 5:
                 continue
             again = 0
@@ -714,24 +791,3 @@ def run_once(cfg, store):
                 box.close()
     return 1 if failed else 0
 
-
-def run_forever(cfg, store, seconds=None, changed=lambda: False):
-    """Läuft bis SIGTERM/SIGINT, seconds oder changed(). 1, wenn am Ende ein Konto gestört war."""
-    stop = Stop().on_signals()
-    workers = [Worker(cfg, account, store, stop) for account in cfg.accounts]
-    LOG.info("gestartet: %d Konto/Konten, %s", len(workers), "aktiv" if cfg.active else "Probelauf (ändert nichts)")
-    for w in workers:
-        w.start()
-    end = float("inf") if seconds is None else time.monotonic() + seconds
-    renewed = False
-    while not renewed and time.monotonic() < end and not stop.event.wait(max(0.0, min(WATCH_SECONDS, end - time.monotonic()))):
-        renewed = changed()
-    if renewed:   # systemd und der Aufgabenplaner starten ihn neu
-        LOG.info("Konfiguration geändert, beende mich für einen Neustart")
-    healthy = [w.healthy or renewed for w in workers]
-    stop()
-    end = time.monotonic() + STOP_SECONDS
-    for w in workers:
-        w.join(max(0.0, end - time.monotonic()))
-    LOG.info("beendet")
-    return 0 if all(healthy) else 1

@@ -5,6 +5,7 @@ Mailserver, und braucht nur Python ab 3.8: kein Docker, kein Datenbankserver, ke
 
 - **Lernt aus deinen Ordnern**, was Spam ist und was nicht. Es gibt keine mitgelieferten Regeln.
 - **Korrigieren heißt verschieben:** Mail in den Spamordner ziehen oder von dort zurück in den Posteingang.
+- **Weboberfläche** mit Übersicht, Begründung jeder Entscheidung, Postfächern und Einstellungen, auch fürs Telefon.
 - **Löscht nie.** Spam wandert in den Spamordner, und das erst, wenn du den Probelauf beendest.
 - **Reagiert sofort:** Neue Post meldet der Server per IDLE.
 - **Mehrere Maschinen** dürfen dasselbe Postfach gleichzeitig filtern.
@@ -16,8 +17,9 @@ Mailserver, und braucht nur Python ab 3.8: kein Docker, kein Datenbankserver, ke
   gewesen sein. Eine Mail dieses Absenders in den Spamordner ziehen beendet das, bloßes Löschen nicht.
 - **Bleibt privat:** Es verlassen keine Daten die Maschine, außer zum eigenen IMAP-Server.
 
-Inhalt: [Einrichten](#einrichten) · [Befehle](#befehle) · [Woraus gelernt wird](#woraus-gelernt-wird) ·
-[Startbestand](#startbestand-importieren) · [Mehrere Maschinen](#mehrere-maschinen-ein-postfach) ·
+Inhalt: [Einrichten](#einrichten) · [Weboberfläche](#weboberfläche) · [Befehle](#befehle) · [Woraus gelernt wird](#woraus-gelernt-wird) ·
+[Startbestand](#startbestand-importieren) · [Mehrere Postfächer](#mehrere-postfächer-ein-filter) ·
+[Mehrere Maschinen](#mehrere-maschinen-ein-postfach) ·
 [Grenzen](#grenzen) · [Alternativen](#alternativen) · [Technik](#technik)
 
 ## So arbeitet er
@@ -30,43 +32,57 @@ Inhalt: [Einrichten](#einrichten) · [Befehle](#befehle) · [Woraus gelernt wird
 | Wert | Folge |
 | --- | --- |
 | ab 0,9 (`spam_threshold`) | in den Spamordner |
-| ab 0,5 (`unsure_threshold`) | bleibt im Posteingang, steht in `status` als unentschieden |
+| ab 0,5 (`unsure_threshold`) | bleibt im Posteingang, gilt als unsicher und wartet in der Weboberfläche auf dich |
 | darunter | bleibt im Posteingang |
 
 Gefiltert wird erst, wenn je 200 Mails beider Sorten gelernt sind (`min_trained`), davon mindestens 100
-erwünschte aus dem jeweiligen Postfach. Ein später hinzugefügtes wartet also, bis der Filter es kennt. `explain` zeigt zu jeder Entscheidung,
-welche Merkmale den Ausschlag gaben.
+erwünschte aus dem jeweiligen Postfach. Ein später hinzugefügtes wartet also, bis der Filter es kennt.
 
 ## Einrichten
 
 Auf jeder Maschine, als normaler Nutzer:
 
-```sh
-deploy/install.sh
-nano ~/.config/imap-spamfilter/config.ini      # Server, Nutzer, Passwort
-~/.local/bin/imap-spamfilter check             # Verbindung und erkannte Ordner prüfen
-~/.local/bin/imap-spamfilter learn             # aus den vorhandenen Ordnern lernen
-~/.local/bin/imap-spamfilter evaluate          # Trefferquote an den eigenen Mails messen
-```
+1. `deploy/install.sh` ausführen. Es zeigt Adresse und Passwort der Weboberfläche an.
+2. Den Filter starten:
+   - **Workstation:** `systemctl --user enable --now imap-spamfilter`, dazu `loginctl enable-linger`,
+     damit er auch ohne Anmeldung läuft. Protokoll: `journalctl --user -u imap-spamfilter`.
+   - **Synology:** Aufgabe im DSM-Aufgabenplaner anlegen, `install.sh` zeigt die Werte an. Sie startet den
+     Filter alle 15 Minuten für 895 Sekunden. So kommt er nach Neustart, Absturz oder DSM-Update von
+     selbst wieder, und DSM meldet Störungen per E-Mail. Beim Wechsel ist er ein paar Sekunden lang weg.
+3. In der Weboberfläche die Postfächer hinzufügen. Sie prüft die Verbindung und zeigt, woraus der Filter lernt.
+4. Ein paar Tage im Probelauf zusehen. Dabei ändert er am Postfach nichts, und die Übersicht zeigt, was er aussortiert
+   hätte. Passt das, oben rechts auf „Aktiv" stellen.
 
-Diese Befehle ändern am Postfach nichts. Auch `run` protokolliert zunächst nur (Probelauf). Wenn
-`status` ein paar Tage lang gut aussieht, in der Konfiguration `active = yes` setzen.
+Ohne Browser geht es genauso: `~/.config/imap-spamfilter/config.ini` bearbeiten, dann `check`, `learn` und `evaluate`
+aufrufen, die am Postfach nichts ändern. Nach dem Probelauf `active = yes` setzen.
 
-Ein laufender Filter bemerkt Änderungen an der Konfiguration nach etwa zehn Sekunden, beendet sich und startet mit
-den neuen Werten: als Dienst nach einer Minute, auf dem NAS mit der nächsten Viertelstunde. `active = no` ist also
-eine Notbremse, die nach zehn Sekunden greift. Enthält die Datei einen Fehler, läuft er mit den alten Werten weiter und protokolliert das.
-
-Dauerbetrieb:
-
-- **Workstation:** `systemctl --user enable --now imap-spamfilter`, dazu `loginctl enable-linger`,
-  damit er auch ohne Anmeldung läuft. Protokoll: `journalctl --user -u imap-spamfilter`.
-- **Synology:** Aufgabe im DSM-Aufgabenplaner anlegen, `install.sh` zeigt die Werte an. Sie startet den
-  Filter alle 15 Minuten für 870 Sekunden. So kommt er nach Neustart, Absturz oder DSM-Update von
-  selbst wieder, und DSM meldet Störungen per E-Mail.
+Änderungen gelten sofort, wenn sie aus der Weboberfläche kommen, und nach etwa zehn Sekunden, wenn die Datei von Hand
+geändert wurde. Enthält sie einen Fehler, läuft der Filter mit den alten Werten weiter und meldet das.
 
 Aktualisieren: `deploy/install.sh` erneut ausführen. Konfiguration und Lerndaten bleiben erhalten. Wertet die
 neue Version Mails anders aus, steht das in `status` und im Protokoll: Sie lernt die Ordner noch einmal und behält,
 was dort nicht mehr liegt. Einen Import dann mit `import --replace` wiederholen.
+
+## Weboberfläche
+
+- **Übersicht:** jede Mail der letzten 30 Tage als Punkt zwischen erwünscht und Spam, Post pro Tag, Zustand der
+  Postfächer, woher der Spam kommt.
+- **Mails:** Liste und Suche, dazu in Worten, was den Ausschlag gab. „Spam" und „Erwünscht" verschieben die Mail im
+  Postfach, und beide Maschinen lernen daraus. Schneller geht es mit Pfeiltasten, `S` und `E`.
+- **Postfächer:** hinzufügen, prüfen, ändern, entfernen. Mit dem Schalter bleibt ein einzelnes im Probelauf.
+- **Einstellungen:** Strenge mit Vorschau, was sie an der letzten Post geändert hätte, Sperr- und Freigabeliste, Fristen.
+
+Sie ist nur mit Passwort erreichbar, holt nichts aus dem Netz und zeigt gespeicherte Passwörter nie an. Ein neues
+Passwort setzt `imap-spamfilter password`. Ohne Passwort in der Konfiguration startet sie nicht.
+
+Zunächst antwortet sie nur auf der Maschine selbst, unter `http://127.0.0.1:8377/`. Von anderen Geräten aus:
+
+- **SSH:** `ssh -L 8377:127.0.0.1:8377 NAS`, dann dieselbe Adresse öffnen.
+- **Tailscale:** `tailscale serve --bg 8377` macht sie im eigenen Tailnet per HTTPS erreichbar.
+- **Synology:** Systemsteuerung > Anmeldeportal > Erweitert > Reverse Proxy, Quelle HTTPS, Ziel `http://localhost:8377`.
+- **Direkt:** `listen` auf die Adresse der Maschine setzen. Das Passwort geht dann unverschlüsselt durchs Netz.
+
+Nicht aus dem Internet erreichbar machen: Wer das Passwort hat, sieht Absender und Betreff deiner Post.
 
 ## Befehle
 
@@ -75,9 +91,10 @@ was dort nicht mehr liegt. Einen Import dann mit `import --replace` wiederholen.
 | `check` | Verbindung, Ordner und Fähigkeiten des Servers anzeigen |
 | `learn` | einmal aus den Ordnern lernen |
 | `evaluate` | Kreuzvalidierung: erkannter Spam und Fehlalarme je Schwelle |
-| `run` | filtern und laufend lernen (`--once` ein Durchgang, `--for S` nach S Sekunden beenden) |
+| `run` | Dauerbetrieb mit Weboberfläche: filtern und laufend lernen (`--once` ein Durchgang, `--for S` nach S Sekunden beenden) |
 | `status` | Lernstand und letzte Entscheidungen |
 | `explain NR` | eine Entscheidung aus `status` begründen, alternativ eine `.eml`-Datei |
+| `password` | neues Passwort für die Weboberfläche setzen und anzeigen |
 | `import` | Rohmails als Startbestand einlernen (`--spam PFAD --ham PFAD`), dazu bekannte Absender (`--senders DATEI`) |
 
 ## Woraus gelernt wird
@@ -90,7 +107,7 @@ was dort nicht mehr liegt. Einen Import dann mit `import --replace` wiederholen.
 | Archiv und eigene `ham_folders` | erwünscht |
 | Posteingang, aus dem Spamordner zurückgeholt | erwünscht, sofort |
 
-Korrekturen wirken beim nächsten Lerndurchgang, also spätestens nach 15 Minuten.
+Korrekturen in der Weboberfläche lernt der Filter sofort, solche im Mailprogramm spätestens nach 15 Minuten.
 
 Vier Dinge halten die Lerndaten sauber:
 
@@ -129,6 +146,20 @@ Freigabe gespiegelt, `privat` als Verweis auf einen geschützten Ordner außerha
 **Aus einem anderen Filter umsteigen:** Gebraucht werden die Mails selbst, je Sorte ein Ordner. Exporte, die nur
 Wortzählungen enthalten, lassen sich nicht übernehmen.
 
+## Mehrere Postfächer, ein Filter
+
+Alle Postfächer laufen in einem Prozess, jedes mit eigener Verbindung: Fällt eines aus, laufen die anderen weiter. Sie
+lernen gemeinsam, auch Kontakte und bekannte Absender gelten überall. Gemessen an vier Wochen echter Post:
+
+| Postfach | gemeinsam: erkannt, falsch | getrennt: erkannt, falsch |
+| --- | --- | --- |
+| groß, viel Spam | 226 von 264, 1 von 295 | 233 von 264, 1 von 295 |
+| mittel, wenig Gelerntes | 47 von 93, **1 von 128** | 70 von 93, **5 von 128** |
+| klein | 8 von 17, 0 von 186 | 3 von 17, 0 von 186 |
+
+Getrennt findet er teils mehr Spam, sortiert aber dort, wo er wenig kennt, mehr Erwünschtes aus. Das wiegt schwerer. Wer Postfächer trotzdem trennen will, etwa für verschiedene Personen, startet den Filter mit `--config` und
+`--state` ein zweites Mal.
+
 ## Mehrere Maschinen, ein Postfach
 
 Jede Maschine hat eigene Lerndaten, lernt aber aus denselben Ordnern. Was beurteilt ist, steht als
@@ -136,7 +167,8 @@ IMAP-Markierung (`sf-ham`, `sf-unsure`, `sf-claim`, `sf-spam`) an der Mail und g
 Verschieben reserviert eine Maschine die Mail, damit sie nicht doppelt im Spamordner landet. `status`
 zeigt dann bei der anderen „andere Maschine". Das genaue Zusammenspiel steht oben in `spamfilter/engine.py`.
 
-Beide Konfigurationen sollten gleich sein, vor allem `active`, `allow` und `block`.
+Beide Konfigurationen sollten gleich sein, vor allem `active`, `allow` und `block`. Die Weboberfläche ändert nur die der
+eigenen Maschine.
 
 ## Grenzen
 
@@ -165,7 +197,7 @@ Stand Dezember 2026, nach den Angaben der Projekte. Wann etwas anderes besser pa
 | --- | --- | --- |
 | Outlook.com, Gmail per OAuth | [spamd](https://github.com/pulbhaba/spamd) (C), [mailguard](https://github.com/thomasbeckert-mab/mailguard) | sehr junge Projekte, mailguard braucht Docker |
 | Online-Sperrlisten, Fuzzy-Prüfsummen | Rspamd über [imap-spamfilter](https://github.com/marcelverdult/imap-spamfilter) oder [rspamd-iscan](https://github.com/fho/rspamd-iscan) | eigener Rspamd-Server, beim ersten vier Container |
-| Weboberfläche, mehrere Nutzer | mailguard | Docker, Regeln und Listen statt Wortstatistik |
+| Mehrere Nutzer mit eigener Anmeldung | mailguard | Docker, Regeln und Listen statt Wortstatistik |
 | Eigener Mailserver | Rspamd direkt auf dem Server | Zugriff auf den Server nötig |
 | SpamAssassin-Regeln | [isbg](https://gitlab.com/isbg/isbg) | SpamAssassin nötig, letzte Version von 2020 |
 
@@ -202,6 +234,9 @@ Bewertet wird mit Robinson-Schätzung und Fisher/Chi-Quadrat wie in SpamBayes (`
 Auffälligkeiten wie fehlgeschlagenes DMARC, versteckter Text, abweichende Linkziele, der Zustellweg oder das
 Urteil des Anbieters (`X-Spam-Flag`, `X-Spamd-Bar` und ähnliche) sind normale Merkmale, deren Gewicht gelernt
 wird (`spamfilter/tokenizer.py`).
+
+Ein Prozess je Maschine (`spamfilter/service.py`) betreibt die Postfächer und die Weboberfläche (`spamfilter/web.py`,
+`spamfilter/static/`). Die Schrift Barlow steht unter der SIL Open Font License.
 
 Dateien: Konfiguration in `~/.config/imap-spamfilter/`, Lerndaten in `~/.local/state/imap-spamfilter/`.
 Beide sind nur für den eigenen Nutzer lesbar. Die Datenbank enthält die gelernten Wörter und Absender,

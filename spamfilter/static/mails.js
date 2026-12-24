@@ -1,0 +1,286 @@
+// Mails: Liste, Begründung und Korrektur
+
+import { $, api, clock, complain, dayName, el, kindOf, plural, refresh, score, shortDay, state, toast } from "./core.js";
+
+const PAGE = 50;
+const known = new Map();   // id -> Mail mit Begründung
+let mails = [];
+let kind = "";
+let picked = null;
+let round = 0;             // nur die Antwort auf die letzte Suche zählt
+let stamp = "";
+
+const EMPTY = {
+  open: "Alles klar: Es wartet keine unsichere Mail auf deine Entscheidung.",
+  spam: "Noch kein Spam erkannt.",
+  ham: "Noch keine erwünschte Mail beurteilt.",
+  wrong: "Kein Irrtum bekannt. Hier stehen Mails, bei denen der Filter falsch lag.",
+  all: "Noch keine Mail beurteilt.",
+};
+
+export function resetMails() {
+  mails = [];
+  kind = "";
+  picked = null;
+  known.clear();
+}
+
+export async function drawMails(entering, id) {
+  if (id) {   // ein Punkt auf der Übersicht oder ein Verweis
+    history.replaceState(null, "", "#mails");
+    if (!kind) select("all");
+    await pick(Number(id));
+    if (!mails.length) await load(false);
+    return;
+  }
+  if (!kind) {
+    select(state.dots.some(d => d.label === "unsure" && !d.truth && (!state.account || d.account === state.account)) ? "open" : "all");
+    drawStart();
+    await load(false);
+    if (mails.length && innerWidth > 900) pick(mails[0].id);
+  } else if (stamp !== state.overview.stamp) {
+    await load(false, !entering);
+  }
+}
+
+function select(next) {
+  kind = next;
+  for (const button of $("kinds").children) button.setAttribute("aria-pressed", button.dataset.kind === kind);
+}
+
+$("kinds").addEventListener("click", event => {
+  const button = event.target.closest("button");
+  if (button) { select(button.dataset.kind); load(false); }
+});
+let typing = 0;
+$("search").addEventListener("input", () => {
+  clearTimeout(typing);
+  typing = setTimeout(() => load(false), 200);
+});
+$("more").addEventListener("click", () => load(true));
+
+async function load(more, quiet = false) {
+  const mine = ++round;
+  if (!quiet) $("list").classList.add("loading");
+  const query = new URLSearchParams({ kind, text: $("search").value.trim(), account: state.account });
+  if (more && mails.length) query.set("before", mails[mails.length - 1].id);
+  try {
+    const found = await api("mails?" + query);
+    if (mine !== round) return;
+    stamp = state.overview.stamp;
+    if (quiet && mails.length > PAGE) return;   // wer weiter unten liest, behält seine Liste
+    $("more").hidden = found.length < PAGE;
+    mails = more ? mails.concat(found) : found;
+    drawList();
+  } catch (error) {
+    complain(error);
+  } finally {
+    if (mine === round) $("list").classList.remove("loading");
+  }
+}
+
+function note(mail) {
+  const truth = mail.fixed || mail.truth;
+  if (truth && truth !== mail.label) return truth === "spam" ? "war Spam" : "war erwünscht";
+  return mail.reason === "gelernt" ? score.format(mail.score) : mail.reason;
+}
+
+/** Eine Zeile, auch für die Übersicht. dated: Datum statt Uhrzeit, wenn darüber kein Tag steht */
+export function mailRow(mail, { dated = false, buttons = false } = {}) {
+  const date = new Date(mail.ts * 1000), here = location.hash.startsWith("#mails");
+  const row = el("li", { className: "mail" + (here && mail.id === picked ? " picked" : "") },
+    el("button", { className: "open-mail", type: "button", on: { click: () => here ? pick(mail.id) : location.hash = "mails/" + mail.id } },
+      el("i", { className: "dot " + kindOf(mail) }),
+      el("span", { className: "title", textContent: mail.subject || "(ohne Betreff)" }),
+      el("span", { className: "at", textContent: dated && dayName(date) !== "Heute" ? shortDay.format(date) : clock.format(date) }),
+      el("span", { className: "from", textContent: mail.sender }),
+      el("span", { className: "note", textContent: note(mail) })),
+    buttons ? el("div", { className: "quick" }, ...verdictButtons(mail)) : null);
+  row.dataset.id = mail.id;
+  return row;
+}
+
+function drawList() {
+  const focused = document.activeElement?.closest?.("#list .mail")?.dataset.id, sparse = kind === "open" || kind === "wrong";
+  const rows = [];
+  let day = "";
+  for (const mail of mails) {
+    const name = dayName(new Date(mail.ts * 1000));
+    if (!sparse && name !== day) rows.push(el("li", { className: "day", textContent: day = name }));
+    rows.push(mailRow(mail, { dated: sparse, buttons: kind === "open" }));
+  }
+  $("list").replaceChildren(...rows);
+  $("list").hidden = !mails.length;
+  $("empty").hidden = mails.length > 0;
+  $("empty").textContent = $("search").value.trim() ? "Keine Mail mit diesem Absender oder Betreff." : EMPTY[kind];
+  if (focused) $("list").querySelector(`[data-id="${focused}"] .open-mail`)?.focus({ preventScroll: true });
+}
+
+// --- Entscheiden ---
+
+function verdictButtons(mail) {
+  const truth = mail.fixed || mail.truth;
+  return [["Spam", true], ["Erwünscht", false]].map(([text, spam]) => el("button", {
+    className: "verdict", type: "button", textContent: text, "aria-pressed": String(truth === (spam ? "spam" : "ham")),
+    on: { click: () => decide(mail, spam) },
+  }));
+}
+
+const RESULTS = {
+  moved: ["Liegt jetzt im Posteingang. Der Filter lernt daraus.", "Liegt jetzt im Spamordner. Der Filter lernt daraus."],
+  there: ["Bleibt im Posteingang. Der Filter lernt daraus.", "Bleibt im Spamordner. Der Filter lernt daraus."],
+  gone: ["Als erwünscht vermerkt. Die Mail liegt weder im Posteingang noch im Spamordner.",
+    "Als Spam vermerkt. Die Mail liegt weder im Posteingang noch im Spamordner."],
+};
+
+let queue = Promise.resolve();   // eine Korrektur nach der anderen, warten muss dafür niemand
+
+function decide(mail, spam) {
+  const before = mail.fixed, position = mails.findIndex(m => m.id === mail.id), wanted = spam ? "spam" : "ham";
+  if (before === wanted) return;
+  const set = value => {
+    for (const one of [mail, known.get(mail.id), mails.find(m => m.id === mail.id)]) if (one) one.fixed = value;
+  };
+  set(wanted);
+  toast("Wird umsortiert …");
+  let next = null;
+  if (kind === "open" && position >= 0) {   // erledigt, weiter mit der nächsten
+    mails.splice(position, 1);
+    next = mails[Math.min(position, mails.length - 1)] || null;
+  }
+  document.querySelector(`#waiting [data-id="${mail.id}"]`)?.remove();
+  drawList();
+  if (next && picked === mail.id) pick(next.id);
+  else if (picked === mail.id) drawDetail(known.get(mail.id) || mail);
+  queue = queue.then(async () => {
+    try {
+      const { result } = await api("mails/" + mail.id, { spam });
+      toast(RESULTS[result][Number(spam)]);
+    } catch (error) {
+      set(before);
+      complain(error);
+      if (picked === mail.id) drawDetail(known.get(mail.id) || mail);
+    }
+    await refresh().catch(complain);
+  });
+}
+
+// --- Begründung ---
+
+const REASONS = {
+  "Sperrliste": "Dieser Absender steht auf deiner Sperrliste.",
+  "Freigabeliste": "Dieser Absender steht auf deiner Freigabeliste.",
+  "bekannter Kontakt": "Du hast dieser Adresse schon geschrieben, deshalb bleibt ihre Post im Posteingang.",
+  "bekannter Absender": "Von diesem Absender kam schon Erwünschtes und noch nie Spam, und er ist nachweislich echt.",
+  "zurückgeholt": "Du hast diese Mail aus dem Spamordner zurückgeholt. Der Filter lässt sie seitdem in Ruhe.",
+};
+
+function result(mail) {
+  const name = { spam: "Spam", unsure: "unsicher", ham: "erwünscht" }[mail.label];
+  const where = {
+    "Probelauf": mail.label === "spam" ? "hätte der Filter in den Spamordner gelegt" : "bleibt im Posteingang",
+    "verschoben": "kam in den Spamordner", "behalten": "blieb im Posteingang",
+    "andere Maschine": "entschieden hat das die andere Maschine", "war schon weg": "war beim Verschieben schon weg",
+    "nicht verschiebbar": "der Mailserver hat das Verschieben abgelehnt",
+  }[mail.action] || mail.action;
+  return `Wert ${score.format(mail.score)}, ${name}: ${where}.`;
+}
+
+async function pick(id) {
+  picked = id;
+  for (const row of $("list").querySelectorAll(".mail")) row.classList.toggle("picked", Number(row.dataset.id) === id);
+  try {
+    if (!known.has(id)) known.set(id, await api("mails/" + id));
+    if (picked === id) drawDetail(known.get(id));
+  } catch (error) {
+    complain(error);
+  }
+}
+
+function close() {
+  picked = null;
+  $("detail").classList.remove("shown");
+  drawList();
+  drawStart();
+}
+
+function drawStart() {
+  $("detail").replaceChildren(el("p", { className: "help", textContent:
+    "Wähle eine Mail, dann steht hier, warum der Filter so entschieden hat. " +
+    "Mit den Pfeiltasten geht es durch die Liste, S heißt Spam, E heißt erwünscht." }));
+}
+
+function senderLists(mail) {
+  const address = mail.sender.toLowerCase(), { allow, block } = state.settings.general;
+  if (!/^[^\s@]+@[^\s@…]+$/.test(address)) return null;
+  const put = (list, text) => el("button", { className: "plain", type: "button", textContent: text, on: { click: async event => {
+    event.target.disabled = true;
+    try {
+      await api(`mails/${mail.id}/sender`, { list });
+      state.settings = await api("settings");
+      toast(list === "block" ? `${address} landet künftig immer im Spamordner.` : `${address} bleibt künftig immer im Posteingang.`);
+    } catch (error) {
+      complain(error);
+    }
+    if (picked === mail.id) drawDetail(mail);
+  } } });
+  if (block.includes(address)) return el("p", { className: "sender-lists" }, "Absender ist gesperrt. ", put("allow", "Stattdessen freigeben"));
+  if (allow.includes(address)) return el("p", { className: "sender-lists" }, "Absender ist freigegeben. ", put("block", "Stattdessen sperren"));
+  return el("p", { className: "sender-lists" }, put("block", "Absender sperren"), put("allow", "Absender freigeben"));
+}
+
+function drawDetail(mail) {
+  const date = new Date(mail.ts * 1000), day = dayName(date).replace(/^(Heute|Gestern)$/, word => word.toLowerCase());
+  const parts = [
+    el("button", { className: "plain close", type: "button", textContent: "Schließen", on: { click: close } }),
+    el("h2", { textContent: mail.subject || "(ohne Betreff)" }),
+    el("p", { className: "from", textContent: `${mail.sender || "ohne Absender"}, ${day} ${clock.format(date)}, Postfach ${mail.account}` }),
+    el("p", { className: "result", textContent: mail.reason === "gelernt" ? result(mail) : REASONS[mail.reason] || mail.reason }),
+    el("div", { className: "choice" }, ...verdictButtons(mail)),
+    el("p", { className: "help", textContent: "Spam kommt in den Spamordner, Erwünschtes in den Posteingang. Beides lernt der Filter." }),
+    senderLists(mail),
+  ];
+  if (mail.clues.length) {
+    parts.push(el("h3", { textContent: "Was den Ausschlag gab" }),
+      el("div", { className: "ends" }, el("span", { textContent: "spricht für erwünscht" }), el("span", { textContent: "spricht für Spam" })));
+    const shown = mail.clues.slice(0, 12), rest = mail.clues.slice(12);
+    parts.push(...shown.map(clue));
+    if (rest.length) parts.push(el("details", {}, el("summary", { textContent: plural(rest.length, "weiteres Merkmal", "weitere Merkmale") }), ...rest.map(clue)));
+  }
+  $("detail").replaceChildren(...parts.filter(Boolean));
+  $("detail").classList.add("shown");
+  $("detail").scrollTop = 0;
+}
+
+function clue([text, p]) {
+  const bar = el("i", { className: p < .5 ? "ham" : "spam" });
+  bar.style.width = Math.abs(p - .5) * 100 + "%";
+  return el("div", { className: "clue" },
+    el("div", { className: "what" }, el("span", { textContent: text }), el("span", { textContent: Math.round(p * 100) + " %" })),
+    el("div", { className: "scale" }, bar));
+}
+
+addEventListener("keydown", event => {
+  if ($("app").hidden || $("mails").hidden || $("confirm").open || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key === "Escape") {
+    if (event.target === $("search")) $("search").blur();
+    else if (picked) close();
+    return;
+  }
+  if (event.target.matches("input, select, textarea")) return;
+  const position = mails.findIndex(m => m.id === picked);
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    const next = mails[position < 0 ? 0 : position + (event.key === "ArrowDown" ? 1 : -1)];
+    if (!next) return;
+    event.preventDefault();
+    pick(next.id);
+    const row = $("list").querySelector(`[data-id="${next.id}"]`);
+    row.scrollIntoView({ block: "nearest" });
+    row.querySelector(".open-mail").focus({ preventScroll: true });
+  } else if (picked && known.has(picked) && (event.key === "s" || event.key === "e")) {
+    decide(mails[position] || known.get(picked), event.key === "s");
+  } else if (event.key === "/") {
+    event.preventDefault();
+    $("search").focus();
+  }
+});

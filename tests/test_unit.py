@@ -14,7 +14,7 @@ import time
 import unittest
 from unittest import mock
 
-from spamfilter import bayes, cli, config, corpus, engine, evaluate, imapbox, tokenizer, web
+from spamfilter import bayes, cli, config, corpus, engine, evaluate, imapbox, service, tokenizer, web
 from spamfilter.store import CORPUS, FORMER, LIVE, Store
 from tests.mails import mail
 
@@ -200,7 +200,8 @@ class TokenizerTest(unittest.TestCase):
             head = "".join("Authentication-Results: %s\r\n" % v for v in values)
             return tokenizer.auth_server_of(tokenizer.parse((head + "From: a@b.de\r\n\r\nx").encode()))
         self.assertEqual([name("MX1.me 1; spf=pass", "fremd; spf=pass"), name("spf=pass x=y; dkim=none"), name()], ["mx1.me", "", ""])
-        advice = cli._auth_advice
+        def advice(*args):
+            return engine.auth_advice(*args)[1]
         self.assertIn("mx1.a.example  (als", advice(["mx1.a.example"] * 3 + ["mx2.a.example"] * 2, ""))
         for names in (["mx.a.example"] * 4, ["mx.a.example"] * 19 + [""], ["mx.a.example"] * 9 + ["fremd.example"]):
             self.assertIn("leer lassen", advice(names, ""), names)
@@ -524,13 +525,21 @@ class ConfigTest(TempCase):
         self.assertRaises(config.ConfigError, cfg.accounts[0].secret)
 
     def test_bad(self):
-        for text in ("", "x", "[filter]\n", self.GOOD.replace("host = h", ""), self.GOOD.replace("password", "passwort"),
+        for text in ("x", self.GOOD.replace("host = h", ""), self.GOOD.replace("password", "passwort"),
                      self.GOOD.replace("active = yes", "active = vielleicht"), self.GOOD.replace("active = yes", "spam_threshold = 7"),
                      self.GOOD.replace("active = yes", "ham_days = 0"), self.GOOD.replace("[account:x]", "[konto:x]"),
                      self.GOOD.replace("active = yes", "accounts = x"), self.GOOD + "security = none\n", self.GOOD + "port = abc\n"):
             self.assertRaises(config.ConfigError, self.load, text)
         self.assertRaises(config.ConfigError, self.load, self.GOOD, 0o644)
         self.assertRaises(config.ConfigError, config.load, self.dir + "/fehlt")
+
+    def test_errors_do_not_quote_the_line(self):
+        for text, line in ((self.GOOD + "passwort geheim\n", "Zeile 8 "), ("geheim\n", "Zeile 1 "), (self.GOOD + "host = geheim\n", "Zeile 8: host"),
+                           (self.GOOD + "[filter]\n", "Zeile 8: [filter]")):
+            with self.assertRaises(config.ConfigError) as caught:
+                self.load(text)
+            self.assertIn(line, str(caught.exception))
+            self.assertNotIn("geheim", str(caught.exception))
 
     def test_entries(self):
         cfg = self.load(self.GOOD.replace("a.de, b@c.de", "*@a.de, @b.de, *.c.de, X@d.de"))
@@ -544,7 +553,7 @@ class ConfigTest(TempCase):
     def test_every_commented_example_works(self):
         path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "config.example.ini")
         with open(path, encoding="utf-8") as f:
-            text = re.sub(r"(?m)^#(\w+ = )", r"\1", f.read())
+            text = re.sub(r"(?m)^#(\[|\w+ = )", r"\1", f.read())
         account = self.load(text).accounts[0]
         self.assertEqual((account.auth_server, account.addresses, account.port), ("mx.example.de", ["alias@example.de"], 993))
         self.assertEqual(account.ham_folders, ["auto", "Kunden/Projekte"])
@@ -583,42 +592,75 @@ class ConfigTest(TempCase):
         self.assertEqual([watch.changed() for _ in range(3)], [False, True, False])
 
 
-class SetActiveTest(TempCase):
+class EditTest(TempCase):
     ACCOUNT = "[account:a]\nhost = h.example\nuser = u\npassword = active = no\n"
 
-    def switch(self, text, active=True):
+    def edit(self, text, changes):
         path = os.path.join(self.dir, "c.ini")
         with open(path, "w", encoding="utf-8", newline="") as f:
             f.write(text)
         os.chmod(path, 0o600)
-        config.set_active(path, active)
-        self.assertEqual(config.load(path).active, active)
-        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
-        self.assertEqual(os.listdir(self.dir), ["c.ini"])   # keine Zwischendatei mit Passwörtern bleibt liegen
-        with open(path, encoding="utf-8", newline="") as f:
-            return f.read()
+        try:
+            cfg = config.edit(path, changes)
+            self.assertEqual(config.load(path), cfg)
+        finally:
+            self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+            self.assertEqual(os.listdir(self.dir), ["c.ini"])   # keine Zwischendatei mit Passwörtern bleibt liegen
+            with open(path, encoding="utf-8", newline="") as f:
+                self.after = f.read()
+        return self.after
 
     def test_changes_only_this_line(self):
-        for before, after in (("active = no", "active = yes"), ("Active:False", "Active:yes"), ("  active=0", "  active=yes"),
+        on = {"filter": {"active": "yes"}}
+        for before, after in (("active = no", "active = yes"), ("Active:False", "Active: yes"), ("  active=0", "  active= yes"),
                               ("# active = no\nactive = off", "# active = no\nactive = yes"),
                               ("active = no\r\nham_days = 4\r", "active = yes\r\nham_days = 4\r")):
             text = "# Grüße\n%s[filter]\n%s\n" % (self.ACCOUNT, "%s")
-            self.assertEqual(self.switch(text % before), text % after)
-        text = "[filter]\nham_days = 4\n" + self.ACCOUNT
-        self.assertEqual(self.switch(text), text.replace("[filter]\n", "[filter]\nactive = yes\n"))
-        self.assertEqual(self.switch(self.ACCOUNT), "[filter]\nactive = yes\n\n" + self.ACCOUNT)
-        self.assertIn("active = no\n", self.switch("[filter]\nactive = yes\n" + self.ACCOUNT, active=False))
+            crlf = "\r" in before
+            text = text.replace("\n", "\r\n").replace("%s\r", "%s") if crlf else text
+            self.assertEqual(self.edit(text % before, on), text % after)
+        self.assertEqual(self.edit(self.ACCOUNT, on), self.ACCOUNT + "\n[filter]\nactive = yes\n")
 
-    def test_broken_file_stays_as_it_is(self):
+    def test_new_keys_go_below_their_example(self):
+        text = "[filter]\nham_days = 4\n\n# Sperre\n#block = x.example\n\n# Ende\n" + self.ACCOUNT + "\n#[account:b]\n#port = 1\n"
+        after = self.edit(text, {"filter": {"block": "y.example", "max_age_days": "5"}, "account:a": {"port": "143"}})
+        self.assertIn("ham_days = 4\n\n# Sperre\n#block = x.example\nblock = y.example\nmax_age_days = 5\n\n# Ende\n", after)
+        self.assertIn("password = active = no\nport = 143\n\n#[account:b]\n#port = 1\n", after)   # dort ist es ein anderes Postfach
+
+    def test_long_values_and_removal(self):
+        text = "[filter]\nblock = a.example,\n  # keiner\n    b.example\nham_days = 4\n\n" + self.ACCOUNT
+        self.assertEqual(self.edit(text, {"filter": {"block": "c.example"}}), "[filter]\nblock = c.example\nham_days = 4\n\n" + self.ACCOUNT)
+        self.assertEqual(self.edit(text, {"filter": {"block": None}}), "[filter]\nham_days = 4\n\n" + self.ACCOUNT)
+
+    def test_mailboxes_come_and_go(self):
+        for password in ("#a;b", "[x]", "a = b", "%(x)s", "ä 'ö\" \\", "= x", ": x"):
+            text = self.edit("[filter]\nham_days = 4\n", {"account:Büro 1": {"host": "h", "user": "u", "password": password}})
+            self.assertEqual(config.load(os.path.join(self.dir, "c.ini")).accounts[0].password, password)
+        text = self.edit(text + "# Kommentar\n\n" + self.ACCOUNT + "# danach\n", {"account:Büro 1": None})
+        self.assertEqual(text, "[filter]\nham_days = 4\n\n# Kommentar\n\n" + self.ACCOUNT + "# danach\n")
+        self.assertEqual(self.edit(text, {"account:a": None}), "[filter]\nham_days = 4\n\n# Kommentar\n\n# danach\n")
+
+    def test_what_is_refused_changes_nothing(self):
+        for text, changes in (("[filter]\nactive = nein doch\n", {"filter": {"ham_days": "4"}}),
+                              ("[filter]\n", {"filter": {"ham_days": "0"}}), ("[filter]\n", {"filter": {"quatsch": "1"}}),
+                              ("[filter]\n", {"account:a": {"password": "x\n[web]"}}), ("[filter]\n", {"account:a": {"password": " x"}}),
+                              ("[filter]\n", {"account:a": {"host": None}}), ("[filter]\n", {"account:]\n[web": {"password": "x"}}),
+                              ("[web]\npassword = kurz\n", {"filter": {"active": "yes"}})):
+            text += self.ACCOUNT
+            with self.assertRaises(config.ConfigError):
+                self.edit(text, changes)
+            self.assertEqual(self.after, text)
+
+    def test_passwords_stay_private(self):
         path = os.path.join(self.dir, "c.ini")
         with open(path, "w") as f:
-            f.write("[filter]\nactive = nein doch\n" + self.ACCOUNT)
-        os.chmod(path, 0o600)
-        with self.assertRaises(config.ConfigError):
-            config.set_active(path, True)
-        with open(path) as f:
-            self.assertIn("nein doch", f.read())
-        self.assertEqual(os.listdir(self.dir), ["c.ini"])
+            f.write("[account:a]\nhost = h\nuser = u\npassword_command = echo x\n")
+        os.chmod(path, 0o644)
+        config.edit(path, {"filter": {"active": "no"}})
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o644)
+        config.edit(path, {"web": {"password": "lang-genug"}})
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        config.load(path)
 
     def test_link_stays_a_link(self):
         real, link = os.path.join(self.dir, "echt.ini"), os.path.join(self.dir, "c.ini")
@@ -626,7 +668,7 @@ class SetActiveTest(TempCase):
             f.write(self.ACCOUNT)
         os.chmod(real, 0o600)
         os.symlink(real, link)
-        config.set_active(link, True)
+        config.edit(link, {"filter": {"active": "yes"}})
         self.assertTrue(os.path.islink(link))
         self.assertTrue(config.load(real).active)
 
@@ -753,12 +795,14 @@ class StopTest(TempCase):
         with socket.socket() as silent:   # nimmt an und schweigt
             silent.bind(("127.0.0.1", 0))
             silent.listen(8)
-            accounts = [config.Account(name="k%d" % n, host="127.0.0.1", port=silent.getsockname()[1], user="u", password="p",
-                                security="starttls") for n in range(4)]
+            path = os.path.join(self.dir, "c.ini")
+            with open(path, "w") as f:
+                f.write("".join("[account:k%d]\nhost = 127.0.0.1\nport = %d\nuser = u\npassword_command = echo x\nsecurity = starttls\n"
+                                % (n, silent.getsockname()[1]) for n in range(4)))
             store = self.store()
             start = time.monotonic()
-            with mock.patch.object(engine, "STOP_SECONDS", 2):
-                self.assertEqual(engine.run_forever(config.Config(accounts=accounts), store, 1), 1)
+            with mock.patch.object(service, "STOP_SECONDS", 2):
+                self.assertEqual(service.Service(path, store).run(1), 1)
             self.assertLess(time.monotonic() - start, 6)   # nacheinander wären es neun
 
 
@@ -833,7 +877,8 @@ class WebTest(TempCase):
         self.config = os.path.join(self.dir, "c.ini")
         self.write()
         self.db = self.store()
-        self.site = web.Site(self.config, os.path.join(self.dir, "state"), self.db)
+        self.service = service.Service(self.config, self.db)
+        self.site = web.Site(self.service)
         server = web.Server(self.site, "127.0.0.1", 0)
         threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()
         self.addCleanup(server.server_close)
@@ -848,7 +893,6 @@ class WebTest(TempCase):
 
     def ask(self, path, data=None, kind="application/json", headers=()):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
-        self.addCleanup(connection.close)
         headers = dict(headers, Cookie=self.cookie)
         if data is not None:
             headers["Content-Type"] = kind
@@ -856,6 +900,7 @@ class WebTest(TempCase):
         connection.request("GET" if data is None else "POST", path, data, headers)
         answer = connection.getresponse()
         body = answer.read()
+        connection.close()
         return answer, json.loads(body.decode()) if "json" in answer.getheader("Content-Type", "") else body
 
     def login(self):
@@ -864,14 +909,25 @@ class WebTest(TempCase):
         self.cookie = answer.getheader("Set-Cookie").partition(";")[0]
         return answer
 
+    def reload(self):
+        """Wie der laufende Dienst: Erst beim zweiten Hinsehen gilt die Datei als fertig gespeichert."""
+        return [self.service.watch.changed() for _ in range(2)][1]
+
+    def account(self):
+        return config.load(self.config).accounts[0]
+
     def judge(self, label, score, sender="a@x.example", subject="Betreff", key="k", action="behalten", clues=()):
         self.db.add_verdicts("t", [engine.Judged(1, key, "", (), sender, subject,
                                                  engine.Verdict(label, score, "gelernt", list(clues)))], action)
         return self.db.verdicts(1)[0][0]
 
     def test_nothing_without_password(self):
-        paths = ("/api/overview", "/api/dots", "/api/mails", "/api/mails/1", "/api/gibt-es-nicht")
-        posts = (("/api/active", {"active": True}), ("/api/mails/1", {"spam": True}), ("/api/logout", {}))
+        paths = ("/api/overview", "/api/dots", "/api/mails", "/api/mails/1", "/api/settings", "/api/gibt-es-nicht")
+        posts = (("/api/settings", {"active": True}), ("/api/mails/1", {"spam": True}), ("/api/mails/1/sender", {"list": "allow"}),
+                 ("/api/accounts", {"name": "t", "active": False}), ("/api/accounts/check", {"name": "t"}),
+                 ("/api/accounts/delete", {"name": "t"}), ("/api/password", {"old": self.PASSWORD, "new": "x" * 9}),
+                 ("/api/logout", {}))
+        before = config.load(self.config)
         with mock.patch.object(web.time, "sleep") as sleep:
             self.assertEqual(self.ask("/api/login", {"password": "falsch-falsch"})[0].status, 403)
             self.assertEqual(self.ask("/api/login", {"password": ["x"]})[0].status, 403)
@@ -887,7 +943,7 @@ class WebTest(TempCase):
                 self.assertEqual(self.ask(path)[0].status, 401, (bad, path))
             for path, data in posts:
                 self.assertEqual(self.ask(path, data)[0].status, 401, (bad, path))
-        self.assertFalse(config.load(self.config).active)
+        self.assertEqual(config.load(self.config), before)
         self.cookie = good
         self.assertEqual(self.ask("/api/overview")[0].status, 200)
         with mock.patch.object(web.time, "time", lambda: time.monotonic() + 1e10):   # abgelaufen
@@ -896,10 +952,10 @@ class WebTest(TempCase):
     def test_new_password_ends_sessions(self):
         self.login()
         self.write(password="ganz-anders")
-        self.ask("/api/overview")   # liest die Konfiguration neu
+        self.assertTrue(self.reload())
         self.assertEqual(self.ask("/api/overview")[0].status, 401)
         self.write(password="")
-        self.site.refresh()
+        self.assertTrue(self.reload())
         with mock.patch.object(web.time, "sleep"):
             self.assertEqual(self.ask("/api/login", {"password": ""})[0].status, 403)
 
@@ -921,22 +977,22 @@ class WebTest(TempCase):
         """Ein Formular auf einer fremden Seite kann nur diese drei Typen schicken."""
         self.login()
         for kind in ("text/plain", "application/x-www-form-urlencoded", "multipart/form-data"):
-            self.assertEqual(self.ask("/api/active", b'{"active": true}', kind)[0].status, 415)
+            self.assertEqual(self.ask("/api/settings", b'{"active": true}', kind)[0].status, 415)
         for bad in (b"[1]", b"{", b"\xff", b'{"active": 1}', b'{"active": "true"}'):
-            self.assertEqual(self.ask("/api/active", bad)[0].status, 400)
-        self.assertEqual(self.ask("/api/active", b" " * 20000)[0].status, 413)
+            self.assertEqual(self.ask("/api/settings", bad)[0].status, 400)
+        self.assertEqual(self.ask("/api/settings", b" " * 20000)[0].status, 413)
         self.assertFalse(config.load(self.config).active)
 
     def test_static_files(self):
         answer, page = self.ask("/")
         self.assertEqual((answer.status, answer.getheader("Content-Type")), (200, "text/html; charset=utf-8"))
-        for path in re.findall(r'(?:href|src)="([^"]+)"', page.decode()):
+        for path in re.findall(r'(?:href|src)="([^"#]+)"', page.decode()):
             self.assertEqual(self.ask(path)[0].status, 200, path)
         self.assertEqual(self.ask("/", headers={"If-None-Match": answer.getheader("ETag")})[0].status, 304)
         for path in ("/../config.py", "/%2e%2e/config.py", "/static/app.js", "/barlow-OFL.txt", "/web.py"):
             self.assertEqual(self.ask(path)[0].status, 404, path)
         text = "".join(body.decode() for name, (kind, body, _) in self.site.files.items() if "font" not in kind)
-        self.assertNotRegex(text, r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\b")   # fremde Betreffzeilen
+        self.assertNotRegex(text, r"innerHTML *=[^=]|outerHTML|insertAdjacentHTML|document\.write|\beval\b")   # fremde Betreffzeilen
         self.assertNotRegex(text.replace("http://www.w3.org/2000/svg", ""), r"https?://")   # nichts aus dem Netz
 
     def test_lists_and_search(self):
@@ -961,8 +1017,12 @@ class WebTest(TempCase):
         self.db.fix(ham, "spam")
         self.assertEqual((ids("kind=open"), ids("kind=wrong")), ([], [ham, spam]))
         _, state = self.ask("/api/overview")
-        self.assertEqual((state["open"], state["wrong"], state["total"]), (0, 2, 0))   # kein Probelauf dabei
-        self.assertEqual(self.ask("/api/dots")[1], [[spam, .97, "spam", "ham"], [ham, .01, "ham", "spam"], [unsure, .7, "unsure", "spam"]])
+        self.assertEqual([(a["name"], a["healthy"]) for a in state["accounts"]], [("t", False)])
+        dots = self.ask("/api/dots")[1]
+        self.assertEqual([(d["id"], d["score"], d["label"], d["truth"], d["from"], d["dry"]) for d in dots],
+                         [(spam, .97, "spam", "ham", "gewinn.example", False), (ham, .01, "ham", "spam", "kunde.example", False),
+                          (unsure, .7, "unsure", "spam", "messe.example", False)])
+        self.assertEqual((ids("account=t"), ids("account=x")), ([unsure, ham, spam], []))
 
     def test_details_are_explained_and_private_fields_stay_here(self):
         self.login()
@@ -988,15 +1048,128 @@ class WebTest(TempCase):
             self.assertNotIn("„" + token, text if ":" in token else "", token)
             self.assertNotIn("%s", text)
 
-    def test_switch(self):
+    def test_settings(self):
         self.login()
-        self.assertTrue(self.ask("/api/active", {"active": True})[1]["active"])
-        self.assertTrue(config.load(self.config).active)
+        answer, now = self.ask("/api/settings", {"active": True, "spam_threshold": .95, "ham_days": 5, "block": ["x.example", " y@z.example "]})
+        self.assertEqual(answer.status, 200, now)
+        cfg = config.load(self.config)
+        self.assertEqual((cfg.active, cfg.spam_threshold, cfg.ham_days, cfg.block), (True, .95, 5, ["x.example", "y@z.example"]))
+        self.assertEqual(now["general"]["block"], cfg.block)
+        self.assertEqual((self.service.cfg, self.service.saved), (cfg, True))   # gilt sofort
+        for bad in ({"active": 1}, {"ham_days": 1.5}, {"ham_days": True}, {"ham_days": 0}, {"ham_days": "3"}, {"spam_threshold": .2},
+                    {"block": "x.example"}, {"block": ["kein Absender"]}, {"block": ["a.example\n[web]"]}, {"block": ["a, b"]}, {},
+                    {"listen": "0.0.0.0"}, {"accounts": []}, {"web": {}}):
+            self.assertEqual(self.ask("/api/settings", bad)[0].status, 400, bad)
+        self.assertEqual(self.ask("/api/settings", b'{"spam_threshold": NaN}')[0].status, 400)
+        self.assertEqual(config.load(self.config), cfg)
+
+    def test_broken_file_is_reported(self):
+        self.login()
+        self.assertEqual(self.ask("/api/settings", {"active": True})[0].status, 200)
         with open(self.config, "a") as f:
             f.write("kaputt")
-        self.assertEqual(self.ask("/api/active", {"active": False})[0].status, 500)
+        self.assertFalse(self.reload())
+        self.assertEqual(self.ask("/api/settings", {"active": False})[0].status, 400)
         _, state = self.ask("/api/overview")   # die letzte gute gilt weiter, der Fehler wird gezeigt
         self.assertTrue(state["active"] and state["error"])
+
+    def test_passwords_never_leave(self):
+        self.write(extra="")
+        self.login()
+        self.judge("spam", .97)
+        for path in ("overview", "dots", "mails", "mails/1", "settings"):
+            answer, body = self.ask("/api/" + path)
+            self.assertEqual(answer.status, 200)
+            self.assertNotIn("geheim", json.dumps(body))
+            self.assertNotIn(self.PASSWORD, json.dumps(body))
+        self.assertNotIn("geheim", json.dumps(self.ask("/api/accounts", {"name": "t", "active": False})[1]))
+
+    def look(self, **result):
+        """Statt einer echten Verbindung. Merkt sich, wohin welches Passwort gegangen wäre."""
+        self.looked = []
+
+        def look(account):
+            self.looked.append((account.host, account.user, account.secret()))
+            return dict({"folders": ["INBOX", "Junk"], "problem": ""}, **result)
+        return mock.patch.object(self.site, "look", look)
+
+    def test_mailbox_is_created_changed_and_removed(self):
+        self.login()
+        new = {"new": True, "name": "Büro 2", "host": "imap.x.example", "user": "i@x.example", "password": "p#1; x", "port": 143,
+               "security": "starttls", "addresses": ["a@x.example"], "ham_folders": ["auto", "Kunden"]}
+        with self.look():
+            self.assertEqual(self.ask("/api/accounts", new)[0].status, 200)
+            self.assertEqual(self.looked, [("imap.x.example", "i@x.example", "p#1; x")])
+            account = config.load(self.config).accounts[1]
+            self.assertEqual((account.name, account.password, account.port, account.security, account.addresses, account.ham_folders),
+                             ("Büro 2", "p#1; x", 143, "starttls", ["a@x.example"], ["auto", "Kunden"]))
+            self.assertEqual(self.ask("/api/accounts", new)[0].status, 400)   # gibt es schon
+            self.assertEqual(self.ask("/api/accounts", {"name": "Büro 2", "active": False})[0].status, 200)
+            self.assertEqual(len(self.looked), 1)   # dafür braucht es keine Verbindung
+            self.assertFalse(config.load(self.config).accounts[1].active)
+        self.assertEqual(self.ask("/api/accounts/delete", {"name": "Büro 2"})[0].status, 200)
+        self.assertEqual([a.name for a in config.load(self.config).accounts], ["t"])
+        self.assertEqual(self.ask("/api/accounts/delete", {"name": "Büro 2"})[0].status, 404)
+
+    def test_saved_password_goes_nowhere_else(self):
+        """Sonst ließe es sich mit dem Passwort der Oberfläche auslesen: an den eigenen Server schicken lassen."""
+        self.login()
+        before = config.load(self.config)
+        with self.look():
+            for change in ({"host": "boese.example"}, {"user": "x"}, {"port": 144}, {"security": "starttls"}):
+                for path in ("/api/accounts", "/api/accounts/check"):
+                    answer, body = self.ask(path, dict(change, name="t"))
+                    self.assertEqual((answer.status, "Passwort" in body["error"]), (400, True), (path, change))
+            self.assertEqual(self.looked, [])
+            self.assertEqual(config.load(self.config), before)
+            self.assertEqual(self.ask("/api/accounts", {"name": "t", "host": "neu.example", "password": "anderes"})[0].status, 200)
+            self.assertEqual(self.looked, [("neu.example", "u@y.example", "anderes")])
+
+    def test_commands_are_not_for_the_browser(self):
+        self.login()
+        for extra in ({"password_command": "touch /tmp/x"}, {"ca_file": "/tmp/x"}, {"inbox": "X"}):
+            self.ask("/api/accounts", dict(extra, name="t", active=False))
+            self.assertEqual(self.ask("/api/settings", extra)[0].status, 400)
+        account = self.account()
+        self.assertEqual((account.password_command, account.ca_file, account.inbox, account.active), ("", "", "INBOX", False))
+
+    def test_bad_mailboxes_are_refused(self):
+        self.login()
+        before = config.load(self.config)
+        good = {"new": True, "name": "neu", "host": "h.example", "user": "u", "password": "p"}
+        with self.look():
+            for bad in ({"name": ""}, {"name": "a]"}, {"name": "x\n"}, {"name": 1}, {"name": " a"}, {"host": ""}, {"user": " "},
+                        {"password": ""}, {"password": "a\nb"}, {"host": "a\n[web]"}, {"port": "993"}, {"security": "keine"},
+                        {"addresses": "x"}, {"addresses": ["kein Absender"]}, {"ham_folders": ["a,b"]}, {"new": False}):
+                answer, body = self.ask("/api/accounts", dict(good, **bad))
+                self.assertIn(answer.status, (400, 404), (bad, body))
+        with self.look(problem="Kein Spamordner gefunden"):
+            self.assertIn("Kein Spamordner", self.ask("/api/accounts", good)[1]["error"])
+        self.assertEqual(config.load(self.config), before)
+
+    def test_sender_lists(self):
+        self.login()
+        id_ = self.judge("ham", .1, "Werbung@Shop.example")
+        self.assertEqual(self.ask("/api/mails/%d/sender" % id_, {"list": "block"})[1], {"address": "werbung@shop.example"})
+        self.assertEqual(config.load(self.config).block, ["werbung@shop.example"])
+        self.ask("/api/mails/%d/sender" % id_, {"list": "allow"})
+        cfg = config.load(self.config)
+        self.assertEqual((cfg.allow, cfg.block), (["werbung@shop.example"], []))
+        for sender in ("", "kaputt", "a@b.example, c@d.example", "*@x.example"):
+            bad = self.judge("ham", .1, sender)
+            self.assertEqual(self.ask("/api/mails/%d/sender" % bad, {"list": "block"})[0].status, 400, sender)
+        self.assertEqual(self.ask("/api/mails/%d/sender" % id_, {"list": "active"})[0].status, 400)
+
+    def test_change_password(self):
+        self.login()
+        with mock.patch.object(web.time, "sleep"):
+            self.assertEqual(self.ask("/api/password", {"old": "falsch", "new": "neu-und-lang"})[0].status, 403)
+        self.assertEqual(self.ask("/api/password", {"old": self.PASSWORD, "new": "kurz"})[0].status, 400)
+        answer, _ = self.ask("/api/password", {"old": self.PASSWORD, "new": "neu-und-lang"})
+        self.assertEqual(self.ask("/api/overview")[0].status, 401)   # alle anderen sind abgemeldet
+        self.cookie = answer.getheader("Set-Cookie").partition(";")[0]
+        self.assertEqual(self.ask("/api/overview")[0].status, 200)
+        self.assertEqual(config.load(self.config).web.password, "neu-und-lang")
 
     def test_mail_server_trouble_is_reported(self):
         self.login()
@@ -1007,11 +1180,21 @@ class WebTest(TempCase):
         self.assertIn("Anmeldung abgelehnt", body["error"])
         self.assertIsNone(self.db.mail(id_)["fixed"])
 
-    def test_start_needs_a_password(self):
-        for password, text in (("", "fehlt ein Passwort"), ("kurz", "mindestens 8")):
-            self.write(password=password)
-            with self.assertRaisesRegex(config.ConfigError, text):
-                web.serve(self.config, os.path.join(self.dir, "state"), self.db)
+    def test_taken_port_does_not_stop_the_filter(self):
+        with socket.socket() as other:
+            other.bind(("127.0.0.1", 0))
+            other.listen(1)
+            self.write(extra="")
+            config.edit(self.config, {"web": {"port": str(other.getsockname()[1])}, "account:t": None})
+            running = service.Service(self.config, self.db)
+            with self.assertLogs("spamfilter", "ERROR") as log, mock.patch.object(service, "WATCH_SECONDS", .05):
+                self.assertEqual(running.run(.3), 0)
+            self.assertEqual(len(log.output), 1)
+            self.assertIn("schon belegt", log.output[0])
+
+    def test_nothing_to_do(self):
+        config.edit(self.config, {"web": None, "account:t": None})
+        self.assertRaises(config.ConfigError, service.Service(self.config, self.db).run, 1)
 
 
 class EvaluateTest(unittest.TestCase):

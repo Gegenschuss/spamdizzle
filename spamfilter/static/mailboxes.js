@@ -1,0 +1,216 @@
+// Postfächer: anlegen, prüfen, ändern, entfernen
+
+import { $, api, ask, busy, complain, el, fill, plural, refresh, state, toast } from "./core.js";
+import { health } from "./overview.js";
+
+let editing = null;   // Bezeichnung des geöffneten Postfachs, "" für ein neues
+let found = null;     // was die letzte Prüfung ergab
+
+export function resetMailboxes() {
+  editing = found = null;
+}
+
+export function drawMailboxes(entering) {
+  const wanted = location.hash.split("/")[1];
+  if (entering && wanted !== undefined) {
+    history.replaceState(null, "", "#postfaecher");
+    open(wanted === "neu" && !byName("neu") ? "" : decodeURIComponent(wanted));
+  } else if (entering && editing === null) {
+    if (state.settings.accounts.length) drawHint(); else open("");
+  }
+  drawList();
+}
+
+const byName = name => state.settings.accounts.find(a => a.name === name);
+
+function drawList() {
+  const status = new Map(state.overview.accounts.map(a => [a.name, a]));
+  fill($("accounts"), ...state.settings.accounts.map(account => {
+    const now = status.get(account.name), { bad, text } = now ? health(now) : { text: "Wird gerade verbunden." };
+    const toggle = el("button", { className: "switch", type: "button", role: "switch", "aria-checked": String(account.active),
+      "aria-label": `${account.name} mitfiltern`, on: { click: () => save({ name: account.name, active: !account.active }, toggle) } });
+    return el("li", { className: (bad ? "bad" : "") + (editing === account.name ? " picked" : "") },
+      el("button", { className: "open-account", type: "button", on: { click: () => open(account.name) } },
+        el("strong", { textContent: account.name }), el("span", { textContent: `${account.user} auf ${account.host}` }), el("p", { textContent: text })),
+      el("div", { className: "switch-box" }, toggle, el("span", { textContent: account.active ? "filtert mit" : "nur Probelauf" })));
+  }));
+  $("accounts").hidden = !state.settings.accounts.length;
+}
+
+function drawHint() {
+  $("editor").classList.remove("shown");
+  $("editor").replaceChildren(el("p", { className: "help", textContent:
+    "Wähle ein Postfach, um Zugang und Ordner zu ändern. Mit dem Schalter bleibt es im Probelauf, auch wenn der Filter aktiv ist." }));
+}
+
+$("add").addEventListener("click", () => open(""));
+
+function close() {
+  editing = null;
+  drawHint();
+  drawList();
+}
+
+function open(name) {
+  editing = name && !byName(name) ? null : name;
+  found = null;
+  if (editing === null) return close();
+  drawEditor();
+  drawList();
+  if (editing) look();   // die Ordner zum Auswählen, mit den gespeicherten Zugangsdaten
+}
+
+// --- Das Formular ---
+
+const field = (label, input, help) => el("label", { className: "field" }, el("span", { textContent: label }), input,
+  help ? el("small", { textContent: help }) : null);
+const text = (name, value, more = {}) => el("input", { name, value, type: "text", autocomplete: "off", spellcheck: false, ...more });
+const options = (name, value, list) => el("select", { name }, ...list.map(([key, label]) =>
+  el("option", { value: key, textContent: label, selected: key === value })));
+
+function drawEditor() {
+  const old = byName(editing), a = old || { name: "", host: "", user: "", port: 993, security: "ssl", spam_folder: "auto", sent_folder: "auto",
+    ham_folders: ["auto"], addresses: [], auth_server: "", active: true };
+  const form = el("form", { id: "account-form", on: { submit: submit, input: changed } },
+    el("button", { className: "plain close", type: "button", textContent: "Schließen", on: { click: close } }),
+    el("h2", { textContent: old ? old.name : "Neues Postfach" }),
+    old ? null : field("Bezeichnung", text("name", "", { required: true, maxLength: 40 }), "Kurz, etwa „studio“. Sie lässt sich später nicht ändern."),
+    field("Benutzer", text("user", a.user, { required: true, autocomplete: "off" }), "Meist die Mailadresse"),
+    field("Passwort", el("input", { name: "password", type: "password", autocomplete: "new-password", required: !old,
+      placeholder: old ? (old.command ? "kommt aus einem Befehl" : "gespeichert") : "" }), old ? "Leer lassen, um es zu behalten" : "Bei Gmail ein App-Passwort"),
+    field("Server", text("host", a.host, { required: true, placeholder: "imap.example.de" })),
+    el("div", { className: "pair" },
+      field("Verschlüsselung", options("security", a.security, [["ssl", "SSL/TLS"], ["starttls", "STARTTLS"]])),
+      field("Port", el("input", { name: "port", type: "number", min: 1, max: 65535, value: a.port, required: true }))),
+    el("div", { id: "look" }),
+    el("div", { id: "folders" }),
+    field("Weitere eigene Adressen", text("addresses", a.addresses.join(", ")), "Aliasse, durch Komma getrennt. Für sie gelten strengere Regeln, weil Spam gern in deinem Namen kommt."),
+    el("div", { id: "auth" }),
+    el("div", { className: "actions" },
+      el("button", { className: "solid", id: "account-save", textContent: old ? "Speichern" : "Prüfen und speichern", "data-busy": "Wird geprüft …" }),
+      old ? el("button", { className: "plain", type: "button", textContent: "Postfach entfernen", on: { click: remove } }) : null));
+  $("editor").replaceChildren(form);
+  $("editor").classList.add("shown");
+  $("editor").scrollTop = 0;
+  drawFolders(a);
+  drawAuth(a);
+  if (!old) form.elements.name.focus({ preventScroll: true });
+}
+
+function changed(event) {
+  const form = event.currentTarget, at = form.elements;
+  if (event.target === at.security) at.port.value = at.security.value === "ssl" ? 993 : 143;
+  if (event.target === at.user && !byName(editing) && !at.host.dataset.touched) {
+    const domain = at.user.value.split("@")[1];
+    at.host.value = domain?.includes(".") ? "imap." + domain : "";   // stimmt bei vielen Anbietern
+  }
+  if (event.target === at.host) at.host.dataset.touched = "1";
+}
+
+function drawFolders(a) {
+  if (!found) return $("folders").replaceChildren();
+  const auto = name => name ? `automatisch (${name})` : "automatisch";
+  const select = (name, label, value, now) => field(label, options(name, value, [["auto", auto(value === "auto" ? now : "")], ...found.folders.map(f => [f, f])]));
+  const free = found.folders.filter(f => ![found.spam, found.sent, "INBOX"].includes(f));
+  $("folders").replaceChildren(
+    select("spam_folder", "Spamordner", a.spam_folder, found.spam),
+    select("sent_folder", "Gesendet", a.sent_folder, found.sent),
+    el("fieldset", {}, el("legend", { textContent: "Ordner, in denen nur Erwünschtes liegt" }),
+      el("small", { textContent: "Daraus lernt der Filter, was du behalten willst. Der Posteingang zählt ohnehin." }),
+      el("div", { className: "checks" }, ...[...(a.ham_folders.includes("auto") ? [["auto", "Archiv, automatisch erkannt"]] : [["auto", "Archiv"]]),
+        ...free.map(f => [f, f])].map(([value, label]) => el("label", {},
+        el("input", { type: "checkbox", name: "ham_folders", value, checked: a.ham_folders.includes(value) }), label)))));
+}
+
+function drawAuth(a) {
+  $("auth").replaceChildren(field("Prüfender Server", text("auth_server", a.auth_server),
+    found?.auth && !a.auth_server ? undefined : "Nur eintragen, wenn die Prüfung ihn empfiehlt. Damit erkennt der Filter gefälschte Absender."),
+  found?.auth && !a.auth_server ? el("p", { className: "offer" }, `Empfohlen: ${found.auth} `, el("button", { className: "plain", type: "button",
+    textContent: "Übernehmen", on: { click: () => { $("account-form").elements.auth_server.value = found.auth; } } })) : "");
+}
+
+function drawLook(message, bad) {
+  const line = (good, text) => el("li", { className: good ? "good" : "weak", textContent: text });
+  $("look").replaceChildren(!found ? el("p", { className: bad ? "look bad" : "look", textContent: message }) :
+    el("ul", { className: "look" },
+      found.problem ? line(false, found.problem) : null,
+      ...(found.material || []).map(([n, label, folder]) => line(n > 0, `${plural(n, "Mail", "Mails")} zum Lernen als ${label === "spam" ? "Spam" : "erwünscht"} in ${folder}`)),
+      found.problem ? null : line(found.marks, found.marks ? "Zwei Maschinen können sich absprechen" : "Der Server speichert keine Markierungen, jede Maschine arbeitet für sich"),
+      found.problem ? null : line(found.move, found.move ? "Mails lassen sich in einem Schritt verschieben" : "Verschieben geht nur als Kopieren und Löschen")));
+}
+
+function values(form) {
+  const at = form.elements, data = { name: editing || at.name.value.trim(), user: at.user.value.trim(), host: at.host.value.trim(),
+    port: Number(at.port.value), security: at.security.value, addresses: at.addresses.value.split(",").map(s => s.trim()).filter(Boolean) };
+  if (at.password.value) data.password = at.password.value;
+  if (at.auth_server) data.auth_server = at.auth_server.value.trim();
+  if (at.spam_folder) {
+    Object.assign(data, { spam_folder: at.spam_folder.value, sent_folder: at.sent_folder.value,
+      ham_folders: [...form.querySelectorAll("[name=ham_folders]:checked")].map(box => box.value) });
+  }
+  return data;
+}
+
+async function look() {
+  const name = editing;
+  drawLook("Verbindung wird geprüft …");
+  try {
+    const result = await api("accounts/check", { name });
+    if (editing !== name) return;
+    found = result;
+    drawLook();
+    drawFolders(byName(name));
+    drawAuth(byName(name));
+  } catch (error) {
+    if (editing === name && error.status !== 401) drawLook(error.message, true);
+  }
+}
+
+async function submit(event) {
+  event.preventDefault();
+  const form = event.currentTarget, fresh = !byName(editing), data = { ...values(form), new: fresh };
+  try {
+    await busy($("account-save"), async () => {
+      if (fresh && !found) {   // erst ansehen, was da ist: vielleicht muss ein Ordner ausgewählt werden
+        const result = await api("accounts/check", data);
+        if (result.problem) {
+          found = result;
+          drawLook();
+          drawFolders({ spam_folder: "auto", sent_folder: "auto", ham_folders: ["auto"] });
+          throw new Error("Bitte die Ordner auswählen und noch einmal speichern.");
+        }
+      }
+      state.settings = await api("accounts", data);
+    });
+    toast(fresh ? "Postfach eingerichtet. Der Filter lernt jetzt aus deinen Ordnern." : "Gespeichert.");
+    await refresh();
+    open(data.name);
+  } catch (error) {
+    if (found) complain(error); else drawLook(error.message, true);
+  }
+}
+
+async function save(data, button) {
+  button.disabled = true;
+  try {
+    state.settings = await api("accounts", data);
+    await refresh();
+    toast(data.active ? `${data.name} filtert mit, sobald der Filter aktiv ist.` : `${data.name} bleibt im Probelauf.`);
+  } catch (error) {
+    complain(error);
+  }
+  drawList();
+}
+
+async function remove() {
+  const name = editing;
+  if (!await ask(`${name} entfernen?`, "Der Filter lässt das Postfach dann in Ruhe. Mails und Gelerntes bleiben, das gespeicherte Passwort wird gelöscht.", "Entfernen")) return;
+  try {
+    state.settings = await api("accounts/delete", { name });
+    toast(`${name} ist entfernt.`);
+    close();
+    await refresh();
+  } catch (error) {
+    complain(error);
+  }
+}

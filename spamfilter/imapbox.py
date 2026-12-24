@@ -141,9 +141,11 @@ class Mailbox:
         except imaplib.IMAP4.abort:
             raise
         except imaplib.IMAP4.error as e:
-            if re.search(r"UNAVAILABLE|INUSE|LIMIT|SERVERBUG|too many|try again|BYE", str(e), re.I):
-                raise MailboxError("Server nimmt gerade keine Anmeldung an: %s" % e)
-            raise LoginError("Anmeldung abgelehnt: %s" % e)
+            text = e.args[0] if e.args else ""   # imaplib reicht die Antwort des Servers als bytes durch
+            text = text.decode("utf-8", "replace") if isinstance(text, bytes) else str(text)
+            if re.search(r"UNAVAILABLE|INUSE|LIMIT|SERVERBUG|too many|try again|BYE", text, re.I):
+                raise MailboxError("Server nimmt gerade keine Anmeldung an: %s" % text)
+            raise LoginError("Anmeldung abgelehnt: %s" % text)
 
     def close(self):
         try:

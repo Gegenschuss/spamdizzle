@@ -1,0 +1,144 @@
+"""Der Dauerbetrieb: ein Prozess je Maschine, darin ein Worker je Postfach und die Weboberfläche.
+
+Alle Postfächer lernen in denselben Bestand, denn Spam sieht überall ähnlich aus. Eine geänderte Konfiguration
+gilt nach wenigen Sekunden, ohne dass der Prozess endet: Betroffene Worker hören auf, neue fangen an.
+"""
+
+import dataclasses
+import errno
+import logging
+import signal
+import socket
+import threading
+import time
+
+from . import config, engine, web
+
+LOG = logging.getLogger("spamfilter")
+WATCH_SECONDS = 5     # so oft nachsehen, ob die Konfiguration geändert wurde
+STOP_SECONDS = 20     # so lange warten alle Postfächer zusammen auf hängende Verbindungen
+SETTLE_SECONDS = 60   # so lange nach einer Änderung gilt ein noch nicht verbundenes Postfach nicht als gestört
+
+
+class Service:
+    def __init__(self, path, store):
+        self.path, self.store = path, store
+        self.watch = config.Watch(path)
+        self.signal = engine.Stop()
+        self.workers = []
+        self.server = self.bound = None
+        self.trouble = ""       # warum die Weboberfläche nicht startet
+        self.saved = False      # die Weboberfläche hat gerade gespeichert
+
+    @property
+    def cfg(self):
+        return self.watch.cfg
+
+    def edit(self, changes):
+        """Konfiguration ändern und gleich übernehmen"""
+        self.watch.adopt(config.edit(self.path, changes))
+        self.saved = True
+        self.signal.wake()
+
+    def worker(self, name):
+        return next((w for w in self.workers if w.account.name == name), None)
+
+    def run(self, seconds=None):
+        """Läuft bis SIGTERM/SIGINT oder seconds. -> 1, wenn am Ende ein Postfach gestört war"""
+        for number in (signal.SIGTERM, signal.SIGINT):
+            signal.signal(number, self.signal)
+        end = float("inf") if seconds is None else time.monotonic() + seconds
+        if not self.cfg.accounts and not self.cfg.web.password:
+            raise config.ConfigError("Kein [account:NAME] in %s" % self.path)
+        self.adapt(patience=0)
+        while self.wait(end):
+            LOG.info("Konfiguration geändert, sie gilt ab jetzt")
+            if not self.adapt(SETTLE_SECONDS):   # neben einem hängenden Worker darf kein zweiter fürs selbe Postfach laufen
+                LOG.warning("eine Verbindung hängt, beende mich für einen Neustart")
+                break
+        healthy = all(w.healthy or (w.patience > time.monotonic() and not w.problem) for w in self.workers)
+        self.finish(self.workers)
+        self.close_web()
+        LOG.info("beendet")
+        return 0 if healthy else 1
+
+    def adapt(self, patience):
+        """Gleicht die Worker an die Konfiguration an. Was sich nicht geändert hat, bleibt verbunden.
+        -> False, wenn ein alter Worker hängt"""
+        cfg = self.cfg
+
+        def shared(c):
+            return dataclasses.replace(c, web=None, accounts=[])
+        keep = [w for w in self.workers if w.account in cfg.accounts and shared(w.basis) == shared(cfg)]
+        if not self.finish([w for w in self.workers if w not in keep]):
+            return False
+        self.workers = keep
+        for account in cfg.accounts:
+            if not self.worker(account.name):
+                worker = engine.Worker(cfg, account, self.store)
+                worker.patience = time.monotonic() + patience
+                self.workers.append(worker)
+                worker.start()
+        LOG.info("läuft: %d Konto/Konten, %s", len(self.workers), "aktiv" if cfg.active else "Probelauf (ändert nichts)")
+        return True
+
+    def wait(self, end):
+        """-> True, sobald eine neue Konfiguration gilt, False am Ende"""
+        while not self.signal.is_set() and time.monotonic() < end:
+            self.open_web()
+            engine.pause(max(0.0, min(WATCH_SECONDS, end - time.monotonic())), self.signal.fd)
+            self.signal.drain()
+            if self.signal.is_set():
+                break
+            if self.saved or self.watch.changed():
+                self.saved = False
+                return True
+            if self.store.get("signature") != self.store.signature:
+                LOG.warning("das Programm wurde aktualisiert, dieser ältere Prozess beendet sich")
+                break
+        return False
+
+    @staticmethod
+    def finish(workers):
+        """Beendet diese Worker. -> False, wenn einer hängt"""
+        for worker in workers:
+            worker.stop()
+        end = time.monotonic() + STOP_SECONDS
+        for worker in workers:
+            worker.join(max(0.0, end - time.monotonic()))
+        return not any(worker.is_alive() for worker in workers)
+
+    # --- Weboberfläche ---
+
+    def open_web(self):
+        """Startet sie, sobald ein Passwort gesetzt ist. Geht das nicht, filtert der Filter trotzdem weiter."""
+        settings = self.cfg.web
+        wanted = (settings.listen, settings.port) if settings.password else None
+        if wanted == self.bound:
+            return
+        self.close_web()
+        if not wanted:
+            return
+        try:
+            self.server = web.Server(web.Site(self), *wanted)
+        except OSError as e:
+            trouble = "Port %d ist schon belegt" % settings.port if e.errno == errno.EADDRINUSE else str(e)
+            if trouble != self.trouble:
+                LOG.error("Weboberfläche startet nicht: %s", trouble)
+            self.trouble = trouble
+            return
+        self.bound, self.trouble = wanted, ""
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        LOG.info("Weboberfläche: %s", address(settings))
+
+    def close_web(self):
+        if self.server:
+            self.server.shutdown()
+            self.server.server_close()
+        self.server = self.bound = None
+
+
+def address(settings):
+    """Die Adresse für den Browser"""
+    host = socket.gethostname() if settings.listen in ("0.0.0.0", "::", "") else settings.listen
+    return "http://%s:%d/" % ("[%s]" % host if ":" in host else host, settings.port)

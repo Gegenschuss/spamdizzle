@@ -1,7 +1,6 @@
 """Liest die Konfiguration (INI, weil Python 3.8 noch kein TOML mitbringt)."""
 
 import configparser
-import dataclasses
 import logging
 import os
 import re
@@ -9,7 +8,6 @@ import shlex
 import subprocess
 import tempfile
 from dataclasses import dataclass, field
-
 
 LOG = logging.getLogger("spamfilter")
 
@@ -42,6 +40,7 @@ class Account:
     ham_folders: list = field(default_factory=lambda: ["auto"])
     addresses: list = field(default_factory=list)
     auth_server: str = ""
+    active: bool = True   # no: dieses Postfach bleibt im Probelauf, auch wenn der Filter aktiv ist
 
     def secret(self):
         if not self.password_command:
@@ -120,10 +119,11 @@ def _fill(section, cls, skip=()):
 
 
 class Watch:
-    """Wurde die Konfiguration seit dem Start geändert? Ein laufender Filter merkte sonst nichts von active = no."""
+    """Die gültige Konfiguration (cfg), und ob sich die Datei geändert hat."""
 
     def __init__(self, path):
         self.path, self.known, self.fresh = path, self.stamp(path), None
+        self.cfg, self.error = load(path), ""
 
     @staticmethod
     def stamp(path):
@@ -132,6 +132,10 @@ class Watch:
             return s.st_mtime_ns, s.st_size, s.st_ino
         except OSError:
             return None   # mancher Editor ersetzt die Datei, dann fehlt sie kurz
+
+    def adopt(self, cfg):
+        """Eben selbst geändert"""
+        self.known, self.fresh, self.cfg, self.error = self.stamp(self.path), None, cfg, ""
 
     def changed(self):
         now = self.stamp(self.path)
@@ -143,11 +147,26 @@ class Watch:
             return False
         self.known = now
         try:
-            load(self.path)
+            self.cfg, self.error = load(self.path), ""
             return True
         except ConfigError as e:
-            LOG.error("geänderte Konfiguration ist fehlerhaft, bis zum nächsten Start gilt die bisherige: %s", e)
+            self.error = str(e)
+            LOG.error("geänderte Konfiguration ist fehlerhaft, es gilt weiter die bisherige: %s", e)
             return False
+
+
+def _trouble(e):
+    """Ohne den Inhalt der Zeile, denn in der kann ein Passwort stehen"""
+    if isinstance(e, configparser.ParsingError):
+        lines = [getattr(e, "lineno", None)] if hasattr(e, "lineno") else [n for n, _ in e.errors]
+        return "Zeile %s ist unverständlich" % ", ".join(map(str, lines))
+    if isinstance(e, (configparser.DuplicateOptionError, configparser.DuplicateSectionError)):
+        return "Zeile %s: %s steht doppelt da" % (e.lineno, getattr(e, "option", "[%s]" % e.section))
+    return str(e)
+
+
+def _has_password(cfg):
+    return bool(cfg.web.password or any(a.password for a in cfg.accounts))
 
 
 def load(path):
@@ -159,7 +178,7 @@ def load(path):
     except FileNotFoundError:
         raise ConfigError("Keine Konfiguration unter %s (Vorlage: config.example.ini)" % path)
     except (OSError, UnicodeDecodeError, configparser.Error) as e:
-        raise ConfigError("Konfiguration nicht lesbar: %s" % e)
+        raise ConfigError("Konfiguration nicht lesbar: %s" % _trouble(e))
 
     cfg = Config(**_fill(parser["filter"], Config, skip=("accounts", "web"))) if parser.has_section("filter") else Config()
     if parser.has_section("web"):
@@ -189,9 +208,7 @@ def load(path):
             raise ConfigError("[%s] security muss ssl oder starttls sein" % name)
         cfg.accounts.append(account)
 
-    if not cfg.accounts:
-        raise ConfigError("Kein [account:NAME] in %s" % path)
-    if (cfg.web.password or any(a.password for a in cfg.accounts)) and mode & 0o077:
+    if _has_password(cfg) and mode & 0o077:
         raise ConfigError("%s enthält Passwörter und ist für andere lesbar. Bitte: chmod 600 %s" % (path, path))
     cfg.allow, cfg.block = _entries("filter", "allow", cfg.allow), _entries("filter", "block", cfg.block)
     if not 0.5 <= cfg.unsure_threshold <= cfg.spam_threshold <= 1:
@@ -203,35 +220,100 @@ def load(path):
     return cfg
 
 
-def set_active(path, active):
-    """Schaltet active um und lässt alles andere in der Datei, wie es ist. Ersetzt wird sie erst, wenn die neue
-    Fassung geprüft ist, und in einem Schritt: Ein laufender Filter liest nie eine halbe."""
-    path = os.path.realpath(path)
-    before = load(path)
-    with open(path, encoding="utf-8", newline="") as f:
-        lines = f.read().split("\n")
-    word, section, place = "yes" if active else "no", None, None
+# --- Ändern, ohne Kommentare und Unbeteiligtes anzufassen ---
+
+def _outline(lines):
+    """Zerlegt wie configparser: {abschnitt: [kopfzeile, {schlüssel: (erste zeile, hinter der letzten)}]}"""
+    out, options, current, indent = {}, None, None, 0
     for i, line in enumerate(lines):
-        header = re.match(r"\ufeff?\s*\[(.+)\]", line)
-        section = header.group(1) if header else section
-        if header and section == "filter":
-            place = i
-        elif section == "filter" and re.match(r"\s*active\s*[=:]", line, re.I):
-            lines[i] = re.sub(r"([=:]\s*)[^\s]+", lambda m: m.group(1) + word, line, count=1)
-            break
-    else:
-        lines[place + 1 if place is not None else 0:0] = ["active = " + word] if place is not None else \
-            ["[filter]", "active = " + word, ""]
-    fd, temp = tempfile.mkstemp(prefix=".config-", dir=os.path.dirname(path))
+        text = line.lstrip("\ufeff").strip()
+        if not text or text[0] in "#;":
+            continue
+        depth = len(line) - len(line.lstrip())
+        if current and depth > indent:   # Fortsetzung des vorigen Werts
+            options[current] = options[current][0], i + 1
+            continue
+        header = re.match(r"\[(.+)\]", text)
+        if header:
+            options, current = {}, None
+            out[header.group(1)] = [i, options]
+        elif options is not None:
+            current, indent = re.split(r"\s*[=:]", text, maxsplit=1)[0].lower(), depth
+            options[current] = i, i + 1
+    return out
+
+
+def _change(lines, section, values):
+    outline = _outline(lines)
+    if values is None:
+        if section in outline:
+            start, options = outline[section]
+            end = max([start + 1] + [e for _, e in options.values()])
+            while end < len(lines) and not lines[end].strip():
+                end += 1
+            del lines[start:end]
+        return
+    if section not in outline:
+        while lines and not lines[-1].strip():
+            lines.pop()
+        lines += ([""] if lines else []) + ["[%s]" % section]
+    for key, value in values.items():
+        start, options = _outline(lines)[section]
+        if key in options:
+            first, end = options[key]
+            lines[first:end] = [] if value is None else [re.match(r".*?[=:]", lines[first]).group() + " " + value]
+        elif value is not None:
+            end = max([start + 1] + [e for _, e in options.values()])
+            hint = [i for i in range(start + 1, len(lines)) if re.match(r"#\s*%s\s*=" % re.escape(key), lines[i])]
+            limit = next((i for i in range(start + 1, len(lines)) if re.match(r"[#;]?\s*\[", lines[i])), len(lines))
+            place = hint[0] + 1 if hint and hint[0] < limit else end   # unter das auskommentierte Beispiel
+            lines.insert(place, "%s = %s" % (key, value))
+
+
+def _raw(text):
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.read_string(text.lstrip("\ufeff"))
+    return {name: dict(parser[name]) for name in parser.sections()}
+
+
+def edit(path, changes):
+    """changes: {abschnitt: {schlüssel: text, None entfernt ihn} oder None für den ganzen Abschnitt}
+
+    Ersetzt wird die Datei erst, wenn die neue Fassung genau das Gewünschte enthält und gültig ist, und in einem
+    Schritt: Niemand liest je eine halbe."""
+    path = os.path.realpath(path)
     try:
-        with open(fd, "w", encoding="utf-8", newline="") as f:
-            f.write("\n".join(lines))
-            f.flush()
-            os.fsync(f.fileno())
-        if load(temp) != dataclasses.replace(before, active=active):
-            raise ConfigError("active ließ sich nicht umschalten, bitte in der Datei selbst ändern")
-        os.chmod(temp, os.stat(path).st_mode & 0o7777)
-        os.replace(temp, path)
-    except BaseException:
-        os.unlink(temp)
-        raise
+        with open(path, encoding="utf-8", newline="") as f:
+            text = f.read()
+        end = "\r\n" if "\r\n" in text else "\n"
+        lines, wanted = text.replace("\r\n", "\n").split("\n"), _raw(text)
+        for section, values in changes.items():
+            if re.search(r"[\[\]\x00-\x1f\x7f]", section):
+                raise ConfigError("Eckige Klammern und Steuerzeichen gehen in einer Bezeichnung nicht")
+            for value in (values or {}).values():
+                if value is not None and (value != value.strip() or re.search(r"[\x00-\x1f\x7f]", value)):
+                    raise ConfigError("Leerzeichen am Rand und Steuerzeichen gehen in der Konfiguration nicht")
+            _change(lines, section, values)
+            if values is None:
+                wanted.pop(section, None)
+            else:
+                wanted.setdefault(section, {}).update(values)
+                wanted[section] = {k: v for k, v in wanted[section].items() if v is not None}
+        text = "\n".join(lines).rstrip("\n") + "\n"
+        if _raw(text) != wanted:
+            raise ConfigError("Das lässt sich nicht automatisch eintragen, bitte in der Datei selbst ändern: %s" % path)
+        fd, temp = tempfile.mkstemp(prefix=".config-", dir=os.path.dirname(path))
+        try:
+            with open(fd, "w", encoding="utf-8", newline="") as f:
+                f.write(text.replace("\n", end))
+                f.flush()
+                os.fsync(f.fileno())
+            cfg = load(temp)
+            os.chmod(temp, os.stat(path).st_mode & (0o700 if _has_password(cfg) else 0o777))
+            os.replace(temp, path)
+        except BaseException:
+            os.unlink(temp)
+            raise
+        return cfg
+    except (OSError, UnicodeError, configparser.Error) as e:
+        raise ConfigError("Konfiguration nicht änderbar: %s" % _trouble(e))
