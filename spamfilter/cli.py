@@ -34,6 +34,22 @@ def _open(cfg, account, store):
         raise
 
 
+def _each(cfg, args, store, work):
+    """work(worker, box) für jedes Konto. Ein gestörtes hält die anderen nicht auf. -> Anzahl gestörter"""
+    failed = 0
+    for account in _accounts(cfg, args.account):
+        try:
+            box, worker = _open(cfg, account, store)
+            try:
+                work(worker, box)
+            finally:
+                box.close()
+        except engine.ERRORS as e:
+            print("FEHLER bei %s: %s" % (account.name, e))
+            failed += 1
+    return failed
+
+
 def _lock(state):
     """Nur ein laufender Filter pro Maschine. Das Betriebssystem löst die Sperre auch nach Abstürzen."""
     f = open(os.path.join(state, "lock"), "w")
@@ -83,26 +99,16 @@ def cmd_check(args, cfg, store):
 
 def cmd_learn(args, cfg, store):
     cfg = dataclasses.replace(cfg, active=False)   # nur lesen, auch wenn der Filter schon aktiv ist
-    for account in _accounts(cfg, args.account):
-        box, worker = _open(cfg, account, store)
-        try:
-            worker.learn(box)
-        finally:
-            box.close()
+    failed = _each(cfg, args, store, lambda worker, box: worker.learn(box))
     print("Gelernt: %d Spam, %d erwünscht, %d Kontakte" % (store.totals() + (store.contact_count(),)))
     if min(store.totals()) < cfg.min_trained:
         print("Der Filter greift erst ab je %d Mails (min_trained)." % cfg.min_trained)
-    return 0
+    return 1 if failed else 0
 
 
 def cmd_evaluate(args, cfg, store):
     samples = []
-    for account in _accounts(cfg, args.account):
-        box, worker = _open(cfg, account, store)
-        try:
-            samples += evaluate.collect(box, worker, args.max)
-        finally:
-            box.close()
+    failed = _each(cfg, args, store, lambda worker, box: samples.extend(evaluate.collect(box, worker, args.max)))
     if min(sum(s[0] == label for s in samples) for label in ("spam", "ham")) < 20:
         print("Zu wenig Material: je mindestens 20 Mails nötig.")
         return 1
@@ -119,7 +125,7 @@ def cmd_evaluate(args, cfg, store):
         print("\nWürden fälschlich verschoben (Kontakte und Freigabeliste sind hier nicht berücksichtigt):")
         for value, _, address, title in wrong[:25]:
             print("  %.3f  %s | %s" % (value, engine.clean(address, 40), engine.clean(title)))
-    return 0
+    return 1 if failed else 0
 
 
 def cmd_run(args, cfg, store):

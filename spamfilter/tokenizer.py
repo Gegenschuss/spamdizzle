@@ -21,7 +21,7 @@ from email.parser import BytesParser
 from email.policy import compat32
 
 # Erhöhen, sobald sich die erzeugten Tokens ändern: der Speicher lernt dann neu.
-VERSION = 4
+VERSION = 5
 MAX_BYTES = 200_000   # so viel wird pro Mail geladen, große Anhänge bleiben auf dem Server
 MAX_TEXT = 40_000     # so viele Zeichen Text werden ausgewertet
 MAX_FIELDS = 64       # so viele ungewöhnliche Kopfzeilen, mehr hat keine echte Mail
@@ -39,8 +39,6 @@ _ANGLE = re.compile(r"<\s*([^\s<>@]{1,64}@[^\s<>@]{1,253})\s*>")
 _DOMAIN_TEXT = re.compile(r"\b((?:[a-z0-9-]{1,63}\.){1,5}[a-z]{2,18})\b", re.I)
 _IPV4 = re.compile(r"(?<![\d.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\d.])")
 _ZERO_WIDTH = re.compile("[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]")
-_QUOTED = re.compile(r'"(?:[^"\\]|\\.){0,300}"')
-_COMMENT = re.compile(r"\([^()]{0,500}\)")
 _PIECE = re.compile(r"""\\.|[\\"()]|[^\\"()]+""", re.S)
 
 _COMMENT_END = re.compile(r"--!?>")
@@ -210,6 +208,11 @@ def sender(msg):
     return decoded(name.strip().strip('"')).strip().strip('"'), found[0]
 
 
+def recipients(msg):
+    """Adressen aus To, Cc und Bcc. Was im Anzeigenamen steht, zählt nicht."""
+    return {a for field in ("to", "cc", "bcc") for value in raw_headers(msg, field) for a in _authors(value)[0]}
+
+
 def ambiguous_sender(msg):
     """Mehrere From-Zeilen oder Adressen: jedes Programm könnte einen anderen Absender lesen."""
     values = raw_headers(msg, "from")
@@ -237,6 +240,26 @@ def message_key(msg):
     return hashlib.sha1("\n".join(parts).encode("utf-8", "replace")).hexdigest()
 
 
+def _bare_results(value):
+    """(Authentication-Results ohne Kommentare und ohne Trennzeichen in Anführungszeichen, ob alles aufgeht).
+    Beides kann vom Absender stammen: "a; dmarc=pass "@boese.example ist eine gültige Adresse."""
+    out, quoted, depth = [], False, 0
+    for piece in _PIECE.findall(value):
+        if piece == '"':
+            quoted = not quoted
+        elif quoted:
+            piece = re.sub(r'[;()=\s"]', "_", piece)
+        elif piece == "(":
+            depth += 1
+            piece = " "
+        elif piece == ")" and depth:
+            depth -= 1
+            continue
+        if not depth or piece == " ":
+            out.append(piece)
+    return "".join(out), not quoted and not depth
+
+
 def auth_results(msg, auth_server=""):
     """Methoden aus Authentication-Results als Liste (methode, ergebnis, text) oder None.
 
@@ -245,8 +268,8 @@ def auth_results(msg, auth_server=""):
     """
     out = top = None
     for value in raw_headers(msg, "authentication-results"):
-        value = _COMMENT.sub(" ", _QUOTED.sub(lambda m: re.sub(r"[;()=\s]", "_", m.group()), value))
-        server, *results = value.split(";")
+        bare, closed = _bare_results(value)
+        server, *results = (bare if closed else value).split(";")
         name = (server.split() or [""])[0].lower()
         if auth_server and name != auth_server.lower():
             continue
@@ -256,16 +279,18 @@ def auth_results(msg, auth_server=""):
         out = [] if first else out
         for item in results:
             m = re.match(r"\s*([a-z0-9-]{1,30})(?:/\d+)?\s*=\s*([a-z]{1,20})(.*)", item, re.I | re.S)
-            # weiter unten kann der Absender selbst geschrieben haben: dort zählt nur Belastendes
-            if m and (first or m.group(2).lower() in ("fail", "softfail")):
+            # Weiter unten, oder wenn Anführungszeichen nicht aufgehen, kann es vom Absender stammen: dann
+            # zählt nur Belastendes.
+            if m and (first and closed or m.group(2).lower() in ("fail", "softfail")):
                 out.append((m.group(1).lower(), m.group(2).lower(), m.group(3).lower()))
     return out
 
 
 def _aligned(text, prop, from_domain):
-    m = re.search(prop + r"\s*=\s*\"?([^\s;\"]+)", text)
-    return bool(m) and bool(from_domain) and \
-        base_domain(domain_of(m.group(1).strip("<>"))) == base_domain(from_domain)
+    """Nennt die Angabe prop die Domain des Absenders? In "x@bank.de"@boese.example zählt der letzte Teil."""
+    found = re.findall(r"(?<![\w.=@-])" + prop + r"\s*=\s*([^\s;]+)", text)
+    return bool(found) and bool(from_domain) and \
+        all(base_domain(domain_of(value).strip('<>"')) == base_domain(from_domain) for value in found)
 
 
 def auth_verdict(msg, auth_server=""):
@@ -370,20 +395,20 @@ def _header_tokens(msg, auth_server):
         add.add("name:" + word)
     shown = addresses(name)
     if shown and base_domain(domain_of(shown[-1])) != from_base:
-        add.add("name:other-address")
+        add.add("name:!other-address")   # mit "!" beginnt kein Wort, ein Name kann es also nicht vortäuschen
 
     title = subject(msg)
     words = _words(title)
     add.update("s:" + w for w in words)
     add.update("s2:%s_%s" % pair for pair in zip(words, words[1:]))
     if not title.strip():
-        add.add("s:empty")
+        add.add("s:!empty")
     letters = [c for c in title if c.isalpha()]
     if len(letters) > 8 and sum(c.isupper() for c in letters) > 0.7 * len(letters):
-        add.add("s:caps")
+        add.add("s:!caps")
     # Der feste Bereich, weil ältere Python-Versionen neue Emojis noch nicht kennen.
     if any(0x1F000 <= ord(c) < 0x1FC00 or unicodedata.category(c) == "So" for c in title):
-        add.add("s:symbol")
+        add.add("s:!symbol")
 
     for field, label in (("reply-to", "replyto"), ("return-path", "rpath")):
         found = addresses(header(msg, field))
@@ -445,7 +470,7 @@ def _url_tokens(host, prefix="url"):
     if not name:
         return
     if _IPV4.fullmatch(name):
-        yield prefix + ":ip-address"
+        yield prefix + ":!ip-address"
         return
     base = base_domain(name)
     yield "%s:%s" % (prefix, base)
@@ -453,9 +478,9 @@ def _url_tokens(host, prefix="url"):
     if name != base:
         yield "%s:%s" % (prefix, name[-80:])
     if "xn--" in name:
-        yield prefix + ":punycode"
+        yield prefix + ":!punycode"
     if port and port not in ("80", "443"):
-        yield prefix + ":port"
+        yield prefix + ":!port"
 
 
 def _unescape(text):

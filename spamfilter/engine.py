@@ -111,6 +111,7 @@ class Filter:
         self.stop = stop or Stop()
         self.log = logging.LoggerAdapter(LOG, {})
         self.log.process = lambda msg, kw: ("[%s] %s" % (account.name, msg), kw)
+        self.own = {a for one in [account] + cfg.accounts for a in one.own_addresses()}
         self.marks = False
         self.warned_untrained = False
         self.junk_uids = set()   # was beim letzten Nachsehen im Spamordner lag
@@ -138,8 +139,11 @@ class Filter:
                                % ", ".join(sorted(names)))
         if self.spam_folder in self.ham_folders + [account.inbox]:
             raise MailboxError("spam_folder darf nicht zugleich Posteingang oder ham_folder sein")
+        if account.inbox in self.ham_folders:   # dort gälte auch Ungelesenes sofort als erwünscht
+            raise MailboxError("ham_folders darf den Posteingang nicht enthalten, aus ihm wird ohnehin gelernt")
         self.marks = time.time() - float(self.store.get("nomarks:" + account.name, 0)) > NO_MARKS_SECONDS
-        for folder in (self.spam_folder, account.inbox):   # nur schreibbar geöffnet nennt der Server, ob es geht
+        # Nur schreibbar geöffnet nennt der Server, ob es geht. Das löscht allenfalls das veraltete \Recent.
+        for folder in (self.spam_folder, account.inbox):
             box.select(folder, readonly=False)
             self.marks = self.marks and box.can_mark
         return self
@@ -374,9 +378,8 @@ class Filter:
             found = set()
             for message in messages:
                 msg = tokenizer.parse(message.raw)
-                to = {a for header in ("to", "cc", "bcc") for value in tokenizer.raw_headers(msg, header)
-                      for a in tokenizer.addresses(value)}
-                found |= to - {tokenizer.sender(msg)[1]}   # Kopie an sich selbst: die eigene Adresse ist kein Kontakt
+                # Kopie an sich selbst: die eigene Adresse ist kein Kontakt.
+                found |= tokenizer.recipients(msg) - {tokenizer.sender(msg)[1]}
             self.store.add_contacts(found)
             self.store.mark_handled("contacts", name, self.sent_folder, box.validity, batch)
         self.store.forget_handled(name, self.sent_folder, box.validity, present)
@@ -394,7 +397,7 @@ class Filter:
         auth = tokenizer.auth_verdict(msg, account.auth_server)
         # Ausnahmen gelten nur, wenn der Absender nicht nachweislich gefälscht ist. Die eigene
         # Adresse wird gern gefälscht: für sie zählt nur ein Nachweis vom ausdrücklich benannten Server.
-        if address in account.own_addresses():
+        if address in self.own:
             genuine = auth == "pass" and bool(account.auth_server)
         else:
             genuine = auth != "fail"

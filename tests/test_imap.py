@@ -6,6 +6,7 @@ import io
 import itertools
 import logging
 import os
+import ssl
 import tempfile
 import threading
 import time
@@ -136,6 +137,36 @@ class FlowTest(ImapCase):
         self.assertEqual(worker.check(box), 0)
         self.assertEqual(before, {f: self.content(f) for f in before})
         self.assertEqual({v[8] for v in worker.store.verdicts()}, {"Probelauf"})
+
+    def test_looking_never_writes(self):
+        """Auch dann nicht, wenn Reservierungen, Treffer und Zurückgeholtes herumliegen."""
+        self.train()
+        for n, folder, flags in ((800, "INBOX", "sf-claim"), (801, "INBOX", "sf-claim sf-spam"), (802, "Junk", "sf-claim"),
+                                 (803, "Junk", "sf-claim sf-ham"), (804, "Junk", "sf-claim sf-spam")):
+            self.put(folder, mail("spam", n), "(%s)" % flags)
+        before = {f: self.content(f) for f in ("INBOX", "Junk", "Archive", SENT)}
+        worker, box = self.machine(active=False)
+        box.mark = mock.Mock(side_effect=AssertionError("im Probelauf wird nichts markiert"))
+        with mock.patch.object(engine, "STUCK_SECONDS", -1), mock.patch.object(box, "select", wraps=box.select) as select:
+            for _ in range(2):
+                worker.learn(box), worker.check(box)
+        self.assertTrue(all(c[1].get("readonly", True) for c in select.call_args_list), select.call_args_list)
+        self.assertEqual(before, {f: self.content(f) for f in before})
+
+    def test_inbox_is_no_ham_folder(self):
+        """Sonst gälte auch Ungelesenes sofort als erwünscht."""
+        self.assertRaisesRegex(imapbox.MailboxError, "ham_folders", self.machine,
+                               account=self.account(ham_folders=["auto", "INBOX"]))
+
+    def test_what_is_not_learned(self):
+        self.train()
+        self.put("INBOX", mail("ham", 700), "", OLD)                      # ungelesen
+        self.put("INBOX", mail("ham", 701), r"(\Seen)")                   # eben erst gekommen
+        self.put("INBOX", mail("spam", 702), r"(\Seen sf-claim)", OLD)    # Verschieben steckengeblieben
+        self.put("INBOX", mail("ham", 703), r"(\Seen \Deleted)", OLD)
+        self.put("Junk", mail("ham", 704), r"(\Deleted)", OLD)
+        worker, box = self.machine()
+        self.assertEqual(worker.learn(box), {"spam": 30, "ham": 30})
 
     def test_untrained_filter_does_nothing(self):
         spam = self.new("spam")
@@ -289,8 +320,14 @@ class FlowTest(ImapCase):
         self.put("Junk", mail("spam", 951))
         worker.learn(box)
         self.user_move("spam-951@", "Junk", "INBOX")
-        with mock.patch.object(worker, "learn_messages", side_effect=imapbox.imaplib.IMAP4.abort("weg")):
-            self.assertRaises(imapbox.imaplib.IMAP4.abort, worker.learn, box)
+        learn_messages = worker.learn_messages
+
+        def cut(box, uids, label, *more):   # erst beim Zurückgeholten, nicht schon im Spamordner
+            if label == "ham" and uids:
+                raise imaplib.IMAP4.abort("weg")
+            return learn_messages(box, uids, label, *more)
+        with mock.patch.object(worker, "learn_messages", cut):
+            self.assertRaises(imaplib.IMAP4.abort, worker.learn, box)
         box = self.connect(worker.account)
         self.addCleanup(box.close)
         worker.prepare(box)
@@ -688,6 +725,23 @@ class TwoMachinesTest(ImapCase):
         self.me.select("Junk")
         self.assertEqual(len(self.me.uid("SEARCH", "HEADER", "MESSAGE-ID", "spam-4000@")[1][0].split()), 2)
 
+    def test_emptied_junk_is_no_rescue(self):
+        """Neue UID unbekannt, erste Zustellung schon gelöscht: die zweite kurz darauf ist trotzdem Spam."""
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        real, raw = box.imap.response, mail("spam", 4100)
+        when = '"%s"' % time.strftime("%d-%b-%Y %H:%M:%S +0000", time.gmtime())
+        with mock.patch.object(box.imap, "response", lambda c: (c, [None]) if c == "COPYUID" else real(c)):
+            for _ in range(2):
+                self.put("INBOX", raw, when=when)
+                worker.check(box)
+                self.assertEqual([r[8] for r in worker.store.verdicts(1)], ["verschoben"])
+                self.me.select("Junk")
+                self.me.uid("STORE", self.me.uid("SEARCH", "HEADER", "MESSAGE-ID", "spam-4100@")[1][0],
+                            "+FLAGS.SILENT", r"(\Deleted)")
+                self.me.expunge()
+
     def test_copy_to_myself_makes_no_contact(self):
         self.put(SENT, b"From: Ich <ich@studio.example>\r\nTo: kunde@firma.example\r\nBcc: ich@studio.example\r\n\r\nHallo")
         worker, box = self.machine()
@@ -742,6 +796,10 @@ class NoMoveTest(ImapCase):
         self.assertIn(spam, self.content("Junk"))
         self.assertNotIn(spam, self.content("INBOX"))
         self.assertIn("ham-600@", self.content("INBOX"))
+        box.select("INBOX", readonly=False)
+        junk = len(self.content("Junk"))
+        self.assertIsNone(box.move(box.search("DELETED")[0], "Junk"))   # war schon vergeben: nichts kopieren
+        self.assertEqual(len(self.content("Junk")), junk)
 
 
 class BareServerTest(ImapCase):
@@ -797,6 +855,16 @@ class NoKeywordsTest(ImapCase):
         self.user_move(spam, "Junk", "INBOX")
         b[0].check(b[1])
         self.assertIn(spam, self.content("INBOX"))
+
+
+class ConnectionTest(ImapCase):
+    def test_only_the_right_certificate_is_accepted(self):
+        for security, port in (("ssl", self.server.port), ("starttls", self.server.plain)):
+            good = dict(security=security, port=port)
+            self.connect(self.account(**good)).close()
+            for wrong in ({"ca_file": ""}, {"host": "127.0.0.1"}):   # fremder Aussteller, falscher Name
+                with self.assertRaises(ssl.SSLError):
+                    self.connect(self.account(**dict(good, **wrong)))
 
 
 class DaemonTest(ImapCase):
@@ -883,6 +951,27 @@ class CliTest(ImapCase):
             f.write("[filter]\nactive = %s\nmin_trained = 20\n[account:t]\nhost = localhost\nport = %d\nuser = %s\n"
                     "password = %s\nca_file = %s\n" % (active, self.server.port, self.user, password, self.server.ca))
         os.chmod(self.config, 0o600)
+
+    def test_one_broken_account_and_no_changes(self):
+        """learn und evaluate arbeiten die übrigen Konten ab, und learn ändert auch bei active = yes nichts."""
+        self.train()
+        self.write_config()
+        with open(self.config) as f:
+            text = f.read()
+        with open(self.config, "w") as f:
+            f.write(text.replace("[account:t]", "[account:kaputt]").replace("geheim", "falsch")
+                    + text[text.index("[account:t]"):])
+        self.put("Junk", mail("spam", 802), "(sf-claim)")
+        self.put("INBOX", mail("spam", 801), "(sf-claim sf-spam)")
+        before = {f: self.content(f) for f in ("INBOX", "Junk")}
+        code, out = self.run_cli("learn")
+        self.assertEqual(code, 1)
+        self.assertIn("FEHLER bei kaputt", out)
+        self.assertIn("30 Spam, 31 erwünscht", out)
+        self.assertEqual(before, {f: self.content(f) for f in before})
+        code, out = self.run_cli("evaluate")
+        self.assertEqual(code, 1)
+        self.assertIn("eingestellt", out)
 
     def test_all_commands(self):
         self.train(60)

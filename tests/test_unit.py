@@ -59,7 +59,7 @@ class TokenizerTest(unittest.TestCase):
                       "=?utf-8?B?PHNlcnZpY2VAYmFuay5kZT4=?= <evil@x.example>"):
             msg = tokenizer.parse(("From: %s\r\n\r\nx" % value).encode())
             self.assertEqual(tokenizer.sender(msg)[1], "evil@x.example", value)
-        self.assertIn("name:other-address", tokens(b'From: "service@bank.de" <evil@x.example>\r\n\r\nx'))
+        self.assertIn("name:!other-address", tokens(b'From: "service@bank.de" <evil@x.example>\r\n\r\nx'))
 
     def test_html(self):
         text, found = tokenizer.html_to_text(
@@ -89,7 +89,7 @@ class TokenizerTest(unittest.TestCase):
 
     def test_new_emoji_on_every_python(self):
         for char, expected in (("\U0001fa77", True), ("\U0001f525", True), ("\u2764", True), ("\u00e4", False)):
-            self.assertEqual("s:symbol" in tokens(mail("ham", 1, subject="Neu " + char)), expected, ascii(char))
+            self.assertEqual("s:!symbol" in tokens(mail("ham", 1, subject="Neu " + char)), expected, ascii(char))
 
     def test_origin(self):
         t = tokenizer.tokenize(tokenizer.parse(
@@ -113,6 +113,20 @@ class TokenizerTest(unittest.TestCase):
         self.assertEqual(verdict(ar + 'spf=pass smtp.mailfrom="a; dmarc=pass "@evil.example; dmarc=fail\r\nFrom: k@firma.example'), "fail")
         self.assertEqual(verdict(ar + "spf=pass smtp.mailfrom=a@evil.example\r\n" + ar + "dmarc=fail\r\nFrom: k@firma.example"), "fail")
         self.assertEqual(verdict(ar + "spf=none\r\n" + ar + "dmarc=pass header.from=firma.example\r\nFrom: k@firma.example"), "none")
+        self.assertEqual(verdict(ar + "dmarc=pass header.from=firma.example\r\nAuthentication-Results: fremd; dmarc=fail\r\n"
+                                 "From: k@firma.example"), "pass")   # was ein fremder Server meint, zählt nicht
+        for value in ('spf=pass smtp.mailfrom="k@firma.example"@evil.example',      # gültige Adresse bei evil.example
+                      'spf=pass (sender "k@firma.example"@evil.example) smtp.mailfrom="k@firma.example"@evil.example',
+                      'dkim=pass header.d=evil.example header.i="k@firma.example"@evil.example',
+                      "spf=pass smtp.helo=smtp.mailfrom=firma.example smtp.mailfrom=evil.example",
+                      "spf=pass smtp.mailfrom=firma.example smtp.mailfrom=evil.example",
+                      'spf=pass smtp.mailfrom="%s; dmarc=pass header.from=firma.example "@evil.example' % ("a" * 400),
+                      'spf=pass smtp.mailfrom="a\\"; dmarc=pass header.from=firma.example "@evil.example',
+                      "spf=pass (a (b) ; dmarc=pass header.from=firma.example ) smtp.mailfrom=x@evil.example",
+                      'spf=none smtp.mailfrom=a"b@evil.example; dmarc=pass header.from=firma.example'):
+            self.assertEqual(verdict(ar + value + "\r\nFrom: k@firma.example"), "none", value)
+        self.assertEqual(verdict(ar + 'spf=none smtp.mailfrom=a"b@evil.example; dmarc=fail\r\nFrom: k@firma.example'), "fail")
+        self.assertEqual(verdict(ar + 'spf=pass (ok (x) "y") smtp.mailfrom="a b"@firma.example\r\nFrom: k@firma.example'), "pass")
         for result in ("none", "pass", "temperror"):   # geprüft wurde ein anderer Absender als der angezeigte
             self.assertEqual(verdict(ar + "dmarc=%s header.from=evil.example\r\nFrom: k@firma.example" % result), "fail")
 
@@ -140,6 +154,16 @@ class TokenizerTest(unittest.TestCase):
             self.assertTrue(read(*values)[1], values)
         self.assertEqual(read(), ("", False))
         self.assertEqual(read(""), ("", False))
+
+    def test_flags_cannot_be_faked_by_words(self):
+        found = tokens(b"From: other-address <a@b.de>\r\nSubject: empty caps symbol\r\n\r\nx http://punycode/ http://ip-address/")
+        self.assertFalse([t for t in found if "!" in t], found)
+
+    def test_recipients(self):
+        msg = tokenizer.parse(b'To: "bank@haus.example" <x@evil.example>, (k@firma.example) b@c.example,\r\n d@e.example\r\n'
+                              b"Cc: Team: f@g.example, H <h@i.example>;\r\nBcc: undisclosed-recipients:;\r\n\r\nx")
+        self.assertEqual(tokenizer.recipients(msg),
+                         {"x@evil.example", "b@c.example", "d@e.example", "f@g.example", "h@i.example"})
 
     def test_invented_headers_are_capped(self):
         found = tokens(("From: a@b.de\r\nX-Spam-Flag: YES\r\n" + "".join("A-%d: 1\r\n" % n for n in range(9000)) + "\r\nx").encode())
@@ -500,9 +524,10 @@ class ClassifyTest(TempCase):
                 msg = tokenizer.parse(mail(kind, n))
                 store.learn(tokenizer.message_key(msg), tokenizer.tokenize(msg), kind)
         store.add_senders(["shop@laden.example", "promo1@win-1.example"])
-        store.add_contacts(["freund@post.example"])
+        store.add_contacts(["freund@post.example", "ich@studio.example", "privat@anderswo.example"])
         account = config.Account(name="t", host="h", user="ich@studio.example", password="x")
-        cfg = config.Config(accounts=[account], allow=["frei.example"], block=["sperre.example"])
+        other = config.Account(name="u", host="h", user="privat@anderswo.example", password="x")
+        cfg = config.Config(accounts=[account, other], allow=["frei.example"], block=["sperre.example"])
         worker = engine.Filter(cfg, account, store)
 
         def label(sender, result, n=[500]):
@@ -522,8 +547,14 @@ class ClassifyTest(TempCase):
                 ("freund@post.example", "fail", ("spam", "gelernt")),
                 ("a@frei.example", None, ("ham", "Freigabeliste")),
                 ("shop@sperre.example", "pass", ("spam", "Sperrliste")),
-                ("ich@studio.example", "pass", ("spam", "gelernt"))):       # eigene Adresse ohne auth_server
+                ("ich@studio.example", "pass", ("spam", "gelernt")),        # eigene Adresse ohne auth_server
+                ("privat@anderswo.example", None, ("spam", "gelernt"))):    # auch die eines anderen eigenen Kontos
             self.assertEqual(label(sender, result), expected, (sender, result))
+        for sender in ("freund@post.example>, <x@evil.example", "a@frei.example> <x@evil.example"):   # zwei Absender
+            self.assertEqual(label(sender, None), ("spam", "gelernt"), sender)
+        account.auth_server = "mx"
+        self.assertEqual(label("ich@studio.example", "pass"), ("ham", "bekannter Kontakt"))
+        account.auth_server = ""
         store.learn("korrektur", tokens(mail("spam", 900, sender="shop@laden.example")), "spam")
         self.assertEqual(label("shop@laden.example", "pass"), ("spam", "gelernt"))
 
@@ -583,6 +614,14 @@ class CorpusTest(TempCase):
         self.assertEqual(s.totals(CORPUS), (11, 11))
         self.write("Export.mbox/mbox", b"From x Mon Dec  1 10:00:00 2025\n" + mail("ham", 60).replace(b"\r", b"") + b"\n")
         self.assertEqual(corpus.import_corpus(s, [], [self.dir + "/Export.mbox", self.dir + "/ham/cur/"], dry_run=True)["ham"], 2)
+        corpus.import_corpus(s, *args, replace=True)
+        self.assertEqual(s.totals(), (11, 11))
+        key = tokenizer.message_key(tokenizer.parse(mail("spam", 3)))
+        s.learn(key, {"x"}, "ham")                            # eigene Korrektur übersteht den Austausch
+        corpus.import_corpus(s, *args, replace=True)
+        self.assertEqual(s.learned_as(key), ("ham", LIVE))
+        s.learn(key, tokens(mail("spam", 3)), "spam", CORPUS)
+        s.reset(LIVE)
         corpus.import_corpus(s, *args, replace=True)
         self.assertEqual(s.totals(), (11, 11))
         self.write("absender.txt", b"\xef\xbb\xbf# gute\r\nNeu@Example.org\r\n\r\nneu@example.org # doppelt\nspammer@x.example\n")
