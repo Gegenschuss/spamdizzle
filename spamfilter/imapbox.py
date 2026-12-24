@@ -84,9 +84,12 @@ def _quote(name):
     return '"' + encode_folder(name).replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def imap_date(days_ago):
-    d = datetime.date.today() - datetime.timedelta(days=days_ago)
+def imap_day(d):
     return "%d-%s-%d" % (d.day, _MONTHS[d.month - 1], d.year)
+
+
+def imap_date(days_ago):
+    return imap_day(datetime.date.today() - datetime.timedelta(days=days_ago))
 
 
 def _ranges(uids):

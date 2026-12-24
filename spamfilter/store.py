@@ -6,6 +6,7 @@ Ordnern auf dem Server und kommen so zum gleichen Stand.
 
 import json
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -29,7 +30,8 @@ CREATE TABLE IF NOT EXISTS handled(purpose TEXT, account TEXT, folder TEXT, vali
 CREATE TABLE IF NOT EXISTS wanted(account TEXT, key TEXT, PRIMARY KEY(account, key)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS contacts(address TEXT PRIMARY KEY) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS verdicts(id INTEGER PRIMARY KEY, ts REAL, account TEXT,
-    sender TEXT, subject TEXT, label TEXT, score REAL, reason TEXT, action TEXT, clues TEXT);
+    sender TEXT, subject TEXT, label TEXT, score REAL, reason TEXT, action TEXT, clues TEXT,
+    key TEXT, received TEXT, fixed TEXT);
 """
 
 _CHUNK = 100   # immer gleich viele Platzhalter: so bereitet SQLite die Abfrage nur einmal vor
@@ -268,23 +270,57 @@ class Store:
     def contact_count(self):
         return self._rows("SELECT count(*) FROM contacts")[0][0]
 
-    def add_verdict(self, account, sender, subject, verdict, action):
-        self.add_verdicts(account, [(sender, subject, verdict, action)])
-
-    def add_verdicts(self, account, rows):
-        """rows: [(sender, subject, verdict, action)]"""
+    def add_verdicts(self, account, mails, action):
+        """mails: [engine.Judged]"""
         with self.transaction() as db:
-            db.executemany("INSERT INTO verdicts(ts,account,sender,subject,label,score,reason,action,clues) "
-                           "VALUES(?,?,?,?,?,?,?,?,?)",
-                           [(time.time(), account, sender, subject[:300], verdict.label, verdict.score,
-                             verdict.reason, action, json.dumps(verdict.clues[:25], ensure_ascii=False))
-                            for sender, subject, verdict, action in rows])
+            db.executemany("INSERT INTO verdicts(ts,account,sender,subject,label,score,reason,action,clues,key,received) "
+                           "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                           [(time.time(), account, m.address, m.title[:300], m.verdict.label, m.verdict.score,
+                             m.verdict.reason, action, json.dumps(m.verdict.clues[:25], ensure_ascii=False),
+                             m.key, m.received) for m in mails])
             db.execute("DELETE FROM verdicts WHERE ts<?", (time.time() - 90 * 86400,))
+
+    def has_verdict(self, account, key, received):
+        return bool(self._rows("SELECT 1 FROM verdicts WHERE account=? AND key=? AND received=? LIMIT 1",
+                               (account, key, received)))
 
     def verdicts(self, limit=20, only=None):
         where, args = ("WHERE id=?", (only,)) if only is not None else ("", ())
         return self._rows("SELECT id,ts,account,sender,subject,label,score,reason,action,clues FROM verdicts "
                           + where + " ORDER BY id DESC LIMIT ?", args + (limit,))
+
+    # Für die Weboberfläche. truth: was die Mail wirklich war, soweit bekannt: dort entschieden oder seither gelernt.
+
+    _MAILS = (" FROM (SELECT v.*, coalesce(v.fixed, l.label) AS truth FROM verdicts v "
+              "LEFT JOIN learned l ON l.key=v.key) ")
+    KINDS = {"all": "1", "spam": "label='spam'", "ham": "label='ham'", "open": "label='unsure' AND truth IS NULL",
+              "wrong": "label IN ('spam', 'ham') AND truth <> label"}
+
+    def mails(self, kind="all", text="", before=None, limit=50):
+        """Entscheidungen, neueste zuerst, als Wörterbücher"""
+        like = "%" + re.sub(r"([\\%_])", r"\\\1", text) + "%"
+        rows = self._rows("SELECT id, ts, account, sender, subject, label, score, reason, action, truth, fixed"
+                          + self._MAILS + "WHERE " + self.KINDS[kind] + " AND id<? AND (sender LIKE ? ESCAPE '\\' "
+                          "OR subject LIKE ? ESCAPE '\\') ORDER BY id DESC LIMIT ?",
+                          (2**62 if before is None else before, like, like, limit))
+        names = "id ts account sender subject label score reason action truth fixed".split()
+        return [dict(zip(names, row)) for row in rows]
+
+    def mail(self, id_):
+        """Eine Entscheidung mit allem, was zum Begründen und Wiederfinden nötig ist, oder None"""
+        rows = self._rows("SELECT id, ts, account, sender, subject, label, score, reason, action, truth, fixed, clues, "
+                          "key, received" + self._MAILS + "WHERE id=?", (id_,))
+        names = "id ts account sender subject label score reason action truth fixed clues key received".split()
+        return dict(zip(names, rows[0]), clues=json.loads(rows[0][11])) if rows else None
+
+    def outcomes(self, days=30):
+        """[(id, score, label, truth, action)] der letzten Tage, älteste zuerst"""
+        return self._rows("SELECT id, score, label, truth, action" + self._MAILS + "WHERE ts>? ORDER BY id",
+                          (time.time() - days * 86400,))
+
+    def fix(self, id_, label):
+        with self.transaction() as db:
+            db.execute("UPDATE verdicts SET fixed=? WHERE id=?", (label, id_))
 
     def verdict_summary(self, days=30):
         return self._rows("SELECT label, action, count(*) FROM verdicts WHERE ts>? GROUP BY label, action ORDER BY 3 DESC",

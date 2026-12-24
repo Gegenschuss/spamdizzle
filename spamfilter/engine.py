@@ -18,6 +18,8 @@ Zustellung im Posteingang auf und ist dort verschwunden, hat der Nutzer sie zur�
 bei Mails, die der Anbieter aussortiert hatte, und notfalls ganz ohne Markierungen.
 """
 
+import datetime
+import fcntl
 import imaplib
 import logging
 import os
@@ -31,7 +33,7 @@ from dataclasses import dataclass, field
 
 from . import bayes, tokenizer
 from .config import ConfigError
-from .imapbox import LoginError, Mailbox, MailboxError, imap_date, pause
+from .imapbox import LoginError, Mailbox, MailboxError, imap_date, imap_day, pause
 from .store import CORPUS
 
 LOG = logging.getLogger("spamfilter")
@@ -102,6 +104,22 @@ class Stop:
 
     def is_set(self):
         return self.event.is_set()
+
+    def on_signals(self):
+        signal.signal(signal.SIGTERM, self)
+        signal.signal(signal.SIGINT, self)
+        return self
+
+
+def lock(state, name="lock"):
+    """Nur ein laufender Filter pro Maschine. Das Betriebssystem löst die Sperre auch nach Abstürzen."""
+    f = open(os.path.join(state, name), "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return None
+    return f
 
 
 class Filter:
@@ -254,7 +272,7 @@ class Filter:
                 break
             writable = self.cfg.active and self.marks and folder in (self.spam_folder, inbox)
             box.select(folder, readonly=not writable)
-            present, passive = box.search("ALL"), set()
+            present, passive, decided = box.search("ALL"), set(), set()
             boot = "boot:%s:%s:%d" % (name, folder, box.validity)
             first = self.store.get(boot) is None
             if folder == self.spam_folder:
@@ -262,6 +280,7 @@ class Filter:
                 self.remember_junked(box, present)
                 if self.marks:
                     passive = set(box.search("KEYWORD", CLAIM, "UNKEYWORD", HAM))
+                    decided = set(box.search("KEYWORD", HAM))
             elif folder == inbox:
                 rescued = self.find_rescued(box, first)
                 done["ham"] += self.learn_messages(box, rescued, "ham")
@@ -274,22 +293,47 @@ class Filter:
                 uids = self.long_read(box, uids, first)
             known = self.store.handled("learn", name, folder, box.validity)
             uids = [u for u in uids[-self.cfg.learn_max:] if u not in known]
-            done[label] += self.learn_messages(box, uids, label, passive)
+            done[label] += self.learn_messages(box, uids, label, passive, decided)
             self.store.forget_handled(name, folder, box.validity, present)
             if first and not self.stop.is_set() and not self.refused:
                 self.store.set(boot, 1)
+        if self.marks and self.trained() and not self.stop.is_set():
+            self.catch_up(box)
         if any(done.values()):
             self.log.info("gelernt: %d Spam, %d erwünscht (gesamt %d / %d)",
                           done["spam"], done["ham"], *self.store.totals())
         return done
 
-    def learn_messages(self, box, uids, label, passive=()):
-        """passive: vom Filter verschoben und bloß unwidersprochen, also ein schwächerer Hinweis."""
+    def catch_up(self, box):
+        """Verzeichnet auch, was die andere Maschine beurteilt hat. Sonst zeigten status und Weboberfläche nur die Hälfte."""
+        name, recent = self.account.name, ("UNDELETED", "SINCE", imap_date(self.cfg.max_age_days))
+        for folder, marks in ((self.account.inbox, {HAM: "ham", UNSURE: "unsure"}), (self.spam_folder, {SPAM: "spam"})):
+            box.select(folder)
+            # sf-spam im Posteingang hat der Nutzer zurückgeholt, das ist kein Urteil der anderen Maschine.
+            labels = {uid: label for mark, label in marks.items() for uid in box.search(
+                *recent, "KEYWORD", mark, *(("UNKEYWORD", SPAM) if mark != SPAM else ()))}
+            done = set(self.store.handled("check", name, folder, box.validity))
+            if folder == self.spam_folder:
+                done |= self.store.just_moved(name, box.validity, 0)
+            for batch, messages in self.load(box, sorted(set(labels) - done), WHOLE, "check", tokenizer.MAX_BYTES):
+                mails = []
+                for message in messages:
+                    parsed = self.read(message, folder)
+                    if parsed and not self.store.has_verdict(name, parsed[0], message.received):
+                        verdict = self.classify(parsed[2], parsed[1])
+                        verdict.label = labels[message.uid]
+                        mails.append(self.judged(message, parsed, verdict))
+                self.store.add_verdicts(name, mails, "andere Maschine")
+                self.store.mark_handled("check", name, folder, box.validity, batch)
+
+    def learn_messages(self, box, uids, label, passive=(), decided=()):
+        """passive: vom Filter verschoben und bloß unwidersprochen, also ein schwächerer Hinweis.
+        decided: hat der Nutzer als Spam bestätigt, auch wenn der Filter sie verschoben hatte."""
         name, count = self.account.name, 0
         if label == "spam":
             # Selbst verschoben, aber der Server hat die Markierung dabei verloren: noch abwarten.
             waiting = self.store.just_moved(name, box.validity, time.time() - self.cfg.confirm_days * DAY)
-            uids = [u for u in uids if u in passive or u not in waiting]
+            uids = [u for u in uids if u in passive or u in decided or u not in waiting]
         for batch, messages in self.load(box, uids, WHOLE, "learn", tokenizer.MAX_BYTES):
             ready = []
             for message in messages:
@@ -493,12 +537,17 @@ class Filter:
             verdict = Verdict("ham", 0.0, "zurückgeholt")
         else:
             verdict = self.classify(msg, tokens)
-        return Judged(uid, key, message.received, message.state,
+        return self.judged(message, parsed, verdict)
+
+    @staticmethod
+    def judged(message, parsed, verdict):
+        key, _, msg = parsed
+        return Judged(message.uid, key, message.received, message.state,
                       clean(tokenizer.sender(msg)[1]), clean(tokenizer.subject(msg)), verdict)
 
     def record(self, box, mails, action):
         """Entscheidungen festhalten und die Mails als erledigt merken."""
-        self.store.add_verdicts(self.account.name, [(m.address, m.title, m.verdict, action) for m in mails])
+        self.store.add_verdicts(self.account.name, mails, action)
         self.store.mark_handled("check", self.account.name, box.folder, box.validity, [m.uid for m in mails])
         for m in mails:
             self.log.log(logging.INFO if m.verdict.label != "ham" else logging.DEBUG, "%s %.3f (%s) %s: %s | %s",
@@ -525,7 +574,7 @@ class Filter:
         where = name, box.folder, box.validity
         if self.marks and not self.claim(box, mail):
             # Nicht als erledigt merken: bleibt die Reservierung stecken, wird später neu beurteilt.
-            self.store.add_verdict(name, mail.address, mail.title, mail.verdict, "andere Maschine")
+            self.store.add_verdicts(name, [mail], "andere Maschine")
             return None
         target = None
         try:
@@ -546,6 +595,35 @@ class Filter:
             self.store.add_junked(name, target[0], [(mail.key, mail.received, target[1])], moved=True)
         self.record(box, [mail], action)
         return target
+
+
+    # --- Vom Nutzer in der Weboberfläche entschieden ---
+
+    def correct(self, box, key, received, spam):
+        """Legt eine Mail dorthin, wo sie hingehört, wie es der Nutzer im Mailprogramm täte. Gelernt wird daraus beim
+        nächsten Durchgang, auf jeder Maschine. -> 'moved', 'there' (lag schon richtig) oder 'gone'"""
+        inbox, target = self.account.inbox, self.spam_folder if spam else self.account.inbox
+        for folder in (inbox, self.spam_folder) if spam else (self.spam_folder, inbox):
+            box.select(folder, readonly=False)
+            uids = self.locate(box, key, received)
+            if uids:
+                break
+        else:
+            return "gone"
+        if self.marks:   # Die Regeln oben gelten auch hier: sf-ham im Spamordner und sf-spam im Posteingang ist der Nutzer.
+            self.mark(box, uids, add=HAM if spam else SPAM)
+        if folder == target:
+            return "there"
+        return "moved" if [place for place in [box.move(uid, target) for uid in uids] if place] else "gone"
+
+    def locate(self, box, key, received):
+        """UIDs dieser Zustellung im offenen Ordner"""
+        day = datetime.datetime(*(imaplib.Internaldate2tuple(b'INTERNALDATE "%s"' % received.encode("ascii"))
+                                  or time.localtime())[:3])
+        near = box.search("UNDELETED", "SINCE", imap_day(day - datetime.timedelta(days=2)),
+                          "BEFORE", imap_day(day + datetime.timedelta(days=3)))
+        return [m.uid for i in range(0, len(near), 500) for m in box.fetch(near[i:i + 500], KEY_FIELDS)
+                if m.received == received and tokenizer.message_key(tokenizer.parse(m.raw)) == key]
 
 
 class Worker(threading.Thread):
@@ -639,9 +717,7 @@ def run_once(cfg, store):
 
 def run_forever(cfg, store, seconds=None, changed=lambda: False):
     """Läuft bis SIGTERM/SIGINT, seconds oder changed(). 1, wenn am Ende ein Konto gestört war."""
-    stop = Stop()
-    signal.signal(signal.SIGTERM, stop)
-    signal.signal(signal.SIGINT, stop)
+    stop = Stop().on_signals()
     workers = [Worker(cfg, account, store, stop) for account in cfg.accounts]
     LOG.info("gestartet: %d Konto/Konten, %s", len(workers), "aktiv" if cfg.active else "Probelauf (ändert nichts)")
     for w in workers:

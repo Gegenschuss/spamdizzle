@@ -1,11 +1,13 @@
 """Liest die Konfiguration (INI, weil Python 3.8 noch kein TOML mitbringt)."""
 
 import configparser
+import dataclasses
 import logging
 import os
 import re
 import shlex
 import subprocess
+import tempfile
 from dataclasses import dataclass, field
 
 
@@ -55,6 +57,13 @@ class Account:
 
 
 @dataclass
+class Web:
+    listen: str = "127.0.0.1"
+    port: int = 8377
+    password: str = ""
+
+
+@dataclass
 class Config:
     active: bool = False
     spam_threshold: float = 0.9
@@ -69,6 +78,7 @@ class Config:
     allow: list = field(default_factory=list)
     block: list = field(default_factory=list)
     accounts: list = field(default_factory=list)
+    web: Web = field(default_factory=Web)
 
 
 def _split(value):
@@ -151,12 +161,18 @@ def load(path):
     except (OSError, UnicodeDecodeError, configparser.Error) as e:
         raise ConfigError("Konfiguration nicht lesbar: %s" % e)
 
-    cfg = Config(**_fill(parser["filter"], Config, skip=("accounts",))) if parser.has_section("filter") else Config()
+    cfg = Config(**_fill(parser["filter"], Config, skip=("accounts", "web"))) if parser.has_section("filter") else Config()
+    if parser.has_section("web"):
+        cfg.web = Web(**_fill(parser["web"], Web))
+        if cfg.web.password and len(cfg.web.password) < 8:
+            raise ConfigError("[web] password muss mindestens 8 Zeichen haben")
+        if not 1 <= cfg.web.port <= 65535:
+            raise ConfigError("[web] port muss zwischen 1 und 65535 liegen")
     for name in parser.sections():
-        if name == "filter":
+        if name in ("filter", "web"):
             continue
         if not name.startswith("account:") or not name[8:].strip():
-            raise ConfigError("Unbekannter Abschnitt [%s]; erwartet [filter] oder [account:NAME]" % name)
+            raise ConfigError("Unbekannter Abschnitt [%s]; erwartet [filter], [web] oder [account:NAME]" % name)
         values = _fill(parser[name], Account, skip=("name",))
         for key in ("host", "user"):
             if not values.get(key):
@@ -175,7 +191,7 @@ def load(path):
 
     if not cfg.accounts:
         raise ConfigError("Kein [account:NAME] in %s" % path)
-    if any(a.password for a in cfg.accounts) and mode & 0o077:
+    if (cfg.web.password or any(a.password for a in cfg.accounts)) and mode & 0o077:
         raise ConfigError("%s enthält Passwörter und ist für andere lesbar. Bitte: chmod 600 %s" % (path, path))
     cfg.allow, cfg.block = _entries("filter", "allow", cfg.allow), _entries("filter", "block", cfg.block)
     if not 0.5 <= cfg.unsure_threshold <= cfg.spam_threshold <= 1:
@@ -185,3 +201,37 @@ def load(path):
         if not 1 <= getattr(cfg, key) <= most:   # IDLE muss vor Ablauf von 29 Minuten erneuert werden
             raise ConfigError("[filter] %s muss zwischen 1 und %d liegen" % (key, most))
     return cfg
+
+
+def set_active(path, active):
+    """Schaltet active um und lässt alles andere in der Datei, wie es ist. Ersetzt wird sie erst, wenn die neue
+    Fassung geprüft ist, und in einem Schritt: Ein laufender Filter liest nie eine halbe."""
+    path = os.path.realpath(path)
+    before = load(path)
+    with open(path, encoding="utf-8", newline="") as f:
+        lines = f.read().split("\n")
+    word, section, place = "yes" if active else "no", None, None
+    for i, line in enumerate(lines):
+        header = re.match(r"\ufeff?\s*\[(.+)\]", line)
+        section = header.group(1) if header else section
+        if header and section == "filter":
+            place = i
+        elif section == "filter" and re.match(r"\s*active\s*[=:]", line, re.I):
+            lines[i] = re.sub(r"([=:]\s*)[^\s]+", lambda m: m.group(1) + word, line, count=1)
+            break
+    else:
+        lines[place + 1 if place is not None else 0:0] = ["active = " + word] if place is not None else \
+            ["[filter]", "active = " + word, ""]
+    fd, temp = tempfile.mkstemp(prefix=".config-", dir=os.path.dirname(path))
+    try:
+        with open(fd, "w", encoding="utf-8", newline="") as f:
+            f.write("\n".join(lines))
+            f.flush()
+            os.fsync(f.fileno())
+        if load(temp) != dataclasses.replace(before, active=active):
+            raise ConfigError("active ließ sich nicht umschalten, bitte in der Datei selbst ändern")
+        os.chmod(temp, os.stat(path).st_mode & 0o7777)
+        os.replace(temp, path)
+    except BaseException:
+        os.unlink(temp)
+        raise

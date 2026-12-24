@@ -13,7 +13,7 @@ import time
 import unittest
 from unittest import mock
 
-from spamfilter import cli, engine, imapbox
+from spamfilter import cli, engine, imapbox, tokenizer, web
 from spamfilter.config import Account, Config
 from spamfilter.store import Store
 from tests.mails import mail
@@ -833,6 +833,125 @@ class TwoMachinesTest(ImapCase):
         self.assertIn(spam, self.content("INBOX"))
         for worker, _ in (a, b):
             self.assertEqual(worker.store.totals(), (30, 31))   # beide haben die Korrektur gelernt
+
+
+class WebTest(ImapCase):
+    """Korrekturen aus der Weboberfläche müssen auf beiden Maschinen dasselbe bewirken wie die im Mailprogramm."""
+
+    def setUp(self):
+        super().setUp()
+        self.train()
+        (self.a, self.box_a), (self.b, self.box_b) = self.machine("a"), self.machine("b")
+        self.both_learn()
+
+    def both_learn(self):
+        self.a.learn(self.box_a)
+        self.b.learn(self.box_b)
+
+    def labels(self, start):
+        """Wie haben beide Maschinen diese Mail gelernt?"""
+        kind, n = start.rstrip("@").split("-")
+        key = tokenizer.message_key(tokenizer.parse(mail(kind, int(n))))
+        return [(worker.store.learned_as(key) or (None,))[0] for worker in (self.a, self.b)]
+
+    @staticmethod
+    def subject(start):
+        kind, n = start.rstrip("@").split("-")
+        return tokenizer.subject(tokenizer.parse(mail(kind, int(n))))
+
+    def correct(self, start, spam):
+        row = [r for r in self.a.store.mails(limit=99) if r["subject"] == self.subject(start)][0]
+        entry = self.a.store.mail(row["id"])
+        box = self.connect(self.account())
+        try:
+            return engine.Filter(self.a.cfg, self.a.account, self.a.store).prepare(box).correct(
+                box, entry["key"], entry["received"], spam)
+        finally:
+            box.close()
+
+    def test_false_alarm_comes_back_and_stays(self):
+        start = self.new("spam")
+        self.a.check(self.box_a)
+        self.assertIn(start, self.content("Junk"))
+        self.assertEqual(self.correct(start, spam=False), "moved")
+        for _ in range(2):
+            self.both_learn()
+            self.a.check(self.box_a)
+            self.b.check(self.box_b)
+        self.assertIn(start, self.content("INBOX"))
+        self.assertEqual(self.labels(start), ["ham", "ham"])
+        self.assertEqual(self.correct(start, spam=False), "there")
+
+    def test_missed_spam_is_learned_at_once(self):
+        start = self.new("ham")
+        self.a.check(self.box_a)
+        self.assertEqual(self.correct(start, spam=True), "moved")
+        self.both_learn()
+        self.assertIn(start, self.content("Junk"))
+        self.assertEqual(self.labels(start), ["spam", "spam"])
+        self.assertEqual(self.correct(start, spam=False), "moved")   # Meinung geändert
+        self.both_learn()
+        self.assertIn(start, self.content("INBOX"))
+        self.assertEqual(self.labels(start), ["ham", "ham"])
+
+    def test_confirming_teaches_without_moving(self):
+        ham, spam = self.new("ham"), self.new("spam")
+        self.a.check(self.box_a)
+        self.both_learn()
+        self.assertEqual(self.labels(ham) + self.labels(spam), [None] * 4)   # noch unbestätigt
+        self.assertEqual((self.correct(ham, spam=False), self.correct(spam, spam=True)), ("there", "there"))
+        self.both_learn()
+        self.assertEqual(self.labels(ham) + self.labels(spam), ["ham", "ham", "spam", "spam"])
+        self.assertIn(ham, self.content("INBOX"))
+        self.assertIn(spam, self.content("Junk"))
+
+    def test_mail_that_left(self):
+        start = self.new("ham")
+        self.a.check(self.box_a)
+        self.user_move(start, "INBOX", "Archive")
+        before = self.content("Archive")
+        self.assertEqual(self.correct(start, spam=True), "gone")
+        self.assertEqual(self.content("Archive"), before)
+
+    def test_similar_mails_are_not_touched(self):
+        """Dieselbe Mail ein zweites Mal zugestellt, und eine mit gleichem Betreff"""
+        raw = mail("ham", 777)
+        self.put("INBOX", raw, when='"20-Dec-2025 10:00:00 +0100"')
+        self.put("INBOX", raw.replace(b"ham-777@", b"ham-778@"))
+        self.a.cfg.max_age_days = 3000
+        self.a.check(self.box_a)
+        entry = [e for e in map(self.a.store.mail, (r["id"] for r in self.a.store.mails(limit=9))) if "Dec-2025" in e["received"]][0]
+        self.assertEqual(self.a.correct(self.box_a, entry["key"], entry["received"], True), "moved")
+        self.assertEqual(set(self.content("Junk")) - {"spam-%d@" % i for i in range(30)}, {"ham-777@"})
+        self.assertIn("ham-778@", self.content("INBOX"))
+
+    def test_both_machines_show_everything_once(self):
+        ham, spam, back = self.new("ham"), self.new("spam"), self.new("spam")
+        self.a.check(self.box_a)
+        self.user_move(back, "Junk", "INBOX")
+        self.both_learn()
+        for _ in range(3):
+            self.b.check(self.box_b)
+            self.both_learn()
+        for worker, action in ((self.a, {"behalten", "verschoben"}), (self.b, {"andere Maschine"})):
+            rows = {r["subject"]: r for r in worker.store.mails(limit=99)}
+            self.assertEqual(len(worker.store.mails(limit=99)), len(rows))
+            self.assertEqual((rows[self.subject(ham)]["label"], rows[self.subject(spam)]["label"]), ("ham", "spam"))
+            self.assertEqual({rows[self.subject(ham)]["action"], rows[self.subject(spam)]["action"]} & action, action)
+
+    def test_through_the_browser(self):
+        path = os.path.join(self._dir.name, "c.ini")
+        with open(path, "w") as f:
+            f.write("[web]\npassword = lang-genug\n[account:t]\nhost = localhost\nport = %d\nuser = %s\npassword = geheim\n"
+                    "ca_file = %s\n" % (self.server.port, self.user, self.server.ca))
+        os.chmod(path, 0o600)
+        start = self.new("spam")
+        self.a.check(self.box_a)
+        site = web.Site(path, self._dir.name, self.a.store)
+        with mock.patch.object(web, "Mailbox", self.connect):
+            self.assertEqual(site.correct(self.a.store.mails()[0]["id"], False), {"result": "moved"})
+        self.assertEqual(self.a.store.mails("wrong")[0]["fixed"], "ham")
+        self.assertIn(start, self.content("INBOX"))
 
 
 class NoMoveTest(ImapCase):

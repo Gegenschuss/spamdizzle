@@ -3,7 +3,6 @@
 import argparse
 import collections
 import dataclasses
-import fcntl
 import json
 import logging
 import logging.handlers
@@ -12,7 +11,7 @@ import re
 import sys
 import time
 
-from . import __version__, config, corpus, engine, evaluate, tokenizer
+from . import __version__, config, corpus, engine, evaluate, tokenizer, web
 from .imapbox import Mailbox
 from .store import CORPUS, FORMER, LIVE, Store
 
@@ -50,17 +49,6 @@ def _each(cfg, args, store, work):
             print("FEHLER bei %s: %s" % (account.name, e))
             failed += 1
     return failed
-
-
-def _lock(state):
-    """Nur ein laufender Filter pro Maschine. Das Betriebssystem löst die Sperre auch nach Abstürzen."""
-    f = open(os.path.join(state, "lock"), "w")
-    try:
-        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        f.close()
-        return None
-    return f
 
 
 def _auth_advice(names, configured):
@@ -158,7 +146,7 @@ def cmd_evaluate(args, cfg, store):
 
 
 def cmd_run(args, cfg, store):
-    lock = _lock(args.state)
+    lock = engine.lock(args.state)
     if not lock:
         LOG.info("läuft auf dieser Maschine bereits")
         return 0
@@ -171,7 +159,7 @@ def cmd_run(args, cfg, store):
 
 
 def cmd_status(args, cfg, store):
-    lock = _lock(args.state)
+    lock = engine.lock(args.state)
     if lock:
         lock.close()   # nur nachgesehen: solange die Ausgabe in einem Pager steht, soll "run" starten können
     print("Zustand:   %s, %s" % ("steht" if lock else "läuft", "aktiv" if cfg.active else "Probelauf (ändert nichts)"))
@@ -201,6 +189,14 @@ def cmd_status(args, cfg, store):
         print("%6d  %s  %-6s %.3f  %s | %s [%s, %s]" % (
             id_, time.strftime("%d.%m. %H:%M", time.localtime(ts)), label, value, address, title, reason, action))
     return 0
+
+
+def cmd_web(args, cfg, store):
+    lock = engine.lock(args.state, "web.lock")
+    if not lock:
+        LOG.info("Weboberfläche läuft auf dieser Maschine bereits")
+        return 0
+    return web.serve(args.config, args.state, store, args.seconds)
 
 
 def _print_clues(clues):
@@ -269,6 +265,8 @@ def main(argv=None):
     group.add_argument("--for", dest="seconds", type=float, metavar="SEKUNDEN", help="nach dieser Zeit sauber beenden")
     p = command("status", cmd_status, "Lernstand und letzte Entscheidungen", account=False)
     p.add_argument("--last", type=int, default=20, metavar="N", help="so viele Entscheidungen zeigen (%(default)s)")
+    p = command("web", cmd_web, "Weboberfläche starten (Adresse und Passwort unter [web] in der Konfiguration)", account=False)
+    p.add_argument("--for", dest="seconds", type=float, metavar="SEKUNDEN", help="nach dieser Zeit sauber beenden")
     p = command("explain", cmd_explain, "Entscheidung begründen: Nummer aus status, .eml-Datei oder - für stdin")
     p.add_argument("what", metavar="NR|DATEI")
     p = command("import", cmd_import, "Rohmails als Startbestand einlernen (.eml, .emlx, mbox, Maildir)", account=False)

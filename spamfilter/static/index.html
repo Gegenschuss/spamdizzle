@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Spamfilter</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+
+<form id="login" class="login" hidden>
+  <h1>Spamfilter</h1>
+  <input type="text" autocomplete="username" value="spamfilter" hidden>
+  <label for="password">Passwort</label>
+  <input id="password" type="password" autocomplete="current-password" required>
+  <p id="login-error" class="login-error" role="alert"></p>
+  <button class="solid">Anmelden</button>
+  <p class="login-help">Es steht in der Konfiguration unter [web].</p>
+</form>
+
+<div id="app" hidden>
+  <header class="band">
+    <div class="wrap">
+      <div class="bar">
+        <strong>Spamfilter</strong>
+        <span id="machine"></span>
+        <span id="running" class="running"></span>
+        <div class="mode" role="group" aria-label="Betriebsart">
+          <button id="mode-dry" type="button">Probelauf</button>
+          <button id="mode-active" type="button">Aktiv</button>
+        </div>
+      </div>
+      <p id="trouble" class="trouble" role="alert" hidden></p>
+      <div class="lead">
+        <h1 id="headline"></h1>
+        <p id="subline"></p>
+        <button id="review" class="solid" type="button" hidden></button>
+      </div>
+      <figure class="sieve" id="sieve-box">
+        <svg id="sieve" role="img" aria-labelledby="sieve-title"><title id="sieve-title"></title></svg>
+        <figcaption>
+          <span><i class="dot ham"></i>erwünscht</span>
+          <span><i class="dot unsure"></i>unsicher</span>
+          <span><i class="dot spam"></i>Spam</span>
+          <span><i class="dot ring"></i>Filter lag falsch</span>
+          <span class="hint">Ein Punkt ist eine Mail, hohe Stapel sind gekürzt. Anklicken zeigt, warum sie dort liegt.</span>
+        </figcaption>
+      </figure>
+    </div>
+  </header>
+
+  <main class="wrap desk">
+    <section class="list" aria-label="Entscheidungen">
+      <div class="tools">
+        <div id="kinds" class="kinds" role="group" aria-label="Auswahl">
+          <button type="button" data-kind="open">Unsicher <b id="count-open"></b></button>
+          <button type="button" data-kind="spam">Spam</button>
+          <button type="button" data-kind="ham">Erwünscht</button>
+          <button type="button" data-kind="wrong">Irrtümer <b id="count-wrong"></b></button>
+          <button type="button" data-kind="all">Alle</button>
+        </div>
+        <input id="search" type="search" placeholder="Absender oder Betreff" aria-label="Suchen nach Absender oder Betreff">
+      </div>
+      <ol id="mails"></ol>
+      <p id="empty" class="empty" hidden></p>
+      <button id="more" class="plain" type="button" hidden>Ältere anzeigen</button>
+    </section>
+    <aside id="detail" class="detail" aria-label="Begründung" aria-live="polite"></aside>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap">
+      <h2>Postfächer</h2>
+      <ul id="accounts"></ul>
+      <p id="learned"></p>
+      <p class="foot-line"><span id="version"></span><button id="logout" class="plain" type="button">Abmelden</button></p>
+    </div>
+  </footer>
+</div>
+
+<div id="tip" class="tip" hidden></div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<dialog id="confirm" class="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title"></h2>
+  <p id="confirm-text"></p>
+  <div class="actions">
+    <button id="confirm-yes" class="solid" type="button"></button>
+    <button id="confirm-no" class="plain" type="button">Abbrechen</button>
+  </div>
+</dialog>
+</body>
+</html>

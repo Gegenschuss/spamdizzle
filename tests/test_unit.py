@@ -1,17 +1,20 @@
 import argparse
 import contextlib
+import http.client
 import io
+import json
 import os
 import random
 import re
 import socket
 import sqlite3
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
 
-from spamfilter import bayes, cli, config, corpus, engine, evaluate, imapbox, tokenizer
+from spamfilter import bayes, cli, config, corpus, engine, evaluate, imapbox, tokenizer, web
 from spamfilter.store import CORPUS, FORMER, LIVE, Store
 from tests.mails import mail
 
@@ -580,6 +583,54 @@ class ConfigTest(TempCase):
         self.assertEqual([watch.changed() for _ in range(3)], [False, True, False])
 
 
+class SetActiveTest(TempCase):
+    ACCOUNT = "[account:a]\nhost = h.example\nuser = u\npassword = active = no\n"
+
+    def switch(self, text, active=True):
+        path = os.path.join(self.dir, "c.ini")
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        os.chmod(path, 0o600)
+        config.set_active(path, active)
+        self.assertEqual(config.load(path).active, active)
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        self.assertEqual(os.listdir(self.dir), ["c.ini"])   # keine Zwischendatei mit Passwörtern bleibt liegen
+        with open(path, encoding="utf-8", newline="") as f:
+            return f.read()
+
+    def test_changes_only_this_line(self):
+        for before, after in (("active = no", "active = yes"), ("Active:False", "Active:yes"), ("  active=0", "  active=yes"),
+                              ("# active = no\nactive = off", "# active = no\nactive = yes"),
+                              ("active = no\r\nham_days = 4\r", "active = yes\r\nham_days = 4\r")):
+            text = "# Grüße\n%s[filter]\n%s\n" % (self.ACCOUNT, "%s")
+            self.assertEqual(self.switch(text % before), text % after)
+        text = "[filter]\nham_days = 4\n" + self.ACCOUNT
+        self.assertEqual(self.switch(text), text.replace("[filter]\n", "[filter]\nactive = yes\n"))
+        self.assertEqual(self.switch(self.ACCOUNT), "[filter]\nactive = yes\n\n" + self.ACCOUNT)
+        self.assertIn("active = no\n", self.switch("[filter]\nactive = yes\n" + self.ACCOUNT, active=False))
+
+    def test_broken_file_stays_as_it_is(self):
+        path = os.path.join(self.dir, "c.ini")
+        with open(path, "w") as f:
+            f.write("[filter]\nactive = nein doch\n" + self.ACCOUNT)
+        os.chmod(path, 0o600)
+        with self.assertRaises(config.ConfigError):
+            config.set_active(path, True)
+        with open(path) as f:
+            self.assertIn("nein doch", f.read())
+        self.assertEqual(os.listdir(self.dir), ["c.ini"])
+
+    def test_link_stays_a_link(self):
+        real, link = os.path.join(self.dir, "echt.ini"), os.path.join(self.dir, "c.ini")
+        with open(real, "w") as f:
+            f.write(self.ACCOUNT)
+        os.chmod(real, 0o600)
+        os.symlink(real, link)
+        config.set_active(link, True)
+        self.assertTrue(os.path.islink(link))
+        self.assertTrue(config.load(real).active)
+
+
 class ImapHelperTest(unittest.TestCase):
     def test_folder_names(self):
         for name, encoded in (("Entwürfe", "Entw&APw-rfe"), ("A&B", "A&-B"), ("日本語", "&ZeVnLIqe-"), ("x😀y", "x&2D3eAA-y")):
@@ -634,7 +685,7 @@ class StatusTest(TempCase):
         totals = store.totals
 
         def look(*args):
-            lock = cli._lock(self.dir)
+            lock = engine.lock(self.dir)
             free.append(bool(lock))
             lock and lock.close()
             return totals(*args)
@@ -772,6 +823,195 @@ class CorpusTest(TempCase):
         self.assertEqual(s.totals(), (12, 11))
         self.write("x.plist", b"")
         self.assertRaises(corpus.CorpusError, corpus.import_corpus, s, [self.dir + "/x.plist"], [])
+
+
+class WebTest(TempCase):
+    PASSWORD = "richtig-lang"
+
+    def setUp(self):
+        super().setUp()
+        self.config = os.path.join(self.dir, "c.ini")
+        self.write()
+        self.db = self.store()
+        self.site = web.Site(self.config, os.path.join(self.dir, "state"), self.db)
+        server = web.Server(self.site, "127.0.0.1", 0)
+        threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.port, self.cookie = server.server_port, ""
+
+    def write(self, password=PASSWORD, extra=""):
+        with open(self.config, "w", encoding="utf-8") as f:
+            f.write("[filter]\nactive = no\n%s[web]\npassword = %s\n[account:t]\nhost = localhost\nuser = u@y.example\n"
+                    "password = geheim\n" % (extra, password))
+        os.chmod(self.config, 0o600)
+
+    def ask(self, path, data=None, kind="application/json", headers=()):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        self.addCleanup(connection.close)
+        headers = dict(headers, Cookie=self.cookie)
+        if data is not None:
+            headers["Content-Type"] = kind
+            data = data if isinstance(data, bytes) else json.dumps(data).encode()
+        connection.request("GET" if data is None else "POST", path, data, headers)
+        answer = connection.getresponse()
+        body = answer.read()
+        return answer, json.loads(body.decode()) if "json" in answer.getheader("Content-Type", "") else body
+
+    def login(self):
+        answer, _ = self.ask("/api/login", {"password": self.PASSWORD})
+        self.assertEqual(answer.status, 200)
+        self.cookie = answer.getheader("Set-Cookie").partition(";")[0]
+        return answer
+
+    def judge(self, label, score, sender="a@x.example", subject="Betreff", key="k", action="behalten", clues=()):
+        self.db.add_verdicts("t", [engine.Judged(1, key, "", (), sender, subject,
+                                                 engine.Verdict(label, score, "gelernt", list(clues)))], action)
+        return self.db.verdicts(1)[0][0]
+
+    def test_nothing_without_password(self):
+        paths = ("/api/overview", "/api/dots", "/api/mails", "/api/mails/1", "/api/gibt-es-nicht")
+        posts = (("/api/active", {"active": True}), ("/api/mails/1", {"spam": True}), ("/api/logout", {}))
+        with mock.patch.object(web.time, "sleep") as sleep:
+            self.assertEqual(self.ask("/api/login", {"password": "falsch-falsch"})[0].status, 403)
+            self.assertEqual(self.ask("/api/login", {"password": ["x"]})[0].status, 403)
+            self.assertEqual(self.ask("/api/login", {})[0].status, 403)
+        self.assertEqual(sleep.call_count, 3)   # Raten kostet Zeit
+        future = "%d." % (time.time() + 1000)
+        self.login()
+        good = self.cookie
+        for bad in ("", "spamfilter=", "spamfilter=" + future + "0" * 64, "spamfilter=%s" % good.partition(".")[2],
+                    good[:-1] + ("0" if good[-1] != "0" else "1"), "spamfilter=9" + good.partition("=")[2]):
+            self.cookie = bad
+            for path in paths:
+                self.assertEqual(self.ask(path)[0].status, 401, (bad, path))
+            for path, data in posts:
+                self.assertEqual(self.ask(path, data)[0].status, 401, (bad, path))
+        self.assertFalse(config.load(self.config).active)
+        self.cookie = good
+        self.assertEqual(self.ask("/api/overview")[0].status, 200)
+        with mock.patch.object(web.time, "time", lambda: time.monotonic() + 1e10):   # abgelaufen
+            self.assertEqual(self.ask("/api/overview")[0].status, 401)
+
+    def test_new_password_ends_sessions(self):
+        self.login()
+        self.write(password="ganz-anders")
+        self.ask("/api/overview")   # liest die Konfiguration neu
+        self.assertEqual(self.ask("/api/overview")[0].status, 401)
+        self.write(password="")
+        self.site.refresh()
+        with mock.patch.object(web.time, "sleep"):
+            self.assertEqual(self.ask("/api/login", {"password": ""})[0].status, 403)
+
+    def test_cookie_and_headers(self):
+        cookie = self.login().getheader("Set-Cookie")
+        for part in ("HttpOnly", "SameSite=Strict", "Path=/"):
+            self.assertIn(part, cookie)
+        self.assertNotIn("Secure", cookie)
+        secure = self.ask("/api/login", {"password": self.PASSWORD}, headers={"X-Forwarded-Proto": "https"})[0]
+        self.assertIn("; Secure", secure.getheader("Set-Cookie"))
+        for path in ("/", "/app.js", "/api/overview", "/gibt-es-nicht"):
+            answer, _ = self.ask(path)
+            self.assertIn("default-src 'none'", answer.getheader("Content-Security-Policy"))
+            self.assertNotIn("unsafe", answer.getheader("Content-Security-Policy"))
+            self.assertEqual(answer.getheader("X-Content-Type-Options"), "nosniff")
+        self.assertEqual(self.ask("/api/overview")[0].getheader("Cache-Control"), "no-store")
+
+    def test_other_sites_cannot_send_anything(self):
+        """Ein Formular auf einer fremden Seite kann nur diese drei Typen schicken."""
+        self.login()
+        for kind in ("text/plain", "application/x-www-form-urlencoded", "multipart/form-data"):
+            self.assertEqual(self.ask("/api/active", b'{"active": true}', kind)[0].status, 415)
+        for bad in (b"[1]", b"{", b"\xff", b'{"active": 1}', b'{"active": "true"}'):
+            self.assertEqual(self.ask("/api/active", bad)[0].status, 400)
+        self.assertEqual(self.ask("/api/active", b" " * 20000)[0].status, 413)
+        self.assertFalse(config.load(self.config).active)
+
+    def test_static_files(self):
+        answer, page = self.ask("/")
+        self.assertEqual((answer.status, answer.getheader("Content-Type")), (200, "text/html; charset=utf-8"))
+        for path in re.findall(r'(?:href|src)="([^"]+)"', page.decode()):
+            self.assertEqual(self.ask(path)[0].status, 200, path)
+        self.assertEqual(self.ask("/", headers={"If-None-Match": answer.getheader("ETag")})[0].status, 304)
+        for path in ("/../config.py", "/%2e%2e/config.py", "/static/app.js", "/barlow-OFL.txt", "/web.py"):
+            self.assertEqual(self.ask(path)[0].status, 404, path)
+        text = "".join(body.decode() for name, (kind, body, _) in self.site.files.items() if "font" not in kind)
+        self.assertNotRegex(text, r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\b")   # fremde Betreffzeilen
+        self.assertNotRegex(text.replace("http://www.w3.org/2000/svg", ""), r"https?://")   # nichts aus dem Netz
+
+    def test_lists_and_search(self):
+        self.login()
+        spam = self.judge("spam", 0.97, "x@gewinn.example", "100% Rabatt", "k1", "verschoben")
+        ham = self.judge("ham", 0.01, "anna@kunde.example", "Drehplan_neu", "k2")
+        unsure = self.judge("unsure", 0.7, "m@messe.example", "<b>Frage</b>", "k3")
+
+        def ids(query=""):
+            return [m["id"] for m in self.ask("/api/mails?" + query)[1]]
+        self.assertEqual(ids(), [unsure, ham, spam])
+        self.assertEqual([ids("kind=" + k) for k in ("spam", "ham", "open", "wrong")], [[spam], [ham], [unsure], []])
+        self.assertEqual(ids("text=KUNDE"), [ham])
+        self.assertEqual((ids("text=0%25+r"), ids("text=%25%25"), ids("text=n_n"), ids("text=e_e")), ([spam], [], [ham], []))
+        self.assertEqual(ids("before=%d" % unsure), [ham, spam])
+        for bad in ("kind=1", "kind=all'--", "before=x", "before=-1"):
+            self.assertEqual(self.ask("/api/mails?" + bad)[0].status, 400)
+        self.assertEqual(self.ask("/api/mails/999")[0].status, 404)
+        # Was im Mailprogramm korrigiert und dann gelernt wurde, ist auch hier erledigt.
+        self.db.learn("k1", {"a"}, "ham")
+        self.db.learn("k3", {"a"}, "spam")
+        self.db.fix(ham, "spam")
+        self.assertEqual((ids("kind=open"), ids("kind=wrong")), ([], [ham, spam]))
+        _, state = self.ask("/api/overview")
+        self.assertEqual((state["open"], state["wrong"], state["total"]), (0, 2, 0))   # kein Probelauf dabei
+        self.assertEqual(self.ask("/api/dots")[1], [[spam, .97, "spam", "ham"], [ham, .01, "ham", "spam"], [unsure, .7, "unsure", "spam"]])
+
+    def test_details_are_explained_and_private_fields_stay_here(self):
+        self.login()
+        id_ = self.judge("spam", 0.97, clues=[("s2:jetzt_kaufen", .98), ("auth:none", .8), ("rechnung", .1)])
+        _, mail_ = self.ask("/api/mails/%d" % id_)
+        self.assertEqual(mail_["clues"], [["Betreff: „jetzt kaufen“", .98], ["Echtheit des Absenders unklar", .8], ["„rechnung“", .1]])
+        self.assertFalse({"key", "received"} & set(mail_))
+        self.assertNotIn("geheim", json.dumps(self.ask("/api/overview")[1]))
+
+    def test_every_kind_of_clue_has_words(self):
+        raw = (b"From: \"a@b.example\" <info99@mail.gewinn.example>\r\nReply-To: x@y.example\r\nReturn-Path: <z@w.example>\r\n"
+               b"To: ich@studio.example\r\nSubject: GEWINN JETZT SICHERN \xf0\x9f\x8e\x81\r\nMessage-ID: <1@q.example>\r\n"
+               b"Date: Mon, 01 Dec 2025 10:00:00 +0100\r\nX-Spamd-Bar: ++++++\r\nX-Mailer: Foo 1\r\nList-Id: <l.example>\r\n"
+               b"List-Unsubscribe: <x>\r\nReceived: from unknown (h.example [203.0.113.9]) by mx.example\r\n"
+               b"Authentication-Results: mx.example; spf=pass smtp.mailfrom=w.example\r\n"
+               b"Content-Type: text/html; charset=koi8-r; boundary=ab12\r\n\r\n"
+               b"<form action='http://203.0.113.9/'><a href='http://xn--a.example:81/'>bank.example</a><img src='//i.example/x'>"
+               b"<script></script><p style='display:none'>x</p>5 $!! mail@k.example " + b"w" * 45)
+        found = tokens(raw) | set(web._FIXED)
+        self.assertGreater(len(found), 70)
+        for token in found:
+            text = web.describe(token)
+            self.assertNotIn("„" + token, text if ":" in token else "", token)
+            self.assertNotIn("%s", text)
+
+    def test_switch(self):
+        self.login()
+        self.assertTrue(self.ask("/api/active", {"active": True})[1]["active"])
+        self.assertTrue(config.load(self.config).active)
+        with open(self.config, "a") as f:
+            f.write("kaputt")
+        self.assertEqual(self.ask("/api/active", {"active": False})[0].status, 500)
+        _, state = self.ask("/api/overview")   # die letzte gute gilt weiter, der Fehler wird gezeigt
+        self.assertTrue(state["active"] and state["error"])
+
+    def test_mail_server_trouble_is_reported(self):
+        self.login()
+        id_ = self.judge("unsure", 0.7)
+        with mock.patch.object(web, "Mailbox", side_effect=imapbox.LoginError("Anmeldung abgelehnt: x")):
+            answer, body = self.ask("/api/mails/%d" % id_, {"spam": True})
+        self.assertEqual(answer.status, 502)
+        self.assertIn("Anmeldung abgelehnt", body["error"])
+        self.assertIsNone(self.db.mail(id_)["fixed"])
+
+    def test_start_needs_a_password(self):
+        for password, text in (("", "fehlt ein Passwort"), ("kurz", "mindestens 8")):
+            self.write(password=password)
+            with self.assertRaisesRegex(config.ConfigError, text):
+                web.serve(self.config, os.path.join(self.dir, "state"), self.db)
 
 
 class EvaluateTest(unittest.TestCase):
