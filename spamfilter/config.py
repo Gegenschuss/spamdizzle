@@ -55,7 +55,7 @@ class Config:
     active: bool = False
     spam_threshold: float = 0.9
     unsure_threshold: float = 0.5
-    min_trained: int = 100
+    min_trained: int = 200
     max_age_days: int = 3
     confirm_days: int = 7
     ham_days: int = 3

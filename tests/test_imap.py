@@ -168,6 +168,22 @@ class FlowTest(ImapCase):
         worker, box = self.machine()
         self.assertEqual(worker.learn(box), {"spam": 30, "ham": 30})
 
+    def test_new_mailbox_waits_until_it_is_known(self):
+        """Aus dem neuen Postfach ist nur der Spamordner bekannt: dann spräche schon die Empfängeradresse gegen alles."""
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        self.assertTrue(worker.trained())
+        fresh = engine.Filter(worker.cfg, self.account(name="neu"), worker.store)
+        fresh.prepare(box)
+        spam = self.new("spam")
+        self.assertEqual(fresh.check(box), 0)
+        self.assertIn(spam, self.content("INBOX"))
+        fresh.learn(box)   # schon Bekanntes zählt für das neue Postfach ebenso
+        self.assertEqual(fresh.wanted_here(), 30)
+        self.assertEqual(fresh.check(box), 1)
+        self.assertIn(spam, self.content("Junk"))
+
     def test_untrained_filter_does_nothing(self):
         spam = self.new("spam")
         worker, box = self.machine()
@@ -593,6 +609,23 @@ class TwoMachinesTest(ImapCase):
             self.assertEqual(worker.store.totals(), (30, 30))
             self.assertEqual(worker.check(box), 0)
 
+    def test_marks_lost_while_moving_are_restored(self):
+        """Sonst hielte die andere Maschine die Mail für vom Nutzer einsortiert und lernte sie sofort."""
+        self.train()
+        (a, box), (b, other) = self.machine("a"), self.machine("b")
+        a.learn(box), b.learn(other)
+        spam, real = self.new("spam"), box.move
+
+        def move(uid, folder):
+            target = real(uid, folder)
+            self.me.select(folder)
+            self.me.uid("STORE", str(target[1]), "-FLAGS.SILENT", "(sf-claim)")
+            return target
+        with mock.patch.object(box, "move", move):
+            self.assertEqual(a.check(box), 1)
+        self.assertEqual(self.content("Junk")[spam], ["sf-claim", "sf-spam"])
+        self.assertEqual([w.learn(x) for w, x in ((a, box), (b, other))], [{"spam": 0, "ham": 0}] * 2)
+
     def test_claim_is_exclusive(self):
         a, b = self.machine("a")[1], self.machine("b")[1]
         for box in (a, b):
@@ -976,7 +1009,9 @@ class CliTest(ImapCase):
     def test_all_commands(self):
         self.train(60)
         self.write_config()
+        self.me.create("Kunden"), self.me.create("Papierkorb")
         code, out = self.run_cli("check")
+        self.assertRegex(out, r"Nicht genutzt: +Kunden  \(")
         self.assertEqual(code, 0, out)
         for text in ("Junk", SENT, "Archive", "60 Spam", "60 erwünscht", "ja / ja"):
             self.assertIn(text, out)

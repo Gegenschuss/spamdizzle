@@ -12,7 +12,7 @@ import unittest
 from unittest import mock
 
 from spamfilter import bayes, cli, config, corpus, engine, evaluate, imapbox, tokenizer
-from spamfilter.store import CORPUS, LIVE, Store
+from spamfilter.store import CORPUS, FORMER, LIVE, Store
 from tests.mails import mail
 
 
@@ -129,6 +129,46 @@ class TokenizerTest(unittest.TestCase):
         self.assertEqual(verdict(ar + 'spf=pass (ok (x) "y") smtp.mailfrom="a b"@firma.example\r\nFrom: k@firma.example'), "pass")
         for result in ("none", "pass", "temperror"):   # geprüft wurde ein anderer Absender als der angezeigte
             self.assertEqual(verdict(ar + "dmarc=%s header.from=evil.example\r\nFrom: k@firma.example" % result), "fail")
+
+    def test_quotes_that_can_be_read_two_ways_prove_nothing(self):
+        def verdict(value, server="", sender="k@firma.example"):
+            head = "".join("Authentication-Results: %s\r\n" % v for v in ([value] if isinstance(value, str) else value))
+            return tokenizer.auth_verdict(tokenizer.parse((head + "From: %s\r\n\r\nx" % sender).encode()), server)
+        for value, expected in (
+                ('mx.me; dkim=pass (key a") header.d=evil.example; dmarc=fail header.from=firma.example; '
+                 'dkim=fail (sig b") header.d=firma.example', "fail"),
+                ('mx.me; spf=pass smtp.mailfrom=a"b@evil.example; dmarc=fail header.from=firma.example; '
+                 'dkim=none header.s=x"y', "fail"),
+                ("mx.me; dkim=pass header.d=evil.example header.s=x,header.i=@firma.example header.b=abc", "none"),
+                ("mx.me; dkim=pass header.d=evil.example header.s=x/header.d=firma.example", "none"),
+                # rspamd schreibt den Grund in Anführungszeichen, das ist eindeutig und kein Grund für Misstrauen
+                ('mx.me; dkim=fail ("body hash did not verify") header.d=liste.example; '
+                 'dkim=pass header.d=firma.example; dmarc=pass (policy=none) header.from=firma.example', "pass"),
+                ("spf=pass smtp.mailfrom=firma.example; dmarc=pass action=none header.from=firma.example", "pass"),
+                ("spf=softfail smtp.mailfrom=firma.example; dkim=none", "fail")):   # Microsoft nennt keinen Server
+            self.assertEqual(verdict(value), expected, value)
+        forged = "mx01.anbieter.example; dmarc=pass header.from=firma.example"
+        found = "mx02.anbieter.example; dmarc=fail header.from=firma.example"
+        self.assertEqual(verdict([found, forged], "mx01.anbieter.example"), "fail")   # ein Anbieter, mehrere Server
+        self.assertEqual(verdict(["fremd.example; spf=none", forged], "mx01.anbieter.example"), "none")
+        self.assertEqual(verdict([forged, "fremd.example; dmarc=fail"], "mx02.anbieter.example"), "pass")
+        self.assertEqual(verdict(forged, "fremd.example"), "none")
+        self.assertEqual(verdict("mx; dmarc=pass header.from=xn--mller-kva.example", sender="k@müller.example"), "pass")
+        self.assertEqual(verdict("mx; dmarc=pass header.from=müller.example", sender="k@xn--mller-kva.example"), "pass")
+        self.assertEqual(verdict("mx; dmarc=pass header.from=boese.de.com", sender="k@firma.de.com"), "fail")
+
+    def test_auth_server_advice(self):
+        def name(*values):
+            head = "".join("Authentication-Results: %s\r\n" % v for v in values)
+            return tokenizer.auth_server_of(tokenizer.parse((head + "From: a@b.de\r\n\r\nx").encode()))
+        self.assertEqual([name("MX1.me 1; spf=pass", "fremd; spf=pass"), name("spf=pass x=y; dkim=none"), name()], ["mx1.me", "", ""])
+        advice = cli._auth_advice
+        self.assertIn("mx1.a.example  (als", advice(["mx1.a.example"] * 3 + ["mx2.a.example"] * 2, ""))
+        for names in (["mx.a.example"] * 4, ["mx.a.example"] * 19 + [""], ["mx.a.example"] * 9 + ["fremd.example"]):
+            self.assertIn("leer lassen", advice(names, ""), names)
+        self.assertIn("keine", advice(["", ""], ""))
+        self.assertIn("keine", advice([], ""))
+        self.assertIn("2 der letzten 3", advice(["mx1.a.example", "mx2.a.example", "fremd.example"], "MX1.a.example"))
 
     def test_sender_is_read_like_everyone_else_does(self):
         """Der Absender muss der sein, den Server und Mailprogramm sehen; geht das nicht eindeutig, gilt er als gefälscht."""
@@ -256,6 +296,14 @@ class BayesTest(unittest.TestCase):
     def test_imbalance_uses_rates(self):
         self.assertAlmostEqual(bayes.token_probability(10, 100, 100, 1000), 0.5)
 
+    def test_words_only_seen_in_spam_say_little_when_little_ham_is_known(self):
+        p = bayes.token_probability
+        self.assertGreater(p(3, 0, 1000, 1000), 0.9)
+        self.assertLess(p(3, 0, 1400, 100), 0.7)
+        self.assertEqual(p(0, 3, 1400, 100), p(0, 3, 100, 100))   # was für Erwünschtes spricht, gilt unverändert
+        self.assertEqual(p(3, 0, 100, 1400), p(3, 0, 100, 100))
+        self.assertGreater(p(1000, 0, 1400, 100), 0.98)            # was ständig in Spam steht, bleibt verdächtig
+
     def test_familiar_needs_proof(self):
         counts = {"from:a@b.de": (0, 1), "from:c@d.de": (1, 5)}
         self.assertTrue(bayes.familiar(counts, {"auth:pass"}, "a@b.de", 0.95))
@@ -374,8 +422,23 @@ class StoreTest(TempCase):
         s.mark_handled("check", "k", "INBOX", 1, [1])
         s = self.store("2")
         self.assertTrue(s.relearn)
-        self.assertEqual((s.totals(LIVE), s.totals(CORPUS)), ((0, 0), (1, 0)))
+        self.assertEqual((s.totals(LIVE), s.totals(CORPUS), s.totals(FORMER)), ((0, 0), (1, 0), (1, 0)))
+        self.assertEqual(s.counts({"x", "y"}), {"x": (1, 0), "y": (1, 0)})   # bis zum Neulernen zählt das Alte weiter
         self.assertEqual([set(s.handled(*w)) for w in (("learn", "k", "Junk", 1), ("check", "k", "INBOX", 1))], [set(), {1}])
+
+    def test_what_left_the_folders_survives_updates(self):
+        s = self.store("1")
+        for key, tokens, label in (("weg", {"a", "alt"}, "ham"), ("da", {"a", "b"}, "spam"), ("um", {"c"}, "spam")):
+            s.learn(key, tokens, label)
+        s = self.store("2")
+        self.assertEqual(s.learn("da", {"a", "neu"}, "spam"), "same")
+        self.assertEqual(s.learn("um", {"c"}, "ham"), "changed")
+        s = self.store("3")   # noch eine Version, ohne dass dazwischen alles neu gelernt wurde
+        self.assertEqual((s.totals(LIVE), s.totals(FORMER)), ((0, 0), (1, 2)))
+        s.learn("da", {"a", "neu"}, "spam")
+        self.assertEqual((s.totals(LIVE), s.totals(FORMER), s.totals()), ((1, 0), (0, 2), (1, 2)))
+        self.assertEqual(s.counts({"a", "alt", "b", "c", "neu"}),
+                         {"a": (1, 1), "alt": (0, 1), "c": (0, 1), "neu": (1, 0)})
 
     def test_handled_is_pruned(self):
         s = self.store()
@@ -620,6 +683,9 @@ class CorpusTest(TempCase):
         s.learn(key, {"x"}, "ham")                            # eigene Korrektur übersteht den Austausch
         corpus.import_corpus(s, *args, replace=True)
         self.assertEqual(s.learned_as(key), ("ham", LIVE))
+        s.retire()                                            # auch den nach einer Aktualisierung
+        corpus.import_corpus(s, *args, replace=True)
+        self.assertEqual(s.learned_as(key), ("ham", FORMER))
         s.learn(key, tokens(mail("spam", 3)), "spam", CORPUS)
         s.reset(LIVE)
         corpus.import_corpus(s, *args, replace=True)

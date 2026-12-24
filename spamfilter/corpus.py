@@ -4,7 +4,7 @@ import mailbox
 import os
 
 from . import tokenizer
-from .store import CORPUS, LIVE
+from .store import CORPUS
 
 BATCH = 200   # Mails je Transaktion
 
@@ -107,7 +107,7 @@ def import_corpus(store, spam_paths, ham_paths, replace=False, dry_run=False, se
                 report["unbrauchbar"] += 1
                 continue
             known = store.learned_as(key)
-            if known and (known[1] == LIVE or not replace):   # die eigenen Ordner haben Vorrang
+            if known and (known[1] != CORPUS or not replace):   # die eigenen Ordner haben Vorrang
                 report["schon bekannt"] += 1
                 continue
             report[label] += 1

@@ -14,6 +14,7 @@ from contextlib import contextmanager
 
 LIVE = 0     # aus den eigenen Postfächern gelernt
 CORPUS = 1   # importierter Fremdbestand, einzeln ersetz- und löschbar
+FORMER = 2   # aus den eigenen Postfächern, aber noch mit den Merkmalen einer früheren Version
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
@@ -47,7 +48,7 @@ class Store:
         old = self.get("signature")
         if old != signature:
             if old is not None:
-                self.reset(LIVE)
+                self.retire()
                 self.relearn = True
             self.set("signature", signature)
 
@@ -160,6 +161,19 @@ class Store:
         """(label, layer) oder None"""
         rows = self._rows("SELECT label, layer FROM learned WHERE key=?", (key,))
         return rows[0] if rows else None
+
+    def retire(self):
+        """Neue Merkmale: die Ordner noch einmal lernen, aber behalten, was dort nicht mehr liegt. Was wieder
+        auftaucht, wechselt dabei aus FORMER zurück nach LIVE."""
+        with self.transaction() as db:
+            for table, key in (("tokens", "token, layer"), ("totals", "layer")):
+                db.execute("INSERT INTO %s SELECT %s, spam, ham FROM %s WHERE layer=? ON CONFLICT(%s) DO UPDATE SET "
+                           "spam=spam+excluded.spam, ham=ham+excluded.ham"
+                           % (table, key.replace("layer", str(FORMER)), table, key), (LIVE,))
+                db.execute("DELETE FROM %s WHERE layer=?" % table, (LIVE,))
+            db.execute("UPDATE learned SET layer=? WHERE layer=?", (FORMER, LIVE))
+            db.execute("DELETE FROM handled WHERE purpose='learn'")
+            db.execute("DELETE FROM meta WHERE key LIKE 'boot:%'")
 
     def reset(self, layer):
         with self.transaction() as db:

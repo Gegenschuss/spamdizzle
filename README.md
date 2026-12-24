@@ -9,7 +9,7 @@ Mailserver, und braucht nur Python ab 3.8: kein Docker, kein Datenbankserver, ke
 - **Reagiert sofort:** Neue Post meldet der Server per IDLE.
 - **Mehrere Maschinen** dürfen dasselbe Postfach gleichzeitig filtern.
 - **Schützt Kontakte:** Wem du selbst geschrieben hast, der landet nicht im Spam, außer der Absender ist
-  nachweislich gefälscht. Dafür `auth_server` setzen, `check` zeigt den Wert an. Der Schutz endet, wenn du
+  nachweislich gefälscht. Dafür `auth_server` setzen, wenn `check` einen Wert empfiehlt. Der Schutz endet, wenn du
   mehr Mails des Kontakts in den Spamordner gezogen als gelesen behalten hast, oder sofort mit `block`.
 - **Merkt sich Absender:** Von wem schon Erwünschtes und noch nie Spam kam, der bleibt im Posteingang, sofern
   der Server die Echtheit bestätigt. Ist der Inhalt fast sicher Spam (ab 0,99), müssen es zwei erwünschte Mails
@@ -33,7 +33,8 @@ Inhalt: [Einrichten](#einrichten) · [Befehle](#befehle) · [Woraus gelernt wird
 | ab 0,5 (`unsure_threshold`) | bleibt im Posteingang, steht in `status` als unentschieden |
 | darunter | bleibt im Posteingang |
 
-Gefiltert wird erst, wenn je 100 Mails beider Sorten gelernt sind. `explain` zeigt zu jeder Entscheidung,
+Gefiltert wird erst, wenn je 200 Mails beider Sorten gelernt sind (`min_trained`), davon mindestens 100
+erwünschte aus dem jeweiligen Postfach. Ein später hinzugefügtes wartet also, bis der Filter es kennt. `explain` zeigt zu jeder Entscheidung,
 welche Merkmale den Ausschlag gaben.
 
 ## Einrichten
@@ -59,7 +60,8 @@ Dauerbetrieb:
   Filter alle 15 Minuten für 870 Sekunden. So kommt er nach Neustart, Absturz oder DSM-Update von
   selbst wieder, und DSM meldet Störungen per E-Mail.
 
-Aktualisieren: `deploy/install.sh` erneut ausführen. Konfiguration und Lerndaten bleiben erhalten.
+Aktualisieren: `deploy/install.sh` erneut ausführen. Konfiguration und Lerndaten bleiben erhalten. Wertet die
+neue Version Mails anders aus, lernt sie die Ordner noch einmal und behält, was dort nicht mehr liegt.
 
 ## Befehle
 
@@ -85,12 +87,18 @@ Aktualisieren: `deploy/install.sh` erneut ausführen. Konfiguration und Lerndate
 
 Korrekturen wirken beim nächsten Lerndurchgang, also spätestens nach 15 Minuten.
 
-Zwei Gewohnheiten halten die Lerndaten sauber:
+Vier Dinge halten die Lerndaten sauber:
 
 - **Durchgerutschten Spam in den Spamordner ziehen** oder löschen. Gelesen im Posteingang gilt er nach
   `ham_days` als erwünscht.
 - **Einmal pro Woche in den Spamordner sehen.** Was der Filter dorthin verschoben hat und niemand zurückholt,
   lernt er nach `confirm_days` als Spam.
+- **Ablageordner eintragen.** Newsletter, Belege und Benachrichtigungen, die du nach dem Lesen löschst oder
+  woanders ablegst, lernt der Filter nie kennen und hält sie leicht für Werbung. `check` nennt die Ordner, die
+  er nicht nutzt: Wo nur Erwünschtes liegt, gehört der Name in `ham_folders`. Im Probelauf zeigt `status`, was
+  er verschoben hätte.
+- **Spamfilter im Mailprogramm abschalten**, etwa den Werbefilter von Apple Mail. Was sie
+  verschieben, hält der Filter für deine Entscheidung und lernt es sofort, auch ihre Fehler.
 
 ## Startbestand importieren
 
@@ -166,9 +174,13 @@ Mails und hat im Lauf der Tage dazugelernt, wie im Betrieb:
 
 | `spam_threshold` | erkannter Spam | fälschlich verschoben |
 | --- | --- | --- |
-| 0.80 | 72,5 % (192 von 265) | 1 von 888 |
-| **0.90** | **66,8 % (177 von 265)** | **0 von 888** |
-| 0.95 | 62,6 % (166 von 265) | 0 von 888 |
+| 0.80 | 70,5 % (201 von 285) | 1 von 955 |
+| **0.90** | **65,3 % (186 von 285)** | **0 von 955** |
+| 0.95 | 62,8 % (179 von 285) | 0 von 955 |
+
+Das gilt mit gut 4.000 gelernten Mails. Mit je 200 waren es 0,13 % Fehlalarme und 44 % erkannter Spam, und wenn
+viel mehr Spam als Erwünschtes gelernt ist (1.400 zu 100), 1,5 % Fehlalarme. Deshalb wartet der Filter auf
+`min_trained`, und deshalb lohnt sich ein Startbestand.
 
 Was durchrutscht, ist überwiegend Werbung und Kaltakquise von neuen Absendern. Als Spam oder erwünscht gelten
 die Einstufungen aus dem laufenden Betrieb, nachgebessert und ohne unklare Fälle. Beim Nachbessern halfen auch die

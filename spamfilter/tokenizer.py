@@ -21,7 +21,7 @@ from email.parser import BytesParser
 from email.policy import compat32
 
 # Erhöhen, sobald sich die erzeugten Tokens ändern: der Speicher lernt dann neu.
-VERSION = 5
+VERSION = 6
 MAX_BYTES = 200_000   # so viel wird pro Mail geladen, große Anhänge bleiben auf dem Server
 MAX_TEXT = 40_000     # so viele Zeichen Text werden ausgewertet
 MAX_FIELDS = 64       # so viele ungewöhnliche Kopfzeilen, mehr hat keine echte Mail
@@ -55,6 +55,9 @@ _SKIP = frozenset("style script title head".split())
 
 _NOT_BASE64 = bytes(set(range(256)) - set(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/="))
 _SECOND_LEVEL = frozenset("ac co com edu gov ne net or org".split())
+_SHARED = frozenset("""me.uk ltd.uk plc.uk sch.uk priv.at gv.at com.de co.com de.com eu.com uk.com us.com br.com cn.com gb.com
+                       gr.com hu.com jpn.com kr.com no.com qc.com ru.com sa.com se.com za.com uk.net gb.net se.net jp.net
+                       hu.net in.net us.org ae.org""".split())   # sehen aus wie Firmen, sind aber Endungen
 # Urteile, die der Anbieter in die Kopfzeilen schreibt (X-Spam-Flag, X-Spamd-Bar, X-SPF-Fail ...).
 # Wie sie heißen und was sie taugen, ist überall anders: das lernt der Filter selbst.
 _VERDICT_HEADER = re.compile(r"x-(?!.*(?:report|microsoft|exchange)).*(?:spam|spf|dkim|dmarc|virus|abuse|ui-filter)")
@@ -228,9 +231,16 @@ def domain_of(address):
 
 
 def base_domain(host):
-    """Näherung an die registrierte Domain, ohne Public-Suffix-Liste."""
-    labels = host.lower().strip(".").split(".")
-    keep = 3 if len(labels) > 2 and len(labels[-1]) == 2 and labels[-2] in _SECOND_LEVEL else 2
+    """Näherung an die registrierte Domain, ohne Public-Suffix-Liste. Umlaute in der Schreibweise xn--..."""
+    host = host.lower().strip(".")
+    if not host.isascii():
+        try:
+            host = host.encode("utf-8", "surrogateescape").decode("utf-8").encode("idna").decode("ascii")
+        except UnicodeError:
+            pass
+    labels = host.split(".")
+    keep = 3 if len(labels) > 2 and (len(labels[-1]) == 2 and labels[-2] in _SECOND_LEVEL
+                                     or ".".join(labels[-2:]) in _SHARED) else 2
     return ".".join(labels[-keep:])
 
 
@@ -242,11 +252,17 @@ def message_key(msg):
 
 def _bare_results(value):
     """(Authentication-Results ohne Kommentare und ohne Trennzeichen in Anführungszeichen, ob alles aufgeht).
-    Beides kann vom Absender stammen: "a; dmarc=pass "@boese.example ist eine gültige Adresse."""
-    out, quoted, depth = [], False, 0
+    Beides kann vom Absender stammen: "a; dmarc=pass "@boese.example ist eine gültige Adresse. Anführungszeichen
+    mitten im Wort hat der Server nur abgeschrieben, und in Kommentaren sind sie gewöhnlicher Text: Wo es davon
+    abhängt, wie man sie liest, geht es ebenfalls nicht auf."""
+    out, quoted, depth, clean, before = [], False, 0, True, " "
     for piece in _PIECE.findall(value):
+        last, before = before, piece[-1]
         if piece == '"':
+            clean = clean and (quoted or depth > 0 or last in "=<;, \t\r\n")
             quoted = not quoted
+        elif quoted and depth and piece in "()":
+            clean = False
         elif quoted:
             piece = re.sub(r'[;()=\s"]', "_", piece)
         elif piece == "(":
@@ -257,38 +273,53 @@ def _bare_results(value):
             continue
         if not depth or piece == " ":
             out.append(piece)
-    return "".join(out), not quoted and not depth
+    return "".join(out), clean and not quoted and not depth
+
+
+def same_server(name, other):
+    """Große Anbieter haben viele Empfangsserver: mx01.anbieter.de und mx02.anbieter.de gelten als einer."""
+    return name == other or "." in other and base_domain(name) == base_domain(other)
+
+
+def auth_server_of(msg):
+    """Wer die oberste Authentication-Results geschrieben hat, sonst "\""""
+    for value in raw_headers(msg, "authentication-results"):
+        name = (_bare_results(value)[0].split(";")[0].split() or [""])[0].lower()
+        return "" if "=" in name else name
+    return ""
 
 
 def auth_results(msg, auth_server=""):
     """Methoden aus Authentication-Results als Liste (methode, ergebnis, text) oder None.
 
     Nur die oberste Zeile zählt: der empfangende Server setzt seine obenauf (RFC 8601, 4.1),
-    alles darunter kann der Absender selbst hineingeschrieben haben.
+    alles darunter kann der Absender selbst hineingeschrieben haben. Mit auth_server zählt sie nur, wenn sie
+    von dort stammt.
     """
-    out = top = None
+    out, wanted, first = None, auth_server.lower(), True
     for value in raw_headers(msg, "authentication-results"):
         bare, closed = _bare_results(value)
         server, *results = (bare if closed else value).split(";")
         name = (server.split() or [""])[0].lower()
-        if auth_server and name != auth_server.lower():
+        if "=" in name:   # Microsoft lässt den Namen weg und beginnt gleich mit dem ersten Ergebnis
+            name, results = "", [server] + results
+        top, first = first, False
+        wanted = wanted or name
+        if not same_server(name, wanted):
             continue
-        first, top = top is None, top or name
-        if not first and name != top:
-            continue
-        out = [] if first else out
+        out = out or []
         for item in results:
             m = re.match(r"\s*([a-z0-9-]{1,30})(?:/\d+)?\s*=\s*([a-z]{1,20})(.*)", item, re.I | re.S)
             # Weiter unten, oder wenn Anführungszeichen nicht aufgehen, kann es vom Absender stammen: dann
             # zählt nur Belastendes.
-            if m and (first and closed or m.group(2).lower() in ("fail", "softfail")):
+            if m and (top and closed or m.group(2).lower() in ("fail", "softfail")):
                 out.append((m.group(1).lower(), m.group(2).lower(), m.group(3).lower()))
     return out
 
 
 def _aligned(text, prop, from_domain):
     """Nennt die Angabe prop die Domain des Absenders? In "x@bank.de"@boese.example zählt der letzte Teil."""
-    found = re.findall(r"(?<![\w.=@-])" + prop + r"\s*=\s*([^\s;]+)", text)
+    found = re.findall(r"(?<!\S)" + prop + r"\s*=\s*([^\s;]+)", text)
     return bool(found) and bool(from_domain) and \
         all(base_domain(domain_of(value).strip('<>"')) == base_domain(from_domain) for value in found)
 

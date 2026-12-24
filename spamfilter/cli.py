@@ -1,6 +1,7 @@
 """Kommandozeile."""
 
 import argparse
+import collections
 import dataclasses
 import fcntl
 import json
@@ -13,9 +14,10 @@ import time
 
 from . import __version__, config, corpus, engine, evaluate, tokenizer
 from .imapbox import Mailbox
-from .store import CORPUS, LIVE, Store
+from .store import CORPUS, FORMER, LIVE, Store
 
 LOG = logging.getLogger("spamfilter")
+SAMPLE = 20   # so viele der neuesten Mails sieht sich check an
 
 
 def _accounts(cfg, name):
@@ -61,6 +63,21 @@ def _lock(state):
     return f
 
 
+def _auth_advice(names, configured):
+    """names: von wem je Mail die oberste Prüfung stammt. Steht nicht über jeder Mail derselbe Server, kann der
+    Name auch von einem Verteiler oder vom Absender kommen: dann nicht zum Eintragen empfehlen."""
+    if configured:
+        hits = sum(tokenizer.same_server(n, configured.lower()) for n in names)
+        return "auth_server steht über %d der letzten %d Mails" % (hits, len(names))
+    if not any(names):
+        return "Server liefert keine Authentication-Results"
+    name, count = collections.Counter(names).most_common(1)[0]
+    if name and len(names) >= 5 and all(tokenizer.same_server(n, name) for n in names):
+        return "%s  (als auth_server eintragbar)" % engine.clean(name)
+    return "nicht eindeutig (%s über %d von %d Mails), auth_server besser leer lassen" % (
+        engine.clean(name) or "keine", count, len(names))
+
+
 def cmd_check(args, cfg, store):
     failed = 0
     for account in _accounts(cfg, args.account):
@@ -75,6 +92,9 @@ def cmd_check(args, cfg, store):
             print("   Spamordner:      %s" % worker.spam_folder)
             print("   Gesendet:        %s" % (worker.sent_folder or "nicht gefunden (Kontakte werden nicht erkannt)"))
             print("   Erwünscht aus:   %s" % ", ".join([account.inbox + " (gelesen)"] + worker.ham_folders))
+            if worker.unused_folders:
+                print("   Nicht genutzt:   %s  (liegt dort nur Erwünschtes: als ham_folders eintragen)"
+                      % engine.clean(", ".join(worker.unused_folders), 300))
             print("   Markierungen:    %s" % ("ja" if worker.marks else "nein (jede Maschine merkt sich selbst, was erledigt ist)"))
             print("   Eigene Adressen: %s" % (", ".join(sorted(account.own_addresses())) or
                                               "keine bekannt, bitte addresses setzen (Schutz vor Fälschungen)"))
@@ -84,11 +104,9 @@ def cmd_check(args, cfg, store):
                 print("   Lernmaterial:    %5d %s in %s" % (len(box.search(*criteria)),
                                                            "Spam" if label == "spam" else "erwünscht", folder))
             box.select(account.inbox)
-            newest = box.search("ALL")[-1:]
-            for message in box.fetch(newest, "BODY.PEEK[HEADER]", 50_000):
-                found = tokenizer.raw_headers(tokenizer.parse(message.raw), "authentication-results")
-                print("   Echtheitsprüfung: %s" % (engine.clean(found[0].split(";")[0]) + "  (als auth_server eintragbar)"
-                                                  if found else "Server liefert keine Authentication-Results"))
+            names = [tokenizer.auth_server_of(tokenizer.parse(message.raw))
+                     for message in box.fetch(box.search("ALL")[-SAMPLE:], "BODY.PEEK[HEADER]", 50_000)]
+            print("   Echtheitsprüfung: %s" % _auth_advice(names, account.auth_server))
         except engine.ERRORS as e:
             print("   FEHLER: %s" % e)
             failed += 1
@@ -99,10 +117,19 @@ def cmd_check(args, cfg, store):
 
 def cmd_learn(args, cfg, store):
     cfg = dataclasses.replace(cfg, active=False)   # nur lesen, auch wenn der Filter schon aktiv ist
-    failed = _each(cfg, args, store, lambda worker, box: worker.learn(box))
+    short = []
+
+    def work(worker, box):
+        worker.learn(box)
+        if worker.wanted_here() < cfg.min_trained // 2:
+            short.append("%s (%d)" % (worker.account.name, worker.wanted_here()))
+    failed = _each(cfg, args, store, work)
     print("Gelernt: %d Spam, %d erwünscht, %d Kontakte" % (store.totals() + (store.contact_count(),)))
     if min(store.totals()) < cfg.min_trained:
         print("Der Filter greift erst ab je %d Mails (min_trained)." % cfg.min_trained)
+    if short:
+        print("Er wartet außerdem je Postfach auf %d erwünschte Mails von dort, noch zu wenige: %s"
+              % (cfg.min_trained // 2, ", ".join(short)))
     return 1 if failed else 0
 
 
@@ -144,6 +171,8 @@ def cmd_status(args, cfg, store):
         lock.close()   # nur nachgesehen: solange die Ausgabe in einem Pager steht, soll "run" starten können
     print("Zustand:   %s, %s" % ("steht" if lock else "läuft", "aktiv" if cfg.active else "Probelauf (ändert nichts)"))
     print("Gelernt:   %d Spam, %d erwünscht aus den Ordnern" % store.totals(LIVE))
+    if any(store.totals(FORMER)):
+        print("           %d Spam, %d erwünscht aus der Zeit vor der letzten Aktualisierung" % store.totals(FORMER))
     if any(store.totals(CORPUS)):
         print("           %d Spam, %d erwünscht aus dem Import" % store.totals(CORPUS))
     print("Kontakte:  %d" % store.contact_count())

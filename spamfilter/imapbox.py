@@ -26,6 +26,9 @@ _SPECIAL = {
     "sent": (rb"\sent", ("sent", "sent items", "sent messages", "sent mail", "gesendet", "gesendete objekte",
                          "gesendete elemente", "gesendete nachrichten")),
     "archive": (rb"\archive", ("archive", "archiv", "archives")),
+    "trash": (rb"\trash", ("trash", "papierkorb", "deleted items", "deleted messages", "gelöscht", "gelöschte objekte",
+                           "gelöschte elemente")),
+    "drafts": (rb"\drafts", ("drafts", "entwürfe")),
 }
 
 
