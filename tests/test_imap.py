@@ -895,6 +895,7 @@ class NoKeywordsTest(ImapCase):
         self.assertIn(spam, self.content("INBOX"))
         self.assertEqual(worker.check(box), 0)
         self.assertEqual(worker.store.totals(), (30, 31))
+        self.assertEqual(worker.store.wanted("t"), 31)
 
     def test_other_machine_respects_rescue(self):
         self.train()
@@ -1061,6 +1062,12 @@ class CliTest(ImapCase):
             f.write(mail("spam", 5))
         self.assertIn("spam (", self.run_cli("explain", path)[1])
         self.assertEqual(self.run_cli("run", "--for", "4")[0], 0)   # Zeit genug auch auf ausgelasteten Rechnern
+        change = threading.Timer(1, self.write_config, kwargs={"active": "no"})
+        change.start()
+        started = time.monotonic()
+        with mock.patch.object(engine, "WATCH_SECONDS", 0.1):
+            code, out = self.run_cli("run", "--for", "30")
+        self.assertEqual((code, "Konfiguration geändert" in out, time.monotonic() - started < 15), (0, True, True), out)
         for what in ("²", "9" * 30, "999"):
             self.assertEqual(self.run_cli("explain", what)[0], 1)
         self.assertEqual(self.run_cli("--log", "/gibt/es/nicht/x.log", "status")[0], 2)

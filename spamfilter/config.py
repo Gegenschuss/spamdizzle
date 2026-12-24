@@ -1,11 +1,15 @@
 """Liest die Konfiguration (INI, weil Python 3.8 noch kein TOML mitbringt)."""
 
 import configparser
+import logging
 import os
 import re
 import shlex
 import subprocess
 from dataclasses import dataclass, field
+
+
+LOG = logging.getLogger("spamfilter")
 
 
 class ConfigError(Exception):
@@ -103,6 +107,37 @@ def _fill(section, cls, skip=()):
         except ValueError:
             raise ConfigError("[%s] %s: ungültiger Wert %r" % (section.name, key, section[key]))
     return out
+
+
+class Watch:
+    """Wurde die Konfiguration seit dem Start geändert? Ein laufender Filter merkte sonst nichts von active = no."""
+
+    def __init__(self, path):
+        self.path, self.known, self.fresh = path, self.stamp(path), None
+
+    @staticmethod
+    def stamp(path):
+        try:
+            s = os.stat(path)
+            return s.st_mtime_ns, s.st_size, s.st_ino
+        except OSError:
+            return None   # mancher Editor ersetzt die Datei, dann fehlt sie kurz
+
+    def changed(self):
+        now = self.stamp(self.path)
+        if now in (None, self.known):
+            self.fresh = None
+            return False
+        if now != self.fresh:   # vielleicht wird noch gespeichert, beim nächsten Mal noch einmal hinsehen
+            self.fresh = now
+            return False
+        self.known = now
+        try:
+            load(self.path)
+            return True
+        except ConfigError as e:
+            LOG.error("geänderte Konfiguration ist fehlerhaft, bis zum nächsten Start gilt die bisherige: %s", e)
+            return False
 
 
 def load(path):

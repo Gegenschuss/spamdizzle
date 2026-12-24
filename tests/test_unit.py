@@ -153,6 +153,13 @@ class TokenizerTest(unittest.TestCase):
                 ("mx.me; spf=pass smtp.helo=a\\( smtp.mailfrom=firma.example", "none"),
                 ('mx.me; dkim=pass header.s="a"header.x=1 header.d=firma.example', "none"),
                 ("mx.me; dkim=pass header.d=evil.example header.i=@firma.example", "none"),   # beide müssen passen
+                ("mx.me; spf=pass smtp.mailfrom=firma.example\u00a0x@evil.example", "none"),   # sieht nur aus wie ein Leerzeichen
+                ('mx.me; spf=pass smtp.mailfrom="" ; dkim=pass header.d=firma.example header.x="@evil.example"', "none"),
+                ("mx.me; dkim=pass header.d=firma.example; spf=softfail smtp.mailfrom=liste.example; "        # Yahoo
+                 "dmarc=pass(p=NONE) header.from=firma.example", "pass"),
+                ("mx.me; dmarc=fail(p=REJECT) header.from=firma.example", "fail"),
+                ("mx.me; spf=pass (sender SPF authorized) smtp.mailfrom=firma.example "                          # policyd-spf
+                 "(client-ip=192.0.2.1; helo=mx.firma.example; envelope-from=k@firma.example; receiver=<UNKNOWN>)", "pass"),
                 ("mx.me; dkim=pass header.d=firma.example header.i=@evil.example", "none"),
                 ("mx.me; dkim=pass header.i=@firma.example header.s=x", "pass"),
                 ("mx.me; dmarc=none header.from=firma.example; dmarc=pass header.from=firma.example", "none"),
@@ -175,10 +182,14 @@ class TokenizerTest(unittest.TestCase):
 
     def test_only_one_way_to_read_it(self):
         for value in ("a=pass (x) b=c", "a=pass (x (y)) b=c (z); d=e", 'a=pass b="x (;) y" c=d', 'a=pass ("x y") b="z"@h', "a=pass",
-                      "a=pass b=<x@y>;(z)", 'a=pass (b\\) c) d="e\\"f"', "a=pass (i=1 spf=pass dkim=pass)"):
+                      "a=pass b=<x@y>;(z)", 'a=pass (b\\) c) d="e\\"f"', "a=pass (i=1 spf=pass dkim=pass)",
+                      "x; a=pass(p=REJECT) b=c; d=e(f) g=h", "a=pass (y) b=c (client-ip=1.2.3.4; helo=mx.y.de; envelope-from=<a@y.de>)",
+                      'a=pass b="\\"c d\\""@e', "a=pass b=müller.example\r\n\tc=d"):
             self.assertTrue(tokenizer._bare_results(value)[1], value)
         for value in ("a=pass b=c() d=e", "a=pass (x)b=c", "a=pass x) b=c (y", "a=pass x) b=c", "a=pass (x", 'a=pass (x ")" y) b=c',
-                      'a=pass b="x', 'a=pass b=x"y"', 'a=pass b="x"y', "a=pass b=\\x", "a=pass (x; b=c) d=e", 'a=pass b="x header.d=y"'):
+                      'a=pass b="x', 'a=pass b=x"y"', 'a=pass b="x"y', "a=pass b=\\x", "a=pass (x; b=fail) d=e", "a=pass (x; b=pass; y) d=e", 'a=pass b="" c=d',
+                      "a=pass(x) b=c", "x;a=pass(x)b=c", "x; a=pass b=c(x) d=e", "x; a=pass (y) c(x) d=e", "a=pass b=c\u00a0d", "a=pass b=c\x85d",
+                      "a=pass b=c\u3000d", "a=pass b=c\x1fd", "a=pass b=c\x0cd", "a=pass b=c\u200bd", 'a=pass b="x header.d=y"'):
             self.assertEqual(tokenizer._bare_results(value), (value, False))
 
     def test_auth_server_advice(self):
@@ -544,6 +555,29 @@ class ConfigTest(TempCase):
         for name in config.Config.__dataclass_fields__:
             if name != "accounts":
                 self.assertEqual(getattr(cfg, name), getattr(default, name), name)
+
+
+    def test_running_filter_notices_changes(self):
+        path = os.path.join(self.dir, "c.ini")
+
+        def write(text, mode=0o600):
+            with open(path, "w") as f:
+                f.write(text)
+            os.chmod(path, mode)
+        good = "[filter]\nactive = %s\n[account:a]\nhost = h\nuser = u\npassword = p\n"
+        write(good % "yes")
+        watch = config.Watch(path)
+        self.assertEqual([watch.changed() for _ in range(3)], [False] * 3)
+        write(good % "no")
+        self.assertEqual([watch.changed() for _ in range(3)], [False, True, False])   # erst, wenn fertig gespeichert ist
+        write("[filter]\nactive = vielleicht\n")
+        with self.assertLogs("spamfilter", "ERROR") as log:
+            self.assertEqual([watch.changed() for _ in range(3)], [False] * 3)
+        self.assertEqual(len(log.output), 1)
+        os.remove(path)
+        self.assertEqual([watch.changed() for _ in range(3)], [False] * 3)
+        write(good % "yes")
+        self.assertEqual([watch.changed() for _ in range(3)], [False, True, False])
 
 
 class ImapHelperTest(unittest.TestCase):

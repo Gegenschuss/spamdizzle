@@ -52,6 +52,10 @@ nano ~/.config/imap-spamfilter/config.ini      # Server, Nutzer, Passwort
 Diese Befehle ändern am Postfach nichts. Auch `run` protokolliert zunächst nur (Probelauf). Wenn
 `status` ein paar Tage lang gut aussieht, in der Konfiguration `active = yes` setzen.
 
+Ein laufender Filter bemerkt Änderungen an der Konfiguration nach etwa zehn Sekunden, beendet sich und startet mit
+den neuen Werten: als Dienst nach einer Minute, auf dem NAS mit der nächsten Viertelstunde. `active = no` ist also
+eine Notbremse, die nach zehn Sekunden greift. Enthält die Datei einen Fehler, läuft er mit den alten Werten weiter und protokolliert das.
+
 Dauerbetrieb:
 
 - **Workstation:** `systemctl --user enable --now imap-spamfilter`, dazu `loginctl enable-linger`,
@@ -112,7 +116,7 @@ verlieren. Er ist auf jeder Maschine einmal nötig.
 Was über sie aus Mails gelernt wurde, hat Vorrang.
 
 ```sh
-imap-spamfilter import --spam privat/training/spam --ham privat/training/erwuenscht \
+imap-spamfilter import --spam privat/training/TrainSpam --ham privat/training/TrainGood \
                        --senders privat/training/absender.txt
 ```
 

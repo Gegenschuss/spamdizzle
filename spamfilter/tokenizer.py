@@ -21,7 +21,7 @@ from email.parser import BytesParser
 from email.policy import compat32
 
 # Erhöhen, sobald sich die erzeugten Tokens ändern: der Speicher lernt dann neu.
-VERSION = 7
+VERSION = 8
 MAX_BYTES = 200_000   # so viel wird pro Mail geladen, große Anhänge bleiben auf dem Server
 MAX_TEXT = 40_000     # so viele Zeichen Text werden ausgewertet
 MAX_FIELDS = 64       # so viele ungewöhnliche Kopfzeilen, mehr hat keine echte Mail
@@ -41,7 +41,11 @@ _IPV4 = re.compile(r"(?<![\d.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\d.
 _ZERO_WIDTH = re.compile("[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]")
 _PIECE = re.compile(r"""\\.|[\\"()]|[^\\"()]+""", re.S)
 _GAP = "; \t\r\n"
-_SWALLOWED = re.compile(r";\s*[\w./-]+\s*=|\s(?:header|smtp)\.[\w-]+\s*=")   # hier begänne eine neue Angabe
+# Hier begänne eine neue Angabe. "(client-ip=1.2.3.4; helo=mx.firma.de)" ist dagegen ein üblicher Kommentar.
+_SWALLOWED = re.compile(r";\s*[\w-]+(?:/\d+)?\s*=\s*(?:none|pass|fail|softfail|hardfail|neutral|policy|temperror|permerror)\b"
+                        r"|\s(?:header|smtp)\.[\w-]+\s*=", re.I)
+_RESULT = re.compile(r";\s*[\w-]+(?:/\d+)?\s*=\s*[a-z]+\Z", re.I)
+_ODD = re.compile(r"[^\S \t\r\n]|[\x00-\x08\x0e-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]")   # fast wie ein Leerzeichen
 
 _COMMENT_END = re.compile(r"--!?>")
 _TAG = re.compile(r"<(/?)([a-zA-Z][a-zA-Z0-9:]{0,20})([^<>]*)>|<[!?][^<>]*>")
@@ -260,23 +264,26 @@ def _bare_results(value):
     "a; dmarc=pass "@boese.example ist eine gültige Adresse, ein Selektor kann Klammern enthalten. Deshalb gilt
     nur als eindeutig, was sich auf eine einzige Art lesen lässt: Kommentare und Anführungszeichen stehen
     für sich, gehen auf und verschlucken keine Angaben. Sonst kommt der Text unverändert zurück."""
-    out, quoted, depth, last = [], False, 0, " "
+    if _ODD.search(value):
+        return value, False
+    out, quoted, depth, previous = [], False, 0, " "
     pieces = _PIECE.findall(value)
     for piece, following in zip(pieces, pieces[1:] + [" "]):
-        before, last, after = last, piece[-1], following[0]
+        empty, before, after = piece == previous == '"', previous[-1], following[0]
+        previous = piece
         if (quoted or depth) and _SWALLOWED.search(piece):
             return value, False
         if piece == '"':
-            if not depth and (after not in _GAP + "@>," if quoted else before not in _GAP + "=<,"):
-                return value, False
+            if not depth and (empty or after not in _GAP + "@>," if quoted else before not in _GAP + "=<,"):
+                return value, False   # auch bei "": so sähe es aus, wenn ein Server um "..."@boese.example nochmals welche setzt
             quoted = not quoted
         elif quoted:
             if depth and piece in "()":
                 return value, False   # in Kommentaren sind Anführungszeichen eigentlich gewöhnlicher Text
             piece = re.sub(r'[;()=\s"]', "_", piece)
         elif piece == "(":
-            if not depth and before not in _GAP:
-                return value, False
+            if not depth and before not in _GAP and not (before.isalpha() and _RESULT.search(out[-1][-60:])):
+                return value, False   # Yahoo schreibt dmarc=pass(p=REJECT), sonst gehört davor eine Lücke
             depth += 1
         elif piece == ")":
             depth -= 1

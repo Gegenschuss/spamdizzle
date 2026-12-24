@@ -40,6 +40,7 @@ SIGNATURE = "%d:%d:%d" % (tokenizer.VERSION, tokenizer.MAX_BYTES, tokenizer.MAX_
 HAM, UNSURE, CLAIM, SPAM = MARKS = ("sf-ham", "sf-unsure", "sf-claim", "sf-spam")
 STUCK_SECONDS = 120    # so alt muss eine Reservierung sein, bis sie als steckengeblieben gilt
 STOP_SECONDS = 20      # so lange warten beim Beenden alle Konten zusammen auf hängende Verbindungen
+WATCH_SECONDS = 5      # so oft nachsehen, ob die Konfiguration geändert wurde
 TWIN_SECONDS = 10      # so schnell holt niemand eine Mail zurück: dann ist es eine zweite Zustellung
 GIVE_UP_SECONDS = 2 * 86400   # so lange darf der Server eine Mail verweigern, bis sie übersprungen wird
 DAY = 86400
@@ -487,6 +488,7 @@ class Filter:
         key, tokens, msg = parsed
         if self.was_junked(key, message.received, box):
             self.store.learn(key, tokens, "ham")
+            self.store.add_wanted(name, [key])
             self.store.mark_handled("learn", name, box.folder, box.validity, [uid])
             verdict = Verdict("ham", 0.0, "zurückgeholt")
         else:
@@ -635,8 +637,8 @@ def run_once(cfg, store):
     return 1 if failed else 0
 
 
-def run_forever(cfg, store, seconds=None):
-    """Läuft bis SIGTERM/SIGINT oder seconds. 1, wenn am Ende ein Konto gestört war."""
+def run_forever(cfg, store, seconds=None, changed=lambda: False):
+    """Läuft bis SIGTERM/SIGINT, seconds oder changed(). 1, wenn am Ende ein Konto gestört war."""
     stop = Stop()
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
@@ -644,8 +646,13 @@ def run_forever(cfg, store, seconds=None):
     LOG.info("gestartet: %d Konto/Konten, %s", len(workers), "aktiv" if cfg.active else "Probelauf (ändert nichts)")
     for w in workers:
         w.start()
-    stop.event.wait(seconds)
-    healthy = [w.healthy for w in workers]
+    end = float("inf") if seconds is None else time.monotonic() + seconds
+    renewed = False
+    while not renewed and time.monotonic() < end and not stop.event.wait(max(0.0, min(WATCH_SECONDS, end - time.monotonic()))):
+        renewed = changed()
+    if renewed:   # systemd und der Aufgabenplaner starten ihn neu
+        LOG.info("Konfiguration geändert, beende mich für einen Neustart")
+    healthy = [w.healthy or renewed for w in workers]
     stop()
     end = time.monotonic() + STOP_SECONDS
     for w in workers:

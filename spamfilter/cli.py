@@ -166,7 +166,8 @@ def cmd_run(args, cfg, store):
         LOG.warning("Mails werden mit dieser Version anders ausgewertet: lerne aus den Ordnern neu. Einen Import bitte "
                     "mit --replace wiederholen")
         store.adopt()
-    return engine.run_once(cfg, store) if args.once else engine.run_forever(cfg, store, args.seconds)
+    return engine.run_once(cfg, store) if args.once else engine.run_forever(
+        cfg, store, args.seconds, args.watch.changed)
 
 
 def cmd_status(args, cfg, store):
@@ -294,6 +295,7 @@ def main(argv=None):
                         format="%(asctime)s %(levelname)s %(message)s")
     store = None
     try:
+        args.watch = config.Watch(args.config)
         cfg = config.load(args.config)
         store = Store(os.path.join(args.state, "spamfilter.db"), engine.SIGNATURE)
         code = args.func(args, cfg, store)
