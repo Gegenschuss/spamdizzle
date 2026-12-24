@@ -968,6 +968,20 @@ class ClassifyTest(TempCase):
         store.learn("korrektur", tokens(mail("spam", 900, sender="shop@laden.example")), "spam")
         self.assertEqual(label("shop@laden.example", "pass"), ("spam", "gelernt"))
 
+        # Wer mehrfach Spam schickte und nie Erwünschtes, ist bekannt, auch wenn die Mail selbst harmlos klingt.
+        def pest(kind, address, value):
+            with mock.patch.object(engine.model, "score", return_value=(value, [])), mock.patch.object(engine.bayes, "score", return_value=(value, [])):
+                verdict = worker.classify(tokenizer.parse(mail(kind, 950, sender=address)))
+            return verdict.label, verdict.reason
+        for n, expected in ((1, ("unsure", "gelernt")), (2, ("spam", "bekannter Spam-Absender"))):
+            for address in ("pest@neu.example", "ich@studio.example"):
+                store.learn("%s%d" % (address, n), {"from:" + address, "k%d" % n}, "spam")
+            self.assertEqual(pest("spam", "pest@neu.example", .7), expected)
+        self.assertEqual(pest("ham", "pest@neu.example", .1), ("ham", "gelernt"))
+        self.assertEqual(pest("spam", "ich@studio.example", .7), ("unsure", "gelernt"))   # die eigene Adresse fälscht jeder
+        store.learn("gut", {"from:pest@neu.example", "k"}, "ham")
+        self.assertEqual(pest("spam", "pest@neu.example", .7), ("unsure", "gelernt"))
+
         # Ein Kontakt verliert seinen Schutz erst, wenn mehr von ihm aussortiert als behalten wurde.
         def learn(key, kind):
             store.learn(key, tokens(mail(kind, 901, sender="freund@post.example")) | {key}, kind)
@@ -1761,6 +1775,89 @@ class WebTest(TempCase):
             bad = self.judge("ham", .1, sender)
             self.assertEqual(self.ask("/api/mails/%d/sender" % bad, {"list": "block"})[0].status, 400, sender)
         self.assertEqual(self.ask("/api/mails/%d/sender" % id_, {"list": "active"})[0].status, 400)
+
+    def test_mailbox_of_somebody_else(self):
+        """Zwei Postfächer, t gehört jemand anderem und hat einen eigenen Zugang, u ist das eigene."""
+        with open(self.config, "a", encoding="utf-8") as f:
+            f.write("private = yes\n[account:u]\nhost = localhost\nuser = u2@y.example\npassword = geheim\n")
+        self.reload()
+        self.login()
+
+        def note(account, label, key):
+            verdict = engine.Verdict(label, .5, "gelernt", [("subject:wort", .9)])
+            mail_ = engine.Judged(1, key, "", (), key + "@absender.example", "Betreff " + key, verdict)
+            self.db.add_verdicts(account, [mail_], "behalten", engine.Filter(self.service.cfg, self.site.account(account), self.db).hush)
+            return self.db.verdicts(1)[0][0]
+        old = note("t", "spam", "vorher")
+        self.assertEqual(self.db.mail(old)["sender"], "")   # ohne Zugang braucht sie niemand
+        answer, settings = self.ask("/api/accounts/access", {"name": "t", "on": True})
+        password = settings["password"]
+        self.assertGreaterEqual(len(password), 12)
+        self.assertEqual([a["access"] for a in settings["accounts"]], [True, False])
+        self.assertNotIn(password, json.dumps(self.ask("/api/settings")[1]))
+        self.reload()
+        ids = {key: note(*key.split("-")[:2], key) for key in ("t-ham", "t-unsure", "t-spam", "u-ham", "u-unsure", "u-spam")}
+        self.assertEqual([self.db.mail(ids[k])["sender"] for k in ("t-ham", "t-spam", "u-ham")],
+                         ["", "t-spam@absender.example", "u-ham@absender.example"])
+        self.assertEqual(self.db.mail(ids["t-ham"])["clues"], [])
+
+        def seen():
+            """Alles, was diese Anmeldung über Mails erfährt"""
+            pages = [self.ask(path)[1] for path in ("/api/overview", "/api/dots", "/api/mails", "/api/mails?account=t", "/api/mails?account=u",
+                                                    "/api/mails?kind=open", "/api/mails?text=absender", "/api/settings")]
+            pages += [self.ask("/api/mails/%d" % n)[1] for n in ids.values()]
+            return {k for k in ids if k + "@" in json.dumps(pages) or "Betreff " + k in json.dumps(pages)}, pages
+        found, pages = seen()
+        self.assertEqual(found, {"u-ham", "u-unsure", "u-spam"})
+        self.assertEqual([(d["hidden"], d["from"]) for d in pages[1] if d["id"] in (ids["t-spam"], ids["u-spam"])], [(True, ""), (False, "absender.example")])
+        self.assertEqual(self.ask("/api/mails/%d" % ids["t-unsure"], {"spam": True})[0].status, 403)
+        self.assertEqual(self.ask("/api/mails/%d/sender" % ids["t-spam"], {"list": "block"})[0].status, 403)
+
+        # Mit dem eigenen Zugang: nur dieses Postfach, und nichts, was den ganzen Filter betrifft
+        admin = self.cookie
+        self.cookie = self.ask("/api/login", {"password": password})[0].getheader("Set-Cookie").partition(";")[0]
+        found, pages = seen()
+        self.assertEqual((found, pages[0]["who"], [a["name"] for a in pages[0]["accounts"]]), ({"t-unsure", "t-spam"}, "t", ["t"]))
+        self.assertNotIn("u2@y.example", json.dumps(pages))
+        self.assertEqual([mail_["hushed"] for mail_ in pages[2]], [False, False, True, True])
+        with mock.patch.object(self.site, "open", side_effect=engine.MailboxError("x")):
+            self.assertEqual(self.ask("/api/mails/%d" % ids["t-unsure"], {"spam": True})[0].status, 502)   # er dürfte
+            self.assertEqual(self.ask("/api/mails/%d" % ids["u-unsure"], {"spam": True})[0].status, 404)
+        before = config.load(self.config)
+        for path, data in (("/api/settings", {"active": True}), ("/api/accounts", {"name": "t", "private": False}), ("/api/accounts/check", {"name": "t"}),
+                           ("/api/accounts/delete", {"name": "u"}), ("/api/accounts/access", {"name": "t", "on": False}), ("/api/books", {}),
+                           ("/api/books/sync", {}), ("/api/books/delete", {}), ("/api/mails/%d/sender" % ids["t-spam"], {"list": "block"})):
+            self.assertEqual(self.ask(path, data)[0].status, 403, path)
+        self.assertEqual(self.ask("/api/export")[0].status, 404)
+        self.assertEqual(self.ask("/api/restore", b"PK", "application/zip")[0].status, 401)
+        self.assertEqual(config.load(self.config), before)
+
+        # Ein neues Passwort gilt nur für ihn, und fremde lassen sich hier nicht erraten
+        with mock.patch.object(web.time, "sleep"):
+            self.assertEqual(self.ask("/api/password", {"old": self.PASSWORD, "new": "ganz-neu-9"})[0].status, 403)
+            self.assertEqual(self.ask("/api/password", {"old": password, "new": self.PASSWORD})[0].status, 400)
+        answer, _ = self.ask("/api/password", {"old": password, "new": "ganz-neu-9"})
+        self.assertEqual((answer.status, self.ask("/api/overview")[0].status), (200, 401))
+        self.cookie = answer.getheader("Set-Cookie").partition(";")[0]
+        self.reload()
+        self.assertEqual((self.ask("/api/overview")[1]["who"], config.load(self.config).web.password), ("t", self.PASSWORD))
+
+        # Entzogen: abgemeldet, und auch der Spam verliert Absender und Betreff
+        guest, self.cookie = self.cookie, admin
+        self.assertIsNone(self.ask("/api/accounts/access", {"name": "t", "on": False})[1]["password"])
+        self.reload()
+        self.db.hush("t", self.site.account("t").hushed())
+        self.assertEqual([self.db.mail(ids[k])["subject"] for k in ("t-unsure", "t-spam", "u-ham")], ["", "", "Betreff u-ham"])
+        self.cookie = guest
+        self.assertEqual(self.ask("/api/overview")[0].status, 401)
+
+    def test_own_access_needs_its_own_password(self):
+        for password in ("kurz", self.PASSWORD):
+            self.write()
+            with open(self.config, "a", encoding="utf-8") as f:
+                f.write("web_password = %s\n" % password)
+            with self.assertRaises(config.ConfigError):
+                config.load(self.config)
 
     def test_change_password(self):
         self.login()

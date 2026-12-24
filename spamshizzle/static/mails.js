@@ -94,13 +94,16 @@ function note(mail) {
   return mail.reason === "gelernt" ? score.format(mail.score) : mail.reason;
 }
 
+/** Bei einem Postfach, das jemand anderem gehört, stehen erwünschte Mails ohne Absender und Betreff im Protokoll. */
+export const title = mail => mail.hushed ? tone("Post, die Dieter nichts angeht", "Erwünschte Mail") : mail.subject || "(ohne Betreff)";
+
 /** Eine Zeile, auch für die Übersicht. dated: Datum statt Uhrzeit, wenn darüber kein Tag steht */
 export function mailRow(mail, { dated = false, buttons = false } = {}) {
   const date = new Date(mail.ts * 1000), here = location.hash.startsWith("#mails");
   const row = el("li", { className: "mail" + (here && mail.id === picked ? " picked" : "") },
     el("button", { className: "open-mail", type: "button", on: { click: () => here ? pick(mail.id) : location.hash = "mails/" + mail.id } },
       el("i", { className: "dot " + kindOf(mail) }),
-      el("span", { className: "title", textContent: mail.subject || "(ohne Betreff)" }),
+      el("span", { className: "title", textContent: title(mail) }),
       el("span", { className: "at", textContent: dated && dayName(date) !== "Heute" ? shortDay.format(date) : clock.format(date) }),
       el("span", { className: "from", textContent: mail.sender }),
       el("span", { className: "note", textContent: note(mail) })),
@@ -121,7 +124,9 @@ function drawList() {
   $("list").replaceChildren(...rows);
   $("list").hidden = !mails.length;
   $("empty").hidden = mails.length > 0;
-  $("empty").textContent = $("search").value.trim() ? "Keine Mail mit diesem Absender oder Betreff." : EMPTY[kind];
+  const foreign = !state.overview.who && state.overview.accounts.find(a => a.name === state.account)?.private;
+  $("empty").textContent = foreign ? tone("Dieses Postfach gehört jemand anderem. Dieter schweigt wie eine Dose.", "Dieses Postfach gehört jemand anderem. Du siehst davon nur Zahlen.") :
+    $("search").value.trim() ? "Keine Mail mit diesem Absender oder Betreff." : EMPTY[kind];
   if (focused) $("list").querySelector(`[data-id="${focused}"] .open-mail`)?.focus({ preventScroll: true });
 }
 
@@ -187,6 +192,7 @@ const REASONS = {
   "Freigabeliste": "Dieser Absender steht auf deiner Freigabeliste.",
   "bekannter Kontakt": "Du hast dieser Adresse schon geschrieben, deshalb bleibt ihre Post im Posteingang.",
   "bekannter Absender": "Von diesem Absender kam schon Erwünschtes und noch nie Spam, und er ist nachweislich echt.",
+  "bekannter Spam-Absender": "Von diesem Absender kam schon mehrfach Spam und noch nie etwas Erwünschtes.",
   "zurückgeholt": "Du hast diese Mail aus dem Spamordner zurückgeholt. Der Filter lässt sie seitdem in Ruhe.",
 };
 
@@ -226,6 +232,7 @@ function drawStart() {
 }
 
 function senderLists(mail) {
+  if (state.overview.who) return null;   // die Listen gelten für alle Postfächer
   const address = mail.sender.toLowerCase(), { allow, block } = state.settings.general;
   if (!/^[^\s@]+@[^\s@…]+$/.test(address)) return null;
   const put = (list, text) => el("button", { className: "plain", type: "button", textContent: text, on: { click: async event => {
@@ -248,8 +255,8 @@ function drawDetail(mail) {
   const date = new Date(mail.ts * 1000), day = dayName(date).replace(/^(Heute|Gestern)$/, word => word.toLowerCase());
   const parts = [
     el("button", { className: "plain close", type: "button", textContent: "Schließen", on: { click: close } }),
-    el("h2", { textContent: mail.subject || "(ohne Betreff)" }),
-    el("p", { className: "from", textContent: `${mail.sender || "ohne Absender"}, ${day} ${clock.format(date)}, Postfach ${mail.account}` }),
+    el("h2", { textContent: title(mail) }),
+    el("p", { className: "from", textContent: `${mail.hushed ? "Absender und Betreff stehen nicht im Protokoll" : mail.sender || "ohne Absender"}, ${day} ${clock.format(date)}, Postfach ${mail.account}` }),
     el("p", { className: "result", textContent: mail.reason === "gelernt" ? result(mail) : REASONS[mail.reason] || mail.reason }),
     el("div", { className: "choice" }, ...verdictButtons(mail)),
     el("p", { className: "help", textContent: "Spam kommt in den Spamordner, Erwünschtes in den Posteingang. Beides lernt der Filter." }),

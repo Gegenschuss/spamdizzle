@@ -32,7 +32,7 @@
       <tr><td><b>Gelernte Merkmale:</b> einzelne Wörter, Absender, Domains und technische Angaben jeder gelernten Mail, dazu eine Prüfsumme. Nicht der Text selbst, aber genug,
         um zu ahnen, worum es ging.</td><td>Spam erkennen</td><td>bis du <a href="#loeschen">alles löschst</a></td></tr>
       <tr><td><b>Protokoll:</b> Absender, Betreff, Zeitpunkt, Urteil und die Gründe dafür</td><td>Entscheidungen nachvollziehen und korrigieren</td><td>90 Tage.
-        Aussortiertes steht zusätzlich im Protokoll des Systems, solange dieses es aufhebt.</td></tr>
+        Aussortiertes steht zusätzlich im Protokoll des Systems, solange dieses es aufhebt. Für Postfächer, die <a href="#andere">jemand anderem gehören</a>, wird weniger aufgeschrieben.</td></tr>
       <tr><td><b>Kontakte:</b> Mailadressen, an die du geschrieben hast, und die aus abonnierten Adressbüchern</td><td>Bekannte nie aussortieren</td><td>bis du alles löschst,
         Adressbücher bis zum Abbestellen</td></tr>
       <tr><td><b>Zugangsdaten</b> der Postfächer und Adressbücher, im Klartext in der Konfigurationsdatei</td><td>beim Mailserver anmelden</td><td>bis du das Postfach entfernst</td></tr>
@@ -73,12 +73,21 @@
 
 <section id="andere">
   <h2>{{Wenn mehrere aus der Dose essen|Wenn du für andere filterst}}</h2>
-  <p>Wer das Passwort dieser Oberfläche kennt, sieht Absender und Betreff aller eingerichteten Postfächer. Gehören sie Kolleginnen, Kollegen oder Kunden, dann:</p>
+  <p>Wer das Passwort dieser Oberfläche kennt, sieht Absender und Betreff aller eingerichteten Postfächer. Gehört eines jemand anderem, etwa in der Familie oder im Team, hak das bei
+    diesem <a href="/#postfaecher">Postfach</a> an. {{Dann schaut Dieter weg:|Dann gilt:}}</p>
+  <ul class="points">
+    <li><b>Du siehst davon nur Zahlen:</b> wie viel Post kam, wie viel Spam dabei war und ob die Verbindung steht.</li>
+    <li><b>Absender und Betreff erwünschter Mails werden nicht aufgeschrieben,</b> auch nicht im Protokoll des Systems. Was davon schon dasteht, wird gelöscht.</li>
+    <li><b>Ein eigener Zugang</b> zeigt dem Menschen, dem das Postfach gehört, nur dieses eine. Dann stehen dort auch Absender und Betreff von Spam und unsicheren Mails, damit er oder sie den
+      Filter korrigieren kann. Ohne eigenen Zugang werden auch die nicht aufgeschrieben.</li>
+  </ul>
+  <p>Zwei Grenzen hat das. Gelernt wird gemeinsam, einzelne Merkmale fremder Post stehen also in der gemeinsamen Datenbank. Und wer die Maschine betreibt, kommt technisch immer an die Postfächer,
+    denn ihre Passwörter liegen dort. Wer auch das ausschließen will, braucht eine eigene Installation auf einer eigenen Maschine.</p>
+  <p>Im Betrieb oder für Kunden gehört außerdem dazu:</p>
   <ul class="points">
     <li><b>Vorher Bescheid sagen,</b> am besten schriftlich: dass gefiltert wird, was gespeichert wird und wer es sehen kann (Art. 13 DSGVO).</li>
     <li><b>Private Nutzung klären.</b> Dürfen die Postfächer privat benutzt werden, kann der Zugriff darauf das Fernmeldegeheimnis berühren. Wie weit das für Arbeitgeber gilt, ist umstritten.
       Zu einem Betriebsrat gehört das Thema auf den Tisch (§ 87 Abs. 1 Nr. 6 BetrVG).</li>
-    <li><b>Zugriff beschränken.</b> Oder für jede Person eine eigene Installation mit eigenem Passwort einrichten.</li>
     <li><b>Ins Verzeichnis eintragen,</b> falls du ein Verzeichnis von Verarbeitungstätigkeiten führst (Art. 30 DSGVO).</li>
   </ul>
   <p>Weil der Filter nur verschiebt und nie löscht oder zurückhält, bleibt jede Mail für den Empfänger erreichbar.</p>

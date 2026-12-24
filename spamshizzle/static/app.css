@@ -32,6 +32,7 @@ b, strong { font-weight: 600; }
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: inherit; text-underline-offset: 3px; }
 button, summary { cursor: pointer; }
+.guest .admin { display: none; }
 button:disabled { opacity: .55; cursor: default; }
 :focus-visible { outline: 3px solid var(--ham); outline-offset: 2px; }
 .band :focus-visible { outline-color: #fff; }
@@ -77,6 +78,7 @@ button:disabled { opacity: .55; cursor: default; }
 .sieve circle.wrong { fill: var(--band); stroke-width: 2.5; }
 .sieve .ham.wrong { stroke: var(--band-ham); } .sieve .unsure.wrong { stroke: var(--band-unsure); }
 .sieve .spam.wrong { stroke: var(--band-spam); }
+.sieve [data-hidden] { cursor: default; opacity: .55; }
 .sieve circle:hover, .sieve circle.picked { stroke: #fff; stroke-width: 2.5; }
 .sieve.fresh circle { animation: fall .7s cubic-bezier(.3, .1, .5, 1.15) backwards; animation-delay: var(--wait); }
 @keyframes fall { from { transform: translateY(-190px); opacity: 0; } }
@@ -215,6 +217,9 @@ input[type=checkbox] { flex: none; width: 17px; height: 17px; margin: 0; transfo
 .look li { padding: 2px 0 2px 24px; position: relative; }
 .look li::before { position: absolute; left: 0; content: "✓"; color: var(--ham); font-weight: 600; }
 .look li.weak::before { content: "!"; left: 4px; color: var(--ink); }
+.access { margin-top: 18px; padding: 12px 16px; border-radius: 8px; background: var(--plane); font-size: 15px; }
+.access code { font: 600 16px ui-monospace, monospace; user-select: all; overflow-wrap: anywhere; }
+.access .plain { margin-right: 14px; }
 .offer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; font-size: 15px; }
 .sheet .actions { margin-top: 24px; }
 

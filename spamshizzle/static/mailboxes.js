@@ -86,7 +86,7 @@ const options = (name, value, list) => el("select", { name }, ...list.map(([key,
 
 function drawEditor() {
   const old = byName(editing), moved = !old && packed(editing), a = old || moved || { name: "", host: "", user: "", port: 993, security: "ssl", spam_folder: "auto", sent_folder: "auto",
-    ham_folders: ["auto"], addresses: [], auth_server: "", active: true };
+    ham_folders: ["auto"], addresses: [], auth_server: "", active: true, private: false };
   const form = el("form", { id: "account-form", on: { submit: submit, input: changed } },
     el("button", { className: "plain close", type: "button", textContent: "Schließen", on: { click: close } }),
     el("h2", { textContent: a.name || "Neues Postfach" }),
@@ -102,6 +102,10 @@ function drawEditor() {
     el("div", { id: "folders" }),
     field("Weitere eigene Adressen", text("addresses", a.addresses.join(", ")), "Aliasse, durch Komma getrennt. Für sie gelten strengere Regeln, weil Spam gern in deinem Namen kommt."),
     el("div", { id: "auth" }),
+    el("label", { className: "line whose" }, el("input", { type: "checkbox", name: "private", checked: a.private }), el("span", { textContent: "Gehört jemand anderem" }),
+      el("small", { textContent: tone("Dann schaut Dieter weg, und du siehst von diesem Postfach nur Zahlen. ", "Du siehst von diesem Postfach dann nur Zahlen. ") +
+        "Absender und Betreff erwünschter Mails werden gar nicht erst aufgeschrieben, vorhandene gelöscht." })),
+    el("div", { id: "access" }),
     el("div", { className: "actions" },
       el("button", { className: "solid", id: "account-save", textContent: old ? "Speichern" : "Prüfen und speichern", "data-busy": "Wird geprüft …" }),
       a.name ? el("button", { className: "plain", type: "button", textContent: moved ? "Nicht übernehmen" : "Postfach entfernen", on: { click: remove } }) : null));
@@ -110,6 +114,7 @@ function drawEditor() {
   $("editor").scrollTop = 0;
   drawFolders(a);
   drawAuth(a);
+  drawAccess();
   if (!old) form.elements[moved ? "password" : "name"].focus({ preventScroll: true });
 }
 
@@ -148,6 +153,28 @@ function drawAuth(a) {
     textContent: "Übernehmen", on: { click: () => { $("account-form").elements.auth_server.value = found.auth; } } })) : "");
 }
 
+/** Ein eigener Zugang zeigt nur dieses Postfach. Sein Passwort erscheint ein einziges Mal. */
+function drawAccess(password) {
+  const account = byName(editing);
+  if (!account) return $("access").replaceChildren();
+  const give = (on, text) => el("button", { className: "plain", type: "button", textContent: text, on: { click: async () => {
+    if (account.access && !await ask(on ? "Neues Passwort erzeugen?" : "Zugang entziehen?", `Wer mit dem bisherigen Passwort für ${account.name} angemeldet ist, wird abgemeldet.`,
+      on ? "Erzeugen" : "Entziehen")) return;
+    try {
+      const { password: fresh, ...settings } = await api("accounts/access", { name: account.name, on });
+      state.settings = settings;
+      if (editing === account.name) drawAccess(fresh);
+    } catch (error) {
+      complain(error);
+    }
+  } } });
+  $("access").replaceChildren(el("div", { className: "access" }, el("strong", { textContent: "Eigener Zugang" }),
+    password ? el("p", {}, "Passwort: ", el("code", { textContent: password }), " Es steht nur jetzt hier, also gleich weitergeben.") :
+      el("p", { textContent: account.access ? "Eingerichtet. Wer sich damit anmeldet, sieht nur dieses Postfach." :
+        "Mit einem eigenen Passwort sieht, wem das Postfach gehört, nur dieses eine und kann den Filter dort korrigieren." }),
+    account.access ? give(true, "Neues Passwort") : give(true, "Zugang anlegen"), account.access ? give(false, "Zugang entziehen") : ""));
+}
+
 function drawLook(message, bad) {
   const line = (good, text) => el("li", { className: good ? "good" : "weak", textContent: text });
   const again = bad && editing ? el("button", { className: "plain", type: "button", textContent: "Noch einmal prüfen", on: { click: look } }) : "";
@@ -161,7 +188,7 @@ function drawLook(message, bad) {
 
 function values(form) {
   const at = form.elements, data = { name: editing || at.name.value.trim(), user: at.user.value.trim(), host: at.host.value.trim(),
-    port: Number(at.port.value), security: at.security.value, addresses: at.addresses.value.split(",").map(s => s.trim()).filter(Boolean) };
+    port: Number(at.port.value), security: at.security.value, private: at.private.checked, addresses: at.addresses.value.split(",").map(s => s.trim()).filter(Boolean) };
   if (at.password.value) data.password = at.password.value;
   if (at.auth_server) data.auth_server = at.auth_server.value.trim();
   if (at.spam_folder) {

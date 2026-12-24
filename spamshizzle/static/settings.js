@@ -33,6 +33,7 @@ export async function openSettings() {
 }
 
 function drawSettings() {
+  if (state.overview.who) return drawSecret();
   const g = state.settings.general;
   const count = ([key, before, after, help]) => el("label", { className: "line" }, el("span", { textContent: before }),
     el("input", { type: "number", name: key, value: g[key], min: 1, required: true }), el("span", { textContent: after }),
@@ -62,19 +63,24 @@ function drawSettings() {
     el("details", { className: "group" }, el("summary", { textContent: tone("Für Küchenchefs", "Für Fortgeschrittene") }), ...NUMBERS.technical.map(count)),
     el("div", { className: "save", hidden: true }, el("button", { className: "solid", textContent: "Speichern", "data-busy": "Wird gespeichert …" }),
       el("button", { className: "plain", type: "button", textContent: "Verwerfen", on: { click: drawSettings } })));
-  const password = (id, label, complete) => el("label", { className: "field" }, el("span", { textContent: label }),
-    el("input", { id, type: "password", autocomplete: complete, required: true, minLength: id === "secret-new" ? 8 : undefined }));
-  $("secret").replaceChildren(el("h2", { textContent: tone("Dosenöffner", "Passwort dieser Oberfläche") }),
-    serious ? "" : el("p", { className: "help", textContent: "Das Passwort dieser Oberfläche." }),
-    el("input", { type: "text", autocomplete: "username", value: "spamshizzle", hidden: true }),   // für Passwortverwalter
-    el("div", { className: "pair" }, password("secret-old", "Bisheriges", "current-password"), password("secret-new", "Neues, mindestens 8 Zeichen", "new-password")),
-    el("button", { className: "verdict", textContent: "Passwort ändern" }));
+  drawSecret();
   $("about").textContent = `Version ${state.overview.version}. Erreichbar unter ${state.settings.address}, Konfiguration in ${state.settings.file}.`;
   drawBooks();
   // Regler runden. Als geändert gilt nur, was danach anders dasteht.
   for (const input of $("general").querySelectorAll("[name]")) input.dataset.start = valueOf(input);
   effect();
   paint();
+}
+
+function drawSecret() {
+  const { who } = state.overview, password = (id, label, complete) => el("label", { className: "field" }, el("span", { textContent: label }),
+    el("input", { id, type: "password", autocomplete: complete, required: true, minLength: id === "secret-new" ? 8 : undefined }));
+  $("secret").replaceChildren(el("h2", { textContent: tone("Dosenöffner", "Passwort dieser Oberfläche") }),
+    who ? el("p", { className: "help", textContent: `Dein Zugang zu ${who}. Er zeigt nur dieses Postfach. Das Passwort deines Mailkontos bleibt, wie es ist.` }) :
+    serious ? "" : el("p", { className: "help", textContent: "Das Passwort dieser Oberfläche." }),
+    el("input", { type: "text", autocomplete: "username", value: "spamshizzle", hidden: true }),   // für Passwortverwalter
+    el("div", { className: "pair" }, password("secret-old", "Bisheriges", "current-password"), password("secret-new", "Neues, mindestens 8 Zeichen", "new-password")),
+    el("button", { className: "verdict", textContent: "Passwort ändern" }));
 }
 
 // --- Farben: Der Server rechnet aus der gewählten einen ganzen Anstrich, hier wird nur probeweise umgeschaltet ---

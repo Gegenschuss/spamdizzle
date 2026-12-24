@@ -189,7 +189,7 @@ def cmd_status(args, cfg, store):
         print("\n%6s  %-11s  %-6s %-5s  %s" % ("Nr.", "Zeit", "Urteil", "Wert", "Mail"))
     for id_, ts, _, address, title, label, value, reason, action, _ in rows:
         print("%6d  %s  %-6s %.3f  %s | %s [%s, %s]" % (
-            id_, time.strftime("%d.%m. %H:%M", time.localtime(ts)), label, value, address, title, reason, action))
+            id_, time.strftime("%d.%m. %H:%M", time.localtime(ts)), label, value, address, title or ("" if address else "(diskret)"), reason, action))
     return 0
 
 

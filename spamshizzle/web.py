@@ -125,7 +125,7 @@ GENERAL = ("active", "spam_threshold", "unsure_threshold", "min_trained", "max_a
            "learn_max", "check_interval", "learn_interval", "allow", "block")
 CONNECTION = ("host", "port", "security", "user")
 FOLDERS = ("spam_folder", "sent_folder", "ham_folders")
-MAILBOX = CONNECTION + FOLDERS + ("addresses", "auth_server", "active")
+MAILBOX = CONNECTION + FOLDERS + ("addresses", "auth_server", "active", "private")
 
 
 def _text(cls, key, value):
@@ -224,78 +224,118 @@ class Site:
         return account
 
     # --- Anmeldung ---
+    #
+    # Zwei Sorten Zugang: Das Passwort der Oberfläche öffnet alles (wer = ""), das eigene eines Postfachs nur dieses
+    # (wer = sein Name). Was der eine vom Postfach des anderen sieht, entscheidet sich allein hier auf dem Server.
 
-    def _sign(self, until):
-        text = "%d\n%s" % (until, self.cfg.web.password)   # ein neues Passwort beendet alle Anmeldungen
+    def _keys(self):
+        """[(passwort, wer)]"""
+        return [(self.cfg.web.password, "")] * bool(self.cfg.web.password) + [(a.web_password, a.name) for a in self.cfg.accounts if a.web_password]
+
+    def _sign(self, until, password):
+        text = "%d\n%s" % (until, password)   # ein neues Passwort beendet alle Anmeldungen
         return "%d.%s" % (until, hmac.new(self.secret.encode(), text.encode("utf-8"), hashlib.sha256).hexdigest())
 
-    def login(self, password):
+    def _check(self, password):
+        """-> wer. Falsche Versuche dauern."""
         with self.guessing:
-            good = isinstance(password, str) and bool(self.cfg.web.password) and hmac.compare_digest(
-                password.encode("utf-8", "replace"), self.cfg.web.password.encode("utf-8"))
-            if not good:
+            given = password.encode("utf-8", "replace") if isinstance(password, str) else b""
+            found = [who for key, who in self._keys() if hmac.compare_digest(given, key.encode("utf-8"))]
+            if not found:
                 time.sleep(1)
                 LOG.warning("Weboberfläche: falsches Passwort")
                 raise Problem(403, "Das Passwort stimmt nicht.")
-        return self._sign(int(time.time()) + SESSION_SECONDS)
+            return found[0]
+
+    def login(self, password):
+        self._check(password)
+        return self._sign(int(time.time()) + SESSION_SECONDS, password)
 
     def known(self, session):
+        """-> wer, oder None"""
         until = session.partition(".")[0]
-        return (bool(self.cfg.web.password) and re.fullmatch(r"[0-9]{1,12}", until) is not None
-                and int(until) > time.time() and hmac.compare_digest(session.encode(), self._sign(int(until)).encode()))
+        if re.fullmatch(r"[0-9]{1,12}", until) and int(until) > time.time():
+            for password, who in self._keys():
+                if hmac.compare_digest(session.encode(), self._sign(int(until), password).encode()):
+                    return who
+        return None
+
+    def _hidden(self, who):
+        """Postfächer, deren Absender und Betreffzeilen wer nicht sehen darf"""
+        return [a.name for a in self.cfg.accounts if (a.name != who if who else a.private)]
 
     # --- Auskünfte ---
 
-    def overview(self):
+    def overview(self, who=""):
         cfg, store = self.cfg, self.store
         spam, ham = store.totals()
         accounts = []
         for account in cfg.accounts:
+            if who not in ("", account.name):
+                continue
             last, worker = store.get("ok:" + account.name), self.service.worker(account.name)
-            accounts.append({"name": account.name, "user": account.user, "active": account.active,
+            accounts.append({"name": account.name, "user": account.user, "active": account.active, "private": account.private,
                              "ok": float(last) if last else None, "wanted": store.wanted(account.name),
                              "problem": worker.problem if worker else "", "healthy": bool(worker and worker.healthy)})
-        rows = store.outcomes(DAYS)
+        rows = [row for row in store.outcomes(DAYS) if who in ("", row[6])]
         return {
-            "version": __version__, "machine": socket.gethostname().partition(".")[0], "days": DAYS,
+            "who": who, "version": __version__, "machine": socket.gethostname().partition(".")[0], "days": DAYS,
             "active": cfg.active, "spam_from": cfg.spam_threshold, "unsure_from": cfg.unsure_threshold,
-            "need": cfg.min_trained, "need_wanted": cfg.min_trained // 2, "error": self.service.watch.error,
+            "need": cfg.min_trained, "need_wanted": cfg.min_trained // 2, "error": "" if who else self.service.watch.error,
             "learned": {"spam": spam, "ham": ham, "contacts": store.contact_count()}, "accounts": accounts,
             # Ändert sich dieser Wert, holt der Browser Punkte und Liste neu.
             "stamp": "%d %d %d %d" % (rows[-1][0] if rows else 0, len(rows), spam, ham),
         }
 
-    def dots(self):
-        """Je Mail nur, was die Übersicht zum Zeichnen und Zählen braucht. dry: im Probelauf beurteilt"""
+    def dots(self, who=""):
+        """Je Mail nur, was die Übersicht zum Zeichnen und Zählen braucht. dry: im Probelauf beurteilt, hidden: gehört
+        jemand anderem"""
+        hidden = self._hidden(who)
         return [{"id": id_, "score": round(score, 4), "label": label, "truth": truth, "ts": int(ts), "account": account,
-                 "dry": action == "Probelauf", "learned": reason == "gelernt",
-                 "from": tokenizer.base_domain(tokenizer.domain_of(sender)) if "spam" in (label, truth) else ""}
-                for id_, score, label, truth, action, ts, account, sender, reason in self.store.outcomes(DAYS)]
+                 "dry": action == "Probelauf", "learned": reason == "gelernt", "hidden": account in hidden,
+                 "from": tokenizer.base_domain(tokenizer.domain_of(sender)) if "spam" in (label, truth) and account not in hidden else ""}
+                for id_, score, label, truth, action, ts, account, sender, reason in self.store.outcomes(DAYS) if who in ("", account)]
 
-    def mails(self, query):
+    def mails(self, query, who=""):
         kind, before = query.get("kind", "all"), query.get("before", "")
         if kind not in self.store.KINDS or not re.fullmatch(r"[0-9]{0,15}", before):
             raise Problem(400, "Unbekannte Auswahl.")
-        return self.store.mails(kind, query.get("text", "")[:100], int(before) if before else None,
-                                account=query.get("account", ""))
+        mails = self.store.mails(kind, query.get("text", "")[:100], int(before) if before else None,
+                                 account=who or query.get("account", ""), without=self._hidden(who))
+        return [dict(mail, hushed=self._hushed(mail)) for mail in mails]
 
-    def mail(self, id_):
+    @staticmethod
+    def _hushed(mail):
+        """Absender und Betreff stehen absichtlich nicht im Protokoll"""
+        return not mail["sender"] and not mail["subject"]
+
+    def _mail(self, id_, who):
         mail = self.store.mail(id_)
-        if not mail:
+        if not mail or who not in ("", mail["account"]):
             raise Problem(404, "Diese Entscheidung ist nicht mehr gespeichert.")
+        if mail["account"] in self._hidden(who):
+            raise Problem(403, "Dieses Postfach gehört jemand anderem. Du siehst davon nur Zahlen.")
+        return mail
+
+    def mail(self, id_, who=""):
+        mail = self._mail(id_, who)
+        mail["hushed"] = self._hushed(mail)
         mail["clues"] = [[describe(engine.clean(token)), p] for token, p in mail["clues"]]
         for private in ("key", "received"):
             del mail[private]
         return mail
 
-    def settings(self):
+    def settings(self, who=""):
         """Alles Einstellbare. Passwörter bleiben hier, der Browser erfährt nur, dass es eines gibt."""
         cfg = self.cfg
+        if who:   # nur, was zum Anzeigen nötig ist
+            return {"general": {"allow": [], "block": [], "serious": cfg.web.serious, "theme": cfg.web.theme, "color": cfg.web.color}, "accounts": [], "books": [],
+                    "moving": {"accounts": [], "books": []}}
         return {
             "general": dict({key: getattr(cfg, key) for key in GENERAL}, serious=cfg.web.serious, theme=cfg.web.theme,
                             color=cfg.web.color, imprint="\n".join(line.strip() for line in cfg.web.imprint.split("|"))),
             "accounts": [dict({key: getattr(a, key) for key in ("name", "inbox") + MAILBOX},
-                              command=bool(a.password_command)) for a in cfg.accounts],
+                              command=bool(a.password_command), access=bool(a.web_password)) for a in cfg.accounts],
             "books": self.books(), "moving": self.brought(),
             "address": "%s Port %d" % (cfg.web.listen, cfg.web.port), "file": self.service.path,
         }
@@ -309,10 +349,8 @@ class Site:
 
     # --- Mails umsortieren ---
 
-    def correct(self, id_, spam):
-        mail = self.store.mail(id_)
-        if not mail:
-            raise Problem(404, "Diese Entscheidung ist nicht mehr gespeichert.")
+    def correct(self, id_, spam, who=""):
+        mail = self._mail(id_, who)
         account, box = self.account(mail["account"]), None
         try:
             with self.moving:
@@ -368,8 +406,7 @@ class Site:
 
     def sort_sender(self, id_, listed):
         """Den Absender einer Mail auf die Sperr- oder Freigabeliste setzen und von der anderen nehmen"""
-        mail = self.store.mail(id_)
-        address = mail["sender"].lower() if mail else ""
+        address = self._mail(id_, "")["sender"].lower()
         if not re.fullmatch(r"[^\s@*,…]+@[^\s@*,…]+", address):
             raise Problem(400, "Diese Mail hat keine brauchbare Absenderadresse.")
         with self.saving:
@@ -465,6 +502,15 @@ class Site:
         LOG.info("Weboberfläche: Postfach %s aus der Konfiguration entfernt", account.name)
         return self.settings()
 
+    def access(self, data):
+        """Eigenen Zugang zu einem Postfach anlegen oder entziehen. Das Passwort erscheint nur dieses eine Mal."""
+        with self.saving:
+            account = self.account(data.get("name"))
+            password = secrets.token_urlsafe(9) if data.get("on") is True else None
+            self.save({account.section: {"web_password": password}})
+        LOG.info("Weboberfläche: eigener Zugang zu %s %s", account.name, "angelegt" if password else "entzogen")
+        return dict(self.settings(), password=password)
+
     # --- Adressbücher ---
 
     def books(self):
@@ -553,13 +599,17 @@ class Site:
         LOG.info("Weboberfläche: Umzugsdatei eingespielt")
         return dict(report, learned=dict(zip(("spam", "ham"), self.store.totals())), settings=self.settings())
 
-    def new_password(self, data):
-        self.login(data.get("old"))
+    def new_password(self, data, who=""):
         password = data.get("new")
+        if self._check(data.get("old")) != who:
+            raise Problem(403, "Das Passwort stimmt nicht.")
         if not isinstance(password, str) or len(password) < 8:
             raise Problem(400, "Das neue Passwort muss mindestens 8 Zeichen haben.")
         with self.saving:
-            self.save({"web": {"password": password}})
+            if any(password == key and one != who for key, one in self._keys()):
+                time.sleep(1)   # sonst ließen sich hier fremde Passwörter durchprobieren
+                raise Problem(400, "Bitte ein anderes Passwort wählen.")
+            self.save({self.account(who).section: {"web_password": password}} if who else {"web": {"password": password}})
         LOG.info("Weboberfläche: neues Passwort")
         return self.login(password)
 
@@ -614,14 +664,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(304 if fresh else 200, b"" if fresh else body, kind, ETag=tag, Cache_Control="no-cache")
         if not url.path.startswith("/api/"):
             return self.reply(404, {"error": "Diese Seite gibt es nicht."})
-        if not site.known(self.session()):
+        who = site.known(self.session())
+        if who is None:
             return self.reply(401, {"error": "Bitte anmelden."})
-        if url.path == "/api/export":
+        if url.path == "/api/export" and not who:
             return self.export()
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
         one = re.fullmatch(r"/api/mails/([0-9]{1,15})", url.path)
-        work = {"/api/overview": site.overview, "/api/dots": site.dots, "/api/settings": site.settings,
-                "/api/mails": lambda: site.mails(query)}.get(url.path) or (one and (lambda: site.mail(int(one.group(1)))))
+        work = {"/api/overview": lambda: site.overview(who), "/api/dots": lambda: site.dots(who), "/api/settings": lambda: site.settings(who),
+                "/api/mails": lambda: site.mails(query, who)}.get(url.path) or (one and (lambda: site.mail(int(one.group(1)), who)))
         return self.answer(work) if work else self.reply(404, {"error": "Diese Seite gibt es nicht."})
 
     def export(self):
@@ -663,7 +714,7 @@ class Handler(BaseHTTPRequestHandler):
         site, length = self.server.site, self.headers.get("Content-Length", "")
         if self.path == "/api/restore" and re.fullmatch(r"[0-9]{1,12}", length):
             # Auch diesen Inhaltstyp schickt der Browser für fremde Seiten nicht ungefragt
-            if self.headers.get("Content-Type") == "application/zip" and site.known(self.session()):
+            if self.headers.get("Content-Type") == "application/zip" and site.known(self.session()) == "":
                 return self.restore(int(length))
             self.close_connection = True
             return self.reply(401, {"error": "Bitte anmelden."})
@@ -682,19 +733,23 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": "Kein gültiges JSON."})
         if self.path == "/api/login":
             return self.enter(lambda: site.login(data.get("password")))
-        if not site.known(self.session()):
+        who = site.known(self.session())
+        if who is None:
             return self.reply(401, {"error": "Bitte anmelden."})
         if self.path == "/api/logout":
             return self.enter(lambda: "")
         if self.path == "/api/password":
-            return self.enter(lambda: site.new_password(data))
+            return self.enter(lambda: site.new_password(data, who))
         one = re.fullmatch(r"/api/mails/([0-9]{1,15})(/sender)?", self.path)
         if one and not one.group(2) and isinstance(data.get("spam"), bool):
-            return self.answer(lambda: site.correct(int(one.group(1)), data["spam"]))
+            return self.answer(lambda: site.correct(int(one.group(1)), data["spam"], who))
+        if who:   # ab hier geht es um den ganzen Filter
+            return self.reply(403, {"error": "Das darf nur, wer den Filter betreibt."})
         if one and one.group(2) and data.get("list") in ("allow", "block"):
             return self.answer(lambda: site.sort_sender(int(one.group(1)), data["list"]))
         work = {"/api/settings": site.save_general, "/api/accounts": site.save_account,
                 "/api/accounts/check": site.check_account, "/api/accounts/delete": site.delete_account,
+                "/api/accounts/access": site.access,
                 "/api/books": site.add_book, "/api/books/sync": site.sync_book, "/api/books/delete": site.delete_book}.get(self.path)
         return self.answer(lambda: work(data)) if work else self.reply(400, {"error": "Unbekannte Anfrage."})
 

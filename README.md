@@ -28,7 +28,7 @@ Inhalt: [Einrichten](#einrichten) · [Weboberfläche](#weboberfläche) · [Adres
 ## So arbeitet er
 
 1. Neue, ungelesene Mail holen, sofern sie noch keine Maschine beurteilt hat.
-2. Steht der Absender in `block`, ist es Spam. Steht er in `allow`, ist er ein Kontakt oder ein bekannter,
+2. Steht der Absender in `block` oder kam von ihm schon mehrfach Spam und nie etwas Erwünschtes, ist es Spam. Steht er in `allow`, ist er ein Kontakt oder ein bekannter,
    nachweislich echter Absender, bleibt sie. Eine einzelne Adresse in `allow` sticht ihre Domain in `block`.
 3. Sonst entscheidet ein Wert von 0 bis 1, zu dem drei Verfahren beitragen: eine Stützvektormaschine über alle
    Wörter und Merkmale, der Vergleich mit den ähnlichsten schon gelernten Mails und die klassische Wortstatistik:
@@ -97,7 +97,8 @@ Zunächst antwortet sie nur auf der Maschine selbst, unter `http://127.0.0.1:837
 - **Synology:** Systemsteuerung > Anmeldeportal > Erweitert > Reverse Proxy, Quelle HTTPS, Ziel `http://localhost:8377`.
 - **Im Heimnetz:** `listen` auf die Adresse der Maschine setzen. Das Passwort geht dann unverschlüsselt durchs Netz.
 
-Nicht aus dem Internet erreichbar machen: Wer das Passwort hat, sieht Absender und Betreff deiner Post.
+Nicht aus dem Internet erreichbar machen: Wer das Passwort hat, sieht Absender und Betreff deiner Post. Für Postfächer
+von anderen lässt sich das einschränken, siehe [unten](#postfächer-von-familie-und-kollegen).
 
 ## Adressbuch
 
@@ -190,8 +191,20 @@ lernen gemeinsam, auch Kontakte und bekannte Absender gelten überall. Gemessen 
 | mittel, wenig Gelerntes | 70 von 93, 1 von 128 | 66 von 93, 3 von 128 |
 | klein | 10 von 17, 0 von 186 | 8 von 17, 0 von 186 |
 
-Gemeinsam findet er also in jedem Postfach mehr Spam und irrt sich seltener. Wer Postfächer trotzdem trennen will, etwa
-für verschiedene Personen, startet den Filter mit `--config` und `--state` ein zweites Mal.
+Gemeinsam findet er also in jedem Postfach mehr Spam und irrt sich seltener. Wer Postfächer trotzdem trennen will,
+startet den Filter mit `--config` und `--state` ein zweites Mal.
+
+### Postfächer von Familie und Kollegen
+
+Damit du beim Mitfiltern keine fremde Post siehst, gibt es je Postfach zwei Einstellungen:
+
+- **Gehört jemand anderem** (`private = yes`): Die Weboberfläche zeigt davon nur Zahlen. Absender und Betreff erwünschter
+  Mails werden nicht aufgeschrieben, auch nicht im Systemprotokoll, und was davon schon dasteht, wird gelöscht.
+- **Eigener Zugang** (`web_password`): ein zweites Passwort für dieselbe Adresse. Es zeigt nur dieses Postfach, dort lassen
+  sich Mails als Spam oder erwünscht einordnen. Alles andere bleibt verborgen. Das Passwort wird einmal angezeigt.
+
+Das gilt je Maschine, also auf beiden einstellen. Technisch kommt an die Postfächer immer heran, wer die Maschine betreibt,
+denn ihre Passwörter liegen dort. Mehr dazu steht auf der Datenschutzseite der Weboberfläche.
 
 ## Mehrere Maschinen, ein Postfach
 

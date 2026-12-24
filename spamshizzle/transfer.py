@@ -38,6 +38,7 @@ def export(store, config_path, target, secrets=False):
         values.pop("password_command", None)   # gilt nur auf dieser Maschine, und aus einer Datei kommt kein Befehl
         if not secrets:
             values.pop("password", None)
+            values.pop("web_password", None)
     about = {"version": __version__, "signature": store.get("signature"), "created": time.time(), "sections": sections}
     folder = os.path.dirname(os.path.abspath(target))
     fd, copy = tempfile.mkstemp(prefix=".umzug-", dir=folder)

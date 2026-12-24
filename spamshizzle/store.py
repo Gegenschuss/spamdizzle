@@ -424,15 +424,24 @@ class Store:
             db.execute("DELETE FROM book_contacts WHERE book=?", (name,))
             db.execute("DELETE FROM books WHERE name=?", (name,))
 
-    def add_verdicts(self, account, mails, action):
+    def add_verdicts(self, account, mails, action, hush=()):
+        """hush: bei diesen Urteilen Absender, Betreff und Gründe nicht aufschreiben"""
         """mails: [engine.Judged]"""
         with self.transaction() as db:
             db.executemany("INSERT INTO verdicts(ts,account,sender,subject,label,score,reason,action,clues,key,received) "
                            "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                           [(time.time(), account, m.address, m.title[:300], m.verdict.label, m.verdict.score,
-                             m.verdict.reason, action, json.dumps(m.verdict.clues[:25], ensure_ascii=False),
-                             m.key, m.received) for m in mails])
+                           [(time.time(), account) + (("", "") if m.verdict.label in hush else (m.address, m.title[:300]))
+                            + (m.verdict.label, m.verdict.score, m.verdict.reason, action,
+                               json.dumps([] if m.verdict.label in hush else m.verdict.clues[:25], ensure_ascii=False),
+                               m.key, m.received) for m in mails])
             db.execute("DELETE FROM verdicts WHERE ts<?", (time.time() - 90 * 86400,))
+
+    def hush(self, account, labels):
+        """Vergisst Absender, Betreff und Gründe früherer Urteile"""
+        with self.transaction() as db:
+            db.execute("PRAGMA secure_delete=ON")
+            db.executemany("UPDATE verdicts SET sender='', subject='', clues='[]' WHERE account=? AND label=? AND (sender<>'' OR subject<>'')",
+                           [(account, label) for label in labels])
 
     def has_verdict(self, account, key, received):
         return bool(self._rows("SELECT 1 FROM verdicts WHERE account=? AND key=? AND received=? LIMIT 1",
@@ -450,13 +459,14 @@ class Store:
     KINDS = {"all": "1", "spam": "label='spam'", "ham": "label='ham'", "open": "label='unsure' AND truth IS NULL",
               "wrong": "label IN ('spam', 'ham') AND truth <> label"}
 
-    def mails(self, kind="all", text="", before=None, limit=50, account=""):
-        """Entscheidungen, neueste zuerst, als Wörterbücher"""
+    def mails(self, kind="all", text="", before=None, limit=50, account="", without=()):
+        """Entscheidungen, neueste zuerst, als Wörterbücher. without: Postfächer, die nicht dazugehören"""
         like = "%" + re.sub(r"([\\%_])", r"\\\1", text) + "%"
         rows = self._rows("SELECT id, ts, account, sender, subject, label, score, reason, action, truth, fixed"
                           + self._MAILS + "WHERE " + self.KINDS[kind] + " AND id<? AND (sender LIKE ? ESCAPE '\\' "
-                          "OR subject LIKE ? ESCAPE '\\') AND ? IN ('', account) ORDER BY id DESC LIMIT ?",
-                          (2**62 if before is None else before, like, like, account, limit))
+                          "OR subject LIKE ? ESCAPE '\\') AND ? IN ('', account) AND account NOT IN (%s) ORDER BY id DESC LIMIT ?"
+                          % ",".join("?" * len(without)),
+                          (2**62 if before is None else before, like, like, account, *without, limit))
         names = "id ts account sender subject label score reason action truth fixed".split()
         return [dict(zip(names, row)) for row in rows]
 

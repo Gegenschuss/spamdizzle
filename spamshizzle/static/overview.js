@@ -1,7 +1,7 @@
 // Übersicht: das Sieb, die Post pro Tag, der Zustand der Postfächer und woher der Spam kommt
 
 import { $, ago, api, chosen, el, fill, hideTip, isOpen, isWrong, kindOf, longDay, number, plural, score, serious, shortDay, state, svg, tip, tone } from "./core.js";
-import { mailRow } from "./mails.js";
+import { mailRow, title } from "./mails.js";
 import { wakeDieter } from "./dieter.js";
 
 const DAY = 86400;
@@ -76,8 +76,9 @@ export function drawSieve(fresh = false) {
     const shown = pile.length > rows ? [...pile].sort((a, b) => isWrong(b) - isWrong(a) || b.id - a.id).slice(0, rows) : pile;
     shown.forEach((dot, row) => {
       const x = left + column * pitch + pitch / 2, y = floor - row * pitch - pitch / 2, wrong = isWrong(dot);
-      const mark = serious ? svg("circle", { class: kindOf(dot) + (wrong ? " wrong" : ""), "data-id": dot.id, cx: x, cy: y, r: size / 2 - (wrong ? 1 : 0) }) :
-        svg("use", { href: "#m-" + kindOf(dot), "data-id": dot.id, x: x - size / 2, y: y - size / 2, width: size, height: size });
+      const whose = dot.hidden ? { "data-hidden": "" } : { "data-id": dot.id };
+      const mark = serious ? svg("circle", { class: kindOf(dot) + (wrong ? " wrong" : ""), ...whose, cx: x, cy: y, r: size / 2 - (wrong ? 1 : 0) }) :
+        svg("use", { href: "#m-" + kindOf(dot), ...whose, x: x - size / 2, y: y - size / 2, width: size, height: size });
       mark.style.setProperty("--wait", Math.round(row * 35 + Math.random() * 260) + "ms");
       marks.push(mark);
       if (wrong && !serious) marks.push(svg("circle", { class: "ring", cx: x, cy: y, r: pitch / 2 + 1 }));
@@ -94,10 +95,11 @@ let hovered = null;
 $("sieve").addEventListener("pointerover", async event => {
   const id = hovered = Number(event.target.dataset?.id) || null;
   hideTip();
+  if (event.target.dataset?.hidden !== undefined) return tip(event.target, el("span", { textContent: tone("Privat. Dieter schaut weg.", "Aus einem Postfach, das jemand anderem gehört") }));
   if (!id) return;
   if (!seen.has(id)) seen.set(id, await api("mails/" + id).catch(() => null));
   const mail = seen.get(id);
-  if (mail && hovered === id) tip(event.target, el("b", { textContent: mail.subject || "(ohne Betreff)" }),
+  if (mail && hovered === id) tip(event.target, el("b", { textContent: title(mail) }),
     el("span", { textContent: mail.sender }), el("span", { textContent: "Wert " + score.format(mail.score) }));
 });
 $("sieve").addEventListener("pointerleave", () => { hovered = null; hideTip(); });
@@ -179,9 +181,10 @@ function drawBoxes() {
   fill($("boxes"), ...o.accounts.map(account => {
     const mine = state.dots.filter(d => d.account === account.name), state_ = health(account);
     return el("li", { className: state_.bad ? "bad" : "" },
-      el("a", { href: "#postfaecher/" + encodeURIComponent(account.name), textContent: account.name }),
+      o.who ? el("b", { textContent: account.name }) : el("a", { href: "#postfaecher/" + encodeURIComponent(account.name), textContent: account.name }),
       el("span", { textContent: `${plural(mine.length, "Mail", "Mails")}, ${number.format(mine.filter(d => kindOf(d) === "spam").length)} Spam` }),
-      el("p", { textContent: state_.text + (o.active && !account.active ? " Bleibt im Probelauf." : "") }));
+      el("p", { textContent: state_.text + (o.active && !account.active ? " Bleibt im Probelauf." : "") +
+        (account.private && !o.who ? tone(" Gehört jemand anderem, Dieter verrät nur Zahlen.", " Gehört jemand anderem, du siehst nur Zahlen.") : "") }));
   }));
 }
 

@@ -85,6 +85,7 @@ class Service:
         self.workers = keep
         for account in cfg.accounts:
             if not self.worker(account.name):
+                self.store.hush(account.name, account.hushed())
                 worker = engine.Worker(cfg, account, self.store)
                 worker.patience = time.monotonic() + patience
                 self.workers.append(worker)

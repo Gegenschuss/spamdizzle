@@ -57,9 +57,16 @@ class Account:
     auth_server: str = ""
     section: str = ""     # sein Abschnitt in der Datei
     active: bool = True   # no: dieses Postfach bleibt im Probelauf, auch wenn der Filter aktiv ist
+    private: bool = False   # gehört jemand anderem: Wer den Filter betreibt, sieht davon nur Zahlen
+    web_password: str = ""  # eigener Zugang zur Weboberfläche, der nur dieses Postfach zeigt
 
     def secret(self):
         return _secret("account:" + self.name, self.password, self.password_command)
+
+    def hushed(self):
+        """Urteile, zu denen Absender und Betreff nicht aufgeschrieben werden. Gibt es einen eigenen Zugang, braucht der
+        dort Angemeldete die von Spam und Unsicherem, sonst sähe sie ohnehin niemand."""
+        return () if not self.private else ("ham",) if self.web_password else ("ham", "unsure", "spam")
 
     def own_addresses(self):
         return {a.lower() for a in self.addresses + [self.user] if "@" in a}
@@ -287,6 +294,9 @@ def load(path):
             account.port = 143
         if account.security not in ("ssl", "starttls"):
             raise ConfigError("[%s] security muss ssl oder starttls sein" % name)
+        if account.web_password and (len(account.web_password) < 8 or account.web_password in
+                                     [cfg.web.password] + [a.web_password for a in cfg.accounts]):
+            raise ConfigError("[%s] web_password muss mindestens 8 Zeichen haben und darf nur hier vorkommen" % name)
         cfg.accounts.append(account)
 
     if _has_password(cfg) and mode & 0o077:

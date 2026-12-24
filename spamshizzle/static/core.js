@@ -20,7 +20,7 @@ export const state = {
 };
 
 export const chosen = () => state.dots.filter(dot => !state.account || dot.account === state.account);
-export const isOpen = dot => dot.label === "unsure" && !dot.truth;
+export const isOpen = dot => dot.label === "unsure" && !dot.truth && !dot.hidden;   // hidden: gehört jemand anderem
 // Die Farbe sagt, was die Mail ist, der Ort, wofür der Filter sie hielt. Ein Ring heißt: Beides passt nicht zusammen.
 export const isWrong = dot => dot.label !== "unsure" && Boolean(dot.truth) && dot.truth !== dot.label;
 export const kindOf = mail => mail.fixed || mail.truth || mail.label;

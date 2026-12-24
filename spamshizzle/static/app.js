@@ -44,7 +44,8 @@ $("logout").addEventListener("click", async () => {
 
 // --- Bereiche ---
 
-const view = () => VIEWS.includes(location.hash.slice(1).split("/")[0]) ? location.hash.slice(1).split("/")[0] : "uebersicht";
+/** Wer nur sein eigenes Postfach sieht, hat keine Postfächer zu verwalten */
+const view = () => location.hash.startsWith("#postfaecher") && state.overview?.who ? "uebersicht" : VIEWS.includes(location.hash.slice(1).split("/")[0]) ? location.hash.slice(1).split("/")[0] : "uebersicht";
 
 function show() {
   const name = view();
@@ -83,6 +84,7 @@ function drawBar() {
   $("running").classList.toggle("off", !accounts.length || ill.length > 0);
   $("mode-dry").setAttribute("aria-pressed", !active);
   $("mode-active").setAttribute("aria-pressed", active);
+  $("mode-dry").disabled = $("mode-active").disabled = Boolean(state.overview.who);
   $("trouble").hidden = !error;
   $("trouble").textContent = error && "Die Konfigurationsdatei hat einen Fehler, es gelten die bisherigen Werte. " + error;
   if (accounts.length !== $("account").length - 1 || accounts.some((a, i) => $("account").options[i + 1].value !== a.name)) {
@@ -91,9 +93,10 @@ function drawBar() {
     if (!accounts.some(a => a.name === state.account)) state.account = "";
     $("account").value = state.account;
   }
+  document.documentElement.classList.toggle("guest", Boolean(state.overview.who));
   const count = (id, test) => { const n = chosen().filter(test).length; $(id).textContent = n ? number.format(n) : ""; };
   count("count-open", isOpen);
-  count("count-wrong", isWrong);
+  count("count-wrong", dot => isWrong(dot) && !dot.hidden);
 }
 
 // --- Abgleich ---

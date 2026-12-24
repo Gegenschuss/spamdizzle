@@ -160,6 +160,7 @@ class Filter:
         self.log = logging.LoggerAdapter(LOG, {})
         self.log.process = lambda msg, kw: ("[%s] %s" % (account.name, msg), kw)
         self.own = {a for one in [account] + cfg.accounts for a in one.own_addresses()}
+        self.hush = account.hushed()
         self.marks = False
         self.warned_untrained = False
         self.junk_uids = set()   # was beim letzten Nachsehen im Spamordner lag
@@ -356,7 +357,7 @@ class Filter:
                         verdict = self.classify(parsed[2], parsed[1])
                         verdict.label = labels[message.uid]
                         mails.append(self.judged(message, parsed, verdict))
-                self.store.add_verdicts(name, mails, "andere Maschine")
+                self.store.add_verdicts(name, mails, "andere Maschine", self.hush)
                 self.store.mark_handled("check", name, folder, box.validity, batch)
 
     def learn_messages(self, box, uids, label, passive=(), decided=()):
@@ -517,6 +518,8 @@ class Filter:
             value, clues = model.score(known, tokens, value)
         if genuine and bayes.familiar(counts, tokens, address, value):
             return Verdict("ham", 0.0, "bekannter Absender")
+        if address not in self.own and value < cfg.spam_threshold and bayes.notorious(counts, address, value):
+            return Verdict("spam", 1.0, "bekannter Spam-Absender")
         label = "spam" if value >= cfg.spam_threshold else "unsure" if value >= cfg.unsure_threshold else "ham"
         return Verdict(label, value, "gelernt", clues)
 
@@ -586,11 +589,12 @@ class Filter:
 
     def record(self, box, mails, action):
         """Entscheidungen festhalten und die Mails als erledigt merken."""
-        self.store.add_verdicts(self.account.name, mails, action)
+        self.store.add_verdicts(self.account.name, mails, action, self.hush)
         self.store.mark_handled("check", self.account.name, box.folder, box.validity, [m.uid for m in mails])
         for m in mails:
             self.log.log(logging.INFO if m.verdict.label != "ham" else logging.DEBUG, "%s %.3f (%s) %s: %s | %s",
-                         m.verdict.label, m.verdict.score, m.verdict.reason, action, m.address, m.title)
+                         m.verdict.label, m.verdict.score, m.verdict.reason, action,
+                         *(("diskret", "") if self.account.private else (m.address, m.title)))
 
     def keep(self, box, mails):
         if self.cfg.active and self.marks:
@@ -613,7 +617,7 @@ class Filter:
         where = name, box.folder, box.validity
         if self.marks and not self.claim(box, mail):
             # Nicht als erledigt merken: bleibt die Reservierung stecken, wird später neu beurteilt.
-            self.store.add_verdicts(name, [mail], "andere Maschine")
+            self.store.add_verdicts(name, [mail], "andere Maschine", self.hush)
             return None
         target = None
         try:

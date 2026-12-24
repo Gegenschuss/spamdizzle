@@ -55,6 +55,15 @@ def score(counts, total_spam, total_ham):
     return (spamminess - hamminess + 1.0) / 2.0, clues
 
 
+def notorious(counts, address, value):
+    """Von dieser Adresse kam schon mehrfach Spam und noch nie Erwünschtes, und der Inhalt spricht nicht klar dagegen.
+
+    Einmal genügt nicht: Eine einzige falsch einsortierte Mail sperrte sonst ihren Absender aus.
+    """
+    spam, ham = counts.get("from:" + address, (0, 0))
+    return spam >= 2 and ham == 0 and value >= 0.3
+
+
 def familiar(counts, tokens, address, value):
     """Von dieser Adresse kam schon Erwünschtes, noch nie Spam, und sie ist nachweislich echt.
 

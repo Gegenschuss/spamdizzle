@@ -34,12 +34,12 @@
         <nav id="nav" aria-label="Bereiche">
           <a href="#uebersicht">Übersicht</a>
           <a href="#mails">Mails</a>
-          <a href="#postfaecher">Postfächer</a>
+          <a class="admin" href="#postfaecher">Postfächer</a>
           <a href="#einstellungen">Einstellungen</a>
           <a class="roomy" href="/hilfe">Hilfe</a>
         </nav>
         <span id="running" class="running"></span>
-        <div class="mode" role="group" aria-label="Betriebsart">
+        <div class="mode admin" role="group" aria-label="Betriebsart">
           <button id="mode-dry" type="button" title="{{Probelauf: |}}Alles bleibt liegen, du siehst nur, was passieren würde">{{Nur schnuppern|Probelauf}}</button>
           <button id="mode-active" type="button" title="{{Aktiv: |}}Spam kommt in den Spamordner">{{Fressen|Aktiv}}</button>
         </div>
@@ -137,9 +137,9 @@
 
   <main id="view-einstellungen" class="wrap view settings" hidden>
     <h1>Einstellungen</h1>
-    <p class="help">Sie gelten für diese Maschine, sofort nach dem Speichern. Läuft der Filter noch auf einer anderen, dort dasselbe eintragen.</p>
-    <form id="general"></form>
-    <section id="books" class="group">
+    <p class="help admin">Sie gelten für diese Maschine, sofort nach dem Speichern. Läuft der Filter noch auf einer anderen, dort dasselbe eintragen.</p>
+    <form id="general" class="admin"></form>
+    <section id="books" class="group admin">
       <h2>{{Stammgäste|Adressbuch}}</h2>
       <p class="help">{{Wer in deinem Adressbuch steht, den rührt Dieter nicht an|Wer in deinem Adressbuch steht, gilt als bekannter Kontakt und wird nie aussortiert}},
         solange der Absender nicht nachweislich gefälscht ist. Abgeglichen wird einmal am Tag, gemerkt werden nur die Mailadressen.</p>
@@ -158,7 +158,7 @@
         </form>
       </details>
     </section>
-    <section id="move" class="group">
+    <section id="move" class="group admin">
       <h2>{{Dieter zieht um|Umzug}}</h2>
       <p class="help">{{Eine Kiste für alles: was er gelernt hat, die Einstellungen und das Protokoll.|Eine Datei enthält alles Gelernte, die Einstellungen und das Protokoll.}}
         Auf der neuen Maschine einspielen, dann geht es dort weiter, wo es hier aufgehört hat. Passwörter sind nicht darin, danach fragt die neue Maschine.</p>
@@ -169,7 +169,7 @@
       </div>
     </section>
     <form id="secret" class="group"></form>
-    <p class="help" id="about"></p>
+    <p class="help admin" id="about"></p>
     <button id="logout" class="plain" type="button">Abmelden</button>
   </main>
 </div>
