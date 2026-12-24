@@ -52,7 +52,7 @@ Auf jeder Maschine, als normaler Nutzer:
      selbst wieder, und DSM meldet Störungen per E-Mail. Beim Wechsel ist er ein paar Sekunden lang weg.
 3. In der Weboberfläche die Postfächer hinzufügen. Sie prüft die Verbindung und zeigt, woraus der Filter lernt.
 4. Ein paar Tage im Probelauf zusehen. Dabei ändert er am Postfach nichts, und die Übersicht zeigt, was er aussortiert
-   hätte. Passt das, oben rechts auf „Aktiv" stellen.
+   hätte. Passt das, oben rechts von „Nur schnuppern" (Probelauf) auf „Fressen" (aktiv) stellen.
 
 Ohne Browser geht es genauso: `~/.config/spamshizzle/config.ini` bearbeiten, dann `check`, `learn` und `evaluate`
 aufrufen, die am Postfach nichts ändern. Nach dem Probelauf `active = yes` setzen.
@@ -66,8 +66,11 @@ was dort nicht mehr liegt. Einen Import dann mit `import --replace` wiederholen.
 
 ## Weboberfläche
 
-- **Übersicht:** jede Mail der letzten 30 Tage als Punkt zwischen erwünscht und Spam, Post pro Tag, Zustand der
-  Postfächer, woher der Spam kommt.
+Hausherr ist Dieter, die Dose. Er frisst den Spam, kommentiert die Lage und verträgt Anstupsen. Was der Filter wirklich
+getan hat, steht immer in schlichten Worten daneben.
+
+- **Übersicht:** jede Mail der letzten 30 Tage zwischen erwünscht (Brief), unsicher (Ei) und Spam (Fleisch), dazu Post
+  pro Tag, Zustand der Postfächer und woher der Spam kommt.
 - **Mails:** Liste und Suche, dazu in Worten, was den Ausschlag gab. „Spam" und „Erwünscht" verschieben die Mail im
   Postfach, und beide Maschinen lernen daraus. Schneller geht es mit Pfeiltasten, `S` und `E`.
 - **Postfächer:** hinzufügen, prüfen, ändern, entfernen. Mit dem Schalter bleibt ein einzelnes im Probelauf.
@@ -245,7 +248,7 @@ Urteil des Anbieters (`X-Spam-Flag`, `X-Spamd-Bar` und ähnliche) sind normale M
 wird (`spamshizzle/tokenizer.py`).
 
 Ein Prozess je Maschine (`spamshizzle/service.py`) betreibt die Postfächer und die Weboberfläche (`spamshizzle/web.py`,
-`spamshizzle/static/`). Die Schrift Barlow steht unter der SIL Open Font License.
+`spamshizzle/static/`). Die Schriften Barlow und Shrikhand stehen unter der SIL Open Font License.
 
 Dateien: Konfiguration in `~/.config/spamshizzle/`, Lerndaten in `~/.local/state/spamshizzle/`.
 Beide sind nur für den eigenen Nutzer lesbar. Die Datenbank enthält die gelernten Wörter und Absender,

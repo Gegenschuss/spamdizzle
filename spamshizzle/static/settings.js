@@ -37,19 +37,19 @@ function drawSettings() {
   const list = (key, label, help) => el("label", { className: "field" }, el("span", { textContent: label }),
     el("textarea", { name: key, rows: Math.min(12, Math.max(4, g[key].length + 1)), spellcheck: false, value: g[key].join("\n") }), el("small", { textContent: help }));
   $("general").replaceChildren(
-    el("section", { className: "group" }, el("h2", { textContent: "Strenge" }),
+    el("section", { className: "group" }, el("h2", { textContent: "Appetit" }), el("p", { id: "diet", className: "help" }),
       slider("spam_threshold", "In den Spamordner ab", Math.min(.7, g.spam_threshold), 1), el("p", { id: "effect", className: "effect" }),
       slider("unsure_threshold", "Unsicher ab", .5, .95), el("p", { className: "effect", id: "effect-unsure" })),
     el("section", { className: "group" }, el("h2", { textContent: "Absender" }),
       el("div", { className: "pair" }, list("block", "Immer aussortieren", "Eine Adresse oder Domain je Zeile. firma.example gilt auch für mail.firma.example."),
         list("allow", "Nie aussortieren", "Gilt nur, solange der Absender nicht nachweislich gefälscht ist."))),
-    el("section", { className: "group" }, el("h2", { textContent: "Fristen" }), ...NUMBERS.times.map(count)),
-    el("details", { className: "group" }, el("summary", { textContent: "Für Fortgeschrittene" }), ...NUMBERS.technical.map(count)),
+    el("section", { className: "group" }, el("h2", { textContent: "Haltbarkeit" }), ...NUMBERS.times.map(count)),
+    el("details", { className: "group" }, el("summary", { textContent: "Für Küchenchefs" }), ...NUMBERS.technical.map(count)),
     el("div", { className: "save", hidden: true }, el("button", { className: "solid", textContent: "Speichern", "data-busy": "Wird gespeichert …" }),
       el("button", { className: "plain", type: "button", textContent: "Verwerfen", on: { click: drawSettings } })));
   const password = (id, label, complete) => el("label", { className: "field" }, el("span", { textContent: label }),
     el("input", { id, type: "password", autocomplete: complete, required: true, minLength: id === "secret-new" ? 8 : undefined }));
-  $("secret").replaceChildren(el("h2", { textContent: "Passwort dieser Oberfläche" }),
+  $("secret").replaceChildren(el("h2", { textContent: "Dosenöffner" }), el("p", { className: "help", textContent: "Das Passwort dieser Oberfläche." }),
     el("input", { type: "text", autocomplete: "username", value: "spamshizzle", hidden: true }),   // für Passwortverwalter
     el("div", { className: "pair" }, password("secret-old", "Bisheriges", "current-password"), password("secret-new", "Neues, mindestens 8 Zeichen", "new-password")),
     el("button", { className: "verdict", textContent: "Passwort ändern" }));
@@ -85,6 +85,9 @@ function effect() {
   for (const input of [at.spam_threshold, at.unsure_threshold]) input.previousElementSibling.textContent = precise.format(current(input));
   const hits = from => mails.filter(d => d.score >= from), then = hits(spamFrom), before = hits(now.spam_threshold);
   const wrong = then.filter(d => d.truth === "ham").length;
+  $("diet").textContent = spamFrom >= .97 ? "Feinschmecker: Dieter rührt nur an, was mit größter Sicherheit Spam ist. Mehr Spam bleibt liegen." :
+    spamFrom >= .85 ? "Gesunder Hunger: der beste Kompromiss für die meisten." :
+    "Allesfresser: Dieter erwischt mehr Spam, aber auch leichter eine Mail, die du behalten wolltest.";
   $("effect").textContent = !mails.length ? "Je höher, desto vorsichtiger. Sobald Mails beurteilt sind, steht hier, was sich ändern würde." :
     `In den letzten ${state.overview.days} Tagen: ${plural(then.length, "Mail", "Mails")} im Spamordner` +
     (spamFrom === now.spam_threshold ? "" : ` statt ${number.format(before.length)}`) +
@@ -104,7 +107,7 @@ $("general").addEventListener("submit", async event => {
       state.settings = await api("settings", changes());
     });
     drawSettings();
-    toast("Gespeichert.");
+    toast("Gespeichert. Dieter hat sich eine Serviette umgebunden.");
     await refresh();
   } catch (error) {
     complain(error);

@@ -42,7 +42,7 @@ function drawList() {
     return el("li", { className: (bad ? "bad" : "") + (editing === account.name ? " picked" : "") },
       el("button", { className: "open-account", type: "button", on: { click: () => open(account.name) } },
         el("strong", { textContent: account.name }), el("span", { textContent: `${account.user} auf ${account.host}` }), el("p", { textContent: text })),
-      el("div", { className: "switch-box" }, toggle, el("span", { textContent: account.active ? "filtert mit" : "nur Probelauf" })));
+      el("div", { className: "switch-box" }, toggle, el("span", { textContent: account.active ? "filtert mit" : "nur schnuppern" })));
   }));
   $("accounts").hidden = !state.settings.accounts.length;
 }
@@ -196,7 +196,7 @@ async function submit(event) {
       }
       state.settings = await api("accounts", data);
     });
-    toast(fresh ? "Postfach eingerichtet. Der Filter lernt jetzt aus deinen Ordnern." : "Gespeichert.");
+    toast(fresh ? "Der Tisch ist gedeckt. Der Filter lernt jetzt aus deinen Ordnern." : "Gespeichert.");
     await refresh();
     if (editing === before) open(data.name); else drawList();   // inzwischen ein anderes geöffnet: dort nichts wegnehmen
   } catch (error) {
@@ -209,7 +209,7 @@ async function save(data, button) {
   try {
     state.settings = await api("accounts", data);
     await refresh();
-    toast(data.active ? `${data.name} filtert mit, sobald der Filter aktiv ist.` : `${data.name} bleibt im Probelauf.`);
+    toast(data.active ? `${data.name} filtert mit, sobald der Filter aktiv ist.` : `${data.name}: Dieter schnuppert nur, dort bleibt alles liegen.`);
   } catch (error) {
     complain(error);
   }

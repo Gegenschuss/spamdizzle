@@ -1,5 +1,6 @@
 // Mails: Liste, Begründung und Korrektur
 
+import { chomp, spit } from "./dieter.js";
 import { $, api, clock, complain, dayName, el, kindOf, plural, refresh, score, shortDay, state, toast } from "./core.js";
 
 const PAGE = 50;
@@ -11,11 +12,11 @@ let round = 0;             // nur die Antwort auf die letzte Suche zählt
 let stamp = "";
 
 const EMPTY = {
-  open: "Alles klar: Es wartet keine unsichere Mail auf deine Entscheidung.",
-  spam: "Noch kein Spam erkannt.",
+  open: "Hier riecht nichts komisch: Es wartet keine unsichere Mail auf dich.",
+  spam: "Noch kein Spam erkannt. Dieter wetzt schon die Gabel.",
   ham: "Noch keine erwünschte Mail beurteilt.",
-  wrong: "Kein Irrtum bekannt. Hier stehen Mails, bei denen der Filter falsch lag.",
-  all: "Noch keine Mail beurteilt.",
+  wrong: "Kein Irrtum bekannt. Lag der Filter einmal falsch, steht es hier, und Dieter wird rot.",
+  all: "Noch keine Mail beurteilt. Der Teller ist leer.",
 };
 
 export function resetMails() {
@@ -135,8 +136,8 @@ function verdictButtons(mail) {
 }
 
 const RESULTS = {
-  moved: ["Liegt jetzt im Posteingang. Der Filter lernt daraus.", "Liegt jetzt im Spamordner. Der Filter lernt daraus."],
-  there: ["Bleibt im Posteingang. Der Filter lernt daraus.", "Bleibt im Spamordner. Der Filter lernt daraus."],
+  moved: ["Ausgespuckt: liegt jetzt im Posteingang. Gemerkt.", "Mampf. Liegt jetzt im Spamordner. Gemerkt."],
+  there: ["Bleibt im Posteingang. Gemerkt.", "Bleibt im Spamordner. Gemerkt."],
   gone: ["Als erwünscht vermerkt. Die Mail liegt weder im Posteingang noch im Spamordner.",
     "Als Spam vermerkt. Die Mail liegt weder im Posteingang noch im Spamordner."],
 };
@@ -150,7 +151,8 @@ function decide(mail, spam) {
     for (const one of [mail, known.get(mail.id), mails.find(m => m.id === mail.id)]) if (one) one.fixed = value;
   };
   set(wanted);
-  toast("Wird umsortiert …");
+  toast(spam ? "Happs …" : "Wird ausgespuckt …");
+  (spam ? chomp : spit)();
   let next = null;
   if (kind === "open" && position >= 0) {   // erledigt, weiter mit der nächsten
     mails.splice(position, 1);
@@ -253,11 +255,11 @@ function drawDetail(mail) {
     senderLists(mail),
   ];
   if (mail.clues.length) {
-    parts.push(el("h3", { textContent: "Was den Ausschlag gab" }),
-      el("div", { className: "ends" }, el("span", { textContent: "spricht für erwünscht" }), el("span", { textContent: "spricht für Spam" })));
+    parts.push(el("h3", { textContent: "Zutaten" }),
+      el("div", { className: "ends" }, el("span", { textContent: "schmeckt nach echter Post" }), el("span", { textContent: "schmeckt nach Spam" })));
     const shown = mail.clues.slice(0, 12), rest = mail.clues.slice(12);
     parts.push(...shown.map(clue));
-    if (rest.length) parts.push(el("details", {}, el("summary", { textContent: plural(rest.length, "weiteres Merkmal", "weitere Merkmale") }), ...rest.map(clue)));
+    if (rest.length) parts.push(el("details", {}, el("summary", { textContent: plural(rest.length, "weitere Zutat", "weitere Zutaten") }), ...rest.map(clue)));
   }
   $("detail").replaceChildren(...parts.filter(Boolean));
   $("detail").classList.add("shown");

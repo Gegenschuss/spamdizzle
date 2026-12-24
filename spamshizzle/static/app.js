@@ -5,6 +5,7 @@ import { drawOverview, drawSieve } from "./overview.js";
 import { drawMails, resetMails } from "./mails.js";
 import { drawMailboxes, openMailboxes, resetMailboxes } from "./mailboxes.js";
 import { openSettings } from "./settings.js";
+import { chomp, placeDieter, refuse } from "./dieter.js";
 
 const VIEWS = ["uebersicht", "mails", "postfaecher", "einstellungen"];
 const POLL = 10000;
@@ -16,6 +17,7 @@ let changed = 0;   // zählt eigene Änderungen: Was vorher abgefragt wurde, ist
 function showLogin(text = "") {
   $("app").hidden = true;
   $("login").hidden = false;
+  placeDieter(false);
   $("login-error").textContent = text;
   $("password").focus();
 }
@@ -32,6 +34,7 @@ $("login").addEventListener("submit", async event => {
   } catch (error) {
     $("login-error").textContent = error.message;
     $("password").select();
+    refuse();
   }
 });
 $("logout").addEventListener("click", async () => {
@@ -109,6 +112,7 @@ async function load() {
     first = false;
     resetMails();
     resetMailboxes();
+    placeDieter(true);
     drawBar();
     show();
     drawSieve(true);
@@ -155,15 +159,16 @@ async function poll() {
 
 async function activate(active) {
   if (state.overview.active === active) return;
-  if (active && !await ask("Filter aktivieren?",
-    "Er legt Spam ab jetzt in den Spamordner. Gelöscht wird nie etwas, und du kannst jederzeit in den Probelauf zurück.", "Aktivieren")) return;
+  if (active && !await ask("Dieter von der Leine lassen?",
+    "Der Filter legt Spam ab jetzt in den Spamordner. Gelöscht wird nie etwas, und du kannst jederzeit zurück auf „Nur schnuppern“.", "Fressen lassen")) return;
   try {
     state.settings = await api("settings", { active });
     changed++;
     state.overview.active = active;
     drawBar();
     draw(false);
-    toast(active ? "Aktiv. Spam kommt ab jetzt in den Spamordner." : "Probelauf. Ab jetzt bleibt alles liegen.");
+    if (active) chomp();
+    toast(active ? "Mahlzeit! Spam kommt ab jetzt in den Spamordner." : "Gabel weg. Ab jetzt bleibt alles liegen.");
   } catch (error) {
     complain(error);
   }
