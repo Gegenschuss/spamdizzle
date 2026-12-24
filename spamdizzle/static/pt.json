@@ -120,7 +120,7 @@
 "Eine Mail riecht komisch. Koste du mal.": "Um e-mail está com cheiro estranho. Prove você.",
 "Eine unsichere Mail ansehen": "Ver um e-mail em dúvida",
 "Eingeben": "Digitar",
-"Eingerichtet. Wer sich damit anmeldet, sieht nur dieses Postfach.": "Pronto. Quem entrar com esta senha vê só esta conta.",
+"Eingerichtet. Wer sich damit anmeldet, sieht nur dieses Postfach.": "Pronto. Quem entrar com essa senha vê só esta conta.",
 "Eingespielt.": "Importado.",
 "Einspielen": "Importar",
 "Einstellungen": "Configurações",
@@ -160,6 +160,7 @@
 "Gelesenes gilt als erwünscht nach": "O que foi lido conta como desejado após",
 "Gesendet": "Enviados",
 "Gespeichert.": "Salvo.",
+"Gespeichert. Der eigene Zugang gilt nicht mehr, denn das Postfach ist jetzt ein anderes.": "Salvo. O acesso próprio não vale mais, porque agora é outra conta.",
 "Gespeichert. Dieter hat sich eine Serviette umgebunden.": "Salvo. O Dieter amarrou um guardanapo no pescoço.",
 "Gestern": "Ontem",
 "Gesunder Hunger: der beste Kompromiss für die meisten.": "Fome saudável: o melhor equilíbrio para a maioria.",
@@ -183,6 +184,7 @@
 "Hunger.": "Fome.",
 "Ich ernähre mich ausgewogen: halb Krypto, halb Potenzmittel.": "Minha dieta é equilibrada: metade cripto, metade pílula milagrosa.",
 "Ich lerne noch. Zieh Spam in den Spamordner, ich schaue zu.": "Ainda estou aprendendo. Arraste spam para a pasta de spam, eu fico olhando.",
+"Ich rieche nur. Stell mich oben auf „Fressen“, dann räume ich auf.": "Só estou cheirando. Me coloque em “Comer” ali em cima e eu faço a limpeza.",
 "Ich war mal Ravioli. Dann habe ich umgeschult.": "Eu já fui ravióli. Depois mudei de carreira.",
 "Igitt, Dosenfleisch!": "Eca, carne enlatada!",
 "Ihrem Inhalt nach gehören diese Mails eher zur anderen Sorte, als sie gelernt wurden. Sag dem Filter, was stimmt, dann fragt er bei ihnen nie wieder.": "Pelo conteúdo, estes e-mails parecem ser do tipo contrário ao que foi aprendido. Diga ao filtro o que é certo e ele não pergunta mais sobre eles.",
@@ -234,6 +236,7 @@
 "Meist die Mailadresse": "Em geral, o endereço de e-mail",
 "Meist genügt die des Servers. Synology: die Adresse aus Contacts unter „CardDAV-Konto“.": "Em geral basta o do servidor. Synology: o endereço que o Contacts mostra em “Conta CardDAV”.",
 "Mindestens haltbar bis: immer.": "Válido até: sempre.",
+"Mir ist schlecht. Ich komme gerade nicht an dein Postfach.": "Estou passando mal. Não consigo entrar na sua conta agora.",
 "Mir ist schlecht. Schau mal bei deinen Postfächern nach.": "Estou enjoado. Dê uma olhada nas suas contas.",
 "Mit einem eigenen Passwort sieht, wem das Postfach gehört, nur dieses eine und kann den Filter dort korrigieren.": "Com uma senha própria, a pessoa dona da conta vê só esta conta e pode corrigir o filtro nela.",
 "Mit weniger wird der Filter unzuverlässig.": "Com menos, o filtro perde a precisão.",
@@ -247,6 +250,7 @@
 "Neue Post meldet der Server sofort, das hier fängt nur Aussetzer ab.": "O servidor avisa na hora quando chega um e-mail, isto aqui só cobre falhas.",
 "Neues Passwort": "Nova senha",
 "Neues Passwort erzeugen?": "Gerar nova senha?",
+"Neues Passwort gilt. Andere Geräte müssen sich neu anmelden.": "A nova senha já vale. Os outros dispositivos precisam entrar de novo.",
 "Neues Postfach": "Nova conta",
 "Neues, mindestens 8 Zeichen": "Nova, com pelo menos 8 caracteres",
 "Nicht übernehmen": "Não trazer",
@@ -464,6 +468,7 @@
 "{0} erwünscht": "{0} desejados",
 "{0} filtert mit, sobald der Filter aktiv ist.": "{0} entra no filtro assim que ele estiver ativo.",
 "{0} im selben Zeitraum zum Durchsehen gewesen.": "{0} para você rever no mesmo período.",
+"{0} ist entfernt.": "{0} foi removida.",
 "{0} jetzt auf der Liste.": "{0} na lista.",
 "{0} landet künftig immer im Spamordner.": "{0} agora vai sempre para a pasta de spam.",
 "{0} mitfiltern": "Filtrar também {0}",
@@ -715,6 +720,8 @@
 "viele Empfänger": "muitos destinatários",
 "wenige Empfänger": "poucos destinatários",
 "ähnelt gelerntem Spam": "parecido com spam aprendido",
-"ähnelt gelernten erwünschten Mails": "parecido com e-mails desejados aprendidos"
+"ähnelt gelernten erwünschten Mails": "parecido com e-mails desejados aprendidos",
+"„%s“": "“%s”",
+"„%s“ ist keine Adresse oder Domain.": "“%s” não é um endereço nem um domínio."
 }
 }

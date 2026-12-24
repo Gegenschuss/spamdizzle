@@ -70,7 +70,7 @@ def _shades(color, serious):
         top = {"band": band, "band-ink": "#ffffff", "band-ink-2": _until(.84, .01, .05 * c, hue, band, 6),
                "band-line": _hex(_to_oklch(band)[0] + .13, min(chroma, .1), hue), "band-deep": _hex(_to_oklch(band)[0] - .1, min(chroma, .07), hue)}
         day = {"plane": _hex(.957, .009 * c, hue), "hover": _hex(.978, .006 * c, hue), "picked": _hex(.93, .028 * c, hue),
-               "ink-2": _until(.49, -.01, .045 * c, hue, "#e9ebf0", 4.6), "line": _hex(.89, .016 * c, hue), "field": _until(.66, -.01, .045 * c, hue, "#ffffff", 3),
+               "ink-2": _until(.49, -.01, .045 * c, hue, "#e9ebf0", 4.6), "line": _hex(.89, .016 * c, hue), "field": _until(.66, -.01, .045 * c, hue, "#e9ebf0", 3),
                "solid": band, "on-solid": "#ffffff"}
         night = {"plane": _hex(.19, .03 * c, hue), "paper": _hex(.245, .04 * c, hue), "hover": _hex(.285, .045 * c, hue), "picked": _hex(.35, .06 * c, hue),
                  "ink-2": _hex(.76, .04 * c, hue), "line": _hex(.345, .045 * c, hue), "field": _hex(.57, .05 * c, hue),
@@ -81,7 +81,7 @@ def _shades(color, serious):
         label = "#ffb1bd" if yellow else "#ffd21f"
         top = {"band": band, "band-ink": deep, "band-ink-2": _until(.4, -.01, .1 * c, hue, band, 5), "band-line": _hex(.7, .1 * c, hue), "label": label}
         day = {"plane": _hex(.962, .016 * c, hue), "hover": _hex(.982, .008 * c, hue), "picked": "#ffe3b0" if not yellow else "#ffdbe1",
-               "ink-2": _until(.48, -.01, .075 * c, hue, "#eceaea", 4.6), "line": _hex(.89, .035 * c, hue), "field": _until(.66, -.01, .06 * c, hue, "#ffffff", 3),
+               "ink-2": _until(.48, -.01, .075 * c, hue, "#eceaea", 4.6), "line": _hex(.89, .035 * c, hue), "field": _until(.66, -.01, .06 * c, hue, "#eceaea", 3),
                "solid": deep, "on-solid": "#ffffff"}
         night = {"plane": _hex(.185, .03 * c, hue), "paper": _hex(.245, .045 * c, hue), "hover": _hex(.285, .05 * c, hue), "picked": _hex(.36, .07, math.radians(80)),
                  "ink-2": _hex(.78, .055 * c, hue), "line": _hex(.35, .05 * c, hue), "field": _hex(.58, .07 * c, hue),

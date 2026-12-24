@@ -5,8 +5,8 @@
 /* Königsblaue Tinte oben, Schreibtisch darunter. Drei Farben haben eine Bedeutung, sonst ist nichts bunt. */
 :root {
   --plane: #edf0f6; --paper: #fff; --hover: #f5f7fb; --picked: #e4eafa;
-  --ink: #141d38; --ink-2: #56607c; --line: #d6dce9; --field: #8b95b0; --bad: #a8123f;
-  --ham: #2f6fde; --unsure: #d99200; --spam: #d6336c;
+  --ink: #141d38; --ink-2: #56607c; --line: #d6dce9; --field: #7c86a2; --bad: #a8123f;
+  --ham: #2f6fde; --unsure: #b87b00; --spam: #d6336c;
   --solid: #1c2b63; --on-solid: #fff;
   --band: #1c2b63; --band-ink: #fff; --band-ink-2: #b9c4ea; --band-line: #3c4d8f; --band-deep: #111c47; --deep: #141d38;
   --band-ham: #5b9bff; --band-unsure: #c89400; --band-spam: #f0527f;
@@ -35,6 +35,7 @@ button, summary { cursor: pointer; }
 .guest .admin { display: none; }
 button:disabled { opacity: .55; cursor: default; }
 :focus-visible { outline: 3px solid var(--ham); outline-offset: 2px; }
+h2:focus { outline: 0; }
 .band :focus-visible { outline-color: #fff; }
 .wrap { max-width: 1240px; margin: 0 auto; padding: 0 28px; }
 
@@ -149,6 +150,9 @@ input:not([type=checkbox], [type=range]), select, textarea { width: 100%; min-wi
 .open-mail .dot { margin: 7px 0 0; }
 .open-mail .title, .open-mail .from { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .open-mail .title { font-weight: 500; }
+.doubt .title { white-space: normal; overflow-wrap: anywhere; }   /* hier lässt sich nichts aufklappen */
+.doubt .at:empty { display: none; }
+.doubt .title:has(+ .at:empty) { grid-column: 2 / -1; }
 .open-mail .from { grid-column: 2; color: var(--ink-2); font-size: 14px; }
 .open-mail .at, .open-mail .note { color: var(--ink-2); font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
 .quick { display: flex; gap: 6px; padding-right: 14px; }
@@ -237,7 +241,7 @@ input[type=checkbox] { flex: none; width: 17px; height: 17px; margin: 0; transfo
 .group { margin-top: 38px; }
 .group > .verdict { margin-top: 16px; }
 .slider { display: grid; grid-template-columns: 1fr auto; margin-top: 18px; }
-.slider output { font-weight: 600; font-variant-numeric: tabular-nums; }
+.slider > b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .slider input { grid-column: 1 / -1; width: 100%; margin: 4px 0; accent-color: var(--ham); }
 .effect { color: var(--ink-2); }
 .books li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; margin-top: 14px; }

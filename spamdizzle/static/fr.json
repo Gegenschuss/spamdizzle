@@ -160,6 +160,7 @@
 "Gelesenes gilt als erwünscht nach": "Un mail lu compte comme légitime après",
 "Gesendet": "Envoyés",
 "Gespeichert.": "Enregistré.",
+"Gespeichert. Der eigene Zugang gilt nicht mehr, denn das Postfach ist jetzt ein anderes.": "Enregistré. L’accès personnel n’est plus valable, car il s’agit maintenant d’une autre boîte mail.",
 "Gespeichert. Dieter hat sich eine Serviette umgebunden.": "Enregistré. Dieter a noué sa serviette.",
 "Gestern": "Hier",
 "Gesunder Hunger: der beste Kompromiss für die meisten.": "Solide appétit : le meilleur compromis pour la plupart des gens.",
@@ -183,6 +184,7 @@
 "Hunger.": "Faim.",
 "Ich ernähre mich ausgewogen: halb Krypto, halb Potenzmittel.": "Je mange équilibré : moitié crypto, moitié pilules miracles.",
 "Ich lerne noch. Zieh Spam in den Spamordner, ich schaue zu.": "J’apprends encore. Glisse du spam dans le dossier spam, je regarde.",
+"Ich rieche nur. Stell mich oben auf „Fressen“, dann räume ich auf.": "Je ne fais que renifler. Mets-moi sur « Dévorer » là-haut, et je fais le ménage.",
 "Ich war mal Ravioli. Dann habe ich umgeschult.": "Avant, j’étais des raviolis. Et puis je me suis reconverti.",
 "Igitt, Dosenfleisch!": "Beurk, de la viande en boîte !",
 "Ihrem Inhalt nach gehören diese Mails eher zur anderen Sorte, als sie gelernt wurden. Sag dem Filter, was stimmt, dann fragt er bei ihnen nie wieder.": "D’après leur contenu, ces mails semblent appartenir à l’autre catégorie que celle où ils ont été appris. Dis au filtre ce qui est juste, il ne posera plus la question.",
@@ -234,6 +236,7 @@
 "Meist die Mailadresse": "Le plus souvent, l’adresse mail",
 "Meist genügt die des Servers. Synology: die Adresse aus Contacts unter „CardDAV-Konto“.": "Celle du serveur suffit en général. Synology : l’adresse indiquée dans Contacts sous « Compte CardDAV ».",
 "Mindestens haltbar bis: immer.": "À consommer de préférence avant : jamais.",
+"Mir ist schlecht. Ich komme gerade nicht an dein Postfach.": "J’ai mal au ventre. Je n’arrive pas à accéder à ta boîte mail en ce moment.",
 "Mir ist schlecht. Schau mal bei deinen Postfächern nach.": "J’ai mal au ventre. Va voir du côté de tes boîtes mail.",
 "Mit einem eigenen Passwort sieht, wem das Postfach gehört, nur dieses eine und kann den Filter dort korrigieren.": "Avec son propre mot de passe, la personne à qui appartient la boîte mail ne voit que celle-ci et peut y corriger le filtre.",
 "Mit weniger wird der Filter unzuverlässig.": "Avec moins, le filtre devient peu fiable.",
@@ -247,6 +250,7 @@
 "Neue Post meldet der Server sofort, das hier fängt nur Aussetzer ab.": "Le serveur signale les nouveaux mails aussitôt, ce réglage ne sert qu’en cas de raté.",
 "Neues Passwort": "Nouveau mot de passe",
 "Neues Passwort erzeugen?": "Générer un nouveau mot de passe ?",
+"Neues Passwort gilt. Andere Geräte müssen sich neu anmelden.": "Le nouveau mot de passe est actif. Les autres appareils doivent se reconnecter.",
 "Neues Postfach": "Nouvelle boîte mail",
 "Neues, mindestens 8 Zeichen": "Nouveau, 8 caractères minimum",
 "Nicht übernehmen": "Ne pas reprendre",
@@ -352,7 +356,7 @@
 "Verschieben geht nur als Kopieren und Löschen": "Le déplacement se fait seulement par copie et suppression",
 "Verschlüsselung": "Chiffrement",
 "Version {0}. Erreichbar unter {1}, Konfiguration in {2}.": "Version {0}. Accessible sur {1}, configuration dans {2}.",
-"Verwerfen": "Rétablir",
+"Verwerfen": "Annuler les modifications",
 "Von diesem Absender kam schon Erwünschtes und noch nie Spam, und er ist nachweislich echt.": "Cet expéditeur a déjà envoyé des mails légitimes, jamais de spam, et son authenticité est prouvée.",
 "Von diesem Absender kam schon mehrfach Spam und noch nie etwas Erwünschtes.": "Cet expéditeur a déjà envoyé plusieurs spams et jamais rien de légitime.",
 "Wartet auf dich": "À toi de décider",
@@ -464,6 +468,7 @@
 "{0} erwünscht": "légitimes : {0}",
 "{0} filtert mit, sobald der Filter aktiv ist.": "{0} sera filtrée dès que le filtre sera actif.",
 "{0} im selben Zeitraum zum Durchsehen gewesen.": "{0} attendu ta décision sur la même période.",
+"{0} ist entfernt.": "{0} : boîte mail retirée.",
 "{0} jetzt auf der Liste.": "{0} maintenant sur la liste.",
 "{0} landet künftig immer im Spamordner.": "{0} ira désormais toujours dans le dossier spam.",
 "{0} mitfiltern": "Filtrer aussi {0}",
@@ -715,6 +720,8 @@
 "viele Empfänger": "beaucoup de destinataires",
 "wenige Empfänger": "peu de destinataires",
 "ähnelt gelerntem Spam": "ressemble à du spam appris",
-"ähnelt gelernten erwünschten Mails": "ressemble à des mails légitimes appris"
+"ähnelt gelernten erwünschten Mails": "ressemble à des mails légitimes appris",
+"„%s“": "« %s »",
+"„%s“ ist keine Adresse oder Domain.": "« %s » n’est ni une adresse ni un domaine."
 }
 }

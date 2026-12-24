@@ -4,8 +4,8 @@
 /* Oben Frühstücksfleisch, darunter der Teller. Blau, Gelb und Rot heißen überall erwünscht, unsicher und Spam. */
 :root {
   --plane: #fdeef0; --paper: #fff; --hover: #fff6f7; --picked: #ffe3b0;
-  --ink: #3b0a18; --ink-2: #7d4452; --line: #f3cfd6; --field: #b98591; --bad: #a00d30;
-  --ham: #2457d6; --unsure: #d99200; --spam: #d01440;
+  --ink: #3b0a18; --ink-2: #7d4452; --line: #f3cfd6; --field: #ad7884; --bad: #a00d30;
+  --ham: #2457d6; --unsure: #b87b00; --spam: #d01440;
   --solid: #3b0a18; --on-solid: #fff;
   --band: #ffb1bd; --band-ink: #3b0a18; --band-ink-2: #6f2032; --band-line: #d97c8d; --deep: #3b0a18;
   --label: #ffd21f; --display: Shrikhand, "Barlow", system-ui, sans-serif;
@@ -141,7 +141,9 @@ body:has(#login:not([hidden])) { background: var(--band) url(muster.svg); }
   .stage { grid-template-columns: minmax(0, 1fr) minmax(130px, 34%); }
   .say { margin-bottom: 24px; font-size: 16px; }
   .opening { grid-template-columns: minmax(0, 1fr) 104px; gap: 16px; align-items: start; }
+  .opening h1 { font-size: min(36px, 8vw); }
   .sheet { border-top: 3px solid var(--deep); box-shadow: none; }
 }
+@media (max-width: 420px) { .opening { grid-template-columns: minmax(0, 1fr) 84px; gap: 12px; } }
 @media (prefers-reduced-motion: reduce) { .sieve.fresh *, .dieter, .dieter * { animation: none !important; } }
 @media (forced-colors: active) { .dieter, .sieve use { forced-color-adjust: none; } }

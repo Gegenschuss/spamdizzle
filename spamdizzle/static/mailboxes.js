@@ -1,13 +1,14 @@
 // Postfächer: anlegen, prüfen, ändern, entfernen
 
-import { $, api, ask, busy, complain, el, fill, plural, refresh, state, t, toast, tone } from "./core.js";
+import { $, api, ask, busy, complain, el, fill, once, plural, refresh, state, t, toast, tone } from "./core.js";
 import { health } from "./overview.js";
 
 let editing = null;   // Bezeichnung des geöffneten Postfachs, "" für ein neues
 let found = null;     // was die letzte Prüfung ergab
+let handed = null;    // ein gerade erzeugtes Passwort, das nur dieses eine Mal zu sehen ist
 
 export function resetMailboxes() {
-  editing = found = null;
+  editing = found = handed = null;
 }
 
 /** Beim Öffnen frisch vom Filter: Ein anderes Gerät kann inzwischen etwas geändert haben. */
@@ -42,11 +43,11 @@ function drawList() {
     const now = status.get(account.name), { bad, text } = now ? health(now) : { text: t("Wird gerade verbunden.") };
     const toggle = el("button", { className: "switch", type: "button", role: "switch", "aria-checked": String(account.active),
       "aria-label": t("{0} mitfiltern", account.name), on: { click: () => save({ name: account.name, active: !account.active }, toggle) } });
-    return el("li", { className: (bad ? "bad" : "") + (editing === account.name ? " picked" : "") },
+    return el("li", { className: (bad ? "bad" : "") + (editing === account.name ? " picked" : ""), "data-id": account.name },
       el("button", { className: "open-account", type: "button", on: { click: () => open(account.name) } },
         el("strong", { textContent: account.name }), el("span", { textContent: t("{0} auf {1}", account.user, account.host) }), el("p", { textContent: text })),
       el("div", { className: "switch-box" }, toggle, el("span", { textContent: account.active ? t("filtert mit") : tone("nur schnuppern", "nur Probelauf") })));
-  }), ...state.settings.moving.accounts.map(account => el("li", { className: "bad" + (editing === account.name ? " picked" : "") },
+  }), ...state.settings.moving.accounts.map(account => el("li", { className: "bad" + (editing === account.name ? " picked" : ""), "data-id": account.name },
     el("button", { className: "open-account", type: "button", on: { click: () => open(account.name) } },
       el("strong", { textContent: account.name }), el("span", { textContent: t("{0} auf {1}", account.user, account.host) }),
       el("p", { textContent: t("Mitgebracht vom Umzug, es fehlt noch das Passwort.") })))));
@@ -62,12 +63,16 @@ function drawHint() {
 $("add").addEventListener("click", () => open(""));
 
 function close() {
-  editing = null;
+  const last = editing;
+  editing = handed = null;
   drawHint();
   drawList();
+  (rowOf(last) || $("add")).focus({ preventScroll: true });
 }
+const rowOf = name => [...$("accounts").children].find(row => row.dataset.id === name)?.querySelector(".open-account");
 
 function open(name) {
+  if (name !== editing) handed = null;
   editing = name && !byName(name) && !packed(name) ? null : name;
   found = null;
   if (editing === null) return close();
@@ -112,9 +117,11 @@ function drawEditor() {
     el("div", { className: "actions" },
       el("button", { className: "solid", id: "account-save", textContent: old ? t("Speichern") : t("Prüfen und speichern"), "data-busy": t("Wird geprüft …") }),
       a.name ? el("button", { className: "plain", type: "button", textContent: moved ? t("Nicht übernehmen") : t("Postfach entfernen"), on: { click: remove } }) : null));
+  const covered = innerWidth <= 900 && !$("editor").contains(document.activeElement);
   $("editor").replaceChildren(form);
   $("editor").classList.add("shown");
   $("editor").scrollTop = 0;
+  if (covered) form.querySelector(".close").focus({ preventScroll: true });   // die Liste liegt jetzt darunter
   drawFolders(a);
   drawAuth(a);
   drawAccess();
@@ -157,8 +164,8 @@ function drawAuth(a) {
 }
 
 /** Ein eigener Zugang zeigt nur dieses Postfach. Sein Passwort erscheint ein einziges Mal. */
-function drawAccess(password) {
-  const account = byName(editing);
+function drawAccess() {
+  const account = byName(editing), password = account?.access && handed;
   if (!account) return $("access").replaceChildren();
   const give = (on, text) => el("button", { className: "plain", type: "button", textContent: text, on: { click: async () => {
     if (account.access && !await ask(on ? t("Neues Passwort erzeugen?") : t("Zugang entziehen?"), t("Wer mit dem bisherigen Passwort für {0} angemeldet ist, wird abgemeldet.", account.name),
@@ -166,7 +173,10 @@ function drawAccess(password) {
     try {
       const { password: fresh, ...settings } = await api("accounts/access", { name: account.name, on });
       state.settings = settings;
-      if (editing === account.name) drawAccess(fresh);
+      if (editing !== account.name) return;
+      handed = fresh;
+      drawAccess();
+      $("access").querySelector("button").focus({ preventScroll: true });
     } catch (error) {
       complain(error);
     }
@@ -219,7 +229,7 @@ async function look() {
 
 async function submit(event) {
   event.preventDefault();
-  const form = event.currentTarget, before = editing, fresh = !byName(editing), data = { ...values(form), new: fresh };
+  const form = event.currentTarget, before = editing, fresh = !byName(editing), access = byName(editing)?.access, data = { ...values(form), new: fresh };
   try {
     await busy($("account-save"), async () => {
       if (fresh && !found) {   // erst ansehen, was da ist: vielleicht muss ein Ordner ausgewählt werden
@@ -233,16 +243,19 @@ async function submit(event) {
       }
       state.settings = await api("accounts", data);
     });
-    toast(!fresh ? t("Gespeichert.") : tone("Der Tisch ist gedeckt. Der Filter lernt jetzt aus deinen Ordnern.", "Postfach eingerichtet. Der Filter lernt jetzt aus deinen Ordnern."));
+    toast(!fresh ? access && !byName(data.name).access ? t("Gespeichert. Der eigene Zugang gilt nicht mehr, denn das Postfach ist jetzt ein anderes.") : t("Gespeichert.") : tone("Der Tisch ist gedeckt. Der Filter lernt jetzt aus deinen Ordnern.", "Postfach eingerichtet. Der Filter lernt jetzt aus deinen Ordnern."));
     await refresh();
-    if (editing === before) open(data.name); else drawList();   // inzwischen ein anderes geöffnet: dort nichts wegnehmen
+    if (editing === before) {
+      const shown = $("editor").classList.contains("shown");
+      open(data.name);
+      if (shown) $("account-save")?.focus({ preventScroll: true });
+    } else drawList();   // inzwischen ein anderes geöffnet: dort nichts wegnehmen
   } catch (error) {
     if (found) complain(error); else drawLook(error.message, true);
   }
 }
 
-async function save(data, button) {
-  button.disabled = true;
+const save = (data, button) => once(button, async () => {
   try {
     state.settings = await api("accounts", data);
     await refresh();
@@ -252,14 +265,14 @@ async function save(data, button) {
     complain(error);
   }
   drawList();
-}
+});
 
 async function remove() {
   const name = editing;
   if (!await ask(t("{0} entfernen?", name), t("Der Filter lässt das Postfach dann in Ruhe. Mails und Gelerntes bleiben, das gespeicherte Passwort wird gelöscht."), t("Entfernen"))) return;
   try {
     state.settings = await api("accounts/delete", { name });
-    toast(`${name} ist entfernt.`);
+    toast(t("{0} ist entfernt.", name));
     close();
     await refresh();
   } catch (error) {

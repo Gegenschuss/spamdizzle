@@ -143,7 +143,8 @@ _PATTERNS = [(re.compile(p, re.S), text) for p, text in (
     (r"url:(.*)", "Link zu %s"), (r"img:tld:(.*)", "Bild von einer .%s-Domain"), (r"img:(.*)", "Bild von %s"),
     (r"mail:@(.*)", "Mailadresse bei %s im Text"), (r"text:amount:(.*)", "Betrag in %s"),
     (r"text:(.)\1", "Zeichenfolge „%s“ mehrfach"), (r"long:(.):(.*)", "sehr langes Wort mit %s (ab %s Zeichen)"),
-    (r"(x-[^:]*|[^:]*spam[^:]*):(.*)", "Prüfvermerk %s: %s"))]
+    (r"(x-[^:]*|[^:]*spam[^:]*):(.*)", "Prüfvermerk %s: %s"),
+    (r"(.*)", "„%s“"))]   # sonst ein Wort aus dem Text
 
 
 def describe(token, words=language.Catalog()):
@@ -154,7 +155,6 @@ def describe(token, words=language.Catalog()):
         m = pattern.fullmatch(token)
         if m:
             return words.fill(text, m.groups())
-    return "„%s“" % token
 
 
 # --- Was die Oberfläche kann ---
@@ -501,6 +501,9 @@ class Site:
         parts = [change.get(k, []) if isinstance(change, dict) else None for k in ("add", "remove")]
         if any(not isinstance(p, list) or not all(isinstance(v, str) for v in p) for p in parts):
             raise Problem(400, "Ungültiger Wert für %s." % key)
+        for value in parts[0]:
+            if not config.entry(value.strip()):
+                raise Problem(400, "„%s“ ist keine Adresse oder Domain." % value)
         kept = [v for v in getattr(self.cfg, key) if v not in parts[1]]
         return kept + [v for v in dict.fromkeys(p.strip() for p in parts[0]) if v not in kept]
 

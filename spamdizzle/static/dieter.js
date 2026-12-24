@@ -27,7 +27,7 @@ const JOKES = [
 /** Wie geht es ihm, und was liegt an? */
 function condition() {
   const { overview: o } = state, dots = chosen(), open = dots.filter(isOpen).length, wrong = dots.filter(isWrong).length;
-  if (o.accounts.some(a => a.problem)) return ["sick", [t("Mir ist schlecht. Schau mal bei deinen Postfächern nach.")]];
+  if (o.accounts.some(a => a.problem)) return ["sick", [o.who ? t("Mir ist schlecht. Ich komme gerade nicht an dein Postfach.") : t("Mir ist schlecht. Schau mal bei deinen Postfächern nach.")]];
   if (!o.accounts.length) return ["hungry", [t("Hallo, ich bin Dieter. Ich esse deinen Spam. Sag mir nur, wo er wohnt."), t("Hunger.")]];
   if (Math.min(o.learned.spam, o.learned.ham) < o.need) {
     return ["learn", [t("Ich lerne noch. Zieh Spam in den Spamordner, ich schaue zu."), t("Gewinnspiel schreibt man mit drei G, oder?")]];
@@ -37,7 +37,7 @@ function condition() {
   const [best, n] = [...from].sort((a, b) => b[1] - a[1])[0] || [];
   if (open) lines.push(open === 1 ? t("Eine Mail riecht komisch. Koste du mal.") : t("{0} Mails riechen komisch. Koste du mal.", number.format(open)));
   if (n > 4) lines.push(t("Stammlieferant des Monats: {0}. {1} Portionen!", best, number.format(n)));
-  if (!o.active) lines.unshift("Ich rieche nur. Stell mich oben auf „Fressen“, dann räume ich auf.", t("Nur schnuppern? Das ist Folter."));
+  if (!o.active) lines.unshift(...o.who ? [] : [t("Ich rieche nur. Stell mich oben auf „Fressen“, dann räume ich auf.")], t("Nur schnuppern? Das ist Folter."));
   if (wrong) lines.push(wrong === 1 ? t("Das eine Mal? Es sah aus wie Spam. Ehrlich.") : t("{0} Irrtümer. Ich habe mich geschämt und dazugelernt.", number.format(wrong)));
   return [!o.active ? "sniff" : "happy", lines];
 }

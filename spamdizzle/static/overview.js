@@ -1,6 +1,6 @@
 // Übersicht: das Sieb, die Post pro Tag, der Zustand der Postfächer und woher der Spam kommt
 
-import { $, ago, api, chosen, el, fill, hideTip, isOpen, isWrong, kindOf, lang, longDay, number, percent, plural, score, sentences, serious, short, shortDay, state, svg, t, tip, tone } from "./core.js";
+import { $, ago, api, chosen, el, fill, hideTip, isOpen, isWrong, keepFocus, kindOf, lang, longDay, number, percent, plural, score, sentences, serious, short, shortDay, state, svg, t, tip, tone } from "./core.js";
 import { mailRow, title } from "./mails.js";
 import { wakeDieter } from "./dieter.js";
 
@@ -244,7 +244,7 @@ async function drawWaiting(open) {
   asked = key;
   const mails = open ? await api("mails?" + new URLSearchParams({ kind: "open", account: state.account })).catch(() => []) : [];
   if (key !== asked) return;
-  $("waiting").replaceChildren(...mails.slice(0, 5).map(mail => mailRow(mail, { dated: true, buttons: true })));
+  keepFocus($("waiting"), () => $("waiting").replaceChildren(...mails.slice(0, 5).map(mail => mailRow(mail, { dated: true, buttons: true }))));
   $("waiting").hidden = !mails.length;
   $("waiting-empty").hidden = mails.length > 0;
 }

@@ -73,6 +73,16 @@ def tags(page):
 
 
 class LanguageTest(unittest.TestCase):
+    def test_no_sentence_escapes_translation(self):
+        """Ein Satz in den Skripten, der an t(), tone() und plural() vorbei angezeigt würde"""
+        for path in sorted(glob.glob(os.path.join(STATIC, "*.js"))):
+            code = re.sub(r"^\s*//.*$", "", read(os.path.basename(path)), flags=re.M)
+            texts = re.findall(r'(\b(?:t|tone)\(|, |: )?(%s|`[^`]*`)' % TEXT, code)
+            known = page_texts()
+            for _, text in texts:
+                if re.search(r"\w \w.*[.!?]$", text[1:-1]) and text[0] in '"`':
+                    self.assertIn(text[1:-1] if text[0] == "`" else json.loads(text), known, os.path.basename(path))
+
     def test_everything_is_translated(self):
         wanted = {"page": page_texts(), "server": server_texts()}
         for code in FOREIGN:

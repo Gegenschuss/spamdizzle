@@ -353,9 +353,10 @@ class Filter:
         name, recent = self.account.name, ("UNDELETED", "SINCE", imap_date(self.cfg.max_age_days))
         for folder, marks in ((self.account.inbox, {HAM: "ham", UNSURE: "unsure"}), (self.spam_folder, {SPAM: "spam"})):
             box.select(folder)
-            # sf-spam im Posteingang hat der Nutzer zurückgeholt, das ist kein Urteil der anderen Maschine.
+            # sf-spam im Posteingang hat der Nutzer zurückgeholt und sf-spam ohne sf-claim im Spamordner hat er selbst
+            # dorthin gelegt, das sind keine Urteile der anderen Maschine.
             labels = {uid: label for mark, label in marks.items() for uid in box.search(
-                *recent, "KEYWORD", mark, *(("UNKEYWORD", SPAM) if mark != SPAM else ()))}
+                *recent, "KEYWORD", mark, *(("KEYWORD", CLAIM) if mark == SPAM else ("UNKEYWORD", SPAM)))}
             done = set(self.store.handled("check", name, folder, box.validity))
             if folder == self.spam_folder:
                 done |= self.store.just_moved(name, box.validity, 0)

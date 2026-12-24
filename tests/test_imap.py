@@ -1169,6 +1169,18 @@ class WebTest(ImapCase):
         self.assertIn(start, self.content("INBOX"))
         self.assertEqual(self.labels(start), ["ham", "ham"])
 
+    def test_changing_ones_mind_is_no_verdict_of_the_other_machine(self):
+        start = self.new("ham")
+        self.a.check(self.box_a)
+        self.b.learn(self.box_b)
+        rows = lambda: [[(r["label"], r["action"]) for r in w.store.mails(limit=99) if r["subject"] == self.subject(start)] for w in (self.a, self.b)]
+        before = rows()
+        self.assertEqual((self.correct(start, spam=False), self.correct(start, spam=True)), ("there", "moved"))
+        self.both_learn()
+        self.assertIn(start, self.content("Junk"))
+        self.assertEqual(self.labels(start), ["spam", "spam"])
+        self.assertEqual(rows(), before)
+
     def test_confirming_teaches_without_moving(self):
         ham, spam = self.new("ham"), self.new("spam")
         self.a.check(self.box_a)

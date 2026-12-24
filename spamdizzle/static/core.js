@@ -47,6 +47,7 @@ export const isOpen = dot => dot.label === "unsure" && !dot.truth && !dot.hidden
 // Die Farbe sagt, was die Mail ist, der Ort, wofür der Filter sie hielt. Ein Ring heißt: Beides passt nicht zusammen.
 export const isWrong = dot => dot.label !== "unsure" && Boolean(dot.truth) && dot.truth !== dot.label;
 export const kindOf = mail => mail.fixed || mail.truth || mail.label;
+export const NAMES = { spam: t("Spam"), unsure: t("unsicher"), ham: t("erwünscht") };
 
 export function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -60,10 +61,25 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
-/** Ersetzt den Inhalt nur, wenn sich etwas geändert hat: Sonst nähme jeder Abgleich der Tastatur den Fokus. */
+const USABLE = "a[href], button, input, select, textarea, summary";
+
+/** Zeichnet neu, ohne dass die Tastatur ihren Platz verliert. Ist die Zeile weg, rückt die nächste nach. -> false, wenn nichts mehr da ist */
+export function keepFocus(box, draw) {
+  const held = document.activeElement;
+  if (!held || held === box || !box.contains(held)) { draw(); return true; }
+  const rows = () => [...box.querySelectorAll("[data-id]:not([hidden])")], usable = node => [...node.querySelectorAll(USABLE)];
+  const row = held.closest("[data-id]"), id = row?.dataset.id, place = rows().indexOf(row), nth = usable(row || box).indexOf(held);
+  draw();
+  const now = rows(), next = row ? now.find(one => one.dataset.id === id) || now[Math.min(place, now.length - 1)] : box;
+  const target = next && (usable(next)[nth] || usable(next).at(-1));
+  target?.focus({ preventScroll: true });
+  return Boolean(target);
+}
+
+/** Ersetzt den Inhalt nur, wenn sich etwas geändert hat. */
 export function fill(node, ...children) {
   const next = el("div", {}, ...children);
-  if (next.innerHTML !== node.innerHTML) node.replaceChildren(...next.childNodes);
+  if (next.innerHTML !== node.innerHTML) keepFocus(node, () => node.replaceChildren(...next.childNodes));
 }
 
 export function svg(tag, attributes, text) {
@@ -145,9 +161,21 @@ export function tip(target, ...content) {
 }
 export const hideTip = () => { $("tip").hidden = true; };
 
+/** Gegen Doppelklicks, ohne den Knopf zu sperren und der Tastatur damit den Platz zu nehmen */
+export async function once(button, work) {
+  if (button.getAttribute("aria-busy")) return;
+  button.setAttribute("aria-busy", "true");
+  try {
+    await work();
+  } finally {
+    button.removeAttribute("aria-busy");
+  }
+}
+
 /** Ein Knopf, der arbeitet: gesperrt, bis die Antwort da ist */
 export async function busy(button, work) {
-  const text = button.textContent;
+  if (button.disabled) return work();
+  const text = button.textContent, held = document.activeElement === button;
   button.disabled = true;
   button.textContent = button.dataset.busy || text;
   try {
@@ -155,5 +183,6 @@ export async function busy(button, work) {
   } finally {
     button.disabled = false;
     button.textContent = text;
+    if (held && document.activeElement === document.body) button.focus({ preventScroll: true });   // gesperrt gibt ein Knopf ihn her
   }
 }

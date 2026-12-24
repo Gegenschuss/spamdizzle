@@ -29,7 +29,14 @@ export async function openSettings() {
   } catch (error) {
     complain(error);
   }
+  if (!state.overview.who && $("general").firstChild && Object.keys(changes()).length) return paint();   // noch nicht gespeichert, also nicht wegwerfen
   drawSettings();
+}
+
+/** Beim Verlassen: Eine nur ausprobierte Farbe soll nicht aussehen wie eine gespeicherte. */
+export const undress = () => dress("/farbe.css");
+function dress(href) {
+  if ($("paint").getAttribute("href") !== href) $("paint").href = href;
 }
 
 function drawSettings() {
@@ -39,18 +46,18 @@ function drawSettings() {
     el("input", { type: "number", name: key, value: g[key], min: 1, required: true }), el("span", { textContent: after }),
     help ? el("small", { textContent: help }) : null);
   const slider = (key, label, min, max) => el("label", { className: "slider" }, el("span", { textContent: label }),
-    el("output", {}), el("input", { type: "range", name: key, min, max, step: .01, value: g[key] }));
+    el("b", {}), el("input", { type: "range", name: key, min, max, step: .01, value: g[key] }));
   const list = (key, label, help) => el("label", { className: "field" }, el("span", { textContent: label }),
     el("textarea", { name: key, rows: Math.min(12, Math.max(4, g[key].length + 1)), spellcheck: false, value: g[key].join("\n") }), el("small", { textContent: help }));
   $("general").replaceChildren(
-    el("section", { className: "group" }, el("h2", { textContent: tone("Appetit", "Strenge") }), serious ? null : el("p", { id: "diet", className: "help" }),
+    el("section", { className: "group" }, el("h2", { tabIndex: -1, textContent: tone("Appetit", "Strenge") }), serious ? null : el("p", { id: "diet", className: "help" }),
       slider("spam_threshold", t("In den Spamordner ab"), Math.min(.7, g.spam_threshold), 1), el("p", { id: "effect", className: "effect" }),
       slider("unsure_threshold", t("Unsicher ab"), .5, .95), el("p", { className: "effect", id: "effect-unsure" })),
-    el("section", { className: "group" }, el("h2", { textContent: t("Absender") }),
+    el("section", { className: "group" }, el("h2", { tabIndex: -1, textContent: t("Absender") }),
       el("div", { className: "pair" }, list("block", t("Immer aussortieren"), t("Eine Adresse oder Domain je Zeile. firma.example gilt auch für mail.firma.example.")),
         list("allow", t("Nie aussortieren"), t("Gilt nur, solange der Absender nicht nachweislich gefälscht ist.")))),
-    el("section", { className: "group" }, el("h2", { textContent: tone("Haltbarkeit", "Fristen") }), ...NUMBERS.times.map(count)),
-    el("section", { className: "group" }, el("h2", { textContent: t("Aussehen") }),
+    el("section", { className: "group" }, el("h2", { tabIndex: -1, textContent: tone("Haltbarkeit", "Fristen") }), ...NUMBERS.times.map(count)),
+    el("section", { className: "group" }, el("h2", { tabIndex: -1, textContent: t("Aussehen") }),
       el("label", { className: "line" }, el("input", { type: "checkbox", name: "serious", checked: g.serious }), el("span", { textContent: t("Serious Mode") }),
         el("small", { textContent: tone("Ohne Dieter, ohne Witze, ohne Schinken. Für Vorgesetzte und Bildschirmfotos.", "Schlichte Oberfläche. Ausgeschaltet kommt Dieter zurück, und mit ihm die Witze.") })),
       drawColors(g),
@@ -58,7 +65,7 @@ function drawSettings() {
         el("option", { value, textContent: label, selected: g.language === value })))),
       el("div", { className: "themes", role: "radiogroup", "aria-label": t("Hell oder dunkel") }, ...THEMES.map(([value, label]) =>
         el("label", {}, el("input", { type: "radio", name: "theme", value, checked: g.theme === value }), label)))),
-    el("section", { className: "group" }, el("h2", { textContent: t("Impressum") }),
+    el("section", { className: "group" }, el("h2", { tabIndex: -1, textContent: t("Impressum") }),
       el("label", { className: "field" }, el("textarea", { name: "imprint", rows: 4, value: g.imprint, "aria-label": t("Impressum"), placeholder: t("Name\nAnschrift\nMailadresse") }),
         el("small", {}, t("Nur nötig, wenn andere diese Seite erreichen und sie geschäftsmäßig betrieben wird. Es steht dann ohne Anmeldung hier:"), " ",
           el("a", { href: "/impressum", textContent: t("Impressum") })))),
@@ -101,8 +108,7 @@ function drawColors(g) {
 
 function paint() {
   const { color, theme } = Object.fromEntries(new FormData($("general"))), now = state.settings.general;
-  const wanted = color === now.color && theme === now.theme ? "/farbe.css" : "/farbe.css?" + new URLSearchParams({ color, theme });
-  if ($("paint").getAttribute("href") !== wanted) $("paint").href = wanted;
+  dress(color === now.color && theme === now.theme ? "/farbe.css" : "/farbe.css?" + new URLSearchParams({ color, theme }));
 }
 
 // --- Adressbücher ---
@@ -207,7 +213,7 @@ function changes() {
 /** Was hätte die neue Schwelle an der Post der letzten 30 Tage geändert? */
 function effect() {
   const at = $("general").elements, spamFrom = current(at.spam_threshold), now = state.settings.general;
-  if (current(at.unsure_threshold) > spamFrom) at.unsure_threshold.value = spamFrom;
+  at.unsure_threshold.value = Math.min(at.unsure_threshold.dataset.wish ?? at.unsure_threshold.dataset.start, spamFrom);   // weicht aus und kommt zurück
   const unsureFrom = current(at.unsure_threshold), mails = state.dots.filter(d => d.learned);
   for (const input of [at.spam_threshold, at.unsure_threshold]) input.previousElementSibling.textContent = precise.format(current(input));
   const hits = from => mails.filter(d => d.score >= from), then = hits(spamFrom), before = hits(now.spam_threshold);
@@ -223,20 +229,29 @@ function effect() {
     t("{0} im selben Zeitraum zum Durchsehen gewesen.", plural(between, "Mail wäre", "Mails wären"));
 }
 
-$("general").addEventListener("input", () => {
+let last = null;   // das zuletzt geänderte Feld
+$("general").addEventListener("input", event => {
+  last = event.target;
+  if (last.name === "unsure_threshold") last.dataset.wish = last.value;
   effect();
   paint();
   $("general").querySelector(".save").hidden = !Object.keys(changes()).length;
 });
+// Ein ungültiger Wert in einem zugeklappten Bereich: Der Browser kann nur auf ihn zeigen, wenn er zu sehen ist.
+$("general").addEventListener("invalid", event => {
+  const box = event.target.closest("details");
+  if (box) box.open = true;
+}, true);
 $("general").addEventListener("submit", async event => {
   event.preventDefault();
-  const before = state.settings.general.language;
+  const before = state.settings.general.language, groups = () => [...$("general").querySelectorAll(".group")], place = groups().indexOf(last?.closest(".group"));
   try {
     await busy(event.submitter || $("general").querySelector(".save .solid"), async () => {
       state.settings = await api("settings", changes());
     });
     if (state.settings.general.serious !== serious || state.settings.general.language !== before) return location.reload();   // der Server liefert die andere Fassung
     drawSettings();
+    groups()[place]?.querySelector("h2, summary").focus({ preventScroll: true });   // hier geht es mit der Tastatur weiter
     toast(tone("Gespeichert. Dieter hat sich eine Serviette umgebunden.", "Gespeichert."));
     await refresh();
   } catch (error) {
@@ -248,7 +263,7 @@ $("secret").addEventListener("submit", async event => {
   try {
     await api("password", { old: $("secret-old").value, new: $("secret-new").value });
     event.target.reset();
-    toast("Neues Passwort gilt. Andere Geräte müssen sich neu anmelden.");
+    toast(t("Neues Passwort gilt. Andere Geräte müssen sich neu anmelden."));
   } catch (error) {
     complain(error);
   }

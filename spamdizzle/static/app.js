@@ -4,7 +4,7 @@ import { $, api, ask, chosen, complain, el, isOpen, isWrong, number, state, t, t
 import { drawOverview, drawSieve } from "./overview.js";
 import { drawDoubts, drawMails, resetMails } from "./mails.js";
 import { drawMailboxes, openMailboxes, resetMailboxes } from "./mailboxes.js";
-import { openSettings } from "./settings.js";
+import { openSettings, undress } from "./settings.js";
 import { chomp, placeDieter, refuse } from "./dieter.js";
 
 const VIEWS = ["uebersicht", "mails", "postfaecher", "einstellungen"];
@@ -51,6 +51,7 @@ function show() {
   const name = view();
   for (const id of VIEWS) $("view-" + id).hidden = id !== name;   // sonst spränge der Browser zum Ziel des Verweises
   $("hero").hidden = name !== "uebersicht";
+  if (name !== "einstellungen") undress();
   for (const link of $("nav").children) {
     if (link.hash === "#" + name) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
   }
@@ -114,7 +115,7 @@ async function load() {
   $("app").hidden = false;
   if (first) {
     first = false;
-    resetMails();
+    resetMails(true);
     resetMailboxes();
     placeDieter(true);
     drawBar();

@@ -129,11 +129,16 @@ def _split(value):
     return [v.strip() for v in value.replace("\n", ",").split(",") if v.strip()]
 
 
+def entry(value):
+    """Adresse oder Domain, sonst None. '*@kunde.de' und '@kunde.de' meinen dasselbe wie 'kunde.de'."""
+    value = re.sub(r"^(\*@|@|\*\.)", "", value.lower())
+    return value if re.fullmatch(r"([^\s@*]+@)?[^\s@*]+", value) else None
+
+
 def _entries(where, key, values):
-    """Adressen und Domains; '*@kunde.de' und '@kunde.de' meinen dasselbe wie 'kunde.de'."""
-    out = [re.sub(r"^(\*@|@|\*\.)", "", v.lower()) for v in values]
-    for value in out:
-        if not re.fullmatch(r"([^\s@*]+@)?[^\s@*]+", value):
+    out = [entry(value) for value in values]
+    for value, good in zip(values, out):
+        if not good:
             raise ConfigError("[%s] %s: %r ist keine Adresse oder Domain (mehrere durch Komma trennen, "
                               "Kommentare in eine eigene Zeile)" % (where, key, value))
     return out
