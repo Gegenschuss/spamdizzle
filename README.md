@@ -129,11 +129,17 @@ oder SEARCH, laufen aber nirgends und fassen kein Postfach an. Jede echte Spamma
 Das Spiel passt sich nach jedem Zug an, wie viele solcher Spiele, nur gibt dieses es zu: Ein Zeiger zeigt, ob es gerade für
 oder gegen dich schummelt. Der Laden nimmt kein Geld, er tut nur so. Jedes zwölfte Level ist ein Endgegner, und wer mag,
 vergleicht den Highscore mit den anderen Zugängen auf derselben Maschine. Das Spiel läuft nur im Browser: Klemmt es,
-arbeitet der Filter weiter.
+arbeitet der Filter weiter. Wer nur die Dose will, schaltet das Spiel in den Einstellungen ab.
 
 Vor jedem Zauber steht eins von zwanzig Minispielen, drei Sekunden lang, spielbar mit Maus, Finger oder Tastatur. Wie es
 ausgeht, bestimmt die Stärke des Zaubers. Zwischen den Leveln erzählen eine Dose, ein Briefkasten und ein Prinz mit
 Geldsorgen, wer den ganzen Spam eigentlich verschickt. Nach 36 Leveln ist die Geschichte zu Ende und New Game+ beginnt.
+
+![Der Verdauungsplan: Level als Stationen in einem gelben Magen, darüber Glücksrad, Sparschwein und Fleischpass](docs/verdauungsplan.png)
+
+Der Weg von Level zu Level führt auf dem Verdauungsplan einmal durch den ganzen Körper. Dazu kommt, was Handyspiele sonst so
+auffahren: Siegesserie, Glücksrad, Sparschwein, Monatspass, Überraschungsdosen, Feiertage und eine Reklame, deren X wegläuft.
+Hier kostet das alles nichts, niemand muss warten, und das Glücksrad sagt selbst, dass es geschoben ist.
 
 ![Eine Szene aus der Geschichte: Dieter und ein Fisch mit Kopfhörer, der sagt: Klicken Sie zur Bestätigung einfach auf diesen Haken](docs/geschichte.png)
 

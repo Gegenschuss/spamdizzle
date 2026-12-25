@@ -60,6 +60,7 @@
 /* Der Eingang zum Spiel */
 .beware { margin: -4px -26px 18px; padding: 5px 12px 6px; border: 3px solid var(--deep); border-radius: 6px; background: var(--label); color: var(--deep); font-weight: 700; line-height: 1.15;
   text-align: center; text-decoration: none; rotate: -3deg; box-shadow: 0 0 0 4px var(--label); transition: rotate .15s; }
+.gameless .beware { display: none; }
 .beware:hover { rotate: 2deg; }
 .beware.urgent { animation: sway 7s ease-in-out 3s infinite; }
 @keyframes sway { 0%, 86%, 100% { transform: none; } 88%, 94% { transform: rotate(5deg); } 91%, 97% { transform: rotate(-4deg); } }

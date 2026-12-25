@@ -42,6 +42,8 @@ export class Node extends Events {
   focus() { if (this.shown()) document.activeElement = this; }
   animate() {}
   setPointerCapture() {}
+  scrollIntoView() {}
+  replaceWith(node) { const { parentNode } = this, at = parentNode.childNodes.indexOf(this); node.remove(); parentNode.childNodes[at] = node; node.parentNode = parentNode; this.parentNode = null; }
   getContext() { return this.ctx ??= paper(this); }
   *all() { for (const c of this.children) { yield c; yield* c.all(); } }
   is(one) { const m = /^([a-z0-9]*)((?:[.#][\w-]+|\[\w+\])*)$/i.exec(one.trim()); if (!m) return false; return (!m[1] || m[1] === this.tag) && (m[2].match(/[.#][\w-]+|\[\w+\]/g) || []).every(p => p[0] === "." ? this.classList.contains(p.slice(1)) : p[0] === "#" ? this.id === p.slice(1) : Boolean(this[p.slice(1, -1)])); }
@@ -131,10 +133,10 @@ export async function load(stand, { eaten = 0 } = {}) {
   for (const id of ["view-spiel", "poke", "beware", "say", "door", "toast", "password", "hero", "login", "app"]) { const n = new Node("div"); n.id = id; document.body.append(n); }
   document.body.append(new Node("dialog"));   // liegt in index.html, geschlossen
   for (const [id, home] of [["dieter", $("poke")], ["game-style", document.head]]) { const n = new Node("i"); n.id = id; home.append(n); }
-  const [core, dieter, game, noise, micro, story] = await Promise.all(["core", "dieter", "game", "noise", "micro", "story"].map(name => import(pathToFileURL(join(folder, name + ".js")))));
+  const [core, dieter, game, noise, micro, story, fair] = await Promise.all(["core", "dieter", "game", "noise", "micro", "story", "fair"].map(name => import(pathToFileURL(join(folder, name + ".js")))));
   core.state.overview = server.overview;
   core.state.dots = [];
-  return { core, dieter, game, noise, micro, story, folder, peek: () => game.peek() };
+  return { core, dieter, fair, game, noise, micro, story, folder, peek: () => game.peek() };
 }
 export const pointer = (type, at, more = {}) => $("field").fire(type, { clientX: 100 + (at % 8 + .5) * 60, clientY: 50 + (Math.floor(at / 8) + .5) * 60, button: 0, pointerId: 1, ...more });
 /** Ein Zug mit der Maus: zwei Klicks */

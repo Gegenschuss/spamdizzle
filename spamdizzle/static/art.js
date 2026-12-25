@@ -1,5 +1,5 @@
 // Die Zeichnungen für Dosenrausch, alle auf einem Feld von 100 mal 100: [Pfad, Füllung, Linie, Breite]
-import { el } from "./core.js";
+import { el, graft, svg } from "./core.js";
 
 export const INK = "#3b0a18", CREAM = "#fff6f2";
 export const ART = [
@@ -30,6 +30,9 @@ export function paint(ctx, shapes, sticker = true) {
     ctx.stroke(path);
   }
 }
+/** Dasselbe als Bild auf der Seite */
+export const picture = shapes => graft(svg("svg", { viewBox: "0 0 100 100", "aria-hidden": "true" }), shapes.map(([d, fill, line = INK, wide = 6]) =>
+  `<path d="${d}" fill="${fill || "none"}" stroke="${line}" stroke-width="${wide}" stroke-linejoin="round" stroke-linecap="round"/>`).join(""));
 export function sheet(size, draw) {
   const canvas = el("canvas", { width: Math.ceil(size), height: Math.ceil(size) }), ctx = canvas.getContext("2d");
   ctx.scale(size / 100, size / 100);

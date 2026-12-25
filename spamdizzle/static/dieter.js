@@ -2,7 +2,7 @@
 // Was der Filter wirklich getan hat, steht immer auch in schlichten Worten daneben. Im Serious Mode fehlt er auf der Seite,
 // dann tut hier nichts etwas.
 
-import { $, chosen, el, graft, isOpen, isWrong, kindOf, number, state, t } from "./core.js";
+import { $, chosen, el, graft, isOpen, isWrong, kindOf, number, playful, state, t } from "./core.js";
 
 export const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const dieter = $("dieter");
@@ -112,7 +112,7 @@ export function fanfare() {
 }
 
 function poke(event) {
-  if (event.target.closest?.('[class^="mouth"], .lid, .hat, .own-hat')) return swallow();
+  if (playful && event.target.closest?.('[class^="mouth"], .lid, .hat, .own-hat')) return swallow();
   at = (at + 1) % lines.length;
   say(lines[at]);
   play("hop", 500);
@@ -236,7 +236,7 @@ const shoo = () => {
 };
 /** Bei jedem vierten Besuch klebt nach einer Weile Reklame an der Dose. Sie geht von selbst wieder weg. */
 function tempt() {
-  if (tempted) return;
+  if (tempted || !playful) return;
   tempted = true;
   if (Math.random() < .25) setTimeout(advertise, 15000 + Math.random() * 30000);
 }

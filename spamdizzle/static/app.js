@@ -1,13 +1,13 @@
 // Anmeldung, Bereiche und der regelmäßige Abgleich mit dem Filter
 
-import { $, api, ask, called, chosen, clock, complain, el, isOpen, isWrong, longDay, number, serious, state, t, toast, tone } from "./core.js";
+import { $, api, ask, called, chosen, clock, complain, el, isOpen, isWrong, longDay, number, playful, serious, state, t, toast, tone } from "./core.js";
 import { drawOverview, drawSieve } from "./overview.js";
 import { drawDoubts, drawMails, resetMails } from "./mails.js";
 import { drawMailboxes, openMailboxes, resetMailboxes } from "./mailboxes.js";
 import { openSettings, undress } from "./settings.js";
 import { chomp, dress, hop, placeDieter, refuse, say, surface } from "./dieter.js";
 
-const VIEWS = ["uebersicht", "mails", "postfaecher", "einstellungen", ...serious ? [] : ["umkleide", "medaillen", "spiel"]];
+const VIEWS = ["uebersicht", "mails", "postfaecher", "einstellungen", ...serious ? [] : ["umkleide", "medaillen"], ...playful ? ["spiel"] : []];
 const POLL = 10000;
 let first = true;
 let build;   // zu welcher Fassung des Filters diese Seite gehört

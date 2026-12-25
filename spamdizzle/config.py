@@ -105,6 +105,7 @@ class Web:
     port: int = 8377
     password: str = ""
     serious: bool = False
+    game: bool = True
     theme: str = "auto"
     color: str = ""
     imprint: str = ""   # Zeilen mit | getrennt

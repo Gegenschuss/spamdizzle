@@ -4,7 +4,7 @@ import { Node, $, byText, card, clock, errors, fireWindow, intervals, load, onwa
 const { dice } = await import("../spamdizzle/static/match.js");
 
 const HOUR = 36e5, Real = Date;
-let time = Real.UTC(2026, 11, 20, 11), offset = -60;
+let time = Real.UTC(2026, 10, 9, 11), offset = -60;   // ein Tag, an dem nichts gefeiert wird
 globalThis.Date = class extends Real {
   constructor(...a) { if (a.length) super(...a); else super(time); }
   getTimezoneOffset() { return offset; }
@@ -19,6 +19,8 @@ const spell = name => [...$("view-spiel").all()].find(n => n.className.split(" "
 /** Nur noch ein Zug bis zum Sieg */
 async function win(peek) {
   const { match } = peek();
+  Object.assign(match.goal, { eat: [], spam: 0, locks: 0 });
+  for (const cell of match.cells) cell.locked = false;
   match.aspic.fill(0);
   peek().run.aspic.fill(0);
   swap(...match.possible()[0]);
@@ -27,6 +29,9 @@ async function win(peek) {
 /** Die Geschichte lädt erst, wenn sie gebraucht wird */
 const opened = async () => { for (let i = 0; i < 500 && !stage(); i++) await run(1, 1); assert.ok(stage()); await run(360); };   // ein Doppelklick auf den Knopf davor zählt nicht
 const meal = async () => { while (card().hidden) await run(33); await run(100); };
+/** Der Verdauungsplan oder was sonst gerade darüberliegt. Nach einem Sieg geht es dort ein Feld weiter. */
+const sheet = () => document.body.querySelector("dialog[open]");
+const onto = async () => { byText("Nächstes Level").click(); for (let i = 0; i < 90 && sheet(); i++) await run(33); assert.ok(!sheet()); await run(50); };
 
 const tests = {
   async a_win_counts_even_if_you_leave_during_dessert() {
@@ -62,7 +67,7 @@ const tests = {
       await run(12000);   // von selbst
       assert.equal(server.games[""].level, 4, how);
       server.fail = how;
-      byText("Nächstes Level").click();
+      await onto();
       peek().run.trophy.click();
       const tick = [...document.body.querySelector("dialog[open]").all()].find(n => n.type === "checkbox");
       tick.checked = true;
@@ -171,8 +176,7 @@ const tests = {
     await win(peek);
     await meal();
     assert.equal(peek().saved.best.find(([, n]) => n === 3)[2], today());
-    byText("Nächstes Level").click();
-    await run(50);
+    await onto();
     assert.equal(title(), "Level 4");   // für diesen Tag gab es sie schon in Berlin
     time += 24 * HOUR;
     byText("‹").click();
@@ -539,6 +543,215 @@ const tests = {
     await settle(peek);
     assert.equal(next.moves - moves, 10);
   },
+  /** Karte: zeigt den Weg, lässt Geschafftes noch einmal spielen und fragt mitten im Level nach */
+  async the_map() {
+    const { game, peek } = await load(stand({ level: 40, stars: "3".repeat(39) })), node = n => sheet().querySelector(`[aria-label^="Level ${n},"]`) || [...sheet().all()].find(one => one.attrs["aria-label"]?.startsWith(`Level ${n},`)), pill = () => peek().run.title.click();
+    const stops = () => [...sheet().all()].filter(one => one.classList.contains("stop"));
+    await game.enter();
+    pill();
+    assert.deepEqual([stops().length, stops()[0].textContent, node(40).disabled, node(41).disabled, node(39).disabled, $("dieter").parentNode.id], [36, "37", false, true, false, "map-dieter"]);
+    byText("‹").click();
+    assert.deepEqual([stops()[0].textContent, byText("‹").disabled, byText("›").disabled], ["1", true, false]);
+    node(12).click();
+    await run(50);
+    assert.deepEqual([sheet(), card().querySelector("h2").textContent, $("dieter").parentNode.id], [null, "Level 12", "stand"]);
+    await start(peek);
+    pill();
+    node(12).click();   // dasselbe Level: nichts passiert
+    await run(50);
+    assert.ok(peek().run.started && card().hidden);
+    pill();
+    byText("›").click();
+    node(38).click();
+    await run(50);
+    byText("Weiterspielen").click();
+    assert.deepEqual([peek().run.number, peek().run.started], [12, true]);
+    pill();
+    byText("›").click();
+    node(38).click();
+    await run(50);
+    byText("Trotzdem gehen").click();
+    assert.deepEqual([peek().run.number, card().querySelector("h2").textContent], [38, "Level 38"]);
+    pill();
+    game.leave();
+    await run(50);
+    assert.deepEqual([sheet(), $("dieter").parentNode.id, errors], [null, "poke", []]);
+  },
+  /** Sieg für Sieg liegt mehr auf dem Feld. Vorbei ist die Serie erst, wenn jemand aufgibt. */
+  async winning_streak() {
+    const { game, peek } = await load(stand({ wins: 1 })), powers = () => peek().match.cells.filter(({ power }) => power).length, lose = async () => {
+      const { match } = await (byText("Los geht’s").click(), await settle(peek), peek());
+      match.moves = 1;
+      match.goal.eat = [[0, 900]];
+      swap(...match.possible()[0]);
+      while (card().hidden) await run(33);
+    };
+    await game.enter();
+    assert.equal(powers(), 1);
+    await start(peek);
+    await win(peek);
+    await meal();
+    assert.equal(peek().saved.wins, 2);
+    await onto();
+    assert.equal(powers(), 2);
+    await lose();
+    assert.equal(peek().saved.wins, 2);   // noch zu retten
+    byText("5 Züge aus dem Vorrat").click();
+    await run(1500);
+    assert.equal(peek().saved.wins, 2);
+    await win(peek);
+    await meal();
+    assert.equal(peek().saved.wins, 3);
+    await onto();
+    await lose();
+    byText("Noch mal von vorn").click();
+    assert.deepEqual([peek().saved.wins, powers()], [0, 0]);
+    peek().saved.wins = 7;
+    await lose();
+    game.leave();
+    await run(50);
+    assert.equal(server.games[""].wins, 0);
+  },
+  /** Sparschwein, Fleischpass und Dose: Eingetragen ist alles, bevor gefeiert wird, und ein gekaufter Sieg bringt nichts davon */
+  async takings() {
+    const month = () => { const now = new Date(); return now.getFullYear() * 12 + now.getMonth(); }, spells = saved => Object.values(saved.spells).reduce((a, b) => a + b);
+    const { game, peek } = await load(stand({ wins: 4, pig: 26, season: month(), meat: 4, moves: 80 }));
+    await game.enter();
+    const match = await start(peek), before = spells(peek().saved);
+    match.moves = 9;
+    await win(peek);
+    const { saved } = peek(), now = Number(saved.stars[2]);
+    assert.deepEqual([saved.wins, saved.pig, saved.meat, spells(saved) - before], [5, 30, 4 + now, (now === 3 ? 2 : 1) + 1 + 2]);
+    await meal();
+    byText("Überraschungsdose öffnen").click();
+    assert.equal(card().querySelector(".tin").querySelectorAll("code").length, 2);
+    peek().run.title.click();
+    [...sheet().all()].filter(n => n.classList.contains("tent"))[1].click();
+    byText("Mit dem Dosenöffner knacken").click();
+    assert.equal(document.activeElement.textContent, "Zurück zur Karte");   // der Knopf ist jetzt gesperrt, mit der Tastatur geht es daneben weiter
+    assert.deepEqual([saved.moves, saved.pig], [99, 11]);   // mehr als 99 passen nicht in den Vorrat, der Rest bleibt im Schwein
+    byText("Zurück zur Karte").click();
+    [...sheet().all()].filter(n => n.classList.contains("tent"))[2].click();
+    byText("Goldstufe: statt 99,99 € für nichts").click();
+    await run(50);
+    assert.deepEqual([server.games[""].gold, server.games[""].moves, server.games[""].pig], [true, 99, 11]);
+    game.leave();
+    time += 40 * 24 * HOUR;   // nächster Monat, neuer Pass
+    await game.enter();
+    byText("Einpacken").click();
+    byText("Los geht’s").click();
+    await settle(peek);
+    peek().run.bought = 1;
+    const old = structuredClone(peek().saved);
+    await win(peek);
+    assert.deepEqual([peek().saved.wins, peek().saved.pig, peek().saved.meat, peek().saved.season], [old.wins, old.pig, old.meat, old.season]);
+    time -= 40 * 24 * HOUR;
+  },
+  /** Das Rad dreht sich einmal am Tag, zeigt danach immer auf den Trostpreis neben dem Hauptgewinn, und wer mittendrin geht, hat ihn trotzdem */
+  async wheel() {
+    const { game, peek } = await load(stand({ day: 0 })), spells = () => Object.values(peek().saved.spells).reduce((a, b) => a + b), angle = () => Number(/[\d.]+/.exec(sheet().querySelector(".wheel").children[0].style.transform || "0")[0]);
+    await game.enter();
+    byText("Zum Glücksrad").click();
+    const before = spells();
+    byText("Drehen").click();
+    assert.deepEqual([spells(), peek().saved.wheel, byText("Drehen").disabled], [before + 1, today(), true]);
+    let far = 0;
+    for (let i = 0; i < 200; i++) { await run(33); far = Math.max(far, angle()); }
+    assert.ok(far % 360 > 336 && far % 360 < 337.5, String(far));   // beinahe: Bei 337,5 finge der Hauptgewinn an
+    assert.ok(far - angle() > 8 && far - angle() < 10, String(angle()));   // und dann doch nicht
+    byText("Zurück zur Karte").click();
+    [...sheet().all()].find(n => n.classList.contains("tent")).click();
+    assert.ok(byText("Drehen").disabled);
+    sheet().close();
+    await run(50);
+    byText("Einpacken").click();
+    game.leave();
+    time += 24 * HOUR;
+    await game.enter();
+    byText("Zum Glücksrad").click();
+    byText("Drehen").click();
+    await run(700);
+    game.leave();
+    await run(50);
+    assert.equal(server.games[""].wheel, today());
+    time -= 24 * HOUR;
+  },
+  /** Zwischen zwei Leveln kommt höchstens eine Nummer: nach Level 5 Reklame, nach Level 7 die Bewertung. Das X läuft viermal weg. */
+  async advert_and_rating() {
+    for (const level of [5, 7]) {
+      const { game, peek } = await load(stand({ level, stars: "3".repeat(level - 1) }));
+      await game.enter();
+      await start(peek);
+      await win(peek);
+      await meal();
+      byText("Nächstes Level").click();
+      if (level === 5) {
+        const cross = card().querySelector(".flee");
+        assert.ok(cross.hidden);
+        await run(5600);
+        assert.ok(!cross.hidden);
+        for (let i = 0; i < 4; i++) {
+          cross.fire("pointerenter");
+          cross.fire("click", { detail: 1 });
+          assert.equal(card().querySelector(".flee"), cross);
+          await run(400);
+        }
+        cross.fire("pointerenter");
+        cross.fire("click", { detail: 1 });
+        assert.equal(card().querySelector("h2").textContent, "Weggeklickt!");
+      } else {
+        const stars = card().querySelector(".poll").children, before = peek().saved.spells.search;
+        for (const star of stars.slice(0, 4)) star.click();
+        assert.equal(peek().saved.spells.search, before);
+        stars[4].click();
+        assert.deepEqual([peek().saved.spells.search, stars[0].disabled], [before + 1, true]);
+      }
+      byText("Weiter").click();
+      for (let i = 0; i < 90 && sheet(); i++) await run(33);
+      await run(50);
+      assert.equal(card().querySelector("h2").textContent, `Level ${level + 1}`);
+      game.leave();
+    }
+  },
+  /** Nach der dritten Niederlage am selben Level: ein Tag Wartezeit, den niemand abwarten muss */
+  async out_of_lives() {
+    const { game, peek } = await load(stand({ fails: 2 }));
+    await game.enter();
+    const match = await start(peek);
+    match.moves = 1;
+    match.aspic.fill(2);
+    swap(...match.possible()[0]);
+    while (card().hidden) await run(33);
+    byText("Reklame ansehen: 3 Züge").click();
+    await run(5600);
+    card().querySelector(".flee").click();   // mit der Tastatur gleich beim ersten Mal
+    byText("Weiter").click();
+    await run(1200);
+    assert.deepEqual([match.moves, peek().run.started], [3, true]);
+    match.moves = 1;
+    swap(...match.possible()[0]);
+    while (card().hidden) await run(33);
+    assert.ok(!byText("Reklame ansehen: 3 Züge"));
+    byText("Noch mal von vorn").click();
+    const clock = card().querySelector(".countdown");
+    assert.equal(clock.textContent, "23:59:59");
+    await run(3300);
+    assert.equal(clock.textContent, "23:59:56");
+    byText("Brav warten").click();
+    byText("Einfach weiterspielen").click();
+    assert.equal(card().querySelector("h2").textContent, "Level 3");
+  },
+  async feasts() {
+    const { fair, game, peek } = await load(stand({ day: today() - 40, streak: 3 })), on = (...date) => fair.feast(new Date(...date));
+    const days = { xmas: [[2026, 11, 1], [2026, 11, 26, 23]], "": [[2026, 11, 27], [2026, 2, 31], [2027, 0, 2], [2026, 10, 26], [2026, 3, 2], [2026, 3, 7]], party: [[2026, 11, 31], [2027, 0, 1]], halloween: [[2026, 9, 25], [2026, 9, 31]],
+      fools: [[2027, 3, 1]], easter: [[2026, 3, 3], [2026, 3, 6], [2024, 2, 31], [2038, 3, 25]], sale: [[2026, 10, 27], [2026, 10, 30], [2027, 10, 26], [2024, 10, 29], [2030, 10, 29]] };
+    for (const [name, dates] of Object.entries(days)) for (const date of dates) assert.equal(on(...date), name, String(date));
+    const spells = () => Object.values(peek().saved.spells).reduce((a, b) => a + b), before = 9, was = time;
+    time = Real.UTC(2026, 11, 24, 11);
+    await game.enter();
+    assert.equal(spells(), before + 2);   // an Feiertagen doppelt
+    time = was;
+  },
   async random_player() {
     const random = dice(Number(process.argv[3]) || 7), any = list => list[Math.floor(random() * list.length)];
     const { game, peek } = await load(stand({ level: 11, stars: "3".repeat(10), seen: 0, spells: { search: 60, move: 60, expunge: 60, store: 60, idle: 60, sort: 60 } }));
@@ -547,6 +760,7 @@ const tests = {
     let compared = 0;
     for (let i = 0; i < 260; i++) {
       const { run: now, match } = peek();
+      if (sheet()) { any([...sheet().all()].filter(n => n.tag === "button" && !n.disabled))?.click(); await run(any([33, 100, 1500])); continue; }
       if (stage()) { onward(random() < .2); await run(any([33, 200])); continue; }
       if (!now.card.hidden) {
         any([...now.card.all()].filter(n => n.tag === "button" && !n.disabled))?.click();

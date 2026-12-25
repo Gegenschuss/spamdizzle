@@ -2,9 +2,10 @@
 // Geladen wird es erst, wenn jemand spielt. Mit dem Filter hat es nichts zu tun: Die Befehle im Terminal sind Theater, es
 // geht keiner davon hinaus, und die Spammails sind erfunden, bis auf manchen Absender (siehe caught). Gemerkt wird nur der Spielstand.
 
-import { ART, BOSS, CREAM, INK, MAIL, paint, sheet } from "./art.js";
+import { ART, BOSS, CREAM, INK, MAIL, paint, picture, sheet } from "./art.js";
 import { $, api, complain, el, graft, kindOf, locale, number, shortDay, state, svg, t } from "./core.js";
 import { calm, chomp, hop, placeDieter, spit, spitOut, welcome } from "./dieter.js";
+import * as fair from "./fair.js";
 import { CELLS, Match, SIZE, SPELLS, level, near } from "./match.js";
 import * as noise from "./noise.js";
 
@@ -87,7 +88,8 @@ const FULL = 99, SOLD_OUT = 3;   // mehr Züge passen nicht in den Vorrat, öfte
 
 let micro = null, story = null;   // die Minispiele, geladen beim ersten Zauber, und die Geschichte
 let saved = null, match = null, run = null, generous = true, bored = 0;   // run: alles, was gerade zu sehen ist
-const spare = { level: 1, stars: "", mails: [], spells: { search: 2, move: 2, expunge: 2, store: 1, idle: 1, sort: 1 }, sound: true, music: true, fails: 0, moves: 0, counted: 0, spent: 0, day: 0, streak: 0, best: [], open: false, plain: false, seen: 0, who: "", rev: 0 };
+const spare = { level: 1, stars: "", mails: [], spells: { search: 2, move: 2, expunge: 2, store: 1, idle: 1, sort: 1 }, sound: true, music: true, fails: 0, moves: 0, counted: 0, spent: 0, day: 0, streak: 0, best: [], open: false, plain: false, seen: 0,
+  wins: 0, pig: 0, wheel: 0, season: 0, meat: 0, gold: false, who: "", rev: 0 };   // von wins an gehört alles zum Jahrmarkt, siehe fair.js
 
 // --- Bilder ---
 //
@@ -98,8 +100,6 @@ let dishes = [0, 1, 2, 3, 4, 5];
 const serve = n => dishes.map((_, i) => i === [3, 4, 5, 1, 2][(n - 1) % 5] ? 6 : i);
 const LID = [["M50 8A42 42 0 1 1 49.900 8Z", "#fff"]];
 
-const picture = shapes => graft(svg("svg", { viewBox: "0 0 100 100", "aria-hidden": "true" }), shapes.map(([d, fill, line = INK, wide = 6]) =>
-  `<path d="${d}" fill="${fill || "none"}" stroke="${line}" stroke-width="${wide}" stroke-linejoin="round" stroke-linecap="round"/>`).join(""));
 const ASPIC = [["M50 14Q84 10 84 40Q90 84 52 86Q12 90 16 48Q14 14 50 14Z", "#ffb52e"], ["M32 32q8-8 20-7", "", "#fff", 7]], CHAIN = [["M34 48V38A16 16 0 0 1 66 38V48", ""], ["M24 46H76V84H24Z", "#c9d4da"], ["M50 60V70", "", INK, 8]];
 
 /** Wie groß ein Feld ist, hängt vom Fenster ab. Danach müssen alle Bilder neu gezeichnet werden. */
@@ -124,7 +124,11 @@ function measure() {
     }
   });
   run.art = ART.map(shapes => sheet(size, ctx => paint(ctx, shapes)));
-  run.mail = sheet(size, ctx => paint(ctx, MAIL));
+  const today = fair.feast();
+  run.mail = sheet(size, ctx => {
+    if (today === "fools") { ctx.translate(100, 100); ctx.rotate(Math.PI); }
+    paint(ctx, [...MAIL, ...fair.DRESS[today] || []]);
+  });
   run.foe = sheet(size, ctx => paint(ctx, BOSS));
   run.lock = sheet(size, ctx => { ctx.translate(26, 26); ctx.scale(.48, .48); paint(ctx, CHAIN); });
   run.wake = true;
@@ -1035,6 +1039,7 @@ function supplies() {
   if (moves) out.push(button(moves === 1 ? t("Ein Zug aus dem Vorrat") : t("{0} Züge aus dem Vorrat", Math.min(5, moves)), () => { const more = Math.min(5, saved.moves); saved.moves -= more; dirty = true; resume(more); }));
   if (spells.idle || run.free === "idle") out.push(button(t("IDLE einsetzen"), () => { resume(); cast("idle", 0); }));
   out.push(button(t("Züge kaufen"), shop));
+  if (!run.watched) out.push(button(t("Reklame ansehen: 3 Züge"), () => { run.watched = true; fair.advert(g, () => resume(3), el("p", { className: "gifts" }, el("code", { textContent: t("{0} Züge", number.format(3)) }))).catch(crash); }));
   out.slice(1).forEach(one => { one.className = "solid pale"; });
   return el("div", { className: "actions supplies" }, ...out);
 }
@@ -1049,17 +1054,18 @@ function reload() {
 }
 function shop() {
   noise.cash();
-  const dear = 10 ** run.bought, back = button(t("Lieber selber spielen"), () => { if (match.moves) resume(); else lose(true); }, "plain");
+  const dear = 10 ** run.bought, sale = fair.feast() === "sale", back = button(t("Lieber selber spielen"), () => { if (match.moves) resume(); else lose(true); }, "plain");
   if (run.bought >= SOLD_OUT) return card(el("h2", { textContent: t("Ausverkauft") }), el("p", { textContent: t("Drei Einkäufe in einem Level. Auch Unsinn hat Grenzen.") }), back);
-  card(el("h2", { textContent: t("Zügeladen") }), el("p", { textContent: t("Weil Können völlig überschätzt wird.") }),
+  card(el("h2", { textContent: t("Zügeladen") }), el("p", { textContent: sale ? fair.FEASTS.sale : t("Weil Können völlig überschätzt wird.") }),
     el("div", { className: "shop" }, ...SHOP.map(([name, moves, price, sticker], i) => el("button", { type: "button", className: i === 2 ? "deal best" : "deal", on: { click: () => buy(moves, price * dear) } },
-      el("em", { textContent: sticker }), el("strong", { textContent: name }), el("span", { textContent: t("{0} Züge", number.format(moves)) }), el("s", { textContent: money.format(price * dear / 10 + 90) }), el("b", { textContent: money.format(price * dear / 100) })))),
+      el("em", { textContent: sticker }), el("strong", { textContent: name }), el("span", { textContent: t("{0} Züge", number.format(moves)) }), el("s", { textContent: money.format(sale ? price * dear / 100 : price * dear / 10 + 90) }), el("b", { textContent: money.format(price * dear / 100) })))),
     el("p", { className: "help", textContent: t("Alles Quatsch: Es gibt keine Kasse, und niemand will Geld oder eine Karte sehen.") }), back);
 }
 /** Der Einkauf: viel Getue, dann ist es geschenkt */
 async function buy(moves, price) {
   const mine = tag(), lines = el("div", { className: "checkout", role: "status" });
   run.bought++;
+  run.tied = true;
   saved.spent = Math.min(1e15, saved.spent + price);
   dirty = true;
   card(el("h2", { textContent: t("Kasse") }), lines);
@@ -1070,6 +1076,7 @@ async function buy(moves, price) {
   await rest(500);
   if (!run) return;
   noise.cash();
+  run.tied = false;
   const line = (text, sum, className = "") => el("tr", { className }, el("th", { scope: "row", textContent: text }), el("td", { textContent: money.format(sum / 100) }));
   card(el("h2", { textContent: t("Na gut, geschenkt") }),
     el("table", { className: "receipt" }, el("tbody", {}, line(t("{0} Züge", number.format(moves)), price), line(t("Mitleidsrabatt"), -price), line(t("Zu zahlen"), 0, "sum"))),
@@ -1081,13 +1088,16 @@ async function buy(moves, price) {
 
 const drawTrophy = () => { run.trophy.lastChild.textContent = saved.best.length ? number.format(saved.best[0][0]) : "–"; };
 function begin(n) {
+  if (run.fared === "lost") giveUp();
   dishes = serve(n);
   match = new Match(level(n), Math.random, n === saved.level ? saved.fails : 0);
+  match.arm(bonus());
   run.pieces = new Map(match.cells.map((cell, at) => [cell.id, make(cell.id, at, cell)]));
   run.board = match.cells.map(({ id }) => id);
   run.aspic = [...match.aspic];
   run.glides = [];
-  Object.assign(run, { score: 0, started: false, busy: true, picked: 0, from: -1, cursor: 27, over: -1, aim: "", wish: null, casting: false, speed: 1, feast: false, hurry: false, idle: 0, spare: 0, number: n, bought: 0, failed: false, rigged: "", free: perk() });
+  Object.assign(run, { score: 0, started: false, busy: true, picked: 0, from: -1, cursor: 27, over: -1, aim: "", wish: null, casting: false, speed: 1, feast: false, hurry: false, idle: 0, spare: 0, number: n, bought: 0, failed: false, rigged: "", free: perk(), tied: false, watched: false });
+  run.tray.dataset.feast = fair.feast();
   run.needle.style.left = "50%";
   run.aims.replaceChildren(...chips(goals()));
   run.figure.textContent = "0";
@@ -1096,13 +1106,30 @@ function begin(n) {
   run.trophy.classList.remove("lit");
   run.bar.style.width = "0";
   run.marks.forEach((mark, i) => { mark.classList.remove("lit"); mark.style.left = match.goal.stars[i] / (match.goal.stars[1] * 1.08) * 100 + "%"; });
-  run.title.replaceChildren(t("Level {0}", number.format(n)), ...plus(n) ? [el("span", { textContent: ", " + plusName(n) })] : []);
+  run.title.replaceChildren(graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M7 3v5q0 4 5 4t5 4v5"/>'), t("Level {0}", number.format(n)), ...plus(n) ? [el("span", { textContent: ", " + plusName(n) })] : []);
   document.documentElement.classList.toggle("plus", plus(n) > 0);
   drawMoves(match.moves);
   drawSpells();
   noise.rushed(false);
   run.wake = true;
 }
+/** Für jeden Sieg in Folge liegt zu Beginn ein Sprengsatz auf dem Feld, höchstens drei. Aufgegeben ist erst, wer nach einer
+ * Niederlage von vorn anfängt oder geht: Wer Züge nachlegt und doch noch gewinnt, behält die Serie. */
+const bonus = () => Math.min(3, saved.wins);
+function giveUp() {
+  if (!saved.wins) return;
+  saved.wins = 0;
+  dirty = true;
+}
+function give(names) {
+  for (const name of names) saved.spells[name] = Math.min(99, (saved.spells[name] || 0) + 1);
+  dirty = true;
+  drawSpells();
+}
+/** Was der Jahrmarkt in fair.js vom Spiel braucht */
+const g = { FULL, card, button: (...all) => button(...all), glide, rest: long => rest(long), today: () => daysNow(), stars: n => stars(n), scene: n => scene(n), plusName: n => plusName(n), playing: () => Boolean(run),
+  give: names => { give(names); keep(); }, touch: () => { dirty = true; keep(); }, get saved() { return saved; } };
+
 /** Die Tagesration: beim ersten Besuch am Tag ein Zauberbefehl, am siebten Tag in Folge von jedem einer */
 const daysNow = () => { const now = new Date(); return Math.floor((now - now.getTimezoneOffset() * 6e4) / 864e5); };
 function ration(n) {
@@ -1111,12 +1138,12 @@ function ration(n) {
   Object.assign(saved, { day: today, streak: day === today - 1 ? Math.min(9999, streak + 1) : 1 });
   dirty = true;
   if (!day && reached === 1) return false;   // wer noch nie gespielt hat, will erst einmal spielen
-  const all = saved.streak % 7 === 0, gifts = all ? SPELLS : [some(SPELLS)];
-  for (const name of gifts) saved.spells[name] = Math.min(99, (saved.spells[name] || 0) + 1);
-  drawSpells();
+  const all = saved.streak % 7 === 0, holiday = fair.feast(), gifts = [...all ? SPELLS : [some(SPELLS)], ...!holiday ? [] : all ? SPELLS : [some(SPELLS)]];
+  give(gifts);
   card(el("h2", { textContent: t("Tagesration") }), el("p", {}, el("strong", { textContent: t("Tag {0} in Folge", number.format(saved.streak)) })), el("p", { className: "gifts" }, ...gifts.map(name => el("code", { textContent: name.toUpperCase() }))),
     el("p", { textContent: all ? t("Sieben Tage am Stück! Dafür gibt es von allem eins. Bitte auch mal lüften.") : saved.streak === 1 && day ? t("Gestern warst du nicht da. Ich habe trotzdem für zwei gedeckt.") : t("Wer jeden Tag kommt, bekommt jeden Tag etwas. Wer nicht kommt, hat vermutlich ein Leben.") }),
-    button(t("Einpacken"), () => { noise.open(); noise.magic(); invite(n); }));
+    holiday ? el("p", { className: "perk", textContent: fair.FEASTS[holiday] }) : null, holiday ? el("p", { className: "help", textContent: t("Feiertagszuschlag: Heute gibt es alles doppelt.") }) : null,
+    button(t("Einpacken"), () => { noise.open(); noise.magic(); invite(n); }), button(t("Zum Glücksrad"), () => chart("wheel"), "plain"));
   keep();
   return true;
 }
@@ -1146,8 +1173,7 @@ function plot(n) {
     saved.seen = Math.max(before, first ? 1 : n);
     dirty = true;
     if (first || before >= n || n % LAST !== 1 || n < LAST) return invite(n);
-    for (const name of SPELLS) saved.spells[name] = Math.min(99, (saved.spells[name] || 0) + 1);
-    drawSpells();
+    give(SPELLS);
     noise.win();
     rain(true);
     card(el("h2", { textContent: plusName(n) }), el("p", {}, el("strong", { textContent: plus(n) > 1 ? t("Noch eine Runde geschafft!") : t("Geschichte geschafft!") })), el("p", { textContent: t("Und schon ist das Postfach wieder voll. Deine Sterne, Zauber und Rekorde behältst du, die Minispiele werden flotter, und von jedem Zauber gibt es einen dazu.") }),
@@ -1180,9 +1206,32 @@ function invite(n) {
     goal.locks && goal.aspic ? t("Alles auf einmal: Sülze, Ketten und Spam. Der Koch hatte schlechte Laune.") : goal.aspic ? t("Unter den Teilen klebt Sülze. Räum darüber ab, dann ist sie weg.") : goal.locks ? t("Kettenbriefe hängen fest. Räum daneben ab, dann springt das Schloss auf.") : t("Friss, was oben steht, bevor dir die Züge ausgehen.");
   card(el("div", { className: "pager" }, turn(-1, t("Voriges Level")), el("h2", { textContent: t("Level {0}", number.format(n)) }), turn(1, t("Nächstes Level"))), stars(n) ? rating(stars(n)) : null,
     el("p", { className: "subject" }, el("span", { textContent: t("Von: {0}", from) }), el("strong", { textContent: subject })), el("ul", { className: "aims" }, ...chips(goals())), el("p", { textContent: how }),
-    el("p", { textContent: t("Dafür hast du {0} Züge.", number.format(goal.moves)) }), run.free ? el("p", { className: "perk", textContent: t("Der Hut hilft mit: Ein {0} ist gratis.", run.free.toUpperCase()) }) : n > 1 ? el("p", { className: "help" }, t("Mit Hut gäbe es hier einen Zauber gratis."), " ", el("a", { href: "#umkleide", textContent: t("Zur Umkleide") })) : null,
+    el("p", { textContent: t("Dafür hast du {0} Züge.", number.format(goal.moves)) }), run.free ? el("p", { className: "perk", textContent: t("Der Hut hilft mit: Ein {0} ist gratis.", run.free.toUpperCase()) }) : n > 1 && !bonus() ? el("p", { className: "help" }, t("Mit Hut gäbe es hier einen Zauber gratis."), " ", el("a", { href: "#umkleide", textContent: t("Zur Umkleide") })) : null,
+    bonus() ? el("p", { className: "perk", textContent: t("Siegesserie: {0}. Der Sprengstoff liegt schon bereit.", number.format(saved.wins)) }) : null,
     button(t("Los geht’s"), start),
-    scene(n) && saved.seen >= n ? button(t("Szene noch mal ansehen"), () => watch(scene(n)).then(shown => { if (shown) invite(n); }).catch(crash), "plain") : null);
+    el("div", { className: "actions" }, button(t("Zur Karte"), () => chart(), "plain"), scene(n) && saved.seen >= n ? button(t("Szene noch mal ansehen"), () => watch(scene(n)).then(shown => { if (shown) invite(n); }).catch(crash), "plain") : null));
+}
+/** Der Verdauungsplan. Mitten im Level wird erst gefragt, ob es wirklich weg soll. first: "wheel" öffnet gleich das Glücksrad */
+function chart(first) {
+  if (run.tied || (run.started ? run.busy : run.card.hidden)) return;
+  noise.open();
+  noise.pick();
+  fair.map(g, run.number, n => {
+    if (!run || run.started && n === run.number) return;
+    if (!run.started) return invite(n);
+    run.started = false;
+    card(el("h2", { textContent: t("Mitten im Essen aufstehen?") }), el("p", { textContent: t("Dieses Level fängt dann von vorn an, und eine Siegesserie wäre auch weg.") }), button(t("Weiterspielen"), () => resume()), button(t("Trotzdem gehen"), () => { giveUp(); invite(n); }, "plain"));
+  }, first);
+}
+/** Nach dem Sieg. Handyspiele zeigen jetzt alles auf einmal, hier kommt höchstens eine Nummer, und die nur alle paar Level. */
+function onwards(n, first) {
+  const next = Math.min(n + 1, saved.level), here = run, walk = () => fair.travel(g, n, next).then(() => { if (run === here) invite(next); }).catch(crash);
+  if (!first) return invite(next);
+  if (n % 30 === 7) return fair.rate(g, walk);
+  if (n % 10 !== 5) return walk();
+  const gift = [some(SPELLS)];
+  g.give(gift);
+  fair.advert(g, walk, el("p", { className: "gifts" }, el("span", { textContent: t("Dazu gibt es:") }), ...gift.map(name => el("code", { textContent: name.toUpperCase() })))).catch(crash);
 }
 async function start() {
   noise.open();
@@ -1213,8 +1262,14 @@ async function finish() {
   const steps = match.dessert(), n = run.number, now = run.bought ? 1 : match.stars, first = n === saved.level;
   if (now > stars(n)) saved.stars = saved.stars.padEnd(n, "0").slice(0, n - 1) + now + saved.stars.slice(n);
   if (first) { saved.level = Math.min(999, n + 1); saved.fails = 0; }
-  const { boss } = match.goal, gifts = Array.from({ length: first ? (now === 3 ? 2 : 1) + (boss ? 2 : 0) : 0 }, () => some(SPELLS));
-  for (const name of gifts) saved.spells[name] = Math.min(99, (saved.spells[name] || 0) + 1);
+  const { boss } = match.goal, gifts = Array.from({ length: first ? (now === 3 ? 2 : 1) + (boss ? 2 : 0) : 0 }, () => some(SPELLS)), hidden = boss ? gifts.splice(0) : [];
+  if (!run.bought) {
+    saved.wins = Math.min(999, saved.wins + 1);
+    saved.pig = Math.min(fair.PIG, saved.pig + run.spare);
+    if (saved.wins % 5 === 0) hidden.push(some(SPELLS), some(SPELLS));
+    gifts.push(...fair.earn(g, now));
+  }
+  give([...gifts, ...hidden]);
   const mine = [match.score, n, daysNow()], old = run.record;
   if (!run.bought) saved.best = [...saved.best, mine].sort((a, b) => b[0] - a[0]).slice(0, 10);
   const rank = run.bought ? 0 : saved.best.indexOf(mine) + 1;
@@ -1244,7 +1299,8 @@ async function finish() {
     run.bought ? el("p", { className: "help", textContent: t("Gekauft ist gekauft: ein Stern, kein Highscore, kaum Würde.") }) : null,
     rank ? el("p", { className: rank === 1 && old ? "best-ever" : "", textContent: rank === 1 && old ? t("Neuer Highscore! Bisher: {0}", number.format(old)) : t("Platz {0} in deiner Bestenliste", number.format(rank)) }) : null,
     gifts.length ? el("p", { className: "gifts" }, el("span", { textContent: t("Dazu gibt es:") }), ...gifts.map(name => el("code", { textContent: name.toUpperCase() }))) : null,
-    el("div", { className: "actions" }, button(t("Nächstes Level"), () => invite(Math.min(n + 1, saved.level))), button(t("Noch mal"), () => invite(n), "plain")));
+    hidden.length ? fair.tin(hidden) : null, run.bought ? null : fair.takings(g),
+    el("div", { className: "actions" }, button(t("Nächstes Level"), () => onwards(n, first)), button(t("Noch mal"), () => invite(n), "plain")));
   run.spoken.textContent = t("{0} von {1} Sternen", now, 3);
 }
 /** back: Die Karte war schon da, jemand kommt nur aus dem Laden zurück */
@@ -1263,7 +1319,8 @@ function lose(back = false) {
   }
   const left = goals().filter(({ left }) => left);
   card(el("h2", { textContent: t("Teller nicht leer") }), el("p", { textContent: t("Das ist übrig geblieben:") }), el("ul", { className: "aims" }, ...chips(left)),
-    supplies(), larder(), button(t("Noch mal von vorn"), () => invite(run.number), "plain"));
+    saved.wins ? el("p", { className: "perk", textContent: t("Deine Siegesserie ({0}) ist in Gefahr!", number.format(saved.wins)) }) : null,
+    supplies(), larder(), button(t("Noch mal von vorn"), () => { const again = () => invite(run.number); if (run.failed && run.number === saved.level && saved.fails && saved.fails % 3 === 0) fair.lives(g, again); else again(); }, "plain"));
   run.spoken.textContent = [t("Teller nicht leer"), ...left.map(({ left: rest, name }) => `${name}: ${number.format(rest)}`)].join(", ");
   keep();
 }
@@ -1311,7 +1368,7 @@ function album() {
 const whole = stand => { const all = { ...spare, ...stand, spells: { ...spare.spells, ...stand.spells }, mails: [...stand.mails || []] }; delete all.table; return all; };   // die Rekorde der anderen gehören nicht dazu
 /** Zwei Geräte haben gespielt: Der Fortschritt zählt von beiden, der Rest vom neueren Stand, außer was hier gerade umgestellt wurde */
 const unite = (newer, mine) => ({
-  ...newer, ...Object.fromEntries([...decided].map(what => [what, mine[what]])), level: Math.max(newer.level, mine.level), fails: mine.level > newer.level ? mine.fails : newer.fails, mails: [...new Set([...newer.mails, ...mine.mails])], seen: Math.max(newer.seen, mine.seen),
+  ...newer, ...Object.fromEntries([...decided].map(what => [what, mine[what]])), level: Math.max(newer.level, mine.level), fails: mine.level > newer.level ? mine.fails : newer.fails, mails: [...new Set([...newer.mails, ...mine.mails])], seen: Math.max(newer.seen, mine.seen), wheel: Math.max(newer.wheel, mine.wheel), gold: newer.gold || mine.gold,
   stars: Array.from({ length: Math.max(newer.stars.length, mine.stars.length) }, (_, i) => Math.max(newer.stars[i] || 0, mine.stars[i] || 0)).join(""),
   best: [...newer.best, ...mine.best.filter(one => !newer.best.some(other => String(other) === String(one)))].sort((a, b) => b[0] - a[0]).slice(0, 10),
 });
@@ -1386,7 +1443,7 @@ export async function enter() {
   const spells = Object.fromEntries(SPELLS.map(name => [name, spell(name, MAGIC[name].does, MAGIC[name].icon)]));
   const field = el("canvas", { id: "field", tabIndex: 0, role: "application", "aria-label": t("Spielfeld. Mit den Pfeiltasten wählen, mit der Leertaste greifen, dann mit einer Pfeiltaste tauschen."), on: { pointerdown: press, pointermove: drag, pointerup: letGo, pointercancel: letGo, pointerleave: () => { if (run) run.over = -1; }, keydown: keys } });
   const part = (tagName, className, more = {}) => el(tagName, { className, ...more });
-  const title = part("span", "level"), banter = part("p", "banter", { role: "status" }), aims = part("ul", "aims"), left = el("b"), lid = el("button", { type: "button", className: "canlid", title: t("Züge nachlegen"), on: { click: reload } }, left, el("span", { textContent: t("Züge") }), el("em", { textContent: "+", "aria-hidden": "true" })), needle = el("i"), figure = el("strong", { textContent: "0" }), bar = el("i"),
+  const title = el("button", { type: "button", className: "level", title: t("Verdauungsplan"), "aria-haspopup": "dialog", on: { click: () => chart() } }), banter = part("p", "banter", { role: "status" }), aims = part("ul", "aims"), left = el("b"), lid = el("button", { type: "button", className: "canlid", title: t("Züge nachlegen"), on: { click: reload } }, left, el("span", { textContent: t("Züge") }), el("em", { textContent: "+", "aria-hidden": "true" })), needle = el("i"), figure = el("strong", { textContent: "0" }), bar = el("i"),
     trophy = el("button", { type: "button", className: "trophy", title: t("Highscore"), on: { click: highscore } }, graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.500q0 5 4 5M17 6h3.500q0 5-4 5M12 15v4M8 20h8"/>'), el("span", { className: "unseen", textContent: t("Highscore") + ": " }), el("b", { textContent: "–" })),
     marks = [part("em", "mark"), part("em", "mark")], panel = part("div", "card", { hidden: true }), tray = el("div", { className: "tray" }, field, panel), terminal = part("div", "terminal", { role: "log", "aria-live": "off", "aria-label": t("Terminal"), tabIndex: 0 }), sky = el("canvas", { id: "sky", "aria-hidden": "true" }), spoken = part("p", "unseen", { role: "status" });
   $("view-spiel").replaceChildren(
@@ -1423,7 +1480,9 @@ export async function enter() {
 export function leave() {
   document.documentElement.classList.remove("playing", "plus");   // auch wenn beim Aufbauen etwas schiefging: Die Menüs müssen zurückkommen
   if (!run) return;
+  if (run.fared === "lost") giveUp();
   keep();
+  fair.close();
   micro?.quit();
   story?.close();
   cancelAnimationFrame(run.next);

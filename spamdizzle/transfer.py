@@ -15,7 +15,7 @@ import zlib
 from . import __version__, config
 from .store import BEFORE
 
-LOOKS = ("serious", "theme", "color", "imprint", "language")   # Adresse, Port und Passwort der Weboberfläche gehören zur Maschine
+LOOKS = ("serious", "game", "theme", "color", "imprint", "language")   # Adresse, Port und Passwort der Weboberfläche gehören zur Maschine
 LEARNED, ABOUT = "gelernt.db", "umzug.json"
 MAX_BYTES = 2**30
 

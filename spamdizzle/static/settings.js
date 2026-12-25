@@ -62,6 +62,8 @@ function drawSettings() {
       el("label", { className: "line" }, el("input", { type: "checkbox", name: "serious", checked: g.serious }), el("span", { textContent: t("Serious Mode") }),
         el("small", { textContent: tone("Ohne Dieter, ohne Witze, ohne Schinken. Für Vorgesetzte und Bildschirmfotos.", "Schlichte Oberfläche. Ausgeschaltet kommen das Maskottchen und die Witze zurück.") })),
       serious ? null : el("p", { className: "help" }, t("Neue Frisur, neuer Hut?"), " ", el("a", { href: "#umkleide", textContent: t("Dieter umziehen") })),
+      serious ? null : el("label", { className: "line" }, el("input", { type: "checkbox", name: "game", checked: g.game }), el("span", { textContent: t("Dosenrausch, das Spiel im Bauch") }),
+        el("small", { textContent: t("Ausgeschaltet hängt kein Schild mehr an der Dose, und niemand wird verschluckt. Spielstände bleiben gespeichert.") })),
       drawColors(g),
       el("label", { className: "line" }, el("span", { textContent: t("Sprache") }), el("select", { name: "language" }, ...LANGUAGES.map(([value, label]) =>
         el("option", { value, textContent: label, selected: g.language === value })))),
@@ -290,7 +292,7 @@ $("general").addEventListener("submit", async event => {
       state.settings = await api("settings", wanted);
     });
     if (state.settings.general.serious !== serious) history.replaceState({ switched: true }, "", "#uebersicht");   // dort wird man begrüßt
-    if (state.settings.general.serious !== serious || state.settings.general.language !== before) return location.reload();   // der Server liefert die andere Fassung
+    if (state.settings.general.serious !== serious || state.settings.general.language !== before || "game" in wanted) return location.reload();   // der Server liefert die andere Fassung
     drawSettings();
     groups()[place]?.querySelector("h2, summary").focus({ preventScroll: true });   // hier geht es mit der Tastatur weiter
     toast(tone("Gespeichert. Dieter hat sich eine Serviette umgebunden.", "Gespeichert."));

@@ -132,11 +132,17 @@ like EXPUNGE and SEARCH, but they don't actually run anywhere and touch no mailb
 earns one move. The game adapts after every move, as many such games do, except that this one admits it: a pointer shows
 whether it is currently cheating for you or against you. The shop takes no money, it only pretends to. Every twelfth level
 is a boss, and if you like, you can compare your high score with the other logins on the same machine. The game runs in the
-browser only: if it gets stuck, the filter keeps working.
+browser only: if it gets stuck, the filter keeps working. If you just want the tin, turn the game off in the settings.
 
 Before every spell comes one of twenty mini-games, three seconds long, playable with mouse, finger or keyboard. How it goes
 decides how strong the spell is. Between the levels, a tin, a letterbox and a prince with money troubles find out who is
 sending all that spam. After 36 levels the story ends and New Game+ begins.
+
+![The digestion map: levels as stops inside a yellow stomach, with lucky wheel, piggy bank and Meat Pass above](docs/digestion-map.png)
+
+From level to level, the digestion map leads once through the whole body. It comes with everything else mobile games like to
+throw in: winning streak, lucky wheel, piggy bank, monthly pass, surprise tins, holidays and an advert whose X runs away.
+Here none of it costs anything, nobody has to wait, and the lucky wheel tells you itself that it is rigged.
 
 ![A scene from the story: Dieter and a fish wearing a headset who says: To confirm, simply click on this hook](docs/story.png)
 
