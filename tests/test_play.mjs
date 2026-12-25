@@ -267,6 +267,25 @@ const tests = {
     await game.enter();
     assert.equal(peek().run.banter.textContent, "Nanu");
   },
+  /** Der Nachtisch kann vierzig Runden dauern. Er wird von selbst schneller, und Antippen spult vor. */
+  async dessert_can_be_fast_forwarded() {
+    const served = async (tap = () => {}) => {
+      const { game, peek } = await load(stand({ plain: true }));
+      await game.enter();
+      await start(peek);
+      const { match, run: r } = peek(), dessert = match.dessert.bind(match);
+      let since = 0, rounds = 0;
+      match.dessert = () => { match.moves = 20; const steps = dessert(); rounds = steps.filter(({ what }) => what === "clear").length; since = clock.now; return steps; };
+      Object.defineProperty(match, "won", { get: () => true });
+      swap(...match.possible()[0]);
+      for (let i = 0; i < 4000 && r.card.hidden; i++) { await run(33); if (r.feast) tap(); }
+      assert.ok(!r.card.hidden);
+      assert.deepEqual([r.speed, r.feast, r.hurry], [1, false, false]);
+      return (clock.now - since) / rounds;
+    };
+    const slow = await served(), mouse = await served(() => pointer("pointerdown", 9)), keys = await served(() => $("field").fire("keydown", { key: "Enter" }));
+    assert.ok(mouse < slow * .6 && keys < slow * .6, [slow, mouse, keys].join());
+  },
   /** Kurz nach dem Spiel liest die Übersicht neu, was ihm quer liegt. Sein Abschied bleibt trotzdem stehen. */
   async the_farewell_is_not_talked_over() {
     const { core, dieter } = await load(stand()), says = () => { dieter.wakeDieter(); return $("say").textContent; };

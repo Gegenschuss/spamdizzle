@@ -153,7 +153,7 @@ function frame(now) {
   try { advance(now); } catch (error) { crash(error); }
 }
 function advance(now) {
-  const past = Math.min(50, now - run.now) * run.speed;
+  const past = Math.min(50, now - run.now) * run.speed * (run.hurry ? 5 : 1);
   run.now = now;
   if (run.stop > 0) { run.stop -= past; if (!run.wake) return; }   // ein großer Knall hält die Zeit kurz an
   run.clock += past;
@@ -497,8 +497,15 @@ const move = (piece, at, long, wait = 0, ease = smooth) => {
 };
 const pop = (piece, long = 260, wait = 0) => glide(long, z => { piece.scale = over(z); }, wait);
 
+/** Je länger eine Kette dauert, desto schneller läuft sie. Sonst sieht man nach manchem Zug zwanzig Runden lang nur zu. */
 async function play(steps) {
-  for (const step of steps) await SHOW[step.what](step);
+  const { speed } = run;
+  let round = 0;
+  for (const step of steps) {
+    if (step.what === "clear" && ++round > 4) run.speed = speed * Math.min(3, 1 + (round - 4) * .15);
+    await SHOW[step.what](step);
+  }
+  run.speed = speed;
 }
 const SHOW = {
   async swap({ a, b }) {
@@ -916,6 +923,7 @@ function under(event) {
   return x >= 0 && y >= 0 && x < SIZE && y < SIZE ? y * SIZE + x : -1;
 }
 function press(event) {
+  if (run.feast) run.hurry = true;
   if (!run.started || event.button) return;
   locate();
   const at = under(event);
@@ -947,6 +955,7 @@ function keys(event) {
   run.keyed = true;
   const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -SIZE, ArrowDown: SIZE }[event.key], { cursor } = run;
   if (event.key === "Escape" && (run.aim || run.picked)) { run.aim = ""; run.picked = 0; drawSpells(); return; }
+  if (run.feast && ["Enter", " "].includes(event.key)) { event.preventDefault(); run.hurry = true; }
   if (!run.started) return;
   if (by) {
     event.preventDefault();
@@ -1078,7 +1087,7 @@ function begin(n) {
   run.board = match.cells.map(({ id }) => id);
   run.aspic = [...match.aspic];
   run.glides = [];
-  Object.assign(run, { score: 0, started: false, busy: true, picked: 0, from: -1, cursor: 27, over: -1, aim: "", wish: null, casting: false, speed: 1, idle: 0, spare: 0, number: n, bought: 0, failed: false, rigged: "", free: perk() });
+  Object.assign(run, { score: 0, started: false, busy: true, picked: 0, from: -1, cursor: 27, over: -1, aim: "", wish: null, casting: false, speed: 1, feast: false, hurry: false, idle: 0, spare: 0, number: n, bought: 0, failed: false, rigged: "", free: perk() });
   run.needle.style.left = "50%";
   run.aims.replaceChildren(...chips(goals()));
   run.figure.textContent = "0";
@@ -1214,9 +1223,13 @@ async function finish() {
   await rest(800);
   if (!run) return;
   run.speed = 1.5;
+  run.feast = true;
+  if (steps.length > 20) say(t("Der Nachtisch kommt. Antippen spult vor."));
   await play(steps);
   if (!run) return;
   run.speed = 1;
+  run.feast = run.hurry = false;
+  run.sparks = [];   // ein Wort aus der letzten Kette stünde sonst quer über der Karte
   drawSpells();
   drawTrophy();
   say(some(SAYINGS.won));
@@ -1242,6 +1255,7 @@ function lose(back = false) {
   if (!back) {
     noise.music(false);
     noise.lose();
+    run.sparks = [];
     spit();
     say(some(SAYINGS.lost));
     if (!run.failed && run.number === saved.level) { saved.fails = Math.min(99, saved.fails + 1); dirty = true; }
