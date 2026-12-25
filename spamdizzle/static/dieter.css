@@ -178,7 +178,8 @@ body:has(#login:not([hidden])) { background: var(--band) url(muster.svg); }
 .login { --ink: var(--deep); --ink-2: var(--band-ink-2); --paper: #fff; --field: var(--deep); --bad: #8f0a2a; --solid: var(--deep); --on-solid: #fff; color: var(--ink);
   width: min(340px, calc(100vw - 48px)); margin: 5vh auto 40px; display: grid; gap: 10px; }
 .login h1 { margin: 0; font-size: 50px; line-height: 1; text-align: center; }
-.login h1 + .help { margin-bottom: 10px; text-align: center; text-wrap: balance; }
+.login .help { text-align: center; text-wrap: balance; }
+.login h1 + .help { margin-bottom: 10px; }
 #login:not([hidden]) ~ .foot { color: var(--band-ink-2); }
 .door { width: 250px; justify-self: center; }
 
@@ -202,13 +203,13 @@ body:has(#login:not([hidden])) { background: var(--band) url(muster.svg); }
 .tool:hover:not(:disabled) { background: var(--picked); }
 .tool svg { display: block; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .tool .pips { stroke-width: 3.2; }
-.tabs { display: flex; gap: 4px; padding: 0 2px; overflow-x: auto; scrollbar-width: none; border-bottom: 3px solid var(--ink); }
-.tabs button { flex: none; margin-bottom: 0; padding: 9px 15px; border: 3px solid transparent; border-bottom: 0; border-radius: 16px 16px 0 0; background: none; color: var(--ink-2); font-weight: 500; }
+.tabs { display: flex; gap: 2px; padding: 0 2px; overflow-x: auto; scrollbar-width: none; border-bottom: 3px solid var(--ink); }
+.tabs button { flex: none; margin-bottom: 0; padding: 9px 10px; border: 3px solid transparent; border-bottom: 0; border-radius: 16px 16px 0 0; background: none; color: var(--ink-2); font-weight: 500; }
 .tabs button:hover { color: var(--ink); }
 .tabs button[aria-selected="true"] { border-color: var(--ink); background: var(--label); color: var(--deep); font-weight: 600; }
 .tabs :focus-visible { outline-offset: -5px; }
-@media (max-width: 560px) {   /* alle neun auf einen Blick, statt nach rechts hinaus */
-  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; border: 0; overflow: visible; }
+@media (max-width: 1240px) {   /* alle neun auf einen Blick, statt nach rechts hinaus */
+  .tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 4px; padding: 0; border: 0; overflow: visible; }
   .tabs button, .tabs button[aria-selected="true"] { padding: 8px 4px; border: 3px solid var(--ink); border-radius: 12px; }
   .tabs button:not([aria-selected="true"]) { border-color: transparent; background: var(--paper); }
 }
@@ -279,6 +280,8 @@ details.rack input { width: min(100%, 560px); }
 .medals .missing { padding: 0 8px 14px; }
 .medals button { width: 100%; padding: 0 8px 14px; border: 0; border-radius: 0 0 18px 18px; background: none; }
 .medals button:hover { background: var(--hover); }
+.medals button:focus-visible { outline-offset: -4px; border-radius: 18px; }
+@media (prefers-color-scheme: dark) { .medals .medal { filter: drop-shadow(0 0 1px #ffe9ed); } }
 .medals strong { margin-top: 6px; font-weight: 600; font-size: 17px; }
 .medals span { max-width: 24ch; }
 .medals small { margin: 0; color: var(--ink-2); font-size: 15px; }

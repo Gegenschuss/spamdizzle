@@ -9,7 +9,9 @@ const spam = lang === "de" ? t("Spam") : t("Spam").toLowerCase();   // neben „
 export function drawOverview() {
   const { overview: o } = state, all = chosen(), counted = all.filter(d => d.dry !== o.active);   // nicht vermischen, was wäre und was war
   const spam = counted.filter(d => d.label === "spam").length, open = all.filter(isOpen).length, wrong = all.filter(isWrong).length;
-  const learned = o.learned, ready = Math.min(learned.spam, learned.ham) >= o.need;
+  const learned = o.learned, enough = Math.min(learned.spam, learned.ham) >= o.need;
+  // Verschoben wird nur, wo auch aus dem Postfach selbst genug Erwünschtes bekannt ist
+  const [most] = o.accounts.filter(a => !state.account || a.name === state.account).sort((a, b) => b.wanted - a.wanted), short = most?.wanted < o.need_wanted, ready = enough && !short;
   if (!o.accounts.length) {
     $("headline").textContent = tone("Dieter hat Hunger.", "Richte dein erstes Postfach ein.");
     $("subline").textContent = sentences(tone("Richte dein erstes Postfach ein.", ""),
@@ -19,6 +21,7 @@ export function drawOverview() {
       serious ? o.active ? t("Noch keine Mail aussortiert.") : t("Noch keine Mail im Probelauf.") : all.length ? t("Frisch gedeckt.") : t("Der Teller ist leer.");
     $("subline").textContent = ready ? sentences(o.active ? t("Ab jetzt kommt Spam in den Spamordner.") : t("Ab jetzt bleibt alles liegen."),
       all.length ? t("Unten siehst du die Post von vorher.") : t("Sobald neue Post kommt, erscheint sie hier.")) :
+      enough ? t("Aus dem Postfach {0} kennt der Filter erst {1} von {2} erwünschten Mails. Bis dahin bleibt dort alles liegen.", most.name, number.format(most.wanted), number.format(o.need_wanted)) :
       t("Der Filter kennt {0} und {1} erwünschte, nötig sind je {2}.", plural(learned.spam, "Spam-Mail", "Spam-Mails"), number.format(learned.ham), number.format(o.need));
   } else {
     const part = [number.format(spam), plural(counted.length, "Mail", "Mails").replace("-", "-\u2060")];   // „e-mails“ nicht umbrechen
@@ -174,9 +177,10 @@ function drawDays(dots) {
 
 export function health(account) {
   const { overview: o } = state;
-  if (account.problem) return { bad: true, text: account.problem };
+  if (account.problem) return { bad: true, text: sentences(account.problem, t("Der Filter versucht es von selbst weiter.")) };
   if (account.wanted < o.need_wanted) {
-    return { text: t("Lernt noch: {0} von {1} erwünschten Mails aus diesem Postfach.", number.format(account.wanted), number.format(o.need_wanted)) };
+    return { text: sentences(t("Lernt noch: {0} von {1} erwünschten Mails aus diesem Postfach.", number.format(account.wanted), number.format(o.need_wanted)),
+      o.ham_days && t("Gelesenes im Posteingang zählt nach {0} von selbst.", plural(o.ham_days, "Tag", "Tagen")), !o.who && t("Schneller geht es mit einem Ordner voll Erwünschtem, auszuwählen unter Postfächer.")) };
   }
   return { text: account.ok === null ? t("Wird gerade zum ersten Mal geprüft.") : t("Zuletzt geprüft {0}.", ago(account.ok)) };
 }
@@ -209,7 +213,7 @@ function drawFacts(dots) {
   $("facts-per").textContent = t("je {0} Tage, Portion: {1}", o.days, plural(dots.length, "Mail", "Mails"));
   const line = (name, value, className = "") => el("tr", { className }, el("th", { textContent: name, scope: "row" }), el("td", { textContent: value }));
   fill($("facts"), el("tbody", {},
-    ...[["ham", t("Erwünschte Post")], ["unsure", t("Unsicheres")], ["spam", t("Spam")]].map(([kind, name]) => line(name, number.format(many(kind)) + share(many(kind)))),
+    ...[["ham", t("Erwünschte Post")], ["unsure", t("Unsicheres, noch offen")], ["spam", t("Spam")]].map(([kind, name]) => line(name, number.format(many(kind)) + share(many(kind)))),
     line(t("davon ohne Hilfe erkannt"), number.format(alone) + (alone ? ` (${percent.format(alone / many("spam"))})` : ""), "part"),   // der Rest: von Hand als Spam gemeldet
     line(t("Irrtümer des Filters"), number.format(dots.filter(isWrong).length), "part"),
     line(t("Gelernter Spam"), number.format(o.learned.spam), "heavy"),

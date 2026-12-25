@@ -206,6 +206,7 @@ class Filter:
 
         self.spam_folder = resolve(account.spam_folder, "junk")
         self.sent_folder = resolve(account.sent_folder, "sent")
+        self.archive = resolve("auto", "archive")
         self.ham_folders = [f for f in (resolve(s, "archive") for s in account.ham_folders) if f]
         if not self.spam_folder:
             raise MailboxError("Kein Spamordner gefunden, bitte spam_folder setzen. Vorhanden: %s"
@@ -1117,7 +1118,7 @@ def inspect(worker, box):
     except (MailboxError, OSError, imaplib.IMAP4.error):   # eine beschädigte Mail: Der Rat ist das Hinzufügen nicht wert
         names = []
     entry, text = auth_advice(names, account.auth_server)
-    return {"folders": worker.folders, "spam": worker.spam_folder, "sent": worker.sent_folder, "ham": worker.ham_folders,
+    return {"folders": worker.folders, "spam": worker.spam_folder, "sent": worker.sent_folder, "ham": worker.ham_folders, "archive": worker.archive,
             "unused": worker.unused_folders, "maybe": worker.maybe_folder or worker.maybe_name, "news": worker.news_folder or worker.news_name, "marks": worker.marks, "move": "MOVE" in box.caps, "idle": "IDLE" in box.caps,
             "material": material, "auth": entry, "auth_text": text}
 

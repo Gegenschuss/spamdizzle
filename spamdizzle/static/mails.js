@@ -1,7 +1,7 @@
 // Mails: Liste, Begründung und Korrektur
 
 import { chomp, spit } from "./dieter.js";
-import { $, api, busy, chosen, clock, complain, dayName, el, isOpen, isToday, keepFocus, kindOf, NAMES, number, once, plural, refresh, score, serious, shortDay, state, t, toast, tone } from "./core.js";
+import { $, api, busy, chosen, clock, complain, dayName, el, isOpen, isToday, keepFocus, kindOf, NAMES, number, once, plural, refresh, score, sentences, serious, shortDay, state, t, toast, tone } from "./core.js";
 
 const PAGE = 50;
 const known = new Map();   // id -> Mail mit Begründung
@@ -378,24 +378,24 @@ function senderLists(mail) {
     try {
       await api(`mails/${mail.id}/sender`, { list });
       state.settings = await api("settings");
-      toast(list === "block" ? t("{0} landet künftig immer im Spamordner.", address) : t("{0} bleibt künftig immer im Posteingang.", address));
+      toast(!list ? t("{0} steht auf keiner Liste mehr.", address) : list === "block" ? t("{0} landet künftig immer im Spamordner.", address) : t("{0} bleibt künftig immer im Posteingang.", address));
     } catch (error) {
       complain(error);
     }
     redraw(mail.id);
   }) } });
-  if (block.includes(address)) return el("p", { className: "sender-lists" }, t("Absender ist gesperrt."), " ", put("allow", t("Stattdessen freigeben")));
-  if (allow.includes(address)) return el("p", { className: "sender-lists" }, t("Absender ist freigegeben."), " ", put("block", t("Stattdessen sperren")));
+  if (block.includes(address)) return el("p", { className: "sender-lists" }, t("Absender ist gesperrt."), " ", put("", t("Aufheben")), put("allow", t("Stattdessen freigeben")));
+  if (allow.includes(address)) return el("p", { className: "sender-lists" }, t("Absender ist freigegeben."), " ", put("", t("Aufheben")), put("block", t("Stattdessen sperren")));
   return el("p", { className: "sender-lists" }, put("block", t("Absender sperren")), put("allow", t("Absender freigeben")));
 }
 
 function drawDetail(mail) {
-  const date = new Date(mail.ts * 1000), day = dayName(date, true);
+  const date = new Date(mail.ts * 1000), day = dayName(date, true), truth = mail.fixed || mail.truth;
   const parts = [
     el("button", { className: "plain close", type: "button", textContent: t("Schließen"), on: { click: close } }),
     el("h2", { textContent: title(mail) }),
     el("p", { className: "from", textContent: t("{0}, {1} {2}, Postfach {3}", mail.hushed ? t("Absender und Betreff stehen nicht im Protokoll") : mail.sender || t("ohne Absender"), day, clock.format(date), mail.account) }),
-    el("p", { className: "result", textContent: mail.reason === "gelernt" ? result(mail) : REASONS[mail.reason] || mail.reason }),
+    el("p", { className: "result", textContent: sentences(mail.reason === "gelernt" ? result(mail) : REASONS[mail.reason] || mail.reason, truth && truth !== mail.label && t("Inzwischen steht fest: {0}.", NAMES[truth])) }),
     el("div", { className: "choice" }, ...verdictButtons(mail)),
     el("p", { className: "help", textContent: t("Spam kommt in den Spamordner, Erwünschtes in den Posteingang. Beides lernt der Filter.") }),
     senderLists(mail), ...ingredients(mail),

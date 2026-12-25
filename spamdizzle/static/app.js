@@ -1,6 +1,6 @@
 // Anmeldung, Bereiche und der regelmäßige Abgleich mit dem Filter
 
-import { $, api, ask, called, chosen, clock, complain, el, isOpen, isWrong, longDay, number, playful, serious, state, t, toast, tone } from "./core.js";
+import { $, api, ask, busy, called, chosen, clock, complain, el, isOpen, isWrong, longDay, number, playful, serious, state, t, toast, tone } from "./core.js";
 import { drawOverview, drawSieve } from "./overview.js";
 import { drawDoubts, drawMails, resetMails } from "./mails.js";
 import { drawMailboxes, openMailboxes, resetMailboxes } from "./mailboxes.js";
@@ -32,7 +32,7 @@ $("login").addEventListener("submit", async event => {
   event.preventDefault();
   $("login-error").textContent = "";
   try {
-    await api("login", { password: $("password").value });
+    await busy(event.target.querySelector(".solid"), () => api("login", { password: $("password").value }));
     $("password").value = "";
     first = true;
     await load();

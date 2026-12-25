@@ -87,7 +87,7 @@ h1:focus, h2:focus { outline: 0; }
 .sieve.fresh circle { animation: fall .7s cubic-bezier(.3, .1, .5, 1.15) backwards; animation-delay: var(--wait); }
 @keyframes fall { from { transform: translateY(-190px); opacity: 0; } }
 figcaption { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 12px; color: var(--band-ink-2); font-size: 14px; }
-figcaption .hint { margin-left: auto; }
+figcaption .hint { flex-basis: 100%; }
 :root:not(:lang(de)) figcaption span:nth-child(3) { text-transform: lowercase; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; background: var(--c); }
 .dot.ham { --c: var(--ham); } .dot.unsure { --c: var(--unsure); } .dot.spam { --c: var(--spam); }
@@ -139,6 +139,7 @@ thead th { border: 0; color: var(--ink-2); }
 .kinds button[aria-pressed="true"] { background: var(--solid); color: var(--on-solid); font-weight: 600; }
 input:not([type=checkbox], [type=range]), select, textarea { width: 100%; min-width: 0; border: 1px solid var(--field); border-radius: 8px;
   padding: 7px 12px; background: var(--paper); }
+select { min-height: 39px; }
 ::placeholder { color: var(--ink-2); opacity: 1; }
 #search { flex: 1; width: auto; }
 
@@ -245,8 +246,10 @@ input[type=checkbox] { flex: none; width: 17px; height: 17px; margin: 0; transfo
 
 /* --- Einstellungen --- */
 .settings > * { max-width: 780px; }
+.settings > .help { max-width: 72ch; }
 .settings > .help { margin-top: 8px; }
 .group { margin-top: 38px; }
+.group > h2 + .help { margin-top: 4px; }
 .group > .verdict { margin-top: 16px; }
 .slider { display: grid; grid-template-columns: 1fr auto; margin-top: 18px; }
 .slider > b { font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -349,7 +352,7 @@ kbd, code { padding: 1px 6px; border-radius: 5px; background: var(--paper); bord
   border-radius: 10px; background: var(--deep); color: #fff; box-shadow: 0 8px 30px rgba(8, 14, 40, .35); }
 .toast.bad { background: #8f1239; }
 .toast button { margin-left: 14px; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-.confirm { width: min(460px, calc(100vw - 32px)); border: 0; border-radius: 14px; padding: 28px; background: var(--paper); color: var(--ink); }
+.confirm { width: min(460px, calc(100vw - 32px)); border: 0; box-shadow: 0 0 0 1px var(--line), 0 20px 60px rgba(0, 0, 0, .5); border-radius: 14px; padding: 28px; background: var(--paper); color: var(--ink); }
 .confirm::backdrop { background: rgba(8, 14, 40, .55); }
 .confirm h2 { font-size: 22px; line-height: 1.25; }
 .confirm p { margin: 10px 0 22px; color: var(--ink-2); }
@@ -369,13 +372,13 @@ kbd, code { padding: 1px 6px; border-radius: 5px; background: var(--paper); bord
   .wrap { padding-left: 18px; padding-right: 18px; }
   .lead { grid-template-columns: 1fr; padding-top: 14px; }
   .lead .solid { grid-column: 1; grid-row: auto; justify-self: start; margin-top: 10px; }
-  figcaption .hint { margin-left: 0; }
   .desk { grid-template-columns: minmax(0, 1fr); padding-top: 18px; }
   .board { grid-template-columns: minmax(0, 1fr); gap: 36px; padding-top: 24px; }
   .sheet { display: none; position: fixed; z-index: 4; inset: 10vh 0 0; max-height: none; border-radius: 18px 18px 0 0;
     box-shadow: 0 -10px 50px rgba(8, 14, 40, .45); }
   .sheet.shown { display: block; }
   .sheet .close { display: block; float: right; margin: -8px 0 4px 16px; }
+  .sheet h2 ~ * { clear: both; }
   .reading { grid-template-columns: minmax(0, 1fr); gap: 40px; }
   .toc { position: static; }
   .text { padding-top: 28px; }
@@ -403,7 +406,10 @@ kbd, code { padding: 1px 6px; border-radius: 5px; background: var(--paper); bord
   .color { width: calc(33.3% - 7px); }
 }
 @media (max-width: 370px) { #nav a { padding: 6px 5px; font-size: 15px; } }
-@media (pointer: coarse) {   /* Finger statt Maus: alles zum Tippen ist mindestens 40 Pixel hoch */
+@media (pointer: coarse) {   /* Finger statt Maus: alles zum Tippen ist mindestens 40 Pixel hoch, das Wichtigste 44 */
+  #nav a, .mode button, .verdict, select { min-height: 44px; }
+  #nav a, .verdict { display: inline-flex; align-items: center; justify-content: center; }
+  .switch::before { content: ""; position: absolute; inset: -9px 0; }
   .foot { gap: 0 10px; padding-top: 8px; }
   .foot a, summary { padding-top: 10px; padding-bottom: 10px; }
   .foot a { padding-left: 6px; padding-right: 6px; }

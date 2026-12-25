@@ -153,8 +153,11 @@ def reach(account):
     """Meldet sich dort überhaupt jemand? Mit falschem Port oder falscher Verschlüsselung schweigen manche Server nur."""
     _known(account.host)
     with socket.create_connection((account.host, account.port), PATIENCE) as line:
-        if account.security != "ssl":   # hier grüßt der Server von sich aus
-            line.recv(1)
+        if account.security == "ssl":
+            with ssl.create_default_context(cafile=account.ca_file or None).wrap_socket(line, server_hostname=account.host) as line:
+                line.recv(1)
+        else:
+            line.recv(1)   # auch unverschlüsselt grüßt der Server von sich aus
 
 
 class _Counting:

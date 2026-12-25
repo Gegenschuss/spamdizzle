@@ -217,7 +217,7 @@ function nameplate() {
     name.value = pick(state.settings.dieter.names.filter(one => ![called, name.value].includes(one)));
     $("remark").textContent = name.value === "Rainer" ? t("Rainer Zufall, angenehm.") : t("{0}? Damit kann ich leben.", name.value);
     ready();
-  } } }, graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), DIE)), done);
+  } } }, graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M4 8h16v11H4zM8 8V5h8v3M8 12.500h8M8 15.500h5"/>')), done);
 }
 function greeting() {
   const fresh = history.state?.baptized;

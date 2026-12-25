@@ -716,7 +716,7 @@ class FlowTest(ImapCase):
                     os.chmod(os.path.join(r, f), 0)
         worker, box = self.machine()
         found = engine.inspect(worker, box)
-        self.assertEqual((found["spam"], found["auth"]), ("Junk", ""))
+        self.assertEqual((found["spam"], found["auth"], found["archive"]), ("Junk", "", worker.archive))
 
     def test_spam_opened_late_is_not_ham_at_once(self):
         self.train()
@@ -2543,6 +2543,13 @@ class ConnectionTest(ImapCase):
             with mock.patch.object(web, "Mailbox", imapbox.Mailbox), mock.patch.object(imapbox, "PATIENCE", 1), self.assertRaises(web.Problem) as caught:
                 site.look(self.account(**options))
             self.assertIn(text, str(caught.exception))
+        with socket.socket() as mute:   # nimmt an und schweigt schon beim Verschlüsseln: das dauerte bis zu anderthalb Minuten
+            mute.bind(("127.0.0.1", 0))
+            mute.listen(4)
+            start = time.monotonic()
+            with mock.patch.object(web, "Mailbox", imapbox.Mailbox), mock.patch.object(imapbox, "PATIENCE", 1), self.assertRaises(web.Problem):
+                site.look(self.account(port=mute.getsockname()[1]))
+            self.assertLess(time.monotonic() - start, 5)
 
 
 class DaemonTest(ImapCase):

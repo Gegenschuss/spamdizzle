@@ -132,7 +132,7 @@ _FIXED = {
     "+an:start2:": "kein Text am Anfang", "+an:ask0": "keine Fragezeichen", "+an:shout0": "keine Ausrufezeichen", "+an:links1": "keine Links",
 }
 _PATTERNS = [(re.compile(p, re.S), text) for p, text in (
-    (r"\+twin:(.*)", "sieht aus wie %s, ist es aber nicht"), (r"\+ho:(.*)>(.*)", "Reihenfolge der Kopfzeilen: %s vor %s"), (r"\+st:class:(.*)", "Baustein „%s“ in der Vorlage"),
+    (r"\+twin:(.*)", "sieht aus wie %s, ist es aber nicht"), (r"\+ho:\^>(.*)", "Kopfzeilen beginnen mit %s"), (r"\+ho:(.*)>\$", "Kopfzeilen enden mit %s"), (r"\+ho:(.*)>(.*)", "Reihenfolge der Kopfzeilen: %s vor %s"), (r"\+st:class:(.*)", "Baustein „%s“ in der Vorlage"),
     (r"\+st:color:(.*)", "Farbe %s"), (r"\+st:font:(.*)", "Schrift „%s“"), (r"\+li:host:(.*)", "Links auf Server namens „%s“"),
     (r"\+li:path:(.*)", "Bauart der Links: %s"), (r"\+li:first:(.*)", "Links beginnen mit „/%s“"),
     (r"\+li:query:(.*)", "Links tragen die Angabe „%s“"), (r"\+an:start2?:(.*)", "Text beginnt mit „%s“"),
@@ -419,7 +419,7 @@ class Site:
         return {
             "who": who, "version": __version__, "build": self.build, "machine": socket.gethostname().partition(".")[0], "days": DAYS,
             "active": cfg.active, "spam_from": cfg.spam_threshold, "unsure_from": cfg.unsure_threshold,
-            "need": cfg.min_trained, "need_wanted": cfg.min_wanted, "error": "" if who else self.service.watch.error, "repaired": None if who else self._repaired(),
+            "need": cfg.min_trained, "need_wanted": cfg.min_wanted, "ham_days": cfg.ham_days, "error": "" if who else self.service.watch.error, "repaired": None if who else self._repaired(),
             "learned": {"spam": spam, "ham": ham, "contacts": store.contact_count()}, "accounts": accounts,
             "total": {what: tally.get(what, 0) for what in ("eaten", "kept", "days")},   # über das Protokoll hinaus, siehe store.py
             "doubts": 0 if who else len(self._doubts()), "medals": [] if cfg.web.serious else self.medals(who),
@@ -610,15 +610,16 @@ class Site:
         return kept + [v for v in dict.fromkeys(p.strip() for p in parts[0]) if v not in kept]
 
     def sort_sender(self, id_, listed):
-        """Den Absender einer Mail auf die Sperr- oder Freigabeliste setzen und von der anderen nehmen"""
+        """Den Absender einer Mail auf die Sperr- oder Freigabeliste setzen und von der anderen nehmen. listed leer: von beiden"""
         address = self._mail(id_, "")["sender"].lower()
         if not re.fullmatch(r"[^\s@*,…]+@[^\s@*,…]+", address):
             raise Problem(400, "Diese Mail hat keine brauchbare Absenderadresse.")
         with self.saving:
             lists = {key: [e for e in getattr(self.cfg, key) if e != address] for key in ("allow", "block")}
-            lists[listed].append(address)
+            if listed:
+                lists[listed].append(address)
             self.save({"filter": {key: ", ".join(entries) for key, entries in lists.items()}})
-        LOG.info("Weboberfläche: Absender auf die Liste %s gesetzt", listed)
+        LOG.info("Weboberfläche: Absender auf die Liste %s gesetzt", listed or "keiner")
         return {"address": address}
 
     # --- Garderobe ---
@@ -1118,7 +1119,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(lambda: site.correct(int(one.group(1)), data["spam"], who))
         if who:   # ab hier geht es um den ganzen Filter
             return self.reply(403, {"error": "Das darf nur, wer den Filter betreibt."})
-        if one and one.group(2) and data.get("list") in ("allow", "block"):
+        if one and one.group(2) and data.get("list") in ("allow", "block", ""):
             return self.answer(lambda: site.sort_sender(int(one.group(1)), data["list"]))
         work = {"/api/settings": site.save_general, "/api/alert": site.try_alert, "/api/accounts": site.save_account,
                 "/api/accounts/check": site.check_account, "/api/accounts/delete": site.delete_account,

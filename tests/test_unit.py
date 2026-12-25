@@ -2585,6 +2585,13 @@ class ReportTest(TempCase):
         self.assertEqual(numbers, ["12", "4", "2", "1"])
         self.assertNotIn("www.shop.example", msg.get_body(("html",)).get_content())   # sonst machte das Mailprogramm einen Link daraus
 
+    def test_a_single_one(self):
+        """„1 Mails“ stand dort"""
+        one = [("spam", "verschoben", None, .93, "a@shop.example", "Knapp")]
+        self.assertEqual([self.write(serious=serious, rows=one)[1]["Subject"] for serious in (False, True)],
+                         ["Wochenbericht von Dieter: 1 Mal Dosenfleisch", "Wochenbericht: 1 Mail als Spam aussortiert"])
+        self.assertNotIn("1 emails", self.write("en", True, one)[1]["Subject"])
+
     def test_medals_of_the_week(self):
         account = config.Account(name="t", host="h", user="max@example.de", report="de")
         for medals, serious, shown in (((7, 20, 2), False, "Medaillen am Blech: 7 von 20, neu: 2"), ((7, 20, 0), False, "Medaillen am Blech: 7 von 20\n"),
@@ -4053,6 +4060,9 @@ class WebTest(TempCase):
             self.assertNotIn("%s", text)
         counted = [" ".join(web.describe("+an:" + token).split()[-2:]) for token in ("long1", "long8", "links1", "links2", "links7", "ask2", "ask3", "shout4")]
         self.assertEqual(counted, ["Text: 0", "Text: 127–254", "keine Links", "Text: 1–2", "≥ 63", "Text: 2", "≥ 3", "≥ 4"])
+        self.assertEqual([web.describe("+ho:" + pair) for pair in ("^>received", "from>$", "from>to")],
+                         ["Kopfzeilen beginnen mit received", "Kopfzeilen enden mit from", web.describe("+ho:from>to")])
+        self.assertIn("from", web.describe("+ho:from>to"))
 
     def test_settings(self):
         self.login()
@@ -4215,6 +4225,9 @@ class WebTest(TempCase):
         self.ask("/api/mails/%d/sender" % id_, {"list": "allow"})
         cfg = config.load(self.config)
         self.assertEqual((cfg.allow, cfg.block), (["werbung@shop.example"], []))
+        self.assertEqual(self.ask("/api/mails/%d/sender" % id_, {"list": ""})[0].status, 200)   # aufgehoben: auf keiner mehr
+        cfg = config.load(self.config)
+        self.assertEqual((cfg.allow, cfg.block), ([], []))
         for sender in ("", "kaputt", "a@b.example, c@d.example", "*@x.example"):
             bad = self.judge("ham", .1, sender)
             self.assertEqual(self.ask("/api/mails/%d/sender" % bad, {"list": "block"})[0].status, 400, sender)

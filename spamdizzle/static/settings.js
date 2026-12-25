@@ -67,7 +67,7 @@ function drawSettings() {
       drawColors(g),
       el("label", { className: "line" }, el("span", { textContent: t("Sprache") }), el("select", { name: "language" }, ...LANGUAGES.map(([value, label]) =>
         el("option", { value, textContent: label, selected: g.language === value })))),
-      el("div", { className: "themes", role: "radiogroup", "aria-label": t("Hell oder dunkel") }, ...THEMES.map(([value, label]) =>
+      el("div", { className: "themes", role: "radiogroup", "aria-labelledby": "themes-name" }, el("span", { id: "themes-name", textContent: t("Hell oder dunkel") }), ...THEMES.map(([value, label]) =>
         el("label", {}, el("input", { type: "radio", name: "theme", value, checked: g.theme === value }), label)))),
     el("section", { className: "group" }, el("h2", { tabIndex: -1, textContent: t("Impressum") }),
       el("label", { className: "field" }, el("textarea", { name: "imprint", rows: 4, value: g.imprint, "aria-label": t("Impressum"), placeholder: t("Name\nAnschrift\nMailadresse") }),
@@ -218,7 +218,8 @@ $("restore-file").addEventListener("change", async event => {
     drawSettings();
     toast(sentences(tone("Angekommen!", "Eingespielt."), t("Der Filter kennt jetzt {0} Spam-Mails und {1} erwünschte.", number.format(report.learned.spam), number.format(report.learned.ham)),
       report.missing.length && t("Bitte noch die Passwörter der Postfächer eingeben.")));
-    if (state.settings.moving.accounts.length) location.hash = "postfaecher";
+    const [next] = state.settings.moving.accounts;
+    if (next) location.hash = "postfaecher/" + encodeURIComponent(next.name);
   } catch (error) {
     complain(error);
   }
@@ -304,7 +305,7 @@ $("general").addEventListener("submit", async event => {
 $("secret").addEventListener("submit", async event => {
   event.preventDefault();
   try {
-    await api("password", { old: $("secret-old").value, new: $("secret-new").value });
+    await busy(event.submitter || event.target.querySelector("button"), () => api("password", { old: $("secret-old").value, new: $("secret-new").value }));
     event.target.reset();
     toast(t("Neues Passwort gilt. Andere Geräte müssen sich neu anmelden."));
   } catch (error) {

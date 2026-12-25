@@ -67,7 +67,8 @@ def write(account, words, serious, monday, rows, name="Dieter", photo=b"", medal
     waiting = sorted(named(r for r in unsure if r[2] is None), key=lambda r: -r[3])[:CLOSEST]
     form = _DAYS.get(account.report, "%d/%m")
     first, last = (d.strftime(form) for d in (monday, monday + datetime.timedelta(days=6)))
-    title = tell("Wochenbericht von Dieter: %s Mal Dosenfleisch", "Wochenbericht: %s Mails als Spam aussortiert", len(moved))
+    title = tell("Wochenbericht von Dieter: 1 Mal Dosenfleisch", "Wochenbericht: 1 Mail als Spam aussortiert") if len(moved) == 1 else \
+        tell("Wochenbericht von Dieter: %s Mal Dosenfleisch", "Wochenbericht: %s Mails als Spam aussortiert", len(moved))
     hello = tell("Moin, hier ist Dieter. Das war meine Woche vom %s bis %s:", "Die Woche vom %s bis %s in Zahlen:", first, last)
     figures = [(tell("Beschnuppert", "Geprüft"), len(rows)), (tell("Verputzt", "In den Spamordner verschoben"), len(moved)),
                (tell("Magengrummeln", "Unsicher"), len(unsure)),
