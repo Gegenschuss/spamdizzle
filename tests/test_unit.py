@@ -20,6 +20,7 @@ import sqlite3
 import tempfile
 import threading
 import time
+import unicodedata
 import unittest
 import zipfile
 import zlib
@@ -1050,6 +1051,15 @@ class ImapHelperTest(unittest.TestCase):
     def test_ranges(self):
         self.assertEqual(imapbox._ranges([5, 1, 2, 3, 9]), "1:3,5,9")
         self.assertEqual(imapbox._ranges([4]), "4")
+
+    def test_folders_without_a_purpose_are_known_by_name(self):
+        find = lambda kind, *names: imapbox.Mailbox.find_special(None, kind, [([], n) for n in ("INBOX",) + names])  # noqa: E731
+        for junk, sent, trash in (("Spamverdacht", "Gesendet", "Gelöscht"), ("Correo no deseado", "Elementos enviados", "Papelera"),
+                                  ("INBOX.Indésirables", "INBOX.Envoyés", "INBOX.Corbeille"), ("Lixo Eletrônico", "Itens Enviados", "Lixeira"),
+                                  ("Bulk", "Sent", "Trash"), (unicodedata.normalize("NFD", "Courrier indésirable"), "Éléments envoyés", "Éléments supprimés")):
+            names = ("Kunden", trash, "Vielleicht Spam", sent, junk)
+            self.assertEqual((find("junk", *names), find("sent", *names), find("trash", *names)), (junk, sent, trash))
+        self.assertIsNone(find("junk", "Spamrezepte", "Vielleicht Spam", "Lixo"))
 
     def test_find_special(self):
         find = lambda kind, folders: imapbox.Mailbox.find_special(None, kind, folders)  # noqa: E731

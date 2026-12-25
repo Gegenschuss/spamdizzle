@@ -8,6 +8,7 @@ import select
 import socket
 import ssl
 import time
+import unicodedata
 from dataclasses import dataclass
 
 # imaplib bricht sonst bei Suchergebnissen aus sehr großen Ordnern ab.
@@ -20,15 +21,21 @@ _LIST = re.compile(rb'\((?P<flags>[^)]*)\) (?:"(?:\\.|[^"])*"|NIL) (?P<name>.*)'
 # NAMESPACE (("" "/")) (("Other Users/" "/")) NIL: eigene, fremde und gemeinsame Ordner
 _NAMESPACES = re.compile(rb'NIL|\((?:\s*\((?:"(?:[^"\\]|\\.)*"|[^()"])*(?:\([^()]*\)[^()"]*)*\))+\s*\)', re.I)
 _PREFIX = re.compile(rb'\(\s*"((?:[^"\\]|\\.)*)"\s+(?:"|NIL)', re.I)
+# Nennt der Server den Zweck seiner Ordner nicht, bleiben nur die üblichen Namen, in allen Sprachen der Oberfläche
 _SPECIAL = {
-    "junk": (rb"\junk", ("junk", "spam", "junk e-mail", "junk-e-mail", "junk email", "spamverdacht", "bulk mail",
-                         "unerwünscht", "unerwünschte werbung")),
+    "junk": (rb"\junk", ("junk", "spam", "junk e-mail", "junk-e-mail", "junk email", "spamverdacht", "bulk mail", "bulk",
+                         "unerwünscht", "unerwünschte werbung", "correo no deseado", "correo basura", "no deseado",
+                         "courrier indésirable", "indésirables", "indésirable", "pourriel", "pourriels", "lixo eletrônico",
+                         "lixo eletrónico", "lixo electrónico")),
     "sent": (rb"\sent", ("sent", "sent items", "sent messages", "sent mail", "gesendet", "gesendete objekte",
-                         "gesendete elemente", "gesendete nachrichten")),
-    "archive": (rb"\archive", ("archive", "archiv", "archives")),
+                         "gesendete elemente", "gesendete nachrichten", "enviados", "elementos enviados", "mensajes enviados",
+                         "correo enviado", "envoyés", "éléments envoyés", "messages envoyés", "courrier envoyé", "itens enviados",
+                         "mensagens enviadas", "enviadas")),
+    "archive": (rb"\archive", ("archive", "archiv", "archives", "archivo", "archivados", "arquivo", "arquivados")),
     "trash": (rb"\trash", ("trash", "papierkorb", "deleted items", "deleted messages", "gelöscht", "gelöschte objekte",
-                           "gelöschte elemente")),
-    "drafts": (rb"\drafts", ("drafts", "entwürfe")),
+                           "gelöschte elemente", "papelera", "elementos eliminados", "eliminados", "corbeille",
+                           "éléments supprimés", "messages supprimés", "lixeira", "lixo", "itens excluídos", "itens eliminados")),
+    "drafts": (rb"\drafts", ("drafts", "entwürfe", "borradores", "brouillons", "rascunhos")),
 }
 
 
@@ -227,7 +234,7 @@ class Mailbox:
                 return name
         for wanted in names:
             for _, name in usable:
-                if re.split(r"[/.]", name)[-1].lower() == wanted:
+                if unicodedata.normalize("NFC", re.split(r"[/.]", name)[-1]).lower() == wanted:
                     return name
         return None
 

@@ -103,7 +103,7 @@ function serverOf(address) {
   return PROVIDERS.find(p => p[3].test(domain))?.[1] || "imap." + domain;   // stimmt bei vielen Anbietern
 }
 
-/** Ein Vorschlag für die Bezeichnung: anna@studio.de wird "anna", info@studio.de wird "studio" */
+/** Ein Vorschlag für die Bezeichnung: anna@studio.example wird "anna", info@studio.example wird "studio" */
 function nameFor(address) {
   const [local, domain = ""] = address.trim().toLowerCase().split("@").map(part => part.replace(/[^\p{L}\p{N}._+-]/gu, "").replace(/^[^\p{L}\p{N}]+/u, ""));
   const host = domain.includes(".") ? domain.split(".").slice(0, -1).sort((a, b) => b.length - a.length)[0] : "";
