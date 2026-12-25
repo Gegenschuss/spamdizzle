@@ -4,7 +4,7 @@ let audio = null, sounds = null, band = null, rush = null, playing = 0, next = 0
 
 /** Erst nach einem Klick, vorher lässt der Browser nichts hören. context: zum Prüfen ein anderer als der Lautsprecher */
 export function open(context) {
-  if (audio) return audio.resume?.();
+  if (audio) return pause(false);
   try {
     audio = context || new AudioContext();
   } catch {
@@ -30,7 +30,7 @@ export function close() {
   audio = sounds = band = rush = null;
   next = 0;   // die nächste Uhr fängt wieder bei null an
 }
-export const pause = still => { if (still) audio?.suspend?.(); else audio?.resume?.(); };
+export const pause = still => { (still ? audio?.suspend?.() : audio?.resume?.())?.catch(() => {}); };   // wird sie dabei geschlossen, ist es eh egal
 
 let muted = false;
 export const mute = still => { muted = still; };

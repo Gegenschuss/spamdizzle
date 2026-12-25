@@ -2452,6 +2452,17 @@ class DaemonTest(ImapCase):
         self.assertFalse(thread.is_alive())
         self.assertLess(time.time() - start, 1.5)
 
+    def test_mail_whose_move_was_cut_off_is_looked_at_again_soon(self):
+        """Reservieren ging noch, beim Verschieben riss die Leitung ab: nicht bis zum nächsten Lernen (15 min) liegen lassen"""
+        self.train()
+        spam = self.new("spam")
+        self.me.select("INBOX")
+        self.me.uid("STORE", self.me.uid("SEARCH", "HEADER", "MESSAGE-ID", spam)[1][0], "+FLAGS", "(sf-claim)")
+        with mock.patch.object(engine, "STUCK_SECONDS", 1):
+            thread, _ = self.start()
+            self.wait(lambda: spam in self.content("Junk"))
+            self.assertFalse(thread.filter.waiting)
+
     def test_mail_arriving_right_before_idle(self):
         _, box = self.machine()
         stop = engine.Stop()

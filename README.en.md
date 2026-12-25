@@ -137,6 +137,8 @@ Before every spell comes one of twenty mini-games, five seconds long, playable w
 decides how strong the spell is. Between the levels, a tin, a letterbox and a prince with money troubles find out who is
 sending all that spam. After 36 levels the story ends and New Game+ begins.
 
+![A scene from the story: Dieter and a fish wearing a headset who says: To confirm, simply click on this hook](docs/story.png)
+
 - **Overview:** every email of the last 30 days between wanted (letter), unsure (egg) and spam (meat), plus mail per day,
   the state of the mailboxes and where the spam comes from.
 - **Emails:** list and search, with the reasons in words. “Spam” and “Wanted” move the email in the mailbox, and both machines

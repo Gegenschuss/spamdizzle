@@ -176,6 +176,7 @@ class Filter:
         self.warned_untrained = False
         self.junk_uids = set()   # was beim letzten Nachsehen im Spamordner lag
         self.refused = False     # der Server gibt gerade nichts heraus (z. B. Tageslimit erreicht)
+        self.waiting = False     # hier liegt eine Reservierung, die vielleicht steckengeblieben ist
         self.trash = None
         self.maybe_folder = self.maybe_name = None   # der Ordner für unsichere Mails, und wie er heißen soll
         self.news_folder = self.news_name = None     # und der für Newsletter
@@ -326,7 +327,7 @@ class Filter:
     def learn(self, box):
         name, inbox = self.account.name, self.account.inbox
         done = {"spam": 0, "ham": 0}
-        self.refused = False
+        self.refused = self.waiting = False
         self.store.admit(self.account)
         if self.store.get("signature") != self.store.signature:
             self.log.warning("das Programm wurde aktualisiert, dieser ältere Prozess beendet sich")
@@ -509,6 +510,7 @@ class Filter:
         self.unclaim(box, old)
         self.store.unmark_handled("stuck", *where, (set(since) - set(stuck)).union(old))
         self.store.mark_handled("stuck", *where, set(stuck) - set(old))
+        self.waiting = self.waiting or len(stuck) > len(old)
 
     def unclaim(self, box, uids):
         """Doch nicht verschoben. Im Ordner für Newsletter hieße es ohne sf-ham, der Nutzer hätte sie hergelegt."""
@@ -1137,7 +1139,8 @@ class Worker(threading.Thread):
             if self.due or time.monotonic() >= next_learn:
                 self.due = False
                 worker.learn(box)
-                next_learn = time.monotonic() + cfg.learn_interval
+                # Riss vorhin beim Verschieben die Verbindung ab, soll die Mail nicht bis zum nächsten Lernen liegen bleiben
+                next_learn = time.monotonic() + (min(cfg.learn_interval, STUCK_SECONDS + 1) if worker.waiting else cfg.learn_interval)
             box.reset_news()
             found = worker.check(box)
             self.healthy = not worker.refused

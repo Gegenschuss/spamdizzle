@@ -167,6 +167,7 @@
 
 /* Schmal oder niedrig: alles untereinander, das Feld so breit wie es geht */
 /* Die Geschichte zwischen den Leveln */
+.playing:has(.tale) { overflow: hidden; }
 .tale { position: fixed; inset: 0; z-index: 9; display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; color: var(--deep); cursor: pointer; }
 .place { position: absolute; inset: 0; width: 100%; height: 100%; }
 .actors { position: relative; display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-items: end; width: min(940px, 100%); margin: 0 auto; }
