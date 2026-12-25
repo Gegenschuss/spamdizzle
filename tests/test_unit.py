@@ -1135,6 +1135,60 @@ class ImapHelperTest(unittest.TestCase):
         self.assertEqual([(m.uid, m.received, m.raw, m.state[0]) for m in box.fetch([5, 6, 7, 8], "BODY.PEEK[]")],
                          [(5, " 1-Jan-2026 00:00:00 +0000", b"", None), (6, "x", b"abc", None), (7, "", b'a "b" \\ c', {b"sf-ham"}), (8, "", b"", None)])
 
+    class Server:
+        """Antwortet der Reihe nach: [(erwarteter Befehl, Angaben für response(), Zeilen)]"""
+
+        def __init__(self, *answers):
+            self.answers, self.extra = list(answers), {}
+
+        def uid(self, command, *_):
+            expected, extra, data = self.answers.pop(0)
+            assert command == expected, (command, expected)
+            self.extra = dict(extra)
+            return "OK", data
+
+        def response(self, name):
+            return name, self.extra.pop(name, [None])
+
+    def test_two_reach_for_the_same_mail(self):
+        def claim(state, *answers, caps=("CONDSTORE",)):
+            box = imapbox.Mailbox.__new__(imapbox.Mailbox)
+            box.caps, box.can_mark, box.imap = set(caps), True, self.Server(*answers)
+            won = box.claim(5, "sf-claim", ("sf-claim", "sf-spam"), state)
+            self.assertEqual(box.imap.answers, [])
+            return won
+
+        def seen(flags, modseq=9):
+            return "FETCH", {}, [b"1 (UID 5 MODSEQ (%d) FLAGS (%s))" % (modseq, flags)]
+        fresh, refused = (set(), 7), ("STORE", {"MODIFIED": [b"5"]}, [None])
+        self.assertTrue(claim(fresh, ("STORE", {}, [b"1 (UID 5 MODSEQ (8))"])))
+        self.assertFalse(claim(({b"sf-spam"}, 7)))                                               # schon beim Laden vergeben
+        self.assertFalse(claim(fresh, ("STORE", {}, [b"1 (UID 5 MODSEQ (8) FLAGS (sf-claim))"])))    # beide im selben Moment
+        self.assertTrue(claim(fresh, ("STORE", {}, [None]), seen(b"sf-claim")))                  # keine Bestätigung: Mail noch da?
+        self.assertFalse(claim(fresh, ("STORE", {}, [None]), ("FETCH", {}, [None])))             # inzwischen gelöscht
+        self.assertTrue(claim(fresh, refused, seen(b"\\Seen"), ("STORE", {}, [None])))           # nur gelesen worden
+        self.assertFalse(claim(fresh, refused, seen(b"sf-claim")))                               # die andere war schneller
+        self.assertFalse(claim(fresh, refused, *[seen(b""), refused] * 4))                       # nicht ewig
+        self.assertTrue(claim((None, None), seen(b"")[:2] + ([b"1 (UID 5 FLAGS ())"],), ("STORE", {}, [None]), caps=()))
+        self.assertFalse(claim((None, None), ("FETCH", {}, [None]), caps=()))
+
+    def test_announced_waiting_that_is_refused(self):
+        def idle(*lines):
+            box = imapbox.Mailbox.__new__(imapbox.Mailbox)
+            box.caps, box.imap, near = {"IDLE"}, mock.Mock(), socket.socketpair()
+            self.addCleanup(near[0].close), self.addCleanup(near[1].close)
+            box.imap._new_tag.return_value, box.imap.socket.return_value = b"A1", near[0]
+            box.imap.readline.side_effect = lines
+            with mock.patch.object(box, "_buffered", return_value=False):
+                started = time.monotonic()
+                box.idle(.2, near[1].fileno())
+            return "IDLE" in box.caps, time.monotonic() - started > .15, box.imap.send.call_count
+        self.assertEqual(idle(b"A1 NO not here\r\n"), (False, False, 1))
+        self.assertEqual(idle(b"+ idling\r\n", b"A1 OK done\r\n"), (True, True, 2))
+        self.assertEqual(idle(b"* 5 exists\r\n", b"+ idling\r\n", b"A1 OK done\r\n"), (True, False, 2))   # Post schon vor dem Warten
+        self.assertRaises(imapbox.MailboxError, idle, b"+ idling\r\n", b"A1 NO failed\r\n")
+        self.assertRaises(imaplib.IMAP4.abort, idle, b"")
+
     def test_replies_and_unsubscribing_in_other_languages(self):
         for title, token in (("RES: Orçamento", "+re:fake-reply"), ("ENC: Fatura", "+re:fake-forward"), ("RV: Factura", "+re:fake-forward"),
                              ("TR: Devis", "+re:fake-forward"), ("Resultado: 3", None), ("Encomenda: enviada", None)):

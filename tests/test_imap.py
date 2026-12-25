@@ -40,8 +40,8 @@ def server(**options):
 
 
 def tearDownModule():
-    for s in servers.values():
-        s.stop()
+    while servers:
+        servers.popitem()[1].stop()
 
 
 @unittest.skipUnless(os.environ.get("DOVECOT"), "DOVECOT nicht gesetzt")
@@ -1830,6 +1830,13 @@ class ConnectionTest(ImapCase):
                 with self.assertRaises(ssl.SSLError):
                     self.connect(self.account(**dict(good, **wrong)))
 
+    def test_names_and_passwords_with_special_letters(self):
+        """LOGIN kann nur ASCII, für alles andere gibt es AUTHENTICATE PLAIN."""
+        self.connect(self.account(user="a\\\"b")).close()
+        self.connect(self.account(user="jörg")).close()
+        for user, password in (("jörg", "falsch"), ("jorg", "größe"), ("jorg", 'a"b\\c')):
+            with self.assertRaisesRegex(imapbox.LoginError, "abgelehnt"):
+                imapbox.Mailbox(self.account(user=user, password=password))
 
     def test_trouble_in_words(self):
         with socket.socket() as closed:

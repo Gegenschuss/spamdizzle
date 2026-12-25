@@ -19,6 +19,7 @@ log_path = {root}/dovecot.log
 protocols = imap
 default_vsz_limit = 0
 auth_failure_delay = 0
+auth_username_chars =
 ssl = yes
 ssl_cert = <{root}/cert.pem
 ssl_key = <{root}/key.pem
