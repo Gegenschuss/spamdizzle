@@ -6,7 +6,8 @@
 2. Der Vergleich mit den ähnlichsten schon gelernten Mails erkennt Wellen und Serien, auch in leicht geänderter Fassung.
 3. Die Wortstatistik aus bayes.py kennt auch, was gerade eben erst gelernt wurde.
 
-Danach urteilen sie noch einmal, ohne den Text zu lesen (judge): Harmlose Worte kann jeder dazuschreiben.
+Danach urteilen sie noch einmal, ohne den Text zu lesen (judge): Harmlose Worte kann jeder dazuschreiben. Damit die
+Maschine sich weniger davon beeindrucken lässt, übt sie jede Mail zusätzlich ohne die Wörter im Text (train).
 
 An 3.700 echten Mails, Tag für Tag beurteilt und erst danach gelernt, fangen sie zusammen 84 % statt 68 % des Spams, und das
 mit 1 statt 14 falsch aussortierten von 2.538 erwünschten. Gelernt wird aus den Merkmalen, die der Speicher ohnehin zu jeder
@@ -21,6 +22,7 @@ from array import array
 from . import bayes
 
 STRICTNESS = 3.0     # wie sehr sich die Maschine an einzelne Ausreißer anpasst (C)
+SILENT = 0.3         # so viel zählt eine Mail beim Üben ohne die Wörter im Text, siehe train
 PRECISION = 0.1      # so genau wird gerechnet, mehr ändert an den Urteilen nichts
 MAX_ROUNDS = 60
 NEIGHBOURS = 5
@@ -31,7 +33,7 @@ CAUTION = 0.15       # Aufschlag auf die Hürde, sooft sich der gelernte Spam ge
 MAX_CLUES = 25
 # Das zweite Urteil, ohne die Wörter im Text, zählt vorsichtiger: 0,98 ist dann erst 0,9. Und es zählt gar nicht, wenn der Text
 # fast sicher für erwünscht spricht. An echter Post bringt es so einen halben bis zwei Punkte mehr Erkennung ohne einen Fehlalarm
-# mehr. Hängt jemand seinem Spam Text aus erwünschten Mails an, erkennt der Filter noch 48 statt 10 von 100. Bei Neulingen hielt
+# mehr. Hängt jemand seinem Spam Text aus erwünschten Mails an, erkennt der Filter noch 53 statt 10 von 100. Bei Neulingen hielt
 # es Mails aus unbekannten Versandprogrammen für Spam, deshalb braucht es genügend erwünschte.
 RESERVE, SURELY_WANTED, CLEAR, ENOUGH = 1.7, 0.03, 0.99, 1000
 BARE = 0.05          # Kennt mehr als dieser Anteil der gelernten Mails die Machart noch nicht, bleibt sie außen vor
@@ -65,12 +67,12 @@ def _split(tokens):
 
 def train(mails):
     """mails: [(ist es Spam?, merkmale)] in fester Reihenfolge -> Model oder None, wenn eine Sorte fehlt"""
-    numbers, places, data, spam, bare = {}, [], [], bytearray(), 0
+    numbers, places, data, mute, spam, bare = {}, [], [], [], bytearray(), 0
     for is_spam, tokens in mails:
         row = len(spam)
         spam.append(1 if is_spam else 0)
-        parts = []
-        for scale, part in _split(tokens):
+        parts, groups = [], _split(tokens)
+        for scale, part in groups:
             ids = array("I")
             for token in part:
                 number = numbers.setdefault(token, len(places))
@@ -81,26 +83,30 @@ def train(mails):
                 ids.append(number)
             parts.append((scale / math.sqrt(len(ids)), ids))
         data.append(parts)
+        mute.append([part for part, (_, group) in zip(parts, groups) if ":" in group[0]])
         bare += not any(token[0] == "+" for token in tokens)
     if bare > BARE * len(spam):   # nach einem Update: Sonst lernte die Maschine, wer schon mit der neuen Version gelernt ist
-        data = [[(share if places[ids[0]] else 0.0, ids) for share, ids in parts] for parts in data]
+        data, mute = ([[(share if places[ids[0]] else 0.0, ids) for share, ids in parts] for parts in some] for some in (data, mute))
     many = sum(spam)
     if not many or many == len(spam):
         return None
-    weights, apart = _separate(data, spam, len(places))
+    # Jede Mail übt er zweimal, einmal ohne die Wörter im Text. So lernt er, auch am Rest zu erkennen, woran er ist, und
+    # harmloser Text entschuldigt nicht mehr alles.
+    weights, apart = _separate(data + mute, spam + spam, len(places))
     rare = [math.log(len(spam) / len(p)) ** 2 if len(p) > 1 else 0.0 for p in places]
     norms = array("f", (math.sqrt(sum(rare[i] for _, ids in parts for i in ids)) or 1.0 for parts in data))
     return Model(bytes(spam), norms, {token: (weights[i], places[i]) for token, i in numbers.items()}, apart)
 
 
 def _separate(data, spam, size):
-    """Duale Koordinatensuche (Hsieh u. a. 2008): L2-Verlust, beide Sorten zählen gleich viel. -> Gewichte, apart"""
+    """Duale Koordinatensuche (Hsieh u. a. 2008): L2-Verlust, beide Sorten zählen gleich viel. In der zweiten Hälfte stehen
+    dieselben Mails noch einmal, gekürzt und mit weniger Gewicht. -> Gewichte, apart der ersten Hälfte"""
     weights = [0.0] * size
     get, total, many = weights.__getitem__, len(spam), sum(spam)
-    rows = []
-    for parts, is_spam in zip(data, spam):
+    rows, half = [], total // 2
+    for at, (parts, is_spam) in enumerate(zip(data, spam)):
         parts = [(share, ids) for share, ids in parts if share]
-        slack = (many if is_spam else total - many) / (STRICTNESS * total)
+        slack = (many if is_spam else total - many) / (STRICTNESS * total * (SILENT if at >= half else 1))
         rows.append([1 if is_spam else -1, parts, slack, sum(share * share * len(ids) for share, ids in parts) + slack, 0.0])
     order, shuffle = list(rows), random.Random(1).shuffle
     for _ in range(MAX_ROUNDS):
@@ -124,9 +130,10 @@ def _separate(data, spam, size):
                         weights[i] += change
         if worst < PRECISION:
             break
-    # Was eine Mail selbst zu ihrem Urteil beigetragen hat, abgezogen. Das erspart, für jede ein eigenes Modell zu rechnen.
-    return weights, [sum(share * sum(map(get, ids)) for share, ids in parts) - side * own * (curve - slack)
-                     for side, parts, slack, curve, own in order]
+    # Was eine Mail selbst zu ihrem Urteil beigetragen hat, ganz und gekürzt, abgezogen. Das erspart, für jede ein eigenes
+    # Modell zu rechnen.
+    part_of = [side * own * (curve - slack) for side, _, slack, curve, own in order]
+    return weights, [sum(share * sum(map(get, ids)) for share, ids in row[1]) - part_of[at] - part_of[at + half] for at, row in enumerate(order[:half])]
 
 
 def _nearness(model, rows, without=None):

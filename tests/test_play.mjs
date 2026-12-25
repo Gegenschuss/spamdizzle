@@ -440,6 +440,10 @@ const tests = {
     knob("Ton").click();
     await hide();
     assert.equal(peek().saved.plain, false);
+    // Wieder am Gerät, und hier ist nichts ungespeichert: Dann gilt sofort, was anderswo gespielt wurde
+    server.games[""] = { ...server.games[""], rev: 95, moves: 44, spells: { ...server.games[""].spells, move: 9 } };
+    await hide();
+    assert.deepEqual([peek().saved.moves, peek().saved.spells.move, peek().saved.rev], [44, 9, 95]);
     game.leave();
     await run(50);
     // Die Geschichte läuft nicht rückwärts, und das Geschenk zum Schluss gibt es nur einmal
@@ -579,6 +583,28 @@ const tests = {
     pill();
     game.leave();
     await run(50);
+    // Auch wenn mitten im Level eine Karte offen ist, geht es nicht stillschweigend verloren
+    await game.enter();
+    const match = await start(peek), title = () => card().querySelector("h2").textContent, { number } = peek().run;
+    peek().run.lid.click();
+    pill();
+    node(number).click();
+    await run(50);
+    assert.deepEqual([peek().match === match, title()], [true, "Züge nachlegen"]);
+    for (let i = 0; i < 2; i++) {
+      pill();
+      node(number - 1).click();
+      await run(50);
+      assert.deepEqual([peek().match === match, title()], [true, "Mitten im Essen aufstehen?"]);
+    }
+    byText("Weiterspielen").click();   // zurück zur Karte davor, denn auf der könnten gekaufte Züge liegen
+    byText("Weiterspielen").click();
+    assert.deepEqual([title(), peek().match === match], ["Züge nachlegen", true]);
+    byText("Weiterspielen").click();
+    assert.deepEqual([peek().run.started, card().hidden], [true, true]);
+    pill();
+    game.leave();
+    await run(50);
     assert.deepEqual([sheet(), $("dieter").parentNode.id, errors], [null, "poke", []]);
   },
   /** Sieg für Sieg liegt mehr auf dem Feld. Vorbei ist die Serie erst, wenn jemand aufgibt. */
@@ -627,7 +653,9 @@ const tests = {
     const { saved } = peek(), now = Number(saved.stars[2]);
     assert.deepEqual([saved.wins, saved.pig, saved.meat, spells(saved) - before], [5, 30, 4 + now, (now === 3 ? 2 : 1) + 1 + 2]);
     await meal();
+    byText("Überraschungsdose öffnen").focus();
     byText("Überraschungsdose öffnen").click();
+    assert.equal(document.activeElement.textContent, "Nächstes Level");
     assert.equal(card().querySelector(".tin").querySelectorAll("code").length, 2);
     peek().run.title.click();
     [...sheet().all()].filter(n => n.classList.contains("tent"))[1].click();
@@ -650,6 +678,59 @@ const tests = {
     await win(peek);
     assert.deepEqual([peek().saved.wins, peek().saved.pig, peek().saved.meat, peek().saved.season], [old.wins, old.pig, old.meat, old.season]);
     time -= 40 * 24 * HOUR;
+  },
+  /** Während die Karte offen ist, frisst der Filter weiter. In den Vorrat passen trotzdem nur 99, mehr nähme der Server nicht an. */
+  async the_larder_never_overflows() {
+    const { game, peek } = await load(stand({ pig: 30, moves: 80 })), tent = i => [...sheet().all()].filter(n => n.classList.contains("tent"))[i].click();
+    await game.enter();
+    await start(peek);
+    peek().run.title.click();
+    tent(1);
+    server.overview.total.eaten = 20;
+    await run(1500);
+    assert.equal(peek().saved.moves, 95);
+    byText("Mit dem Dosenöffner knacken").click();
+    await run(50);
+    assert.deepEqual([server.games[""].moves, server.games[""].pig], [99, 26]);
+    sheet().close();
+    // Ein anderes Gerät war schneller
+    server.overview.total.eaten = 0;
+    Object.assign(peek().saved, { pig: 30, moves: 0 });
+    peek().run.title.click();
+    tent(1);
+    Object.assign(peek().saved, { pig: 0, moves: 30 });
+    byText("Mit dem Dosenöffner knacken").click();
+    assert.deepEqual([peek().saved.moves, peek().saved.pig], [30, 0]);
+    game.leave();
+  },
+  /** Was es auf dem Jahrmarkt gab, rettet auch ein verlorenes Level: Die Karte darunter weiß davon */
+  async the_fair_saves_a_lost_level() {
+    const { game, peek } = await load(stand({ pig: 30, moves: 0, spells: { search: 0, move: 0, expunge: 0, store: 0, idle: 0, sort: 0 } }));
+    await game.enter();
+    const match = await start(peek);
+    match.moves = 1;
+    match.aspic.fill(2);
+    swap(...match.possible()[0]);
+    while (card().hidden) await run(33);
+    assert.ok(!byText("5 Züge aus dem Vorrat"));
+    peek().run.title.click();
+    [...sheet().all()].filter(n => n.classList.contains("tent"))[1].click();
+    byText("Mit dem Dosenöffner knacken").click();
+    sheet().close();
+    await run(50);
+    // Und wenn ein anderes Gerät den Vorrat gerade geleert hat, geht es nicht mit null Zügen weiter
+    const more = byText("5 Züge aus dem Vorrat");
+    peek().saved.moves = 0;
+    more.click();
+    assert.deepEqual([match.moves, peek().run.started, Boolean(byText("5 Züge aus dem Vorrat"))], [0, false, false]);
+    peek().saved.moves = 7;
+    peek().run.title.click();
+    sheet().close();
+    await run(50);
+    byText("5 Züge aus dem Vorrat").click();
+    await run(1200);
+    assert.deepEqual([match.moves, peek().run.started, peek().saved.moves], [5, true, 2]);
+    game.leave();
   },
   /** Das Rad dreht sich einmal am Tag, zeigt danach immer auf den Trostpreis neben dem Hauptgewinn, und wer mittendrin geht, hat ihn trotzdem */
   async wheel() {
@@ -678,6 +759,17 @@ const tests = {
     game.leave();
     await run(50);
     assert.equal(server.games[""].wheel, today());
+    // Auf einem veralteten Stand geht der Trostpreis beim Abgleich verloren, also darf noch einmal gedreht werden
+    await game.enter();
+    server.games[""] = { ...server.games[""], wheel: 0, rev: 90 };
+    peek().saved.wheel = 0;
+    peek().run.title.click();
+    [...sheet().all()].find(n => n.classList.contains("tent")).click();
+    byText("Drehen").click();
+    await run(700);
+    assert.equal(server.games[""].wheel, 0);
+    game.leave();
+    await run(50);
     time -= 24 * HOUR;
   },
   /** Zwischen zwei Leveln kommt höchstens eine Nummer: nach Level 5 Reklame, nach Level 7 die Bewertung. Das X läuft viermal weg. */
@@ -772,6 +864,11 @@ const tests = {
     const { terminal, cli } = peek().run, type = async line => { while (terminal.firstChild) terminal.firstChild.remove(); cli.value = line; [...$("view-spiel").all()].find(n => n.className === "cli").fire("submit", {}); for (let i = 0; i < 20; i++) await run(33); return terminal.children.map(n => n.textContent); };
     assert.deepEqual(await type("search"), ["> search", "* Erst das Level anfangen, dann zaubern."]);
     await start(peek);
+    swap(...peek().match.possible()[0]);   // es kracht noch
+    await run(33);
+    assert.equal((await type("search"))[1], "* Moment, Dieter kaut noch.");
+    assert.equal(await settle(peek), "frei");
+    await run(3000);
     assert.deepEqual(await type("   "), []);
     assert.deepEqual(await type("a001 Look"), ["> a001 Look", "* Speiseröhre. Es geht steil abwärts. Von oben kommt Post.", "* Geheimnis 1 von 52"]);
     assert.deepEqual(await type("LOOK"), ["> LOOK", "* Speiseröhre. Es geht steil abwärts. Von oben kommt Post."]);   // kein zweites Mal gezählt
@@ -794,7 +891,7 @@ const tests = {
     assert.ok(!tube());
     for (let i = 0; i < 60; i++) assert.match((await type("w20"))[1], /^\* Du würfelst eine (1?\d|20)\. /);
     assert.match((await type("STATS"))[1], /Dose der Stufe 3\. /);
-    for (const [line, reply] of [["'; DROP TABLE mails", /Tisch/], [":(){ :|:& };:", /Gabelbombe/], ["127.0.0.1", /schönsten/], ["select * from mails", /Tisch/], ["cd", /schönsten/]]) assert.match((await type(line))[1], reply);
+    for (const [line, reply] of [["café", /418/], ["thé", /418/], ["Olá", /250/], ["brew install dieter", /kuh/], ["'; DROP TABLE mails", /Tisch/], [":(){ :|:& };:", /Gabelbombe/], ["127.0.0.1", /schönsten/], ["select * from mails", /Tisch/], ["cd", /schönsten/]]) assert.match((await type(line))[1], reply);
     game.leave();
   },
   async secret_keys() {

@@ -47,7 +47,8 @@ export class Node extends Events {
   getContext() { return this.ctx ??= paper(this); }
   *all() { for (const c of this.children) { yield c; yield* c.all(); } }
   is(one) { const m = /^([a-z0-9]*)((?:[.#][\w-]+|\[\w+\])*)$/i.exec(one.trim()); if (!m) return false; return (!m[1] || m[1] === this.tag) && (m[2].match(/[.#][\w-]+|\[\w+\]/g) || []).every(p => p[0] === "." ? this.classList.contains(p.slice(1)) : p[0] === "#" ? this.id === p.slice(1) : Boolean(this[p.slice(1, -1)])); }
-  matches(s) { return s.split(",").some(x => this.is(x)); }
+  /** Auch „.a .b“: selbst .b und irgendwo darüber .a */
+  matches(s) { return s.split(",").some(x => { const [last, ...above] = x.trim().split(/ +(?![^[]*\])/).reverse(); return this.is(last) && (!above.length || Boolean(this.parentNode?.closest?.(above.reverse().join(" ")))); }); }
   querySelector(s) { for (const n of this.all()) if (n.matches(s)) return n; return null; }
   querySelectorAll(s) { return [...this.all()].filter(n => n.matches(s)); }
   closest(s) { for (let n = this; n; n = n.parentNode) if (n.matches?.(s)) return n; return null; }

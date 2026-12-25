@@ -542,10 +542,10 @@ class ModelTest(TempCase):
                 self.assertEqual(once, model.score(known, tokens | more, bayes.score({t: counts.get(t, (0, 0)) for t in tokens | more if t[0] != "+"}, 60, 60)[0]))
                 self.assertEqual(twice[0] > .5, is_spam)
                 self.assertGreaterEqual(twice[0], once[0])
+                if twice[0] > once[0]:
+                    self.assertTrue(twice[1] and all(":" in t for t, _ in twice[1]))   # die Begründung gehört zu dem Urteil, das zählt
             if is_spam:
-                self.assertLess(once[0], .8)
-                self.assertGreater(twice[0], .8)
-                self.assertTrue(twice[1] and all(":" in t for t, _ in twice[1]))   # die Begründung gehört zu dem Urteil, das zählt
+                self.assertGreater(once[0], .8)   # geübt hat er auch ohne die Wörter im Text
         # Spricht der Text fast sicher für erwünscht, bleibt es dabei, und auch das zweite Urteil allein muss sich sehr sicher sein
         for first, second, final in ((.02, 1, .02), (.03, .98, .9), (.5, .9, .62), (.95, .98, .95), (.995, 1, .995)):
             with mock.patch.object(model, "score", side_effect=[(first, ["a"]), (second, ["b"])]):
@@ -559,10 +559,10 @@ class ModelTest(TempCase):
 
         def loss(known):
             total, spam = 0.0, sum(s for s, _ in mails)
-            for is_spam, tokens in mails:
+            for is_spam, tokens, much in [(*m, 1) for m in mails] + [(is_spam, {t for t in tokens if ":" in t}, model.SILENT) for is_spam, tokens in mails]:
                 margin = sum(scale * known.rows[t][0] / len(part) ** .5 for scale, part in model._split(tokens) for t in part)
                 share = len(mails) / 2 / (spam if is_spam else len(mails) - spam)
-                total += model.STRICTNESS * share * max(0, 1 - (margin if is_spam else -margin)) ** 2
+                total += model.STRICTNESS * much * share * max(0, 1 - (margin if is_spam else -margin)) ** 2
             return total + sum(weight ** 2 for weight, _ in known.rows.values()) / 2
         quick = loss(model.train(mails))
         with mock.patch.object(model, "PRECISION", 1e-9), mock.patch.object(model, "MAX_ROUNDS", 5000):

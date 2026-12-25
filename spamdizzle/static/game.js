@@ -794,7 +794,7 @@ async function command(event) {
   const before = saved.lore.length;
   const lines = shell.answer(line, {
     lore: saved.lore, moves: match.moves, place: Math.floor((run.number - 1) / 12) % 3, level: run.number, pixel: blocky, tube,
-    cast(name) { if (name !== "noop" && (!run.started || run.busy)) return false; choose(name); return true; },
+    cast(name) { if (name !== "noop" && (!run.started || run.busy)) return run.started ? "busy" : "no"; choose(name); return "yes"; },
     eat() { chomp(); noise.crunch(3, 4); }, boom() { shock(16); noise.boom(1); }, sparkle() { rain(); noise.magic(); }, cheer() { hop(); noise.cheer(2); },
   });
   for (const one of lines) print("* " + one, one === lines[0] ? "" : "good");
@@ -917,6 +917,7 @@ async function cast(name, at) {
 }
 /** Drei Sekunden Können vor jedem Zauber. Klemmt das Minispiel, wirkt der Zauber ganz normal. */
 async function contest(here) {
+  if (document.activeElement === here.cli) here.field.focus({ preventScroll: true });   // sonst verdeckt am Handy die Tastatur das Minispiel
   try {
     micro ??= await import("./micro.js");
     return run === here ? await micro.duel(here.tray, { pace: Math.min(1.45, 1 + (run.number - 1) * .005), keys: run.keyed, say: text => { here.spoken.textContent = text; } }) : null;
@@ -1061,7 +1062,8 @@ const song = () => run.number === 72 ? "vikings" : run.number % 12 ? ["polka", "
 /** Weiter im Level, mit mehr Zügen */
 async function resume(more = 0) {
   run.card.hidden = true;
-  run.started = true;
+  run.renew = null;
+  run.started = run.going = true;
   run.fared = "left";
   noise.music(saved.music, song());
   run.field.focus({ preventScroll: true });
@@ -1074,7 +1076,7 @@ async function resume(more = 0) {
 /** Was es an zusätzlichen Zügen gibt: Vorrat, Zauberbefehl, Laden */
 function supplies() {
   const { moves, spells } = saved, out = [];
-  if (moves) out.push(button(moves === 1 ? t("Ein Zug aus dem Vorrat") : t("{0} Züge aus dem Vorrat", Math.min(5, moves)), () => { const more = Math.min(5, saved.moves); saved.moves -= more; dirty = true; resume(more); }));
+  if (moves) out.push(button(moves === 1 ? t("Ein Zug aus dem Vorrat") : t("{0} Züge aus dem Vorrat", Math.min(5, moves)), () => { const more = Math.min(5, saved.moves); if (!more) return run.renew(); saved.moves -= more; dirty = true; resume(more); }));
   if (spells.idle || run.free === "idle") out.push(button(t("IDLE einsetzen"), () => { resume(); cast("idle", 0); }));
   out.push(button(t("Züge kaufen"), shop));
   if (!run.watched) out.push(button(t("Reklame ansehen: 3 Züge"), () => { run.watched = true; fair.advert(g, () => resume(3), el("p", { className: "gifts" }, el("code", { textContent: t("{0} Züge", number.format(3)) }))).catch(crash); }));
@@ -1088,7 +1090,11 @@ function reload() {
   run.aim = "";
   drawSpells();
   noise.pick();
+  refill();
+}
+function refill() {
   card(el("h2", { textContent: t("Züge nachlegen") }), larder(), supplies(), button(t("Weiterspielen"), () => resume(), "plain"));
+  run.renew = refill;
 }
 function shop() {
   noise.cash();
@@ -1134,7 +1140,7 @@ function begin(n) {
   run.board = match.cells.map(({ id }) => id);
   run.aspic = [...match.aspic];
   run.glides = [];
-  Object.assign(run, { score: 0, started: false, busy: true, picked: 0, from: -1, cursor: 27, over: -1, aim: "", wish: null, casting: false, speed: 1, feast: false, hurry: false, idle: 0, spare: 0, number: n, bought: 0, failed: false, rigged: "", free: perk(), tied: false, watched: false });
+  Object.assign(run, { score: 0, started: false, going: false, renew: null, busy: true, picked: 0, from: -1, cursor: 27, over: -1, aim: "", wish: null, casting: false, speed: 1, feast: false, hurry: false, idle: 0, spare: 0, number: n, bought: 0, failed: false, rigged: "", free: perk(), tied: false, watched: false });
   run.tray.dataset.feast = fair.feast();
   run.needle.style.left = "50%";
   run.aims.replaceChildren(...chips(goals()));
@@ -1166,7 +1172,7 @@ function give(names) {
 }
 /** Was der Jahrmarkt in fair.js vom Spiel braucht */
 const g = { FULL, card, button: (...all) => button(...all), glide, rest: long => rest(long), today: () => daysNow(), stars: n => stars(n), scene: n => scene(n), plusName: n => plusName(n), playing: () => Boolean(run),
-  give: names => { give(names); keep(); }, touch: () => { dirty = true; keep(); }, get saved() { return saved; } };
+  give: names => { give(names); keep(); }, touch: () => { dirty = true; keep(); }, renew: () => run?.renew?.(), get saved() { return saved; } };
 
 /** Die Tagesration: beim ersten Besuch am Tag ein Zauberbefehl, am siebten Tag in Folge von jedem einer */
 const daysNow = () => { const now = new Date(); return Math.floor((now - now.getTimezoneOffset() * 6e4) / 864e5); };
@@ -1189,6 +1195,7 @@ const stars = n => Number(saved.stars[n - 1] || 0);
 const rating = n => el("span", { className: "rating", role: "img", "aria-label": t("{0} von {1} Sternen", n, 3) }, ...[1, 2, 3].map(i => el("i", { className: i <= n ? "lit" : "" })));
 
 function card(...content) {
+  run.renew = null;   // Karten, auf denen der Vorrat steht, tragen sich danach selbst hier ein
   run.card.replaceChildren(...content.filter(Boolean));
   run.card.hidden = false;
   run.card.querySelector(".go")?.focus({ preventScroll: true });
@@ -1256,10 +1263,11 @@ function chart(first) {
   noise.open();
   noise.pick();
   fair.map(g, run.number, n => {
-    if (!run || run.started && n === run.number) return;
-    if (!run.started) return invite(n);
+    if (!run || run.going && n === run.number) return;
+    if (!run.going) return invite(n);
+    const open = run.started ? null : [...run.card.children], { renew } = run;   // eine Karte mitten im Level, vielleicht mit gekauften Zügen darauf
     run.started = false;
-    card(el("h2", { textContent: t("Mitten im Essen aufstehen?") }), el("p", { textContent: t("Dieses Level fängt dann von vorn an, und eine Siegesserie wäre auch weg.") }), button(t("Weiterspielen"), () => resume()), button(t("Trotzdem gehen"), () => { giveUp(); invite(n); }, "plain"));
+    card(el("h2", { textContent: t("Mitten im Essen aufstehen?") }), el("p", { textContent: t("Dieses Level fängt dann von vorn an, und eine Siegesserie wäre auch weg.") }), button(t("Weiterspielen"), () => { if (open) { card(...open); run.renew = renew; } else resume(); }), button(t("Trotzdem gehen"), () => { giveUp(); invite(n); }, "plain"));
   }, first);
 }
 /** Nach dem Sieg. Handyspiele zeigen jetzt alles auf einmal, hier kommt höchstens eine Nummer, und die nur alle paar Level. */
@@ -1286,13 +1294,14 @@ async function start() {
   await Promise.all(all.map((piece, i) => { const at = run.board.indexOf(piece.id); return move(piece, at, 420, (SIZE - rows(at)) * 34 + (i % SIZE) * 12, fallen); }));
   if (!run) return;
   noise.land();
-  Object.assign(run, { started: true, busy: false });
+  Object.assign(run, { started: true, going: true, busy: false });
   run.field.focus({ preventScroll: true });
 }
 
 async function finish() {
   run.started = false;
   run.fared = "won";
+  run.going = false;
   run.spare = match.moves;
   noise.rushed(false);
   shout(match.moves ? t("Nachtisch!") : t("Aufgegessen!"));
@@ -1344,7 +1353,7 @@ async function finish() {
 }
 /** back: Die Karte war schon da, jemand kommt nur aus dem Laden zurück */
 function lose(back = false) {
-  run.started = false;
+  run.started = run.going = false;
   run.fared = "lost";
   run.wish = null;
   if (!back) {
@@ -1361,6 +1370,7 @@ function lose(back = false) {
     saved.wins ? el("p", { className: "perk", textContent: t("Deine Siegesserie ({0}) ist in Gefahr!", number.format(saved.wins)) }) : null,
     supplies(), larder(), button(t("Noch mal von vorn"), () => { const again = () => invite(run.number); if (run.failed && run.number === saved.level && saved.fails && saved.fails % 3 === 0) fair.lives(g, again); else again(); }, "plain"));
   run.spoken.textContent = [t("Teller nicht leer"), ...left.map(({ left: rest, name }) => `${name}: ${number.format(rest)}`)].join(", ");
+  run.renew = () => lose(true);
   keep();
 }
 
@@ -1405,9 +1415,10 @@ function album() {
 // --- Kommen und Gehen ---
 
 const whole = stand => { const all = { ...spare, ...stand, spells: { ...spare.spells, ...stand.spells }, mails: [...stand.mails || []], lore: [...stand.lore || []] }; delete all.table; return all; };   // die Rekorde der anderen gehören nicht dazu
-/** Zwei Geräte haben gespielt: Der Fortschritt zählt von beiden, der Rest vom neueren Stand, außer was hier gerade umgestellt wurde */
+/** Zwei Geräte haben gespielt: Der Fortschritt zählt von beiden, der Rest vom neueren Stand, außer was hier gerade umgestellt wurde.
+ * Auch das Glücksrad: Der Trostpreis geht dabei verloren, also darf hier noch einmal gedreht werden. */
 const unite = (newer, mine) => ({
-  ...newer, ...Object.fromEntries([...decided].map(what => [what, mine[what]])), level: Math.max(newer.level, mine.level), fails: mine.level > newer.level ? mine.fails : newer.fails, mails: [...new Set([...newer.mails, ...mine.mails])], seen: Math.max(newer.seen, mine.seen), wheel: Math.max(newer.wheel, mine.wheel), gold: newer.gold || mine.gold, lore: [...new Set([...newer.lore, ...mine.lore])],
+  ...newer, ...Object.fromEntries([...decided].map(what => [what, mine[what]])), level: Math.max(newer.level, mine.level), fails: mine.level > newer.level ? mine.fails : newer.fails, mails: [...new Set([...newer.mails, ...mine.mails])], seen: Math.max(newer.seen, mine.seen), gold: newer.gold || mine.gold, lore: [...new Set([...newer.lore, ...mine.lore])],
   stars: Array.from({ length: Math.max(newer.stars.length, mine.stars.length) }, (_, i) => Math.max(newer.stars[i] || 0, mine.stars[i] || 0)).join(""),
   best: [...newer.best, ...mine.best.filter(one => !newer.best.some(other => String(other) === String(one)))].sort((a, b) => b[0] - a[0]).slice(0, 10),
 });
@@ -1421,8 +1432,24 @@ function keep() {
   }
   return saving;
 }
+/** Der Stand eines anderen Geräts kommt dazu. -> false: Hier hat sich inzwischen jemand anderes angemeldet */
+function adopt(there, mine) {
+  if (there.who !== mine.who) { location.reload(); return false; }
+  Object.assign(mine, unite(there, mine));
+  if (run) { drawSpells(); drawTrophy(); run.renew?.(); }
+  return true;
+}
+/** Wieder da. Ist hier alles gespeichert, zählt, was inzwischen anderswo gespielt wurde. Sonst regelt es das nächste Speichern. */
+async function catchUp() {
+  const mine = saved;
+  await saving;
+  const there = dirty ? null : whole(await api("game"));
+  if (there && run && saved === mine && !dirty && there.rev !== mine.rev) adopt(there, mine);
+}
 async function send() {
   const mine = saved;
+  // Ein Wert außerhalb der Grenzen, und der Server nähme gar nichts mehr an
+  Object.assign(mine, { moves: Math.min(FULL, Math.max(0, mine.moves)), pig: Math.max(0, mine.pig) });
   try {
     for (let tries = 1; ; tries++) {
       try {
@@ -1433,10 +1460,7 @@ async function send() {
       } catch (error) {
         if (error.status !== 409 || tries > 3) throw error;
       }
-      const there = whole(await api("game"));
-      if (there.who !== mine.who) return location.reload();   // hier hat sich inzwischen jemand anderes angemeldet
-      Object.assign(mine, unite(there, mine));
-      if (run) { drawSpells(); drawTrophy(); }
+      if (!adopt(whole(await api("game")), mine)) return;
     }
     again = 0;
   } catch (error) {
@@ -1455,7 +1479,7 @@ function locate() {
 function fit() { measure(); locate(); }
 function hidden() {
   noise.pause(document.hidden);
-  if (document.hidden) keep();
+  if (document.hidden) keep(); else catchUp().catch(() => {});   // nur eine Nachfrage: Misslingt sie, bleibt alles, wie es war
 }
 const styled = () => $("game-style") ? null : new Promise(done => { const link = el("link", { id: "game-style", rel: "stylesheet", href: "/game.css" }); link.addEventListener("load", done); link.addEventListener("error", done); document.head.append(link); });
 

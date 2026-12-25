@@ -24,13 +24,13 @@ const LORE = [
   [/^(exit|quit|logout|bye|:q!?|:wq|:x)$/, t("Hier kommt man nur auf natürlichem Weg heraus.")],
   [/^(vim?|emacs|nano|ed)\b/, t("Aus diesem Editor hat noch niemand herausgefunden. Nimm lieber den Darm.")],
   [/^42$/, t("Stimmt. Und wie war die Frage?")],
-  [/^(coffee|tea|brew|kaffee|tee|café|thé|té|chá|418)\b/, t("418: Ich bin eine Dose, keine Teekanne.")],
+  [/^(coffee|tea|brew(?! install)|kaffee|tee|café|thé|té|chá|418)(?!\p{L})/u, t("418: Ich bin eine Dose, keine Teekanne.")],
   [/^(pigeons?|tauben?|brieftauben?|palomas?|pombos?|rfc ?1149|1149)$/, t("Die Brieftaube ist unterwegs. Laufzeit: 45 Minuten. Paketverlust: 55 %.")],
   [/^(evil( bit)?|rfc ?3514|3514)$/, t("Böses Bit gesetzt. Endlich ehrliche Spammails.")],
-  [/^(helo|ehlo|hello|hi|hallo|hola|salut|olá)\b/, t("250 Tach.")],
+  [/^(helo|ehlo|hello|hi|hallo|hola|salut|olá)(?!\p{L})/u, t("250 Tach.")],
   [/^login\b/, t("Du bist schon drin. Tiefer geht es kaum.")],
   [/^(sing|song|vikings?|wikinger|vikingos?)$/, t("Dose, Dose, Dose, Dose! Am Nebentisch singen Wikinger mit."), g => g.cheer()],
-  [/^(please|bitte|por favor|s'il te plaît)\b/, t("Endlich mal jemand mit Manieren.")],
+  [/^(please|bitte|por favor|s['’]il te plaît)\b/, t("Endlich mal jemand mit Manieren.")],
   [/^(i|inv|inventory)$/, g => t("Du trägst eine Gabel, {0} Züge und ein ungutes Gefühl.", number.format(g.moves))],
   [/^(kill|killall)\b/, t("Dieter lebt. Getroffen wurde nur dein Appetit.")],
   [/^git\b/, t("Das hier ist kein Repository, das ist ein Magen. Schuld ist trotzdem Dieter, in allen Zeilen.")],
@@ -74,7 +74,7 @@ export const SECRETS = LORE.length;
 export function answer(line, g) {
   const said = line.replace(/^\s*a\d+\s+/i, "").trim().replace(/\s+/g, " ").toLowerCase(), spell = SPELL.exec(said);
   if (!said) return [];
-  if (spell) return g.cast(spell[1]) ? [] : [t("Erst das Level anfangen, dann zaubern.")];
+  if (spell) return { no: [t("Erst das Level anfangen, dann zaubern.")], busy: [t("Moment, Dieter kaut noch.")] }[g.cast(spell[1])] || [];
   if (HELP.test(said)) return [t("Es versteht LOOK, EAT, WHOAMI, MAN DIETER und alle Zauberbefehle. Der Rest ist geheim."), t("Gefunden: {0} von {1}. Dein Rang: {2}", number.format(g.lore.length), number.format(SECRETS), rank(g.lore.length)),
     ...g.lore.length < SECRETS ? [RUMOURS[g.lore.length % RUMOURS.length]] : []];
   const at = LORE.findIndex(([pattern]) => pattern.test(said));

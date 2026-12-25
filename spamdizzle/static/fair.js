@@ -55,6 +55,7 @@ function unfold(g, className, ...content) {
     if (sheet === box) sheet = null;
     if (g.playing() && box.querySelector("#map-dieter")?.firstChild) placeDieter("stand");
     box.remove();
+    g.renew();   // Vorrat und Zauber können hier mehr geworden sein
   });
   document.body.append(box);
   box.showModal();
@@ -159,21 +160,23 @@ export const PIG = 30;
 const PIGGY = [["M26 78V90M66 78V90", "", INK, 11], ["M16 44Q16 26 34 26H62Q82 26 82 46V60Q82 80 62 80H34Q16 80 16 60Z", "#ff8fa8"], ["M56 27L64 10L74 30Z", "#f2708d"], ["M78 46H92V64H78Z", "#ffb0c0"], ["M85 51v8", "", INK, 4], ["M68 46h.1", "", INK, 8], ["M32 27H50", "", INK, 7], ["M16 50Q4 48 8 38Q14 34 13 44", "", INK, 5]];
 /** Was am Ende übrig ist, wandert hinein. Erst ein volles lässt sich knacken, dann kommen die Züge in den Vorrat. */
 function pig(g, back) {
-  const { saved } = g, full = saved.pig >= PIG, room = Math.min(saved.pig, g.FULL - saved.moves), bar = el("i"), said = el("p", { role: "status" }), body = el("div", { className: full ? "piggy full" : "piggy" }, picture(PIGGY)), home = back();
+  const { saved } = g, full = saved.pig >= PIG, fits = () => Math.max(0, Math.min(saved.pig, g.FULL - saved.moves)), room = fits(), sorry = t("Voll ist es, aber der Vorrat ist es auch. Erst ein paar Züge verbrauchen."), bar = el("i"), said = el("p", { role: "status" }), body = el("div", { className: full ? "piggy full" : "piggy" }, picture(PIGGY)), home = back();
   bar.style.width = saved.pig / PIG * 100 + "%";
-  said.textContent = !full ? t("Jeder Zug, den du bei einem Sieg übrig hast, fällt auch hier hinein. Noch {0}, dann ist es schlachtreif.", number.format(PIG - saved.pig)) : room ? t("Es platzt gleich. Anderswo würde der Dosenöffner jetzt 9,99 € kosten.") : t("Voll ist es, aber der Vorrat ist es auch. Erst ein paar Züge verbrauchen.");
+  said.textContent = !full ? t("Jeder Zug, den du bei einem Sieg übrig hast, fällt auch hier hinein. Noch {0}, dann ist es schlachtreif.", number.format(PIG - saved.pig)) : room ? t("Es platzt gleich. Anderswo würde der Dosenöffner jetzt 9,99 € kosten.") : sorry;
   return [el("h3", { textContent: t("Sparschwein") }), body, el("div", { className: "gauge", role: "img", "aria-label": t("{0} von {1}", number.format(saved.pig), PIG) }, bar), said,
     el("div", { className: "actions" }, full && room ? el("button", { type: "button", className: "solid go", textContent: t("Mit dem Dosenöffner knacken"), on: { click: event => {
+      const more = saved.pig >= PIG ? fits() : 0;   // seit dem Öffnen kann der Filter gefressen oder ein anderes Gerät gespielt haben
       event.target.disabled = true;
       home.focus({ preventScroll: true });
-      saved.pig -= room;
-      saved.moves += room;
+      if (!more) { said.textContent = sorry; return; }
+      saved.pig -= more;
+      saved.moves += more;
       g.touch();
       noise.boom();
       noise.cash();
       body.className = "piggy cracked";
       bar.style.width = saved.pig / PIG * 100 + "%";
-      said.textContent = t("Umgefüllt in den Vorrat: {0}. Dem Schwein geht es gut, es war aus Blech.", number.format(room));
+      said.textContent = t("Umgefüllt in den Vorrat: {0}. Dem Schwein geht es gut, es war aus Blech.", number.format(more));
     } } }) : null, home)];
 }
 
@@ -217,6 +220,7 @@ export function tin(names) {
   const box = el("div", { className: "tin", role: "status" }), open = el("button", { type: "button", className: "solid pale", on: { click: () => {
     noise.boom();
     noise.magic();
+    box.closest(".card")?.querySelector(".actions button")?.focus({ preventScroll: true });
     box.replaceChildren(el("p", { className: "gifts" }, ...codes(names)), el("p", { className: "help", textContent: t("Alles Fleisch, wie versprochen.") }));
   } } }, picture(LID), el("span", { textContent: t("Überraschungsdose öffnen") }));
   box.append(open, el("p", { className: "help", textContent: t("Inhalt laut Etikett: 100 % Fleisch, 0 % Einhorn.") }));
@@ -229,9 +233,9 @@ const LID = [["M20 28V76Q20 88 50 88Q80 88 80 76V28Z", "#4b86f5"], ["M50 16Q80 1
 export function lives(g, on) {
   let left = 24 * 3600 - 1;
   const two = n => String(n).padStart(2, "0"), shown = () => [left / 3600, left / 60 % 60, left % 60].map(one => two(Math.floor(one))).join(":"), clock = el("strong", { className: "countdown", textContent: shown() }), note = el("p", { role: "status", textContent: t("Oder du spielst einfach weiter. Das geht hier.") });
-  const wait = g.button(t("Brav warten"), () => { noise.refuse(); wait.remove(); note.textContent = t("Das war ein Test. Wer für ein Spiel einen Tag lang wartet, sollte in der Zeit lieber schlafen."); }, "plain");
+  const play = g.button(t("Einfach weiterspielen"), on), wait = g.button(t("Brav warten"), () => { noise.refuse(); play.focus({ preventScroll: true }); wait.remove(); note.textContent = t("Das war ein Test. Wer für ein Spiel einen Tag lang wartet, sollte in der Zeit lieber schlafen."); }, "plain");
   noise.alarm();
-  g.card(el("h2", { textContent: t("Keine Leben mehr!") }), el("div", { className: "hearts", "aria-hidden": "true" }, ...Array.from({ length: 5 }, () => picture(ART[0]))), el("p", {}, t("Nächstes Leben in:"), " ", clock), note, g.button(t("Einfach weiterspielen"), on), wait);
+  g.card(el("h2", { textContent: t("Keine Leben mehr!") }), el("div", { className: "hearts", "aria-hidden": "true" }, ...Array.from({ length: 5 }, () => picture(ART[0]))), el("p", {}, t("Nächstes Leben in:"), " ", clock), note, play, wait);
   (async () => { while (clock.isConnected) { await g.rest(1000); left--; clock.textContent = shown(); } })();
 }
 
@@ -291,4 +295,5 @@ export async function advert(g, on, reward) {
   for (const n of [5, 4, 3, 2, 3, 2, 1]) { count.textContent = t("Überspringen in {0}", n); noise.tick(); await g.rest(n === 3 ? 900 : 650); }
   count.textContent = "";
   cross.hidden = false;
+  told.textContent = t("Jetzt gibt es ein X. Schnapp es dir!");
 }
