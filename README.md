@@ -121,6 +121,13 @@ Die Garderobe muss sich die Dose verdienen: Jede der 20 **Medaillen** bringt ein
 mit Konfetti aus geschreddertem Spam. Gezählt wird nur, was der Filter wirklich getan hat, vom ersten gefressenen Spam bis zu
 10.000 durchgelassenen guten Mails. Die schwerste verlangt alle anderen und tausend Arbeitstage.
 
+![Das Spiel Dosenrausch: ein Blech mit Frühstücksfleisch, Pillen, Kronen, Casinochips und Phishing-Fischen, daneben Zauberbefehle und ein Terminal](docs/dosenrausch.png)
+
+Für die Pause gibt es **Dosenrausch**, ein Drei-gewinnt mit allem, was in Spam so vorkommt. Die Zauberbefehle heißen EXPUNGE
+oder SEARCH, laufen aber nirgends und fassen kein Postfach an. Jede echte Spammail, die der Filter frisst, bringt einen Zug.
+Das Spiel passt sich nach jedem Zug an, wie viele solcher Spiele, nur gibt dieses es zu: Ein Zeiger zeigt, ob es gerade für
+oder gegen dich schummelt. Der Laden nimmt kein Geld, er tut nur so.
+
 - **Übersicht:** jede Mail der letzten 30 Tage zwischen erwünscht (Brief), unsicher (Ei) und Spam (Fleisch), dazu Post
   pro Tag, Zustand der Postfächer und woher der Spam kommt.
 - **Mails:** Liste und Suche, dazu in Worten, was den Ausschlag gab. „Spam" und „Erwünscht" verschieben die Mail im

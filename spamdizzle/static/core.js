@@ -88,7 +88,7 @@ export function svg(tag, attributes, text) {
   return node;
 }
 
-/** Setzt eine Zeichnung ein, die als Text vorliegt. Nur für eigene, aus parts.js und snacks.js: Nichts Fremdes darf je hier ankommen. */
+/** Setzt eine Zeichnung ein, die als Text vorliegt. Nur für eigene, aus parts.js, snacks.js und game.js: Nichts Fremdes darf je hier ankommen. */
 export function graft(node, drawing) {
   const parsed = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${drawing}</svg>`, "image/svg+xml").documentElement;
   node.replaceChildren(...[...parsed.childNodes].map(child => document.importNode(child, true)));

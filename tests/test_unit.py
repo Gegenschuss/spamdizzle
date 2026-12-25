@@ -2950,7 +2950,7 @@ class WebTest(TempCase):
         self.assertNotRegex(plain, r"(?i)dieter|dose|schnupper|fressen")
         ids = [set(re.findall(r'\bid="(?!d1[a-z]")([^"]+)"', page)) for page in (funny, plain)]   # d1b und so weiter gehören zur Zeichnung
         self.assertEqual((ids[0] - ids[1], ids[1] - ids[0]),
-                         ({"door", "dieter", "say", "poke", "view-umkleide", "view-medaillen", "facts-box", "facts-per", "facts", "m-ham", "m-unsure", "m-spam"}, {"learned"}))
+                         ({"door", "dieter", "say", "poke", "view-umkleide", "view-medaillen", "view-spiel", "facts-box", "facts-per", "facts", "m-ham", "m-unsure", "m-spam"}, {"learned"}))
         self.assertEqual(self.ask("/")[1].decode(), funny)
         self.login()
         tag = self.ask("/")[0].getheader("ETag")
@@ -2987,6 +2987,31 @@ class WebTest(TempCase):
         self.ask("/api/settings", {"serious": False})
         punk = next(row for row in self.site.overview()["medals"] if row[0] == "punk")
         self.assertEqual(punk, ["punk", "eaten", 100, 100, 0])   # erreicht und noch nicht gefeiert
+
+    def test_game(self):
+        """Jeder Zugang hat seinen eigenen Spielstand. Gemerkt wird nur, was die Form hat, und nur, was dazugehört"""
+        stand = dict(level=7, stars="321303", mails=[0, 23, 5, 5], spells={"search": 2, "idle": 0}, sound=True, music=False, fails=2, moves=99, counted=1234, spent=999999)
+        kept = dict(stand, mails=[0, 5, 23])
+        self.assertEqual([self.ask("/api/game")[0].status, self.ask("/api/game", stand)[0].status], [401, 401])
+        self.login()
+        self.assertEqual(self.ask("/api/game")[1], {})
+        self.assertEqual(self.ask("/api/game", dict(stand, fremd="x" * 1000))[0].status, 200)
+        self.assertEqual(self.ask("/api/game")[1], kept)
+        for key, values in {"level": (0, 1000, "7", True, None, 1.5), "stars": ("4", "3" * 1000, "3\n", 3, None), "mails": ([100], [-1], ["1"], [True], {"0": 1}, [0] * 100, None), "sound": (1, None), "music": ("",),
+                            "spells": ({"SEARCH": 1}, {"a" * 11: 1}, {"idle": 100}, {"idle": -1}, {"idle": True}, {"idle": [1]}, {"<b>": 1}, {chr(97 + i): 1 for i in range(20)}, [], None),
+                            "fails": (100, -1, None), "moves": (100, "5"), "counted": (-1, 10 ** 10), "spent": (10 ** 16, .5)}.items():
+            for value in values:
+                self.assertEqual(self.ask("/api/game", dict(stand, **{key: value}))[0].status, 400, (key, value))
+        self.assertEqual(self.ask("/api/game", [])[0].status, 400)
+        self.assertEqual((self.ask("/api/game")[1], self.site.play(dict(stand, level=2), "t"), mascot.game(self.db, "t")["level"], mascot.game(self.db, "büro")), (kept, {}, 2, {}))
+        self.db.settle("t", "jemand anderes")   # neuer Besitzer, neues Spiel
+        self.db.settle("t", "und noch jemand")
+        self.assertEqual((mascot.game(self.db, "t"), mascot.game(self.db)), ({}, kept))
+
+    @unittest.skipUnless(shutil.which("node"), "node fehlt")
+    def test_game_rules(self):
+        done = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_match.mjs")], capture_output=True, text=True, encoding="utf-8", timeout=120)
+        self.assertEqual((done.returncode, done.stdout + done.stderr), (0, ""))
 
     def test_wardrobe(self):
         """Was das Maskottchen trägt und welche Kostüme im Schrank hängen, hat jeder Zugang für sich"""

@@ -7,7 +7,7 @@ import { drawMailboxes, openMailboxes, resetMailboxes } from "./mailboxes.js";
 import { openSettings, undress } from "./settings.js";
 import { chomp, dress, hop, placeDieter, refuse, say } from "./dieter.js";
 
-const VIEWS = ["uebersicht", "mails", "postfaecher", "einstellungen", ...serious ? [] : ["umkleide", "medaillen"]];
+const VIEWS = ["uebersicht", "mails", "postfaecher", "einstellungen", ...serious ? [] : ["umkleide", "medaillen", "spiel"]];
 const POLL = 10000;
 let first = true;
 let build;   // zu welcher Fassung des Filters diese Seite gehört
@@ -57,6 +57,7 @@ function show() {
   if (!serious) {
     $("party")?.close();   // zurück im Browser
     visitWardrobe(name === "umkleide" && Boolean(state.overview));
+    visitGame(name === "spiel" && Boolean(state.overview));
     if (name !== "medaillen") medals?.clearMedals();
   }
   for (const link of $("nav").children) {
@@ -76,6 +77,18 @@ async function visitWardrobe(open) {
     return toast(t("Der Filter antwortet nicht."), true);
   }
   if (view() === "umkleide") wardrobe.enter();
+}
+
+/** Das Spiel ebenso */
+let game = null;
+async function visitGame(open) {
+  if (!open) return game?.leave();
+  try {
+    game ??= await import("./game.js");
+    await game.enter();
+  } catch (error) {
+    complain(error.status ? error : new Error(t("Der Filter antwortet nicht.")));
+  }
 }
 
 /** Was mit Medaillen zu tun hat, kommt auch erst, wenn es gebraucht wird: für die Vitrine oder eine Siegesfeier */

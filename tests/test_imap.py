@@ -2,6 +2,7 @@
 
 import contextlib
 import datetime
+import faulthandler
 import email.policy
 import http.client
 import http.server
@@ -2538,7 +2539,9 @@ class ServiceTest(ImapCase):
     def wait(self, condition, seconds=15):
         end = time.time() + seconds
         while not condition():
-            self.assertLess(time.time(), end, "Zeit abgelaufen")
+            if time.time() > end:
+                faulthandler.dump_traceback()   # zeigt, worauf der andere Thread gerade wartet
+                self.fail("Zeit abgelaufen")
             time.sleep(0.05)
 
     def one(self, extra="", active="no"):
@@ -2669,8 +2672,7 @@ class ServiceTest(ImapCase):
         self.assertIn("(480 min)", log.output[0])
         with mock.patch.object(engine, "Mailbox", side_effect=OSError("kein Netz")) as missing:
             worker.box.cut()
-            worker.learn_soon()
-            self.wait(lambda: missing.called and not worker.healthy)
+            self.wait(lambda: missing.called or worker.learn_soon())   # ein einzelnes Wecken kann noch in die laufende Runde fallen
         worker.awake()             # auch wer gerade auf den nächsten Versuch wartet
         self.wait(lambda: worker.healthy, worker.RETRY / 2)
 

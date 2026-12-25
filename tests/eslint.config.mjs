@@ -1,6 +1,6 @@
 // Nur Regeln, hinter denen echte Fehler stecken. Braucht außer eslint nichts.
-const names = `AudioContext Blob CustomEvent DOMParser Event FormData Image IntersectionObserver Intl URL URLSearchParams addEventListener cancelAnimationFrame
-  clearInterval clearTimeout dispatchEvent document fetch history innerHeight innerWidth location matchMedia removeEventListener
+const names = `AudioContext Blob CustomEvent DOMParser Event FormData Image IntersectionObserver Intl Path2D URL URLSearchParams addEventListener cancelAnimationFrame
+  clearInterval clearTimeout devicePixelRatio dispatchEvent document fetch history innerHeight innerWidth location matchMedia performance removeEventListener
   requestAnimationFrame btoa crypto scrollTo setInterval setTimeout`;
 const rules = `array-callback-return constructor-super eqeqeq for-direction getter-return no-async-promise-executor no-class-assign no-compare-neg-zero no-cond-assign
   no-const-assign no-constant-binary-expression no-constant-condition no-debugger no-dupe-args no-dupe-class-members no-dupe-else-if no-dupe-keys no-duplicate-case

@@ -605,6 +605,19 @@ class Site:
     def medals(self, who=""):
         return mascot.medals(self.store, who, self.cfg.min_trained)
 
+    def play(self, data, who=""):
+        """Merkt sich, wie weit jemand im Spiel ist. Geprüft wird die Form, nicht ob es stimmt: Zu gewinnen gibt es nichts."""
+        level, stars, mails, spells = (data.get(key) for key in ("level", "stars", "mails", "spells"))
+        whole = lambda n, most: isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= most
+        if not (whole(level, 999) and level and isinstance(stars, str) and re.fullmatch(r"[0-3]{0,999}", stars)
+                and isinstance(mails, list) and len(mails) < 100 and all(whole(n, 99) for n in mails)
+                and isinstance(spells, dict) and len(spells) < 20 and all(re.fullmatch(r"[a-z]{1,10}", name) and whole(n, 99) for name, n in spells.items())
+                and all(whole(data.get(key), most) for key, most in (("fails", 99), ("moves", 99), ("counted", 10 ** 9), ("spent", 10 ** 15)))
+                and all(isinstance(data.get(key), bool) for key in ("sound", "music"))):
+            raise Problem(400, "Das ist kein Spielstand.")
+        self.store.set("game:" + who, json.dumps(dict({key: data[key] for key in ("sound", "music", "fails", "moves", "counted", "spent")}, level=level, stars=stars, mails=sorted(set(mails)), spells=spells)))
+        return {}
+
     def dress(self, data, who=""):
         """Taufen: {"name": Name}. Anziehen: {"on": Aussehen}, danach das Bild davon: {"photo": PNG in base64}.
         Weghängen: {"keep": Name, "look": Aussehen}. Umbenennen: {"rename": Name, "to": Name}. Wegwerfen: {"drop": Name}
@@ -934,7 +947,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.export()
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
         one = re.fullmatch(r"/api/mails/([0-9]{1,15})", url.path)
-        work = {"/api/overview": lambda: site.overview(who), "/api/dots": lambda: site.dots(who), "/api/settings": lambda: site.settings(who),
+        work = {"/api/overview": lambda: site.overview(who), "/api/dots": lambda: site.dots(who), "/api/settings": lambda: site.settings(who), "/api/game": lambda: mascot.game(site.store, who),
                 "/api/mails": lambda: site.mails(query, who), "/api/doubts": lambda: [] if who else site.doubts()}.get(url.path) or (one and (lambda: site.mail(int(one.group(1)), who, site.words[self.spoken])))
         return self.answer(work, url.path == "/api/dots") if work else self.reply(404, {"error": "Diese Seite gibt es nicht."})
 
@@ -1010,6 +1023,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.enter(lambda: site.new_password(data, who))
         if self.path == "/api/dieter":
             return self.answer(lambda: site.dress(data, who))
+        if self.path == "/api/game":
+            return self.answer(lambda: site.play(data, who))
         one = re.fullmatch(r"/api/mails/([0-9]{1,15})(/sender)?", self.path)
         if one and not one.group(2) and isinstance(data.get("spam"), bool):
             return self.answer(lambda: site.correct(int(one.group(1)), data["spam"], who))

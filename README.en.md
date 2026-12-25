@@ -124,6 +124,13 @@ The wardrobe has to be earned: each of the 20 **medals** brings a costume and ne
 made of shredded spam. Only what the filter really did counts, from the first spam eaten to 10,000 good emails let through. The
 hardest one takes all the others plus a thousand working days.
 
+![The game Tin Frenzy: a tray of luncheon meat, pills, crowns, casino chips and phishing fish, with magic commands and a terminal beside it](docs/tin-frenzy.png)
+
+For a break there is **Tin Frenzy**, a match-three game with everything that turns up in spam. The magic commands are called
+EXPUNGE or SEARCH, but they run nowhere and touch no mailbox. Every real spam email the filter eats earns one move. The game
+adapts after every move, as many such games do, except that this one admits it: a pointer shows whether it is currently
+cheating for you or against you. The shop takes no money, it only pretends to.
+
 - **Overview:** every email of the last 30 days between wanted (letter), unsure (egg) and spam (meat), plus mail per day,
   the state of the mailboxes and where the spam comes from.
 - **Emails:** list and search, with the reasons in words. “Spam” and “Wanted” move the email in the mailbox, and both machines

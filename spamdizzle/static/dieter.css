@@ -53,7 +53,7 @@
 .poke { border: 0; padding: 0; background: none; border-radius: 40px; }
 .perch { display: grid; justify-items: center; }
 .poke { display: block; width: 100%; aspect-ratio: 15 / 16; }   /* der Platz bleibt frei, wenn Dieter woanders steht */
-.doors { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 2px; }
+.doors { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 2px -26px 0; }
 .dress { padding: 5px 14px; border: 3px solid var(--deep); border-radius: 20px; background: #fff; color: var(--deep); font-weight: 600; text-decoration: none; }
 .dress:hover { background: var(--label); }
 .dieter { display: block; width: 100%; height: auto; overflow: visible; }

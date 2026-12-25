@@ -1,0 +1,367 @@
+// Dosenrausch, die Regeln: ohne Bild und Ton, deshalb lassen sie sich auch ohne Browser prüfen (tests/test_match.mjs).
+//
+// Jeder Zug liefert eine Liste von Schritten, die game.js nacheinander zeigt. Das Spielfeld selbst ist da schon fertig.
+
+export const SIZE = 8, CELLS = SIZE * SIZE, KINDS = 6;
+export const SPELLS = ["search", "move", "expunge", "store", "idle", "sort"];
+const row = at => Math.floor(at / SIZE), col = at => at % SIZE;
+export const near = (a, b) => Math.abs(row(a) - row(b)) + Math.abs(col(a) - col(b)) === 1;
+
+/** Ein Würfel, der mit demselben Startwert immer dasselbe wirft */
+export function dice(seed) {
+  return () => {
+    seed = seed + 0x6d2b79f5 | 0;
+    let x = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x;
+    return ((x ^ x >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/** Was in Level n zu tun ist. Sechs Sorten wechseln sich ab, die letzte ist immer die schwerste.
+ * eat: [[Sorte, Anzahl]], spam: Spammails, aspic und locks: Anzahl der Felder, stars: ab wie vielen Kalorien es zwei und drei Sterne gibt */
+export function level(n) {
+  const round = Math.floor((n - 1) / 6), kind = (n - 1) % 6, hard = 1 - 1 / (1 + round * .35), first = (n * 5 + round) % KINDS;
+  const grow = (easy, tough) => Math.round(easy + (tough - easy) * hard), eat = (count, many) => Array.from({ length: count }, (_, i) => [(first + i * 2 + (i > 2)) % (n < 3 ? KINDS - 1 : KINDS), many]);
+  const plan = [
+    { moves: 20, eat: eat(2, grow(15, 20)) },
+    { moves: 20, spam: grow(9, 19) },
+    { moves: 24, aspic: grow(14, 22) },
+    { moves: 23, locks: grow(6, 11), eat: eat(1, grow(16, 24)) },
+    { moves: 23, spam: grow(7, 13), eat: eat(2, grow(14, 20)) },
+    { moves: 25, aspic: grow(12, 18), locks: grow(5, 8), spam: grow(6, 11) },
+  ][kind];
+  return { number: n, kinds: n < 3 ? KINDS - 1 : KINDS, eat: [], spam: 0, aspic: 0, locks: 0, ...plan, stars: [plan.moves * 300, plan.moves * 460] };
+}
+
+export class Match {
+  /** patience: wie oft dieses Level schon danebenging. Mit jedem Mal hilft das Spiel mehr. */
+  constructor(goal, random = Math.random, patience = 0) {
+    this.goal = goal;
+    this.random = random;
+    this.patience = patience;
+    this.turns = 0;
+    this.luck = 0;   // wie sehr der Nachschub gerade hilft (bis 1) oder stört (bis -1), siehe steer()
+    this.ids = 0;
+    this.moves = goal.moves;
+    this.score = 0;
+    this.eaten = Array(KINDS).fill(0);
+    this.mails = 0;   // gefressene Spammails
+    do this.lay(); while (this.count("locked") < goal.locks || this.possible().length < 3);
+    this.whole = this.todo();
+    this.sticky = this.left().aspic * 1.6;
+    this.steer();
+  }
+
+  lay() {
+    const { goal } = this;
+    this.cells = [];
+    for (let at = 0; at < CELLS; at++) do this.cells[at] = this.fresh(); while (this.line(at).length);
+    for (const at of this.mixed().slice(0, Math.min(goal.spam, 4))) this.cells[at] = { ...this.cells[at], kind: -1, spam: true };
+    for (const at of this.plain().slice(0, goal.locks)) this.cells[at].locked = true;
+    // Sülze liegt als Klumpen in der Mitte
+    const heart = at => Math.abs(row(at) - 3.5) + Math.abs(col(at) - 3.5) * .8;
+    this.aspic = Array(CELLS).fill(0);
+    for (const at of this.mixed().sort((a, b) => heart(a) - heart(b)).slice(0, goal.aspic)) this.aspic[at] = goal.number > 12 && this.random() < .3 ? 2 : 1;
+  }
+
+  pick(list) { return list[Math.floor(this.random() * list.length)]; }
+  mixed(list = [...this.cells.keys()]) {
+    const out = [...list];
+    for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(this.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+    return out;
+  }
+  count(what) { return this.cells.filter(cell => cell?.[what]).length; }
+  fresh() { return { id: ++this.ids, kind: Math.floor(this.random() * this.goal.kinds), power: "", locked: false, spam: false }; }
+  /** Was von oben nachkommt, solange noch Spam bestellt ist */
+  delivery() {
+    const cell = this.fresh(), here = this.count("spam");
+    return here + this.mails < this.goal.spam && (!here || here < 5 && this.random() < .07) ? { ...cell, kind: -1, spam: true } : cell;
+  }
+
+  /** Die Reihen aus mindestens drei gleichen, in denen dieses Feld liegt. */
+  line(at) {
+    const { kind } = this.cells[at], out = [];
+    if (kind < 0) return out;
+    for (const [step, place] of [[1, col], [SIZE, row]]) {
+      const run = [at];
+      for (let i = at - step, left = place(at); left > 0 && this.cells[i]?.kind === kind; i -= step, left--) run.unshift(i);
+      for (let i = at + step, left = SIZE - 1 - place(at); left > 0 && this.cells[i]?.kind === kind; i += step, left--) run.push(i);
+      if (run.length > 2) out.push(run);
+    }
+    return out;
+  }
+
+  /** Alles, was gerade zusammenpasst: [{ cells, power, at }]. Vier in einer Reihe und mehr hinterlassen ein Zauberteil. */
+  groups(prefer = []) {
+    const out = [], seen = new Set();
+    for (let at = 0; at < CELLS; at++) {
+      if (!this.cells[at] || seen.has(at) || !this.line(at).length) continue;
+      const cells = new Set([at]), runs = new Map();
+      for (const one of cells) for (const run of this.line(one)) { runs.set(run[0] + "-" + run.at(-1), run); for (const i of run) cells.add(i); }   // cells wächst dabei
+      for (const one of cells) seen.add(one);
+      const longest = [...runs.values()].sort((a, b) => b.length - a.length)[0], corner = [...cells].find(one => this.line(one).length > 1);
+      const power = longest.length > 4 ? "all" : corner !== undefined ? "bomb" : longest.length > 3 ? longest[1] - longest[0] === 1 ? "col" : "row" : "";
+      const free = one => !this.cells[one].locked && !this.cells[one].power;
+      const place = [prefer.find(one => cells.has(one)), corner, longest[Math.floor(longest.length / 2)], ...cells].find(one => one !== undefined && free(one));
+      out.push({ cells: [...cells], power: place === undefined ? "" : power, at: place });
+    }
+    return out;
+  }
+
+  /** Alle Züge, die etwas bringen, die besten zuerst: [[a, b, Wert]] */
+  possible() {
+    const out = [];
+    for (let a = 0; a < CELLS; a++) for (const b of [col(a) < SIZE - 1 ? a + 1 : -1, a + SIZE]) {
+      const one = this.cells[a], two = this.cells[b];
+      if (!one || !two || one.locked || two.locked || one.spam || two.spam) continue;
+      let value = one.power && two.power ? 30 : one.power === "all" || two.power === "all" ? 20 : 0;
+      if (!value && one.kind !== two.kind) {
+        [this.cells[a], this.cells[b]] = [two, one];
+        const hit = new Set([...this.line(a), ...this.line(b)].flat());
+        if (hit.size) value = [...hit].reduce((sum, at) => sum + 1 + this.worth(at), 0);
+        [this.cells[a], this.cells[b]] = [one, two];
+      }
+      if (value) out.push([a, b, value]);
+    }
+    return out.sort((a, b) => b[2] - a[2]);
+  }
+
+  /** Wie sehr es dem Ziel dient, dieses Feld abzuräumen */
+  worth(at) {
+    const { kind, power, locked } = this.cells[at], beside = this.beside(at).filter(i => this.cells[i]?.spam || this.cells[i]?.locked).length;
+    return (power ? 4 : 0) + (this.aspic[at] || locked ? 3 : 0) + beside * 2 + (this.goal.eat.some(([one, many]) => one === kind && this.eaten[one] < many) ? 1 : 0);
+  }
+
+  beside(at) { return [at - SIZE, at + SIZE, col(at) ? at - 1 : -1, col(at) < SIZE - 1 ? at + 1 : -1].filter(i => i >= 0 && i < CELLS); }
+
+  // --- Ziehen ---
+
+  swap(a, b) {
+    const one = this.cells[a], two = this.cells[b];
+    if (!one || !two || !near(a, b)) return [];
+    if (one.locked || two.locked || one.spam || two.spam) return [{ what: "refuse", a, b, locked: true }];
+    [this.cells[a], this.cells[b]] = [two, one];
+    const steps = [{ what: "swap", a, b }], mixed = one.power && two.power || one.power === "all" || two.power === "all";
+    if (!mixed && !this.line(a).length && !this.line(b).length) {
+      [this.cells[a], this.cells[b]] = [one, two];
+      return [{ what: "refuse", a, b, locked: false }];
+    }
+    this.moves--;
+    this.turns++;
+    this.steer();
+    const before = this.mails;
+    if (mixed) this.mix(steps, a, b);
+    this.settle(steps, [b, a]);
+    if (this.mails === before && !this.won) this.forward(steps);
+    return steps;
+  }
+
+  /** In diesem Zug keine gefressen: Eine Spammail leitet sich selbst weiter und belegt noch ein Feld */
+  forward(steps) {
+    for (const from of this.mixed().filter(at => this.cells[at].spam)) {
+      const at = this.mixed().find(i => near(from, i) && !this.cells[i].spam && !this.cells[i].power && !this.cells[i].locked);
+      if (at === undefined) continue;
+      this.cells[at] = { ...this.fresh(), kind: -1, spam: true };
+      steps.push({ what: "forward", from, at, id: this.cells[at].id });
+      if (!this.possible().length) steps.push(this.shuffle());
+      return;
+    }
+  }
+
+  /** Zwei Zauberteile auf einmal, oder das bunte mit irgendeinem */
+  mix(steps, a, b) {
+    const powers = [this.cells[a].power, this.cells[b].power], wild = [a, b].find(at => this.cells[at].power === "all"), other = wild === a ? b : a;
+    let start = [], reach = null;
+    if (powers[0] === "all" && powers[1] === "all") {
+      start = this.cells.map((_, at) => at);
+      reach = { power: "world", at: b };
+    } else if (wild !== undefined) {
+      const { kind, power } = this.cells[other];
+      start = this.cells.flatMap((cell, at) => cell?.kind === kind ? [at] : []);
+      if (power) {
+        const made = start.filter(at => !this.cells[at].locked && !this.cells[at].power && !this.cells[at].spam);
+        for (const at of made) this.cells[at].power = power === "bomb" ? power : this.pick(["row", "col"]);
+        steps.push({ what: "made", from: wild, made: made.map(at => ({ at, power: this.cells[at].power })) });
+      }
+      reach = { power: "all", at: wild };
+    } else if (powers[0] === "bomb" && powers[1] === "bomb") {
+      start = this.around(b, 2);
+      reach = { power: "blast", at: b };
+    } else if (powers.includes("bomb")) {
+      start = this.cells.flatMap((_, at) => Math.abs(row(at) - row(b)) < 2 || Math.abs(col(at) - col(b)) < 2 ? [at] : []);
+      reach = { power: "cross", at: b, wide: 3 };
+    } else {
+      start = this.cells.flatMap((_, at) => row(at) === row(b) || col(at) === col(b) ? [at] : []);
+      reach = { power: "cross", at: b, wide: 1 };
+    }
+    for (const at of [a, b]) this.cells[at].power = "";   // beide sind damit verbraucht, sonst zündeten sie noch einmal
+    if (wild !== undefined) this.cells[wild].kind = -1;
+    steps.push(this.clear([...new Set([a, b, ...start])], 2, [], reach));
+    steps.push(this.fall());
+  }
+
+  around(at, far, round = false) {
+    return this.cells.flatMap((_, i) => {
+      const down = Math.abs(row(i) - row(at)), across = Math.abs(col(i) - col(at));
+      return (round ? down + across : Math.max(down, across)) <= far ? [i] : [];
+    });
+  }
+
+  /** Räumt Felder ab. Liegt dort ein Zauberteil, zündet es und nimmt weitere mit. groups: aus welchen Reihen das kommt */
+  clear(start, chain, groups = [], reach = null) {
+    const wait = at => reach ? Math.max(Math.abs(row(at) - row(reach.at)), Math.abs(col(at) - col(reach.at))) : 0;
+    const queue = start.map(at => [at, wait(at)]), gone = [], opened = [], shots = reach ? [{ ...reach, wait: 0, cells: start }] : [], seen = new Set(), aspic = [];
+    for (const [at, delay] of queue) {   // queue wächst dabei
+      const cell = this.cells[at];
+      if (!cell || seen.has(at)) continue;
+      seen.add(at);
+      if (this.aspic[at]) { this.aspic[at]--; aspic.push(at); }
+      if (cell.locked) { cell.locked = false; opened.push(at); continue; }
+      gone.push({ at, id: cell.id, kind: cell.kind, power: cell.power, spam: cell.spam, wait: delay });
+      if (cell.spam) { this.mails++; continue; }
+      for (const i of this.beside(at)) if (this.cells[i]?.spam || this.cells[i]?.locked) queue.push([i, delay + 1]);   // wer daneben kaut, frisst sie mit, und Ketten springen auf
+      if (!cell.power) continue;
+      let cells;
+      if (cell.power === "row") cells = this.cells.flatMap((_, i) => row(i) === row(at) ? [i] : []);
+      else if (cell.power === "col") cells = this.cells.flatMap((_, i) => col(i) === col(at) ? [i] : []);
+      else if (cell.power === "bomb") cells = this.around(at, 1);
+      else {
+        const often = Array(KINDS).fill(0);
+        for (const one of this.cells) if (one?.kind >= 0) often[one.kind]++;
+        const most = often.indexOf(Math.max(...often));
+        cells = this.cells.flatMap((one, i) => one?.kind === most ? [i] : []);
+      }
+      shots.push({ power: cell.power, at, wait: delay, cells });
+      for (const i of cells) queue.push([i, delay + (cell.power === "all" ? 1 : Math.max(Math.abs(row(i) - row(at)), Math.abs(col(i) - col(at))))]);
+    }
+    const made = [];
+    for (const { at, kind } of gone) { if (kind >= 0) this.eaten[kind]++; this.cells[at] = null; }
+    for (const { power, at, cells } of groups) {
+      if (!power || !gone.some(one => one.at === at)) continue;
+      const { kind } = gone.find(one => one.at === at);
+      this.cells[at] = { ...this.fresh(), kind: power === "all" ? -1 : kind, power };
+      made.push({ at, id: this.cells[at].id, kind: this.cells[at].kind, power, from: cells });
+    }
+    const points = (gone.length * 20 + (opened.length + aspic.length) * 40 + made.length * 60 + shots.length * 40) * chain;
+    this.score += points;
+    return { what: "clear", chain, gone, opened, aspic, shots, made, points, groups: groups.map(({ cells }) => cells) };
+  }
+
+  fall() {
+    const moved = [], fresh = [];
+    for (let x = 0; x < SIZE; x++) {
+      let to = CELLS - SIZE + x;
+      for (let at = to; at >= 0; at -= SIZE) {
+        const cell = this.cells[at];
+        if (!cell) continue;
+        if (at !== to) { this.cells[to] = cell; this.cells[at] = null; moved.push({ id: cell.id, from: at, to }); }
+        to -= SIZE;
+      }
+      for (let high = 1; to >= 0; to -= SIZE, high++) fresh.push({ to, high });
+    }
+    // Der Nachschub wird mehrmals gewürfelt. Wer zurückliegt, bekommt den besten Wurf, wer vorn liegt, den schlechtesten.
+    let picked, best = -Infinity;
+    for (let tries = 1 + Math.round(Math.abs(this.luck) * 7); tries > 0; tries--) {
+      for (const { to } of fresh) this.cells[to] = null;
+      for (const { to } of fresh) this.cells[to] = this.delivery();
+      const value = this.promise(fresh) * (this.luck < 0 ? -1 : 1);
+      if (!picked || value > best) [picked, best] = [fresh.map(({ to }) => this.cells[to]), value];
+    }
+    fresh.forEach((one, i) => { const { id, kind, spam } = this.cells[one.to] = picked[i]; Object.assign(one, { id, kind, spam }); });
+    return { what: "fall", moved, fresh };
+  }
+
+  /** Was dieser Nachschub wert ist: was sofort zusammenpasst und wie gut der nächste Zug werden kann */
+  promise(fresh) {
+    const [next] = this.possible();
+    if (!next) return this.luck < 0 ? 1000 : -1000;   // gar nichts mehr zu ziehen wäre für niemanden schön
+    return fresh.reduce((sum, { to }) => sum + (this.line(to).length ? 2 + this.worth(to) : 0), 0) + next[2];
+  }
+
+  /** Solange noch etwas zusammenpasst, geht es von allein weiter, und jede Runde zählt mehr */
+  settle(steps, prefer = []) {
+    let chain = steps.some(({ what }) => what === "clear") ? 1 : 0;
+    for (let groups; (groups = this.groups(prefer)).length; prefer = []) {
+      steps.push(this.clear(groups.flatMap(({ cells }) => cells), ++chain, groups));
+      steps.push(this.fall());
+    }
+    if (!this.possible().length) steps.push(this.shuffle());
+    return steps;
+  }
+
+  shuffle() {
+    const cells = [...this.cells];
+    for (let tries = 0; ; tries++) {
+      this.cells = this.mixed(cells);
+      if (tries > 200) for (const at of this.cells.keys()) if (!this.cells[at].power && !this.cells[at].spam) this.cells[at].kind = Math.floor(this.random() * this.goal.kinds);   // so liegt es ungünstig, dann eben neue
+      if (!this.cells.some((_, at) => this.line(at).length) && this.possible().length) break;
+      if (tries > 400) for (const cell of this.cells) cell.locked = false;
+    }
+    return { what: "shuffle", places: this.cells.map(({ id, kind }) => ({ id, kind })) };
+  }
+
+  /** Gewöhnliche Teile, aus denen ein Zauberteil werden kann, in zufälliger Folge */
+  plain() { return this.mixed().filter(at => !this.cells[at].power && !this.cells[at].locked && !this.cells[at].spam); }
+
+  // --- Zaubern ---
+
+  /** Kostet keinen Zug. at: das Feld, auf das gezielt wird */
+  cast(spell, at = 0) {
+    const steps = [];
+    if (spell === "idle") { this.moves += 5; return [{ what: "moves", more: 5 }]; }
+    if (spell === "sort") return [this.shuffle()];
+    if (spell === "store") {
+      const made = this.plain().slice(0, 3);
+      for (const i of made) this.cells[i].power = this.pick(["row", "col", "bomb"]);
+      return [{ what: "made", from: -1, made: made.map(i => ({ at: i, power: this.cells[i].power })) }];
+    }
+    const { kind } = this.cells[at], hit = { move: i => row(i) === row(at), search: i => this.cells[i].kind === kind }[spell];
+    const cells = spell === "expunge" ? this.around(at, 2, true) : [...this.cells.keys()].filter(hit);
+    steps.push(this.clear(cells, 1, [], { power: spell, at }), this.fall());
+    return this.settle(steps);
+  }
+
+  // --- Schummeln ---
+
+  /** Nach jedem Zug: Ist vom Ziel so viel geschafft wie von den Zügen verbraucht? Wer vorn liegt, bekommt es schwerer, wer zurückliegt, leichter. */
+  steer() {
+    const { goal, turns, moves } = this, used = turns / Math.max(1, turns + moves), done = 1 - this.todo() / this.whole;
+    const sticky = (goal.locks * 1.6 + this.sticky) / this.whole, due = used + sticky * (1 - used - (1 - used) ** 3);   // Sülze und Ketten gehen anfangs flott, die letzten dauern
+    this.luck = moves < 3 && done > .75 ? 1 : Math.max(-.8, Math.min(1, (due - done) * 2.5 + this.patience * .2));
+  }
+  todo() {
+    const { eat, aspic, locks, spam } = this.left();
+    return eat.reduce((sum, [, many]) => sum + many, 0) + (aspic + locks + spam) * 1.6;
+  }
+
+  // --- Ziel ---
+
+  left() {
+    return { eat: this.goal.eat.map(([kind, many]) => [kind, Math.max(0, many - this.eaten[kind])]), aspic: this.aspic.reduce((all, one) => all + one, 0),
+      locks: this.goal.locks ? this.count("locked") : 0, spam: Math.max(0, this.goal.spam - this.mails) };
+  }
+  get won() {
+    const { eat, aspic, locks, spam } = this.left();
+    return !aspic && !locks && !spam && eat.every(([, many]) => !many);
+  }
+  get stars() { return this.won ? 1 + this.goal.stars.filter(least => this.score >= least).length : 0; }
+
+  /** Gewonnen: Aus übrigen Zügen werden Sprengsätze, dann fliegt alles in die Luft, was noch zünden kann. */
+  dessert() {
+    const steps = [];
+    for (let round = 0; round < 8; round++) {
+      const made = this.plain().slice(0, Math.min(this.moves, 5));
+      for (const at of made) this.cells[at].power = this.pick(["row", "col", "bomb"]);
+      this.moves -= made.length;
+      if (made.length) {
+        this.score += made.length * 200;
+        steps.push({ what: "made", from: -1, made: made.map(at => ({ at, power: this.cells[at].power })), spent: made.length, points: made.length * 200 });
+      }
+      const ready = [...this.cells.keys()].filter(at => this.cells[at].power);
+      if (!ready.length) break;
+      steps.push(this.clear(ready, 2), this.fall());
+      this.settle(steps);
+    }
+    return steps;
+  }
+}

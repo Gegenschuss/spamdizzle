@@ -41,6 +41,14 @@ def save(store, kept, who=""):
     store.set("dieter:" + who, json.dumps(kept, ensure_ascii=False))
 
 
+def game(store, who=""):
+    """Der Spielstand von Dosenrausch, {} heißt: noch nie gespielt. Mit dem Filtern und den Medaillen hat er nichts zu tun."""
+    try:
+        return json.loads(store.get("game:" + who) or "{}")
+    except sqlite3.Error:
+        return {}
+
+
 def photo(store, who=""):
     """Sein Bild als PNG für den Wochenbericht. b"": trägt nichts Eigenes. None: Es gibt keins."""
     if not load(store, who)["on"]:
