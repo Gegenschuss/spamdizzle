@@ -1993,6 +1993,7 @@
 "Der Filter steht hier auf Probelauf, bis du ihn aktivierst.": "Le filtre reste ici en mode test jusqu’à ce que tu l’actives.",
 "Die Passwörter der Postfächer fehlen, die neue Maschine fragt danach.": "Les mots de passe des boîtes mail n’y sont pas, la nouvelle machine les demandera.",
 "Doppelgänger": "sosie",
+"Eine beiseitegelegte Mail bekommt keinen zweiten Blick: %s": "un message mis de côté ne sera pas réexaminé : %s",
 "Eingerichtet: %s": "Configuré : %s",
 "Entscheidung begründen: Nummer aus status, .eml-Datei oder - für stdin": "expliquer une décision : numéro donné par status, fichier .eml ou - pour stdin",
 "Er wartet außerdem je Postfach auf %d erwünschte Mails von dort, noch zu wenige: %s": "Il attend aussi %d mails légitimes par boîte, encore trop peu : %s",

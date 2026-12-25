@@ -154,23 +154,47 @@ def reach(account):
             line.recv(1)
 
 
+class _Counting:
+    """Zählt mit, wie viele Mails im offenen Ordner liegen. imaplib merkt sich Meldungen nur nach Art, nicht in ihrer Reihenfolge."""
+    count, stirred = 0, False   # stirred: Seit das zuletzt gelöscht wurde, kam oder ging etwas, oder es wurde ein Ordner geöffnet
+
+    def _append_untagged(self, typ, dat):
+        self.tally(typ, dat)
+        super()._append_untagged(typ, dat)
+
+    def tally(self, typ, dat):
+        before = self.count
+        if typ == "EXPUNGE":
+            self.count -= 1
+        elif typ == "EXISTS" and re.fullmatch(rb"[0-9]{1,10}", dat):   # manche nennen die Anzahl bei jedem Befehl
+            self.count = int(dat)
+        self.stirred = self.stirred or self.count != before
+
+
+class _Plain(_Counting, imaplib.IMAP4):
+    pass
+
+
+class _Secure(_Counting, imaplib.IMAP4_SSL):
+    pass
+
+
 class Mailbox:
-    stirred = False   # hat jemand anderes etwas aus einem offenen Ordner genommen?
-    count = 0         # so viele Mails liegen im offenen Ordner, soweit der Server das erzählt hat
+    folder = None
 
     def __init__(self, account):
         _known(account.host)
         self.account = account
-        self.folder = None
+        self.taken = {}   # Ordner -> so viele Mails hat der Filter selbst von dort weggenommen, seit zuletzt danach gefragt wurde
         self.readonly = True
         self.validity = 0
         self.can_mark = False
         context = ssl.create_default_context(cafile=account.ca_file or None)
         socket.setdefaulttimeout(TIMEOUT)  # IMAP4_SSL(timeout=) gibt es erst ab Python 3.9
         if account.security == "ssl":
-            self.imap = imaplib.IMAP4_SSL(account.host, account.port, ssl_context=context)
+            self.imap = _Secure(account.host, account.port, ssl_context=context)
         else:
-            self.imap = imaplib.IMAP4(account.host, account.port)
+            self.imap = _Plain(account.host, account.port)
         try:
             if account.security != "ssl":
                 self.imap.starttls(context)
@@ -285,21 +309,30 @@ class Mailbox:
         return None
 
     def select(self, folder, readonly=True):
-        self._notice()
         data = self._ok(self.imap.select(_quote(folder), readonly), "Ordner %s" % folder)
         self.folder, self.readonly = folder, readonly
         validity = self.imap.untagged_responses.get("UIDVALIDITY") or [b"0"]
         self.validity = _number(validity[-1] or b"0")
         permanent = b" ".join(x for x in self.imap.untagged_responses.get("PERMANENTFLAGS", []) if x)
         self.can_mark = rb"\*" in permanent
-        self.imap.response("EXISTS")   # die Anzahl gehört zum Öffnen, das ist keine Neuigkeit
-        self.count = _number(data[0] or b"0") if data else 0
-        return self.count
+        self.imap.count = _number(data[-1] or b"0") if data else 0   # davor kann noch eine Meldung zum vorigen Ordner stehen
+        self.imap.stirred = True
+        return self.imap.count
 
-    def glance(self, folder, readonly):
-        """Öffnet den Ordner. -> woran man später erkennt, ob dort etwas dazukam oder verschwand"""
-        count = self.select(folder, readonly)
-        return count, self.validity, self.imap.untagged_responses.get("UIDNEXT")
+    def survey(self, first):
+        """Was im offenen Ordner ab der UID first liegt, und wie viele Mails es dort insgesamt sind. Beides muss zusammenpassen:
+        Kommt oder geht gerade etwas, wird noch einmal gefragt."""
+        for _ in range(3):
+            self.imap.stirred = False
+            count, uids = self.imap.count, self.search("UID", "%d:*" % first)
+            if not self.imap.stirred:
+                break
+        return [u for u in uids if u >= first], count   # n:* nennt immer auch die letzte Mail
+
+    def next_uid(self):
+        """Welche UID die nächste neue Mail im eben geöffneten Ordner bekommt"""
+        told = self.imap.untagged_responses.get("UIDNEXT") or [b""]
+        return _number(told[-1]) or 1 if told[-1] else max(self.search("ALL"), default=0) + 1
 
     # --- Nachrichten ---
 
@@ -410,7 +443,7 @@ class Mailbox:
         """Verschiebt. -> (uidvalidity, uid) am Ziel, (0, 0) wenn der Server das nicht verrät, oder
         None, wenn die Mail schon weg war (z. B. war die andere Maschine schneller)."""
         self.imap.response("COPYUID")
-        self._notice()
+        self.imap.response("EXPUNGE")
         if "MOVE" in self.caps:
             self._ok(self.imap.uid("MOVE", str(uid), _quote(target)), "MOVE")
         else:
@@ -419,13 +452,15 @@ class Mailbox:
             self._ok(self.imap.uid("COPY", str(uid), _quote(target)), "COPY")
             self._ok(self.imap.uid("STORE", str(uid), "+FLAGS.SILENT", r"(\Deleted)"), "STORE")
             self._expunge(uid)
-        removed = self._vanished()
+        removed = self.imap.response("EXPUNGE")[1] != [None]
         copied = re.fullmatch(rb"(\d{1,10}) \d+ (\d{1,10})", self.imap.response("COPYUID")[1][-1] or b"")
-        if copied:
-            return int(copied.group(1)), int(copied.group(2))
         # COPYUID ist nur empfohlen (RFC 4315). Hat der Server dabei etwas entfernt, war die Mail noch da.
-        gone = "MOVE" in self.caps and "UIDPLUS" in self.caps and not removed
-        return None if gone else (0, 0)
+        gone = not copied and "MOVE" in self.caps and "UIDPLUS" in self.caps and not removed
+        self._took(removed or not gone and "UIDPLUS" in self.caps)
+        return (int(copied.group(1)), int(copied.group(2))) if copied else None if gone else (0, 0)
+
+    def _took(self, number):
+        self.taken[self.folder] = self.taken.get(self.folder, 0) + int(number)
 
     def move_all(self, uids, target):
         """Verschiebt mehrere mit einem Befehl. Manche Server lesen für jeden Befehl den ganzen Ordner neu ein: Bei 60.000 Mails
@@ -434,9 +469,14 @@ class Mailbox:
         if not {"MOVE", "UIDPLUS"} <= self.caps:
             return {}
         self.imap.response("COPYUID")
-        self._notice()
+        self.imap.response("EXPUNGE")
         self._ok(self.imap.uid("MOVE", _ranges(uids), _quote(target)), "MOVE")
-        removed = self._vanished()
+        places = self._places(uids)
+        self._took(sum(map(bool, places.values())))
+        return places
+
+    def _places(self, uids):
+        removed = self.imap.response("EXPUNGE")[1] != [None]
         told, places = [line for line in self.imap.response("COPYUID")[1] if line], {}
         for line in told:
             copied = re.fullmatch(rb"(\d{1,10}) (\d[\d:,]*) (\d[\d:,]*)", line)
@@ -463,65 +503,30 @@ class Mailbox:
 
     def drop(self, uid):
         """Löscht eine Mail endgültig, nur für selbst geschriebene"""
-        self._notice()
         self._ok(self.imap.uid("STORE", str(uid), "+FLAGS.SILENT", r"(\Deleted)"), "STORE")
         self._expunge(uid)
-        self._vanished()
-
-    def _vanished(self):
-        """Meldete der Server seit der letzten Frage, dass etwas aus dem offenen Ordner verschwand?"""
-        gone = [line for line in self.imap.response("EXPUNGE")[1] if line is not None]
-        self.count -= len(gone)
-        return bool(gone)
-
-    def _notice(self):
-        """Vor allem, was selbst etwas entfernt: Bis hierher war es jemand anderes"""
-        self.stirred = self._vanished() or self.stirred
-
-    def disturbed(self):
-        """Hat seit der letzten Frage jemand anderes etwas verschoben, während hier gearbeitet und nicht gewartet wurde?"""
-        self._notice()
-        before, self.stirred = self.stirred, False
-        return before
+        self._took("UIDPLUS" in self.caps)
 
     # --- Warten auf neue Post ---
 
-    def has_news(self):
-        """Meldete der Server seit der letzten Frage, dass im offenen Ordner etwas dazukam? Manche nennen die Anzahl bei jedem
-        Befehl, das allein sagt noch nichts."""
-        self._notice()
-        told = self.imap.response("EXISTS")[1][-1]
-        return told is not None and self._changed(told)
-
-    def _changed(self, told):
-        before = self.count
-        if re.fullmatch(rb"[0-9]{1,10}", told):
-            self.count = int(told)
-        return self.count != before
-
     def idle(self, seconds, wake_fd):
-        """Wartet per IDLE auf neue Post. Kehrt zurück bei Meldung, Zeitablauf oder Wecksignal. -> was der Server dabei gemeldet hat, etwa {"EXISTS"}"""
-        imap = self.imap
+        """Wartet per IDLE auf neue Post. Kehrt zurück bei Meldung, Zeitablauf oder Wecksignal."""
+        imap, heard = self.imap, []
         tag = imap._new_tag()
         imap.send(tag + b" IDLE\r\n")
-        told, heard = set(), set()
 
         def hear(line):
-            words = line.upper().split()[1:3]
-            if words[1:] == [b"EXPUNGE"]:
-                self.count -= 1
-                told.add("EXPUNGE")
-            elif words[1:] == [b"EXISTS"]:
-                heard.add("EXISTS")
-                if self._changed(words[0]):
-                    told.add("EXISTS")
+            words = line.upper().split()[1:]
+            if words[1:] in ([b"EXISTS"], [b"EXPUNGE"]):
+                heard.append(words)
+                imap.tally(words[1].decode("ascii"), words[0])
         while True:
             line = self._line()
             if line.startswith(b"+"):
                 break
             if line.startswith(tag):   # angekündigt, aber abgelehnt: ab jetzt regelmäßig nachsehen
                 self.caps.discard("IDLE")
-                return told
+                return
             hear(line)
         # Eine Meldung kann zusammen mit dem "+" angekommen sein und schon in Pythons Puffer liegen.
         if not heard and not self._buffered():
@@ -532,7 +537,7 @@ class Mailbox:
             if line.startswith(tag):
                 if b" OK" not in line.upper():
                     raise MailboxError("IDLE: %s" % line.decode("utf-8", "replace").strip())
-                return told
+                return
             hear(line)
 
     def _buffered(self):

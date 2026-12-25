@@ -1388,6 +1388,22 @@ class EditTest(TempCase):
         self.assertTrue(config.load(real).active)
 
 
+class Answers:
+    """Statt imaplib: Zu jedem Befehl sagt der Server die nächste Liste auf"""
+    def __init__(self, *answers):
+        self.answers, self.untagged_responses = list(answers), {}
+
+    def _append_untagged(self, typ, dat):
+        self.untagged_responses.setdefault(typ, []).append(dat)
+
+    def uid(self, *command):
+        self.asked = command
+        for line in self.answers.pop(0) if self.answers else ():
+            number, typ = line.rsplit(" ", 1)
+            self._append_untagged(typ, number.encode())
+        return "OK", self.untagged_responses.pop("SEARCH", [None])
+
+
 class ImapHelperTest(unittest.TestCase):
     def test_folder_names(self):
         for name, encoded in (("Entwürfe", "Entw&APw-rfe"), ("A&B", "A&-B"), ("日本語", "&ZeVnLIqe-"), ("x😀y", "x&2D3eAA-y")):
@@ -1398,21 +1414,35 @@ class ImapHelperTest(unittest.TestCase):
         self.assertEqual(imapbox._ranges([5, 1, 2, 3, 9]), "1:3,5,9")
         self.assertEqual(imapbox._ranges([4]), "4")
 
-    def test_only_a_new_number_is_news(self):
-        """Manche Server nennen die Anzahl bei jedem Befehl, und was der Filter selbst wegräumt, zählt er mit"""
-        box, answers = imapbox.Mailbox.__new__(imapbox.Mailbox), {}
-        box.imap, box.count = mock.Mock(), 30
-        box.imap.response = lambda code: (code, answers.pop(code, None) or [None])
-        for told, news in (({}, False), ({"EXISTS": [b"30", b"30"]}, False), ({"EXISTS": [b"31"]}, True), ({"EXISTS": [b"31"]}, False),
-                           ({"EXPUNGE": [b"4", b"4"]}, False), ({"EXISTS": [b"30"]}, True), ({"EXPUNGE": [b"4"], "EXISTS": [b"30"]}, True), ({"EXISTS": [b"9" * 5000]}, False)):
-            answers.update(told)
-            self.assertEqual(box.has_news(), news, told)
-        self.assertTrue(box.disturbed())
-        self.assertEqual(box.count, 30)
+    class Told(imapbox._Counting, Answers):
+        pass
+
+    def test_arrivals_and_departures_are_counted_in_order(self):
+        for told, count, stirred in ((["30 EXISTS", "30 EXISTS"], 30, False), (["31 EXISTS"], 31, True), (["4 EXPUNGE"], 29, True), (["9" * 5000 + " EXISTS"], 30, False),
+                                     (["31 EXISTS", "4 EXPUNGE"], 30, True), (["4 EXPUNGE", "31 EXISTS"], 31, True)):
+            imap = self.Told(told)
+            imap.count = 30
+            imap.uid("NOOP")
+            self.assertEqual((imap.count, imap.stirred), (count, stirred), told[0][:20])
+
+    def test_survey_asks_again_until_number_and_list_fit(self):
+        box = imapbox.Mailbox.__new__(imapbox.Mailbox)
+        box.imap = self.Told(["50 51 SEARCH", "12 EXISTS"], ["50 51 52 SEARCH"])
+        self.assertEqual(box.survey(51), ([51, 52], 12))
+        self.assertEqual(box.imap.asked, ("SEARCH", "UID", "51:*"))
+        box.imap = self.Told(["50 SEARCH"])   # n:* nennt auch dann die letzte, wenn es keine neue gibt
+        self.assertEqual(box.survey(51), ([], 0))
+        box.imap = self.Told(*[["%d EXISTS" % n, "51 SEARCH"] for n in range(1, 10)])   # nicht ewig
+        self.assertEqual(box.survey(51)[0], [51])
+        self.assertTrue(box.imap.stirred)
+        for told, following in (([b"9", b"50"], 50), ([b"0"], 1), (None, 8)):
+            box.imap = self.Told(["3 7 SEARCH"])
+            box.imap.untagged_responses = {"UIDNEXT": told}
+            self.assertEqual(box.next_uid(), following)
 
     def test_where_moved_mails_ended_up(self):
         box, answers = imapbox.Mailbox.__new__(imapbox.Mailbox), {}
-        box.caps, box.imap = {"MOVE", "UIDPLUS"}, mock.Mock()
+        box.caps, box.imap, box.taken = {"MOVE", "UIDPLUS"}, mock.Mock(), {}
         box.imap.response = lambda code: (code, answers.pop(code, None) or [None])
 
         def moved(*copied, expunged=(b"1",)):
@@ -1427,7 +1457,9 @@ class ImapHelperTest(unittest.TestCase):
         unknown = dict.fromkeys((3, 4, 5, 9), (0, 0))
         self.assertEqual(moved(b"8 3:5,9 20:23"), {3: (8, 20), 4: (8, 21), 5: (8, 22), 9: (8, 23)})
         self.assertEqual(moved(b"8 5:3,9 20,31,40:41"), {3: (8, 20), 4: (8, 31), 5: (8, 40), 9: (8, 41)})
+        self.assertEqual(box.taken, {None: 8})
         self.assertEqual(moved(b"8 3 20", b"8 9 21"), {3: (8, 20), 4: None, 5: None, 9: (8, 21)})   # zwei waren schon weg
+        self.assertEqual(box.taken, {None: 10})
         self.assertEqual(moved(), unknown)                                  # verrät nicht, wohin
         self.assertEqual(moved(expunged=()), dict.fromkeys((3, 4, 5, 9)))   # keine war mehr da
         for nonsense in (b"8 3:5,9 20:21", b"8 3:5, 20:23", b"8 1:4294967295 1:4294967295", b"quatsch", b"8 3::5 20:22"):
@@ -1516,7 +1548,8 @@ class ImapHelperTest(unittest.TestCase):
             return "IDLE" in box.caps, time.monotonic() - started > .15, box.imap.send.call_count
         self.assertEqual(idle(b"A1 NO not here\r\n"), (False, False, 1))
         self.assertEqual(idle(b"+ idling\r\n", b"A1 OK done\r\n"), (True, True, 2))
-        self.assertEqual(idle(b"* 5 exists\r\n", b"+ idling\r\n", b"A1 OK done\r\n"), (True, False, 2))   # Post schon vor dem Warten
+        for early in (b"* 5 exists\r\n", b"* 3 EXPUNGE\r\n"):   # schon vor dem Warten kam oder ging etwas
+            self.assertEqual(idle(early, b"+ idling\r\n", b"A1 OK done\r\n"), (True, False, 2))
         self.assertRaises(imapbox.MailboxError, idle, b"+ idling\r\n", b"A1 NO failed\r\n")
         self.assertRaises(imaplib.IMAP4.abort, idle, b"")
 

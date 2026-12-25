@@ -174,6 +174,9 @@ class Filter:
         self.hush = account.hushed()
         self.marks = False
         self.warned_untrained = False
+        self.surveyed = None               # wie der Posteingang zuletzt aussah: (validity, nächste UID, Anzahl), siehe survey
+        self.came = self.judged_now = ()   # was seitdem hineinkam, und was davon check beurteilt hat
+        self.robbed = False                # hat seitdem jemand anderes etwas herausgenommen?
         self.junk_uids = set()   # was beim letzten Nachsehen im Spamordner lag
         self.refused = False     # der Server gibt gerade nichts heraus (z. B. Tageslimit erreicht)
         self.waiting = False     # hier liegt eine Reservierung, die vielleicht steckengeblieben ist
@@ -538,11 +541,12 @@ class Filter:
             self.store.mark_handled("key", *where, old)
             new = new[len(old):]
         for batch, messages in self.load(box, new, KEY_FIELDS, "key", step=500):
-            back = {m.uid for m in messages
-                    if self.was_junked(tokenizer.message_key(tokenizer.parse(m.raw)), m.received)}
-            rescued |= back
-            # Zurückgeholte erst abhaken, wenn sie auch gelernt sind: dazwischen kann alles abbrechen.
-            self.store.mark_handled("key", *where, [u for u in batch if u not in back or u in learned])
+            # Was im Spamordner lag, erst abhaken, wenn es auch gelernt ist: Dazwischen kann alles abbrechen. Und kam die Mail erst
+            # zurück, nachdem der Spamordner schon durchgesehen war, scheint sie noch dort zu liegen.
+            keys = {m.uid: tokenizer.message_key(tokenizer.parse(m.raw)) for m in messages}
+            junked = [m for m in messages if self.store.junked(self.account.name, keys[m.uid], m.received)]
+            rescued |= {m.uid for m in junked if self.was_junked(keys[m.uid], m.received)}
+            self.store.mark_handled("key", *where, set(batch) - ({m.uid for m in junked} - learned.keys()))
         return sorted(u for u in rescued if u not in learned)
 
     def was_junked(self, key, received, box=None):
@@ -642,6 +646,7 @@ class Filter:
 
     def check(self, box):
         """Beurteilt neue, ungelesene Mails im Posteingang. -> Anzahl"""
+        self.survey(box)
         if not self.trained():
             if not self.warned_untrained:
                 self.log.warning("noch zu wenig gelernt (%d Spam / %d erwünscht, nötig je %d; davon %d erwünscht aus "
@@ -651,10 +656,6 @@ class Filter:
                 self.warned_untrained = True
             return 0
         name, inbox = self.account.name, self.account.inbox
-        if box.folder != inbox or box.readonly == self.cfg.active:
-            box.select(inbox, readonly=not self.cfg.active)
-        else:
-            box.noop()   # sonst zeigt der Server neue Mails in einem schon offenen Ordner evtl. nicht
         criteria = self.untouched()
         if self.marks:
             for keyword in MARKS:
@@ -666,7 +667,7 @@ class Filter:
             self.store.unmark_handled("check", *where, trial.keys() & set(waiting))
             self.store.unmark_handled("trial", *where, trial)
         known, tried = self.store.handled("check", *where), self.store.handled("tried", *where)
-        uids = [u for u in waiting if u not in known]
+        uids = self.judged_now = [u for u in waiting if u not in known]
         if uids and self.cfg.active and not (self.marks and "CONDSTORE" in box.caps):
             # Beide Maschinen werden im selben Moment geweckt. Ohne unteilbares Reservieren hilft nur Versatz.
             pause(random.uniform(0, 3), self.stop.fd)
@@ -695,6 +696,27 @@ class Filter:
             box.select(self.spam_folder, readonly=False)
             self.confirm_moves(box, moved)
         return len(uids)
+
+    def survey(self, box):
+        """Öffnet den Posteingang und vergleicht ihn mit dem letzten Mal. Auf die Meldungen des Servers allein ist kein Verlass:
+        Solange ein anderer Ordner offen ist, etwa beim Lernen, kommt keine."""
+        inbox, before = self.account.inbox, self.surveyed
+        if not before or box.folder != inbox or box.readonly == self.cfg.active:
+            box.select(inbox, readonly=not self.cfg.active)
+        else:
+            box.noop()   # sonst zeigt der Server neue Mails in einem schon offenen Ordner evtl. nicht
+        if not before or before[0] != box.validity:
+            before = box.validity, box.next_uid(), None
+        validity, first, count = before
+        came, now = box.survey(first)
+        taken = box.taken.pop(inbox, 0)
+        self.surveyed = validity, max(came, default=first - 1) + 1, now
+        self.came, self.judged_now, self.robbed = came, (), count is not None and count + len(came) - taken > now
+
+    def disturbed(self):
+        """Nahm bis zum letzten check jemand anderes etwas aus dem Posteingang, oder kam etwas hinein, das nicht neu war?"""
+        old = set(self.came).difference(self.judged_now)
+        return self.robbed or bool(old and old.difference(self.store.handled("check", self.account.name, self.account.inbox, self.surveyed[0])))
 
     def watch_flood(self, mails):
         """In einer Mailbombe gilt alles von Fremden als unsicher, außer es könnte die eine Mail sein, um die es dabei geht."""
@@ -752,7 +774,12 @@ class Filter:
                 if place and place[1] and place[0] == box.validity:
                     arrived[place[1]] = mail
                 elif place and not place[1]:   # der Server verriet nicht, wohin: ohne das bekäme sie nie einen zweiten Blick
-                    arrived.update(dict.fromkeys(self.locate(box, mail.key, mail.received), mail))
+                    try:
+                        arrived.update(dict.fromkeys(self.locate(box, mail.key, mail.received), mail))
+                    except imaplib.IMAP4.abort:
+                        raise
+                    except (MailboxError, imaplib.IMAP4.error) as e:   # vielleicht stört eine Mail daneben: Dafür nicht alles anhalten
+                        self.log.warning("Eine beiseitegelegte Mail bekommt keinen zweiten Blick: %s", e)
             self.store.mark_handled("check", self.account.name, folder, box.validity, arrived)
             self.store.mark_handled("again", self.account.name, folder, box.validity, [
                 u for u, mail in arrived.items() if mail.verdict.score >= WAVERED and mail.verdict.reason != "Mailflut"])   # die gälte danach als erwünscht
@@ -1139,7 +1166,7 @@ class Worker(threading.Thread):
         worker.prepare(box)
         next_learn = learned = 0.0
         again = hasty = 0
-        told, inbox = set(), self.account.inbox
+        inbox = self.account.inbox
 
         def soon():
             """Jemand hat Mails verschoben, vielleicht in den Spamordner oder zurück: bald daraus lernen, nicht erst in einer Viertelstunde"""
@@ -1147,37 +1174,33 @@ class Worker(threading.Thread):
         while not self.stop.is_set():
             if self.due or time.monotonic() >= next_learn:
                 self.due = False
-                before = box.glance(inbox, not cfg.active)
+                worker.survey(box)   # was bis hierher geschah, sieht das Lernen selbst
                 worker.learn(box)
                 learned = time.monotonic()
                 # Riss vorhin beim Verschieben die Verbindung ab, soll die Mail nicht bis zum nächsten Lernen liegen bleiben
                 next_learn = time.monotonic() + (min(cfg.learn_interval, STUCK_SECONDS + 1) if worker.waiting else cfg.learn_interval)
-                if box.glance(inbox, not cfg.active) != before:   # währenddessen war ein anderer Ordner offen, da meldet der Server nichts
-                    told.add("EXPUNGE")
-            came = box.has_news() or "EXISTS" in told
             found = worker.check(box)
-            news = box.has_news()
-            if box.disturbed() or "EXPUNGE" in told or (came or news) and not found:   # etwas kam dazu, war aber nicht neu
+            if worker.disturbed():
                 next_learn = soon()
-            told = set()
             self.healthy = not worker.refused
             self.problem = "" if self.healthy else "Der Server gibt gerade keine Mails heraus"
             if self.healthy:
                 self.store.set("ok:" + self.account.name, time.time())
                 worker.report(box)
-            # Während der Arbeit kam etwas dazu, oder es ist noch der Spamordner offen: gleich noch einmal
-            # nachsehen.
+            # Während der Arbeit tat sich etwas, oder ein anderer Ordner war offen, und so lange meldet der Server nichts:
+            # gleich noch einmal nachsehen.
             again += 1
+            busy = box.imap.stirred or box.folder != inbox
             self.stop.drain()
             if self.due:
                 continue
-            if (news or box.folder != inbox) and again < 5:
+            if busy and again < 5:
                 continue
             again = 0
-            wait = max(1.0, min(cfg.check_interval, next_learn - time.monotonic()))
+            wait = max(1.0, min(5 if busy else cfg.check_interval, next_learn - time.monotonic()))
             started = time.monotonic()
             if "IDLE" in box.caps and box.folder == inbox and hasty < 5:
-                told = box.idle(wait, self.stop.fd)
+                box.idle(wait, self.stop.fd)
             else:
                 pause(min(wait, 60 if hasty < 5 else 10), self.stop.fd)
             hasty = hasty + 1 if not found and time.monotonic() - started < 1 else 0

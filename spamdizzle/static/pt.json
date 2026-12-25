@@ -1993,6 +1993,7 @@
 "Der Filter steht hier auf Probelauf, bis du ihn aktivierst.": "Aqui o filtro continua em teste até você ativá-lo.",
 "Die Passwörter der Postfächer fehlen, die neue Maschine fragt danach.": "As senhas das contas não estão incluídas, a nova máquina vai pedi-las.",
 "Doppelgänger": "sósia",
+"Eine beiseitegelegte Mail bekommt keinen zweiten Blick: %s": "um e-mail separado não será reavaliado: %s",
 "Eingerichtet: %s": "Configurado: %s",
 "Entscheidung begründen: Nummer aus status, .eml-Datei oder - für stdin": "explicar uma decisão: número do status, arquivo .eml ou - para stdin",
 "Er wartet außerdem je Postfach auf %d erwünschte Mails von dort, noch zu wenige: %s": "Ele também espera %d e-mails desejados de cada conta, ainda faltam em: %s",

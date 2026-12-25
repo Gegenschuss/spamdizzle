@@ -1331,6 +1331,23 @@ class AsideTest(ImapCase):
         with mock.patch.object(imaplib.IMAP4, "response", garbled):
             self.test_comes_back_once_it_is_known()
 
+    def test_an_unreadable_neighbour_does_not_stop_everything(self):
+        """Der Server verrät nicht, wohin die Mail kam, und beim Suchen gibt er eine andere nicht heraus"""
+        self.odd()
+        self.a.check(self.box_a)
+        response, uid, box = imaplib.IMAP4.response, imaplib.IMAP4.uid, self.box_a
+
+        def refuse(connection, command, *args):
+            if connection is box.imap and command == "FETCH" and box.folder == self.NAME and "HEADER.FIELDS" in args[1]:
+                return "NO", [b"[SERVERBUG]"]
+            return uid(connection, command, *args)
+        with mock.patch.object(imaplib.IMAP4, "response", lambda c, code: (code, [None]) if code == "COPYUID" and response(c, code) else response(c, code)), \
+                mock.patch.object(imaplib.IMAP4, "uid", refuse):
+            start, spam = self.odd(), self.new("spam")
+            self.assertEqual(self.a.check(box), 2)
+        self.assertIn(start, self.content(self.NAME))
+        self.assertIn("sf-spam", self.content("Junk")[spam])
+
     def test_comes_back_once_it_is_known(self):
         """Der Nutzer holt eine zurück, die übrigen vom selben Absender kommen von selbst, gelten aber nicht als seine Entscheidung"""
         first, second = self.odd(), self.new("ham", sender="info@neu.example", subject="dachsanierung", body=self.WAVE)
@@ -2523,6 +2540,117 @@ class DaemonTest(ImapCase):
             with mock.patch.object(thread.filter, "check", meanwhile):
                 thread.stop.wake()
                 self.wait(lambda: store.totals()[1] == ham + 1, 15)
+
+    def meanwhile(self, thread, name, action, after=False):
+        """Beim ersten Aufruf dieser Methode des Filters geschieht nebenher etwas"""
+        real, once = getattr(thread.filter, name), [action]
+
+        def work(*args, **options):
+            if once and not after:
+                once.pop()()
+            out = real(*args, **options)
+            if once:
+                once.pop()()
+            return out
+        return mock.patch.object(thread.filter, name, work)
+
+    def test_what_happens_during_the_check_is_not_missed(self):
+        """Zurückgeholte Mails, während der Filter eine andere beurteilt oder verschiebt"""
+        self.train()
+        with mock.patch.multiple(engine.Worker, SETTLE=.2, PAUSE=.5):
+            thread, _ = self.start()
+            store = thread.store
+            for kind in ("ham", "spam"):
+                with self.subTest(kind):
+                    wrong = self.new("spam")
+                    self.wait(lambda: wrong in self.content("Junk"))
+                    time.sleep(1.5)
+                    ham = store.totals()[1]
+                    with self.meanwhile(thread, "judge", lambda: self.user_move(wrong, "Junk", "INBOX")):
+                        self.new(kind)
+                        self.wait(lambda: store.totals()[1] == ham + 1, 15)
+
+    def test_spam_arriving_while_another_folder_is_open_is_moved(self):
+        """Eine vom Anbieter aussortierte Mail kommt zurück: Dafür sieht check kurz im Spamordner nach"""
+        self.train()
+        self.put("Junk", mail("ham", 777))
+        thread, _ = self.start()
+        time.sleep(1)
+        late = []
+        with self.meanwhile(thread, "was_junked", lambda: late.append(self.new("spam"))):
+            self.user_move("ham-777@", "Junk", "INBOX")
+            self.wait(lambda: late, 10)
+            self.wait(lambda: late[0] in self.content("Junk"), 3)   # nach fünf Sekunden holte es das Lernen nach
+
+    def test_learns_soon_even_if_the_server_never_calls(self):
+        """Ohne IDLE sieht der Filter jede Minute nach, und dabei fällt auch auf, was jemand verschoben hat"""
+        self.train()
+        pause = engine.pause
+        with mock.patch.multiple(engine.Worker, SETTLE=.2, PAUSE=.5), mock.patch.object(engine, "pause", lambda seconds, fd: pause(min(seconds, .5), fd)):
+            thread, _ = self.start()
+            thread.box.caps.discard("IDLE")
+            thread.stop.wake()
+            store, missed = thread.store, self.new("ham")
+            self.wait(lambda: len(store.mails("all")) >= 1)
+            time.sleep(1.5)
+            spam, ham = store.totals()
+            self.user_move(missed, "INBOX", "Junk")
+            self.wait(lambda: store.totals() == (spam + 1, ham), 15)
+
+    def test_a_mixed_return_is_learned_completely(self):
+        """Eine hatte der Filter verschoben, die andere der Anbieter: Die zweite hält check für neu"""
+        self.train()
+        self.put("Junk", mail("ham", 777))
+        with mock.patch.multiple(engine.Worker, SETTLE=.2, PAUSE=.5):
+            thread, _ = self.start()
+            wrong = self.new("spam")
+            self.wait(lambda: wrong in self.content("Junk"))
+            time.sleep(1.5)
+            ham = thread.store.totals()[1]
+            self.me.select("Junk")
+            both = b",".join(self.me.uid("SEARCH", "HEADER", "MESSAGE-ID", start)[1][0] for start in ("ham-777@", wrong))
+            self.assertEqual(self.me.uid("MOVE", both.decode(), "INBOX")[0], "OK")
+            self.wait(lambda: thread.store.totals()[1] == ham + 2, 15)
+
+    def test_a_mail_brought_back_between_two_folders_is_not_missed(self):
+        """Den Spamordner hat das Lernen schon durchgesehen, den Posteingang noch nicht: Sie scheint noch im Spamordner zu liegen"""
+        self.train()
+        self.put("Junk", mail("ham", 777), r"(\Seen)")
+        key = tokenizer.message_key(tokenizer.parse(mail("ham", 777)))
+        with mock.patch.multiple(engine.Worker, SETTLE=.2, PAUSE=.5):
+            thread, _ = self.start()
+            self.wait(lambda: thread.store.learned_as(key)[0] == "spam")
+            with self.meanwhile(thread, "remember_junked", lambda: self.user_move("ham-777@", "Junk", "INBOX"), after=True):
+                thread.learn_soon()
+                self.wait(lambda: thread.store.learned_as(key)[0] == "ham", 15)
+
+    def test_spam_arriving_with_the_weekly_report_is_moved(self):
+        self.train()
+        late, rows = [], [("spam", "verschoben", None, .92, "a@shop.example", "Knapp daneben")]
+        worker, _ = self.machine()
+        stop, account = engine.Stop(), self.account(report="de")
+        thread = engine.Worker(Config(active=True, min_trained=20), account, worker.store, stop)
+        self.addCleanup(thread.join, 5)
+        self.addCleanup(stop)
+        with mock.patch("spamdizzle.store.Store.period", lambda *_: rows), mock.patch.object(engine.random, "uniform", lambda *_: 0), \
+                self.meanwhile(thread, "reported", lambda: late.append(self.new("spam")), after=True):
+            thread.start()
+            self.wait(lambda: late and late[0] in self.content("Junk"), 15)
+
+    def test_ordinary_mail_during_learning_is_no_reason_to_learn(self):
+        self.train()
+        with mock.patch.multiple(engine.Worker, SETTLE=.1, PAUSE=.2):
+            thread, _ = self.start()
+            time.sleep(1)
+            real, runs = thread.filter.learn, []
+
+            def learn(box):
+                runs.append(self.new("ham"))
+                return real(box)
+            with mock.patch.object(thread.filter, "learn", learn):
+                thread.learn_soon()
+                time.sleep(4)
+        self.assertEqual(len(runs), 1)
 
     def test_mail_whose_move_was_cut_off_is_looked_at_again_soon(self):
         """Reservieren ging noch, beim Verschieben riss die Leitung ab: nicht bis zum nächsten Lernen (15 min) liegen lassen"""

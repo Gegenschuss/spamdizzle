@@ -1993,6 +1993,7 @@
 "Der Filter steht hier auf Probelauf, bis du ihn aktivierst.": "The filter stays in trial mode here until you activate it.",
 "Die Passwörter der Postfächer fehlen, die neue Maschine fragt danach.": "The mailbox passwords are not included. The new machine will ask for them.",
 "Doppelgänger": "lookalike",
+"Eine beiseitegelegte Mail bekommt keinen zweiten Blick: %s": "an email that was set aside will not get a second look: %s",
 "Eingerichtet: %s": "Set up: %s",
 "Entscheidung begründen: Nummer aus status, .eml-Datei oder - für stdin": "explain a decision: number from status, .eml file, or - for stdin",
 "Er wartet außerdem je Postfach auf %d erwünschte Mails von dort, noch zu wenige: %s": "It also waits for %d wanted emails from each mailbox, still too few: %s",
