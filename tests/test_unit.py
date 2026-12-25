@@ -3224,17 +3224,17 @@ class WebTest(TempCase):
                          ([], {"eaten": 100, "kept": 0, "days": 0}, 1))
 
     def test_spam_waits_in_the_belly(self):
-        """So viele Züge meldet auch das Spiel, wenn man es betritt: Vorrat und was seit dem letzten Besuch dazukam"""
+        """Nur was seit dem letzten Besuch im Spiel dazukam, sonst läge es für immer dort"""
         belly = lambda who="": self.site.overview(who)["belly"]
         self.assertEqual(belly(), 0)
         self.db.note_tally("", ["eaten"], 7)
         self.assertEqual((belly(), belly("t")), (7, 0))
         self.db.set("game:", json.dumps({"moves": 5, "counted": 4}))
-        self.assertEqual(belly(), 8)
+        self.assertEqual(belly(), 3)
         self.db.set("game:", json.dumps({"moves": 5, "counted": 90}))   # das Gelernte wurde gelöscht
-        self.assertEqual(belly(), 5)
-        self.db.set("game:", json.dumps({"moves": 98, "counted": 0}))   # mehr passt nicht hinein
-        self.assertEqual(belly(), 99)
+        self.assertEqual(belly(), 0)
+        self.db.note_tally("t", ["eaten"], 500)   # mehr passt nicht hinein
+        self.assertEqual(belly("t"), 99)
         self.service.cfg.web.serious = True
         self.assertEqual(belly(), 0)
 

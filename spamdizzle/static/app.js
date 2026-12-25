@@ -59,8 +59,9 @@ function show() {
   if (name !== "einstellungen") undress();
   if (!serious) {
     $("party")?.close();   // zurück im Browser
-    visitWardrobe(name === "umkleide" && Boolean(state.overview));
-    visitGame(name === "spiel" && Boolean(state.overview));
+    // Erst hinaus, dann hinein: Das Maskottchen gibt es nur einmal, und wer geht, stellt es auf die Übersicht zurück
+    const places = [[visitWardrobe, "umkleide"], [visitGame, "spiel"]].map(([visit, id]) => [visit, name === id && Boolean(state.overview)]);
+    for (const [visit, open] of places.sort(([, a], [, b]) => a - b)) visit(open);
     if (name !== "medaillen") medals?.clearMedals();
   }
   for (const link of $("nav").children) {

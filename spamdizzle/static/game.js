@@ -31,7 +31,7 @@ const MAILS = [
 
 const SAYINGS = {
   inside: [t("Willkommen in meinem Bauch. Frag nicht, wie ich selbst hier hineinpasse."), t("Du schon wieder. Schuhe aus, bitte."), t("Pass auf, wo du hintrittst. Das da war mal ein Gewinnspiel."), t("Hier unten gibt es keinen Empfang. Nur Empfänger.")],
-  real: [t("Die war echt. Das schmeckt man sofort."), t("Den kenne ich. Der schreibt dir wirklich."), t("Frisch aus deinem Postfach. Bio-Qualität.")],
+  real: [t("Die war echt. Das schmeckt man sofort."), t("Die lag wirklich in deiner Post."), t("Frisch aus deinem Postfach. Bio-Qualität.")],
   belly: [t("Kein Erdbeben. Nur Verdauung."), t("Das war mein Magen. Also das hier alles."), t("Da arbeitet noch ein Gewinnspiel von Dienstag.")],
   start: [t("Serviette um. Es geht los."), t("Ich habe extra nicht gefrühstückt."), t("Ziehen, kauen, schlucken. Mehr ist es nicht."), t("Drei gleiche in eine Reihe, den Rest macht mein Magen.")],
   big: [t("Vier auf einmal. Das ist kein Snack, das ist ein Menü."), t("Da ist Druck auf der Dose!"), t("Oh, das Gute hebe ich mir auf.")],
@@ -769,19 +769,19 @@ function caught() {
 /** Eine Spammail ist gefressen: Ihr Umschlag geht kurz auf, und eine neue kommt ins Album */
 function eatMail(at, wait) {
   const missing = [...MAILS.keys()].filter(i => !saved.mails.includes(i)), fresh = missing.length > 0 && Math.random() < .5, which = fresh ? some(missing) : some([...MAILS.keys()]), isNew = !saved.mails.includes(which), real = isNew ? null : caught();
-  const mine = goals().findIndex(({ shapes }) => shapes === MAIL), [from, subject] = real ? [t("Kam wirklich, am {0}", shortDay.format(real.ts * 1000)), real.from] : MAILS[which], badge = isNew ? t("Neu im Album") : real ? t("Echt") : "";
+  const mine = goals().findIndex(({ shapes }) => shapes === MAIL), [from, subject] = real ? [t("Echter Spam vom {0}, angeblich von", shortDay.format(real.ts * 1000)), real.from] : MAILS[which], special = isNew || Boolean(real);
   if (isNew) { saved.mails.push(which); dirty = true; }
   fly(run.mail, spot(at), run.aims.children[mine], wait + 60, () => count(mine));
   print(`* ${at + 1} FETCH (ENVELOPE (${real ? `"" "${real.from}"` : `"${subject}" "${from}"`}))`);
   glide(1, () => {}, wait).then(() => {
     if (!run) return;
-    noise.letter(Boolean(badge));
-    if (run.letter && !badge) return;   // eine wird schon gezeigt, neue und echte gehen vor
+    noise.letter(special);
+    if (run.letter && !special) return;   // eine wird schon gezeigt, neue und echte gehen vor
     run.letter?.remove();
-    const box = run.letter = el("div", { className: "letter" + (badge ? " new" : ""), "aria-hidden": "true" }, el("span", {}, el("b", { textContent: from }), badge ? el("em", { textContent: badge }) : null), el("strong", { textContent: subject }), el("i", { textContent: t("Gefressen") }));
+    const box = run.letter = el("div", { className: "letter" + (special ? " new" : ""), "aria-hidden": "true" }, el("span", {}, el("b", { textContent: from }), isNew ? el("em", { textContent: t("Neu im Album") }) : null), el("strong", { textContent: subject }), el("i", { textContent: t("Gefressen") }));
     run.tray.append(box);
     if (real) say(some(SAYINGS.real)); else if (Math.random() < .3) say(some(SAYINGS.mail));
-    setTimeout(() => { box.remove(); if (run?.letter === box) run.letter = null; }, badge ? 2300 : 1500);
+    setTimeout(() => { box.remove(); if (run?.letter === box) run.letter = null; }, special ? 2300 : 1500);
   });
 }
 
@@ -1011,6 +1011,7 @@ function harvest() {
 async function resume(more = 0) {
   run.card.hidden = true;
   run.started = true;
+  run.fared = "left";
   noise.music(saved.music);
   run.field.focus({ preventScroll: true });
   if (!more) { run.busy = false; return; }
@@ -1023,7 +1024,7 @@ async function resume(more = 0) {
 function supplies() {
   const { moves, spells } = saved, out = [];
   if (moves) out.push(button(moves === 1 ? t("Ein Zug aus dem Vorrat") : t("{0} Züge aus dem Vorrat", Math.min(5, moves)), () => { const more = Math.min(5, saved.moves); saved.moves -= more; dirty = true; resume(more); }));
-  if (spells.idle) out.push(button(t("IDLE einsetzen"), () => { resume(); cast("idle", 0); }));
+  if (spells.idle || run.free === "idle") out.push(button(t("IDLE einsetzen"), () => { resume(); cast("idle", 0); }));
   out.push(button(t("Züge kaufen"), shop));
   out.slice(1).forEach(one => { one.className = "solid pale"; });
   return el("div", { className: "actions supplies" }, ...out);
@@ -1419,7 +1420,7 @@ export function leave() {
   noise.close();
   document.querySelector("dialog.album, dialog.highscore")?.close();
   placeDieter("poke");
-  spitOut(run.fared === "won" ? t("Ahh, viel leichter. Und dich habe ich auch gleich ausgespuckt.") : run.fared === "lost" ? t("Bäh. Da drin ist jetzt mehr Unordnung als vorher.") :
+  if (["", "#uebersicht"].includes(location.hash)) spitOut(run.fared === "won" ? t("Ahh, viel leichter. Und dich habe ich auch gleich ausgespuckt.") : run.fared === "lost" ? t("Bäh. Da drin ist jetzt mehr Unordnung als vorher.") :
     run.fared ? t("Mitten im Essen aufstehen? Ich halte dir den Platz warm.") : t("Schon wieder draußen? Du hast da drin ja gar nichts angefasst."));
   run = match = null;
   $("view-spiel").replaceChildren();

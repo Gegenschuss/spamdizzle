@@ -50,9 +50,8 @@ def game(store, who=""):
 
 
 def belly(store, who, eaten):
-    """So viele Züge aus echtem Spam warten auf das Spiel, wie harvest() in game.js: der Vorrat und was seitdem dazukam"""
-    stand = game(store, who)
-    return min(99, stand.get("moves", 0) + max(0, eaten - stand.get("counted", 0)))
+    """So viel echter Spam kam seit dem letzten Besuch im Spiel dazu. Dort werden Züge daraus, siehe harvest() in game.js."""
+    return min(99, max(0, eaten - game(store, who).get("counted", 0)))
 
 
 def photo(store, who=""):

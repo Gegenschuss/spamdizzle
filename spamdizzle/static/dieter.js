@@ -167,20 +167,31 @@ export async function swallow(words = "") {
   import("./game.js").catch(() => {});   // lädt schon, während er noch schluckt. Klappt es nicht, meldet das app.js.
   if (calm.matches || !dieter.getBoundingClientRect().width) { location.hash = "spiel"; return; }
   gulping = true;   // auch mitten im Essen, sonst täte sich sekundenlang nichts
+  const from = location.hash;
   document.documentElement.classList.add("gulp");
   dieter.style.setProperty("--x", "0px");
   dieter.style.setProperty("--y", "7px");
   dieter.classList.add("eating", "open");
   burp(.8, .5, .7);
   await pause(260);
+  if (location.hash !== from) {   // schon wieder woanders
+    gulping = false;
+    dieter.classList.remove("eating", "open");
+    document.documentElement.classList.remove("gulp");
+    return;
+  }
   const app = $("app"), frame = app.getBoundingClientRect(), box = dieter.getBoundingClientRect(), x = box.left + box.width * .43, y = box.top + box.height * .735;
   app.style.transformOrigin = `${x - frame.left}px ${y - frame.top}px`;
-  dark = app.animate([{ transform: "none", opacity: 1 }, { opacity: 1, offset: .7 }, { transform: `translate(${innerWidth / 2 - x}px, ${innerHeight / 2 - y}px) scale(26)`, opacity: 0 }],
+  const flight = dark = app.animate([{ transform: "none", opacity: 1 }, { opacity: 1, offset: .7 }, { transform: `translate(${innerWidth / 2 - x}px, ${innerHeight / 2 - y}px) scale(26)`, opacity: 0 }],
     { duration: 640, easing: "cubic-bezier(.6, 0, .9, .5)", fill: "forwards" });
   rescue = setTimeout(surface, 4000);   // falls das Spiel nicht kommt
-  await dark.finished.catch(() => {});
+  await flight.finished.catch(() => {});
   dieter.classList.remove("eating", "open");
-  if (dark) location.hash = "spiel";
+  if (dark !== flight) return;   // inzwischen ist es wieder hell
+  // Dunkel bleiben, aber in echter Größe: Das Spiel misst gleich sein Feld aus
+  dark = app.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: "forwards" });
+  flight.cancel();
+  if (location.hash === from) location.hash = "spiel"; else surface();
 }
 const pause = ms => new Promise(done => setTimeout(done, ms));
 
@@ -217,7 +228,11 @@ export function welcome() {
 export function spitOut(words) { parting = words; }
 
 let tempted = false;
-const shoo = () => document.querySelector(".advert")?.remove();
+const shoo = () => {
+  const ad = document.querySelector(".advert");
+  if (ad?.contains(document.activeElement)) $("say").focus({ preventScroll: true });
+  ad?.remove();
+};
 /** Bei jedem vierten Besuch klebt nach einer Weile Reklame an der Dose. Sie geht von selbst wieder weg. */
 function tempt() {
   if (tempted) return;
@@ -232,7 +247,7 @@ export function advertise() {
     el("button", { type: "button", className: "claim", textContent: t("Gewinn abholen"), on: { click: () => swallow(t("Das war der einzige Gewinnknopf, den du je drücken solltest.")) } }),
     el("small", { textContent: t("Reklame. Selbst geklebt von Dieter.") }));
   $("say").closest(".stage").append(ad);
-  setTimeout(() => ad.remove(), 25000);
+  setTimeout(() => { if (ad.isConnected) shoo(); }, 25000);
 }
 
 // --- Kleidung ---

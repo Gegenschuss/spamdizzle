@@ -123,9 +123,9 @@ export function burp(long = .5, wait = 0) {
   voice.connect(throat).connect(volume).connect(sounds);
   for (const one of [voice, wobble]) { one.start(start); one.stop(start + long + .02); }
 }
-/** Ein Knurren aus dem Umschlag */
 /** Magenknurren: ein tiefer Ton, der ein paarmal umkippt */
 export const rumble = () => { let wait = 0; for (let i = 0; i < 5; i++) { const long = .16 + Math.random() * .3; note(58 + Math.random() * 34, { to: 42 + Math.random() * 60, wait, long, wave: "sawtooth", loud: .13, attack: .03 }); hiss(300, 140 + Math.random() * 260, { wait, long, loud: .3, kind: "lowpass", sharp: 4 }); wait += long * .8; } };
+/** Ein Knurren aus dem Umschlag */
 export const growl = () => { burp(.7); note(70, { to: 48, long: .6, wave: "sawtooth", loud: .16 }); hiss(260, 120, { long: .6, loud: .4, kind: "lowpass" }); };
 /** Tusch mit Blech */
 export const win = () => [[523, 0], [523, .13], [523, .26], [698, .39], [880, .56], [784, .73], [1047, .9]].forEach(([one, wait], i, all) => {

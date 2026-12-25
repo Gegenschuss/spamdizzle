@@ -241,7 +241,9 @@ const tests = {
     $("beware").click();
     $("beware").click();   // ein Doppelklick verschluckt nur einmal
     await run(600);
-    assert.deepEqual([location.hash.replace("#", ""), dark(), root.classList.contains("gulp"), moves.length], ["spiel", true, true, 1]);
+    assert.deepEqual([location.hash.replace("#", ""), dark(), root.classList.contains("gulp"), moves.length], ["spiel", true, true, 2]);
+    // Solange das Bild vergrößert ist, misst das Spiel ein riesiges Feld aus, und kein Zug trifft mehr
+    assert.ok(moves.every(({ frames, gone }) => gone || !frames.some?.(({ transform }) => transform)));
     location.hash = "#spiel";
     await game.enter();
     dieter.surface();
@@ -249,6 +251,13 @@ const tests = {
     assert.deepEqual([dark(), root.classList.contains("gulp"), peek().run.banter.textContent], [false, false, "Willkommen in meinem Bauch. Frag nicht, wie ich selbst hier hineinpasse."]);
     game.leave();
     await run(2500);
+    location.hash = "#uebersicht";
+    dieter.swallow();
+    await run(100);
+    location.hash = "#mails";   // zurück im Browser, noch bevor es dunkel wird
+    await run(1500);
+    assert.deepEqual([location.hash, dark(), root.classList.contains("gulp")], ["#mails", false, false]);
+    location.hash = "#uebersicht";
     dieter.swallow("Nanu");
     await run(1500);   // länger als 4 Sekunden seit dem ersten Mal
     assert.ok(dark());
