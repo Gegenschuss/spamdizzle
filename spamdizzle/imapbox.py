@@ -15,6 +15,7 @@ from dataclasses import dataclass
 imaplib._MAXLINE = max(imaplib._MAXLINE, 20_000_000)
 
 TIMEOUT = 90
+PATIENCE = 20   # so lange, wenn jemand davor sitzt und wartet
 _MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 _SHORT = re.compile(rb'BODY\[[^\]]*\](?:<\d+>)? (?:NIL|"((?:\\.|[^"\\])*)")', re.S)   # Leeres und Kurzes kommt auch ohne Längenangabe
 _LIST = re.compile(rb'\((?P<flags>[^)]*)\) (?:"(?:\\.|[^"])*"|NIL) (?P<name>.*)', re.S)
@@ -137,8 +138,25 @@ def _numbers(text, most):
     return out
 
 
+def _known(host):
+    """Einen Namen wie imap..example.de weist Python mit einem Fehler ab, der nicht nach Netzwerk aussieht"""
+    try:
+        host.encode("idna")
+    except UnicodeError:
+        raise socket.gaierror("kein Servername: %r" % host) from None
+
+
+def reach(account):
+    """Meldet sich dort überhaupt jemand? Mit falschem Port oder falscher Verschlüsselung schweigen manche Server nur."""
+    _known(account.host)
+    with socket.create_connection((account.host, account.port), PATIENCE) as line:
+        if account.security != "ssl":   # hier grüßt der Server von sich aus
+            line.recv(1)
+
+
 class Mailbox:
     def __init__(self, account):
+        _known(account.host)
         self.account = account
         self.folder = None
         self.readonly = True
@@ -177,7 +195,7 @@ class Mailbox:
             text = text.decode("utf-8", "replace") if isinstance(text, bytes) else str(text)
             if re.search(r"UNAVAILABLE|INUSE|LIMIT|SERVERBUG|too many|try again|BYE", text, re.I):
                 raise MailboxError("Server nimmt gerade keine Anmeldung an: %s" % text) from None
-            raise LoginError("Anmeldung abgelehnt: %s" % text) from None
+            raise LoginError("Anmeldung abgelehnt. Stimmen Benutzer und Passwort? (%s)" % text) from None
 
     def cut(self):
         """Von einem anderen Thread aus: beendet jedes Warten auf den Server. Der Rest räumt sich dort selbst auf."""

@@ -234,6 +234,8 @@ input[type=checkbox] { flex: none; width: 17px; height: 17px; margin: 0; transfo
 .access code { font: 600 16px ui-monospace, monospace; user-select: all; overflow-wrap: anywhere; }
 .access .plain { margin-right: 14px; }
 .offer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; font-size: 15px; }
+.sheet details { margin-top: 20px; }
+.sheet h2:focus { outline: none; }
 .sheet .actions { margin-top: 24px; }
 .sniffing { margin: 14px 0; }
 .sniffing .actions { margin-top: 14px; }

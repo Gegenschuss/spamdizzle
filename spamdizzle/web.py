@@ -31,7 +31,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 from . import __version__, addressbook, alarm, config, corpus, engine, flood, language, mascot, palette, tokenizer, transfer
-from .imapbox import Mailbox
+from .imapbox import Mailbox, reach
 from .store import CORPUS, damaged
 
 LOG = logging.getLogger("spamdizzle")
@@ -717,6 +717,7 @@ class Site:
         """Verbindet sich und berichtet, was der Filter dort vorfindet. Ändert nichts."""
         box = None
         try:
+            reach(account)
             box = self.open(account)
             folders = sorted(name for flags, name in box.own_folders(box.folders()) if rb"\noselect" not in flags)
             try:

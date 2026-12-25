@@ -132,7 +132,7 @@ def message(cfg, store, some, kind="down"):
                  tell("Dieter kommt an %d Postfächer nicht mehr heran", "%d Postfächer sind nicht erreichbar", len(some)))
         text = [tell("Seit über %d Stunden geht hier nichts mehr:", "Seit über %d Stunden gestört:", AFTER // 3600) + "\n" +
                 # Was der Mailserver selbst dazu sagt, bleibt weg, darin steht oft die Mailadresse.
-                "\n".join("%s: %s" % (w.account.name, re.split(r"\s*: ", words.say(w.problem))[0]) for w in some),
+                "\n".join("%s: %s" % (w.account.name, re.split(r"\s*: | \(", words.say(w.problem))[0]) for w in some),
                 tell("Solange bleibt Spam dort liegen. Nachsehen und ändern lässt sich das in der Weboberfläche unter „Postfächer“.",
                      "Solange wird dort kein Spam aussortiert. Ändern lässt sich das in der Weboberfläche unter „Postfächer“.")]
     text.append(tell("Gemeldet von %s", "Gemeldet von %s", socket.gethostname()))

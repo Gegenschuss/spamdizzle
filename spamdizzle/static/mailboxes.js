@@ -141,10 +141,23 @@ const options = (name, value, list) => el("select", { name }, ...list.map(([key,
 function drawEditor() {
   const old = byName(editing), moved = !old && packed(editing), a = old || moved || { name: "", host: "", user: "", port: 993, security: "ssl", spam_folder: "auto", sent_folder: "auto",
     ham_folders: ["auto"], addresses: [], auth_server: "", active: true, private: false };
-  const aside = a.maybe_folder || t("Vielleicht Spam"), news = a.news_folder || "Newsletter";
+  const known = old || moved, aside = a.maybe_folder || t("Vielleicht Spam"), news = a.news_folder || "Newsletter";
+  const extras = [
+    field(t("Weitere eigene Adressen"), text("addresses", a.addresses.join(", ")), t("Aliasse, durch Komma getrennt. Für sie gelten strengere Regeln, weil Spam gern in deinem Namen kommt.")),
+    el("div", { id: "auth" }),
+    el("label", { className: "line whose" }, el("input", { type: "checkbox", name: "maybe_folder", value: aside, checked: Boolean(a.maybe_folder) }), el("span", { textContent: t("Unsicheres beiseitelegen") }),
+      el("small", { textContent: tone("Riecht eine Mail komisch und stammt von Unbekannten, legt Dieter sie in den Ordner „{0}“ statt in den Posteingang. Im Test kam so nur noch halb so viel Spam dorthin. Sieh aber ab und zu hinein: Etwa jede achte Mail darin war erwünscht.",
+        "Unsichere Mails von unbekannten Absendern kommen in den Ordner „{0}“ statt in den Posteingang. Im Test kam so nur noch halb so viel Spam dorthin. Sieh aber regelmäßig hinein: Etwa jede achte Mail darin war erwünscht.", aside) })),
+    el("label", { className: "line whose" }, el("input", { type: "checkbox", name: "news_folder", value: news, checked: Boolean(a.news_folder) }), el("span", { textContent: t("Newsletter in einen eigenen Ordner") }),
+      el("small", { textContent: tone("Werbung, die du bestellt hast, trägt Dieter in den Ordner „{0}“. Rechnungen, Termine und Codes bleiben im Posteingang, Post von deinen Kontakten auch. Liegt etwas falsch, zieh es hinüber: Dann weiß Dieter für diesen Absender Bescheid.",
+        "Erwünschte Werbung und Rundbriefe kommen in den Ordner „{0}“. Rechnungen, Termine und Codes bleiben im Posteingang, Post von deinen Kontakten auch. Liegt etwas falsch, zieh es hinüber, dann gilt das künftig für diesen Absender.", news) })),
+    el("label", { className: "line whose" }, el("input", { type: "checkbox", name: "report", value: a.report || document.documentElement.lang, checked: Boolean(a.report) }), el("span", { textContent: t("Wochenbericht") }),
+      el("small", { textContent: tone("Montags legt Dieter eine kurze Mail in dieses Postfach: was verputzt wurde und was nur knapp auf dem Teller gelandet ist. Nur, solange auch wirklich aussortiert wird.",
+        "Montags liegt eine kurze Mail in diesem Postfach: Zahlen der Woche und die knappsten Urteile. Nur, solange der Filter aktiv ist.") }))];
   const form = el("form", { id: "account-form", on: { submit: submit, input: changed } },
     el("button", { className: "plain close", type: "button", textContent: t("Schließen"), on: { click: close } }),
-    el("h2", { textContent: a.name || t("Neues Postfach") }),
+    el("h2", { tabIndex: -1, textContent: a.name || t("Neues Postfach") }),
+    old ? el("div", { id: "look" }) : null,
     field(t("Benutzer"), text("user", a.user, { required: true, autocomplete: "off" }), t("Meist die Mailadresse")),
     field(t("Passwort"), el("input", { name: "password", type: "password", autocomplete: "new-password", required: !old,
       placeholder: old ? (old.command ? t("kommt aus einem Befehl") : t("gespeichert")) : "" }), old ? t("Leer lassen, um es zu behalten") : null),
@@ -154,23 +167,15 @@ function drawEditor() {
     el("div", { className: "pair" },
       field(t("Verschlüsselung"), options("security", a.security, [["ssl", "SSL/TLS"], ["starttls", "STARTTLS"]])),
       field(t("Port"), el("input", { name: "port", type: "number", min: 1, max: 65535, value: a.port, required: true }))),
-    el("div", { id: "look" }),
+    old ? null : el("div", { id: "look" }),
     el("div", { id: "folders" }),
-    field(t("Weitere eigene Adressen"), text("addresses", a.addresses.join(", ")), t("Aliasse, durch Komma getrennt. Für sie gelten strengere Regeln, weil Spam gern in deinem Namen kommt.")),
-    el("div", { id: "auth" }),
     el("label", { className: "line whose" }, el("input", { type: "checkbox", name: "private", checked: a.private }), el("span", { textContent: t("Gehört jemand anderem") }),
       el("small", { textContent: tone("Dann schaut Dieter weg, und du siehst von diesem Postfach nur Zahlen. Absender und Betreff erwünschter Mails werden gar nicht erst aufgeschrieben, vorhandene gelöscht.",
         "Du siehst von diesem Postfach dann nur Zahlen. Absender und Betreff erwünschter Mails werden gar nicht erst aufgeschrieben, vorhandene gelöscht.") })),
-    el("label", { className: "line whose" }, el("input", { type: "checkbox", name: "maybe_folder", value: aside, checked: Boolean(a.maybe_folder) }), el("span", { textContent: t("Unsicheres beiseitelegen") }),
-      el("small", { textContent: tone("Riecht eine Mail komisch und stammt von Unbekannten, legt Dieter sie in den Ordner „{0}“ statt in den Posteingang. Im Test kam so nur noch halb so viel Spam dorthin. Sieh aber ab und zu hinein: Etwa jede achte Mail darin war erwünscht.",
-        "Unsichere Mails von unbekannten Absendern kommen in den Ordner „{0}“ statt in den Posteingang. Im Test kam so nur noch halb so viel Spam dorthin. Sieh aber regelmäßig hinein: Etwa jede achte Mail darin war erwünscht.", aside) })),
-    el("label", { className: "line whose" }, el("input", { type: "checkbox", name: "news_folder", value: news, checked: Boolean(a.news_folder) }), el("span", { textContent: t("Newsletter in einen eigenen Ordner") }),
-      el("small", { textContent: tone("Werbung, die du bestellt hast, trägt Dieter in den Ordner „{0}“. Rechnungen, Termine und Codes bleiben im Posteingang, Post von deinen Kontakten auch. Liegt etwas falsch, zieh es hinüber: Dann weiß Dieter für diesen Absender Bescheid.",
-        "Erwünschte Werbung und Rundbriefe kommen in den Ordner „{0}“. Rechnungen, Termine und Codes bleiben im Posteingang, Post von deinen Kontakten auch. Liegt etwas falsch, zieh es hinüber, dann gilt das künftig für diesen Absender.", news) })),
-    el("label", { className: "line whose" }, el("input", { type: "checkbox", name: "report", value: a.report || document.documentElement.lang, checked: Boolean(a.report) }), el("span", { textContent: t("Wochenbericht") }),
-      el("small", { textContent: tone("Montags legt Dieter eine kurze Mail in dieses Postfach: was verputzt wurde und was nur knapp auf dem Teller gelandet ist. Nur, solange auch wirklich aussortiert wird.",
-        "Montags liegt eine kurze Mail in diesem Postfach: Zahlen der Woche und die knappsten Urteile. Nur, solange der Filter aktiv ist.") })),
+    // Beim ersten Mal reicht, was oben steht. Der Rest steht zugeklappt darunter.
+    ...known ? extras : [el("details", {}, el("summary", { textContent: t("Mehr einstellen, geht auch später") }), ...extras)],
     el("div", { id: "access" }),
+    el("div", { id: "save-trouble", role: "alert" }),
     el("div", { className: "actions" },
       el("button", { className: "solid", id: "account-save", textContent: old ? t("Speichern") : t("Prüfen und speichern"), "data-busy": t("Wird geprüft …") }),
       a.name ? el("button", { className: "plain", type: "button", textContent: moved ? t("Nicht übernehmen") : t("Postfach entfernen"), on: { click: remove } }) : null));
@@ -261,8 +266,17 @@ function drawLook(message, bad) {
       found.problem ? null : line(found.move, found.move ? t("Mails lassen sich in einem Schritt verschieben") : t("Verschieben geht nur als Kopieren und Löschen"))));
 }
 
+/** Was beim Speichern schiefging, steht direkt über dem Knopf. Weiter oben sähe es niemand. */
+function trouble(message = "") {
+  $("save-trouble")?.replaceChildren(message ? el("p", { className: "look bad", textContent: message }) : "");
+  if (message) $("account-save")?.scrollIntoView({ block: "nearest" });
+}
+
 function values(form) {
-  const at = form.elements, data = { name: editing || at.name.value.trim(), user: at.user.value.trim(), host: at.host.value.trim(),
+  const at = form.elements, [, server, port] = at.host.value.trim().match(/^(?:[a-z]+:\/\/)?([^/:\s]+)(?::(\d+))?(?:\/.*)?$/i) || [];
+  if (server) at.host.value = server;   // auch aus einer eingefügten Webadresse oder mit angehängtem Port
+  if (port) at.port.value = port;
+  const data = { name: editing || at.name.value.trim(), user: at.user.value.trim(), host: at.host.value.trim(),
     port: Number(at.port.value), security: at.security.value, private: at.private.checked, report: at.report.checked ? at.report.value : "", maybe_folder: at.maybe_folder.checked ? at.maybe_folder.value : "",
     news_folder: at.news_folder.checked ? at.news_folder.value : "",
     addresses: at.addresses.value.split(",").map(s => s.trim()).filter(Boolean) };
@@ -293,6 +307,7 @@ async function look() {
 async function submit(event) {
   event.preventDefault();
   const form = event.currentTarget, before = editing, fresh = !byName(editing), access = byName(editing)?.access, data = { ...values(form), new: fresh };
+  trouble();
   try {
     await busy($("account-save"), async () => {
       if (fresh && !found) {   // erst ansehen, was da ist: vielleicht muss ein Ordner ausgewählt werden
@@ -311,10 +326,14 @@ async function submit(event) {
     if (editing === before) {
       const shown = $("editor").classList.contains("shown");
       open(data.name);
-      if (shown) $("account-save")?.focus({ preventScroll: true });
+      if (fresh) scrollTo(0, 0);   // oben steht, was gefunden wurde
+      if (shown) (fresh ? $("editor").querySelector("h2") : $("account-save"))?.focus({ preventScroll: true });
     } else drawList();   // inzwischen ein anderes geöffnet: dort nichts wegnehmen
   } catch (error) {
-    if (found) complain(error); else drawLook(error.message, true);
+    if (error.status === 401 || editing !== before) return complain(error);
+    if (!fresh || !found?.problem) return trouble(error.message);
+    complain(error);
+    $("look").scrollIntoView({ block: "nearest" });   // darunter stehen die Ordner zum Auswählen
   }
 }
 

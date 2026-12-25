@@ -2418,8 +2418,10 @@ class ConnectionTest(ImapCase):
         site = web.Site.__new__(web.Site)
         for options, text in (({"port": refused}, "keine Verbindung an"), ({"port": self.server.plain}, "Passt die Verschlüsselung"),
                               ({"ca_file": ""}, "Zertifikat"), ({"host": "gibt-es-nicht.invalid"}, "nicht gefunden"),
-                              ({"password": "falsch"}, "Anmeldung abgelehnt: [")):
-            with mock.patch.object(web, "Mailbox", imapbox.Mailbox), self.assertRaises(web.Problem) as caught:
+                              ({"host": "imap..example.de"}, "nicht gefunden"),
+                              ({"password": "falsch"}, "Benutzer und Passwort? (["),
+                              ({"security": "starttls"}, "antwortet nicht")):   # auf dem Port für SSL wartet auch der Server
+            with mock.patch.object(web, "Mailbox", imapbox.Mailbox), mock.patch.object(imapbox, "PATIENCE", 1), self.assertRaises(web.Problem) as caught:
                 site.look(self.account(**options))
             self.assertIn(text, str(caught.exception))
 
@@ -2965,7 +2967,7 @@ class CliTest(ImapCase):
         for command in (["check"], ["learn"], ["run", "--once"]):
             code, out = self.run_cli(*command)
             self.assertEqual(code, 1)
-            self.assertIn("Anmeldung abgelehnt: [AUTH", out)
+            self.assertIn("Passwort? ([AUTH", out)
             self.assertNotIn("Traceback", out)
         self.config = "/gibt/es/nicht"
         self.assertEqual(self.run_cli("status")[0], 2)

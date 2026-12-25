@@ -2532,7 +2532,7 @@ class AlarmTest(TempCase):
             self.assertEqual([len(self.round(watch, [a], h)) for h in (4, 4)], [1, 0])
 
     def test_words(self):
-        workers = [FakeWorker("Büro", 'Anmeldung abgelehnt: [AUTHENTICATIONFAILED] chef@example.de unbekannt'), FakeWorker("%s", "Der Server antwortet nicht. Stimmen Port und Verschlüsselung?")]
+        workers = [FakeWorker("Büro", 'Anmeldung abgelehnt. Stimmen Benutzer und Passwort? ([AUTHENTICATIONFAILED] chef@example.de unbekannt)'), FakeWorker("%s", "Der Server antwortet nicht. Stimmen Port und Verschlüsselung?")]
         for code in language.LANGUAGES:
             for serious in (False, True):
                 cfg, keys = self.config(serious=serious, language=code), set()
@@ -2543,7 +2543,7 @@ class AlarmTest(TempCase):
                     self.assertEqual("Helga" in title, not serious, title)
                     self.assertNotRegex(title + text, "Dieter|chef@|AUTHENTICATION|%d|\ue000")
                     self.assertNotIn("\n", title)
-                    self.assertEqual("Anmeldung abgelehnt" in text, code == "de" and bool(some) and kind == "down")
+                    self.assertEqual("Anmeldung abgelehnt. Stimmen Benutzer und Passwort?\n" in text, code == "de" and bool(some) and kind == "down")
                     self.assertEqual("Büro" in title + text, bool(some))
                     self.assertIn(alarm.socket.gethostname(), text)
                 self.assertEqual(len(keys), 5)
@@ -3019,6 +3019,16 @@ class WebTest(TempCase):
         self.assertEqual(styled("game.css") & (used(own | rest) | styled("app.css") | styled("dieter.css")), {"game"})   # steht in index.html
         self.assertEqual((styled("app.css") | styled("dieter.css")) & used(own) & used(rest),
                          {"actions", "confirm", "dress", "help", "plain", "solid", "verdict"})   # gemeinsame Bausteine
+
+    def test_every_id_exists_once(self):
+        """Gibt es eine id zweimal, trifft $() das falsche Element, und eine Meldung landet auf einer anderen Seite"""
+        static, seen = pathlib.Path(web.STATIC), {}
+        for file in [static / "index.html", *sorted(static.glob("*.js"))]:
+            ids = re.findall(r'\bid(?:="|: ")([\w-]+)"', file.read_text("utf-8"))
+            for name in ids if file.suffix == ".html" else set(ids):
+                seen.setdefault(name, []).append(file.name)
+        self.assertGreater(len(seen), 80)
+        self.assertEqual({name: files for name, files in seen.items() if len(files) > 1}, {})
 
     def test_serious_mode(self):
         funny, plain = (self.site.page("index", "de", serious).replace(web.NAME, b"Dieter").decode() for serious in (False, True))
