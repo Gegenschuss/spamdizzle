@@ -593,6 +593,8 @@ class ModelTest(TempCase):
         store.learn("ham-12", store.learned_tokens("ham-12"), "ham")   # im Mailprogramm verschoben: hat sich erledigt
         self.assertEqual(store.doubts(), [])
         store.set("doubts", "0 0")
+        with store.transaction() as db:   # beim letzten Mal zweifelhaft, inzwischen nicht mehr
+            db.execute("INSERT OR REPLACE INTO doubts VALUES('ham-20', 'ham', .95)")
         with mock.patch("spamdizzle.store.MODEL_PAUSE", 0):
             self.assertTrue(store.renew_model())
         self.assertEqual(store.doubts(), [])      # einmal bestätigt, nie wieder gefragt
@@ -740,7 +742,7 @@ class StoreTest(TempCase):
 
     def test_handled_mails_of_an_earlier_state_of_the_folder(self):
         s = self.store()
-        s.mark_handled("check", "t", "INBOX", 1, [3]), s.mark_handled("check", "t", "INBOX", 2, [4, 5, 9])
+        s.mark_handled("check", "t", "INBOX", 1, [3, 8]), s.mark_handled("check", "t", "INBOX", 2, [4, 5, 9])
         s.mark_handled("check", "t", "Junk", 1, [3])
         s.forget_handled("t", "INBOX", 2, [5, 7])
         self.assertEqual([sorted(s.handled("check", "t", *where)) for where in (("INBOX", 1), ("INBOX", 2), ("Junk", 1))], [[], [5, 9], [3]])
@@ -748,9 +750,9 @@ class StoreTest(TempCase):
     def test_starting_over_reads_the_mailbox_again(self):
         s = self.store()
         s.learn("k", {"a"}, "spam"), s.learn("c", {"b"}, "ham", CORPUS)
-        for layer, left in ((CORPUS, [3]), (LIVE, [])):
+        for forget, left in ((lambda: s.reset(CORPUS), [3]), (s.retire, []), (lambda: s.reset(LIVE), []), (lambda: s.reset(FORMER), [3])):
             s.mark_handled("learn", "t", "Junk", 1, [3]), s.set("boot:t:Junk:1", 1)
-            s.reset(layer)
+            forget()
             self.assertEqual((sorted(s.handled("learn", "t", "Junk", 1)), s.get("boot:t:Junk:1")), (left, "1" if left else None))
         self.assertEqual(s.totals(), (0, 0))
 
@@ -1381,6 +1383,21 @@ class CorpusTest(TempCase):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "wb") as f:
             f.write(data)
+
+    def test_a_new_export_replaces_the_old_one(self):
+        for n in range(7):
+            self.write("spam/%d.eml" % n, mail("spam", n)), self.write("ham/%d.eml" % n, mail("ham", n))
+        s, args = self.store(), ([self.dir + "/spam"], [self.dir + "/ham"])
+        with mock.patch.object(corpus, "BATCH", 3), mock.patch.object(s, "learn_all", wraps=s.learn_all) as learn:
+            corpus.import_corpus(s, *args)
+        self.assertEqual(([len(c[0][0]) for c in learn.call_args_list], s.totals(CORPUS)), ([3, 3, 3, 3, 2], (7, 7)))
+        self.assertIsNotNone(s.model({"casino"}))    # und gleich einsatzbereit
+        for n in range(4):
+            os.unlink(self.dir + "/spam/%d.eml" % n)
+        corpus.import_corpus(s, *args)
+        self.assertEqual(s.totals(CORPUS), (7, 7))   # ergänzt nur
+        corpus.import_corpus(s, *args, replace=True)
+        self.assertEqual(s.totals(CORPUS), (3, 7))
 
     def test_import_cleans(self):
         for n in range(10):
