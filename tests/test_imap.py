@@ -2309,13 +2309,18 @@ class CliTest(ImapCase):
         self.me.create("Kunden"), self.me.create("Papierkorb")
         code, out = self.run_cli("check")
         self.assertRegex(out, r"Nicht genutzt: +Kunden  \(")
+        self.assertRegex(out, r"^== t \(%s @ localhost\)\n +Spamordner: +Junk\n" % re.escape(self.user))
+        self.assertRegex(out, r"Markierungen: +ja\n")
+        self.assertRegex(out, r"60 Spam in Junk\n")
         self.assertEqual(code, 0, out)
         for text in ("Junk", SENT, "Archive", "60 Spam", "60 erwünscht", "ja / ja"):
             self.assertIn(text, out)
         code, out = self.run_cli("evaluate")
         self.assertEqual(code, 0, out)
         self.assertIn("eingestellt", out)
-        self.assertIn("60 Spam, 60 erwünscht", self.run_cli("learn")[1])
+        out = self.run_cli("learn")[1]
+        self.assertIn("60 Spam, 60 erwünscht", out)
+        self.assertNotRegex(out, "wartet|greift erst")
         with mock.patch.object(engine, "SIGNATURE", "neu"):   # wie nach einer Aktualisierung
             for _ in range(2):   # nachsehen allein stellt noch nichts um
                 self.assertIn("neu gelernt", self.run_cli("status")[1])
@@ -2351,6 +2356,22 @@ class CliTest(ImapCase):
         for what in ("²", "9" * 30, "999"):
             self.assertEqual(self.run_cli("explain", what)[0], 1)
         self.assertEqual(self.run_cli("--log", "/gibt/es/nicht/x.log", "status")[0], 2)
+
+    def test_a_young_mailbox_says_what_it_waits_for(self):
+        self.train(7)
+        self.write_config()
+        log = os.path.join(self._dir.name, "protokoll.log")
+        umask = os.umask(0o022)
+        self.addCleanup(os.umask, umask)
+        code, out = self.run_cli("--log", log, "learn")
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r"greift erst ab je 20 Mails.*\n.*auf 20 erwünschte Mails von dort, noch zu wenige: t \(7\)")
+        self.assertRegex(self.run_cli("status")[1], r"nötig sind je 20 [^\0]*erst 7 von 20")
+        self.assertEqual(os.stat(log).st_mode & 0o777, 0o600)   # darin stehen Absender und Betreffzeilen
+        with open(log, encoding="utf-8") as f:
+            self.assertRegex(f.read(), r"^20\d\d-\d\d-\d\d \d\d:\d\d:\d\d,\d+ INFO ")
+        code, out = self.run_cli("evaluate")
+        self.assertEqual((code, "mindestens 20" in out), (1, True))
 
     def test_errors_are_readable(self):
         self.write_config(password="falsch")

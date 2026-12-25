@@ -286,7 +286,7 @@ def cmd_import(args, cfg, store):
     report = corpus.import_corpus(store, args.spam, args.ham, args.replace, args.dry_run, args.senders)
     say("Probelauf, nichts gespeichert." if args.dry_run else "Importiert.")
     for key, count in report.items():
-        print("  %6d %s" % (count, word(key)))
+        print("  %6d %s" % (count, word({"spam": "Spam", "ham": "erwünscht"}.get(key, key))))
     return 0
 
 

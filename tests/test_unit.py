@@ -13,6 +13,7 @@ import http.server
 import imaplib
 import io
 import json
+import logging
 import os
 import random
 import re
@@ -435,6 +436,7 @@ class ModelTest(TempCase):
     def test_solves_the_stated_problem(self):
         """An einer Handvoll Mails nachgerechnet: Ein besseres Ergebnis darf auch eine viel längere Suche nicht finden."""
         mails = self.sample(12) + [(True, {"from:a", "x", "+an:ask0"}), (False, {"from:a", "y", "+an:ask0"}), (True, set()), (False, {"x", "+an:ask0"})]
+        mails += [m for m in self.sample(20, 300) if m[0]]   # viel mehr Spam: beide Sorten zählen trotzdem gleich viel
 
         def loss(known):
             total, spam = 0.0, sum(s for s, _ in mails)
@@ -480,6 +482,13 @@ class ModelTest(TempCase):
         self.assertGreater(model._nearness(known, rows), .5)
         self.assertIn("like:spam", [t for t, _ in model.score(known, copy, .5)[1]])
         self.assertEqual(model._nearness(known, {}), 0)
+        lone = {"einmalig%d" % n for n in range(6)}   # sich selbst ähnlich zu sein zählt nicht
+        known = model.train(mails + [(True, lone | {"w1"}), (False, lone | {"w2"})])
+        rows = {t: known.rows[t] for t in lone}
+        self.assertLess(model._nearness(known, rows, len(mails)), -.5)
+        self.assertGreater(model._nearness(known, rows, len(mails) + 1), .5)
+        pulls = [abs(p - .5) for t, p in model.score(known, copy, .5)[1] if not t.startswith("like:")]
+        self.assertEqual(pulls, sorted(pulls, reverse=True))
 
     def test_nothing_known_stays_in_the_middle(self):
         known = model.train(self.sample())
@@ -1282,6 +1291,63 @@ class StatusTest(TempCase):
         with contextlib.redirect_stdout(io.StringIO()):
             cli.cmd_status(argparse.Namespace(state=self.dir, last=1), config.Config(), store)
         self.assertTrue(free and all(free))
+
+
+class CommandTest(TempCase):
+    """Die Befehle, die ohne Mailserver auskommen, so wie man sie eintippt"""
+
+    def run_cli(self, *args, place="hier", code=0):
+        out = io.StringIO()
+        logging.getLogger().handlers.clear()   # sonst schreibt das Protokoll noch in den vorigen Aufruf
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out), mock.patch.dict(os.environ, LC_ALL="de_DE.UTF-8"), \
+                mock.patch.object(cli.Voice, "words", cli.Voice.words):
+            self.assertEqual(cli.main(["--config", self.path(place + ".ini"), "--state", self.path(place)] + list(args)), code, out.getvalue())
+        return out.getvalue()
+
+    def path(self, name):
+        return os.path.join(self.dir, name)
+
+    def write(self, name, data):
+        os.makedirs(os.path.dirname(self.path(name)), exist_ok=True)
+        with open(self.path(name), "wb") as f:
+            f.write(data)
+        os.chmod(self.path(name), 0o600)
+
+    def test_import_and_move(self):
+        self.write("hier.ini", b"[filter]\nactive = yes\nmin_trained = 8\n[account:studio]\nhost = h\nuser = ich@x.example\npassword = geheim-1\n")
+        for n in range(9):
+            self.write("alt/spam/%d.eml" % n, mail("spam", n)), self.write("alt/gut/%d.eml" % n, mail("ham", n))
+        self.write("absender.txt", b"chef@kunde.example\n")
+        what = "import", "--spam", self.path("alt/spam"), "--ham", self.path("alt/gut"), "--senders", self.path("absender.txt")
+        self.assertIn("--spam, --ham oder --senders", self.run_cli("import", code=1))
+        self.assertIn("gibt-es-nicht gibt es nicht", self.run_cli("import", "--spam", self.path("gibt-es-nicht"), code=1))
+        for args, said in ((("--dry-run",), "nichts gespeichert"), ((), "Importiert."), (("--replace",), "Importiert.")):
+            out = self.run_cli(*what, *args)
+            for text in (said, "     9 Spam", "     9 erwünscht", "     1 Absender", "     0 unbrauchbar"):
+                self.assertIn(text, out)
+        self.assertIn("     9 schon bekannt", self.run_cli("import", "--spam", self.path("alt/spam")))
+        out = self.run_cli("status")
+        self.assertRegex(out, "steht, aktiv\n.*0 Spam, 0 erwünscht aus den Ordnern\n +9 Spam, 9 erwünscht aus dem Import\n")
+        self.assertNotIn("nötig sind je", out)
+        self.assertRegex(out, "Konto: +studio, zuletzt in Ordnung: noch nie\n +filtert noch nicht: erst 0 von 8")
+        out = self.run_cli("explain", self.path("alt/spam/3.eml"))
+        self.assertRegex(out, r"^spam \([01]\.\d+\), gelernt, gerechnet für Konto studio\n  \+ spricht für Spam")
+
+        for options, said, then in (((), "neue Maschine fragt danach", "Es fehlt noch das Passwort.*account:studio"),
+                                    (("--with-passwords",), "nach dem Umzug löschen", "Eingerichtet: account:studio")):
+            self.assertIn(said, self.run_cli("export", self.path("umzug.zip"), *options))
+            self.assertEqual(os.stat(self.path("umzug.zip")).st_mode & 0o777, 0o600)
+            self.write("dort.ini", b"[web]\npassword = neues-passwort\n")
+            self.assertIn("Probelauf (ändert nichts)", self.run_cli("status", place="dort"))
+            lock = engine.lock(self.path("dort"))
+            self.assertIn("läuft gerade", self.run_cli("restore", self.path("umzug.zip"), place="dort", code=1))
+            lock.close()
+            out = self.run_cli("restore", self.path("umzug.zip"), place="dort")
+            self.assertRegex(out, "Übernommen: 9 Spam, 9 erwünscht, 0 Kontakte\n%s" % then)
+            self.assertIn("auf Probelauf", out)
+            self.assertIn("9 Spam, 9 erwünscht aus dem Import", self.run_cli("status", place="dort"))
+        self.assertIn("keine Umzugsdatei", self.run_cli("restore", self.path("absender.txt"), place="dort", code=1))
+        self.assertEqual({name: oct(os.stat(self.path(name)).st_mode & 0o777) for name in ("hier", "hier/spamdizzle.db")}, {"hier": "0o700", "hier/spamdizzle.db": "0o600"})
 
 
 class ClassifyTest(TempCase):
@@ -2232,6 +2298,30 @@ class WebTest(TempCase):
                     for text, ground in (("ink", "plane"), ("ink", "paper"), ("ink", "picked"), ("ink-2", "plane"), ("ink-2", "paper"),
                                          ("on-solid", "solid"), ("band-ink", "band"), ("band-ink-2", "band")):
                         self.assertGreaterEqual(palette.contrast(values[text], values[ground]), 4.5, (serious, color, text, ground))
+
+    def test_a_colour_becomes_a_whole_coat_of_paint(self):
+        light = lambda color: palette._to_oklch(color)[0]
+        for serious in (False, True):
+            plain = self.site.colors[serious]
+            for color in ("#26bf9f", "#f0cf4a", "#808080"):
+                day, night = palette._shades(color, serious)
+                for ground in ("plane", "paper", "hover", "picked"):
+                    self.assertGreater(light(dict(plain[0], **day)[ground]), .85, (color, ground))
+                    self.assertLess(light(night[ground]), .45, (color, ground))
+                self.assertGreaterEqual(palette.contrast(day["field"], "#ffffff"), 3)
+                self.assertGreaterEqual(palette.contrast(night["field"], night["paper"]), 3)
+                sheet = {theme: palette.stylesheet(plain, color, theme, serious) for theme in palette.THEMES}
+                self.assertIn("--plane: %s;" % day["plane"], sheet["light"])
+                self.assertIn("--plane: %s;" % night["plane"], sheet["dark"])
+                self.assertNotIn("@media", sheet["light"] + sheet["dark"])
+                before, after = sheet["auto"].split("@media")
+                self.assertTrue(day["plane"] in before and night["plane"] in after)
+            self.assertEqual(palette.stylesheet(plain, "", "auto", serious), "")
+            self.assertIn("color-scheme: dark", palette.stylesheet(plain, "", "dark", serious))
+        self.assertNotEqual(*(palette._shades(color, False)[0]["label"] for color in ("#f0cf4a", "#26bf9f")))   # Senf auf Senf
+        for color in ("#000000", "#ffffff", "#808080", "#d0205a"):   # hin und zurück bleibt die Farbe dieselbe
+            back = palette._hex(*palette._to_oklch(color))
+            self.assertTrue(all(abs(int(color[i:i + 2], 16) - int(back[i:i + 2], 16)) <= 1 for i in (1, 3, 5)), (color, back))
 
     def test_serious_mode(self):
         funny, plain = (self.site.page("index", "de", serious).decode() for serious in (False, True))
