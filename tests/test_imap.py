@@ -248,7 +248,7 @@ class FlowTest(ImapCase):
         self.train()
         worker, box = self.machine()
         worker.learn(box)
-        self.assertTrue(worker.trained())
+        self.assertTrue(worker.trained())   # genau genug
         fresh = engine.Filter(worker.cfg, self.account(name="neu"), worker.store)
         fresh.prepare(box)
         spam = self.new("spam")
@@ -263,7 +263,7 @@ class FlowTest(ImapCase):
         self.train()
         worker, box = self.machine()
         worker.learn(box)
-        self.assertTrue(worker.trained())
+        self.assertTrue(worker.trained())   # genau genug
         other = self.server.client(self.user + "neu")
         self.addCleanup(other.shutdown)
         account = self.account(user=self.user + "neu")
@@ -438,6 +438,27 @@ class FlowTest(ImapCase):
             self.later(worker, "handled", 3 * 86400)
             worker.check(box)
             self.assertEqual(worker.check(box), 0)
+
+    @mock.patch("spamdizzle.store.MODEL_PAUSE", 0)
+    def test_quiet_rounds_load_nothing_and_leave_nothing_behind(self):
+        self.train(20)
+        self.put(SENT, mail("ham", 900).replace(b"To: ich@studio.example", b"To: kunde@firma.example"))
+        worker, box = self.machine(account=self.account(maybe_folder="Vielleicht Spam"))
+        worker.learn(box)
+        self.assertTrue(worker.trained())   # genau genug
+        self.new("ham"), self.new("spam"), self.new("ham", body="gewinn casino termin freigabe drehplan bonus projekt gratis")
+        self.put("Junk", mail("spam", 77)), self.put("INBOX", b"kaputt")
+        for _ in range(4):   # nach jedem Lernen darf er über Unsicheres noch einmal nachdenken
+            worker.check(box), worker.learn(box)
+        with mock.patch.object(box, "fetch", side_effect=AssertionError("schon wieder geladen")):
+            for _ in range(2):
+                worker.check(box), worker.learn(box)
+        for folder in ("INBOX", "Junk", SENT):
+            self.me.select('"%s"' % folder)
+            self.me.store("1:*", "+FLAGS", r"(\Deleted)"), self.me.expunge()
+        worker.learn(box)
+        rows = worker.store._rows("SELECT purpose, folder, uid FROM handled WHERE folder IN ('INBOX', 'Junk', ?)", (SENT,))
+        self.assertEqual(rows, [])
 
     def test_one_refused_mail_does_not_hold_up_the_rest(self):
         self.train()
