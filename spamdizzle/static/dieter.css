@@ -204,6 +204,10 @@ body:has(#login:not([hidden])) { background: var(--band) url(muster.svg); }
 .costume:hover .item { border-color: var(--field); }
 .locked { color: var(--ink-2); }
 .locked .item svg { filter: brightness(0); opacity: .2; }   /* nur der Umriss */
+.item.locked { position: relative; }
+.item.locked svg { filter: grayscale(1); opacity: .35; }
+.item.locked::before, .item.locked::after { content: ""; position: absolute; z-index: 1; right: 7px; bottom: 7px; width: 16px; height: 12px; border-radius: 3px; background: #3b0a18; }   /* ein Vorhängeschloss */
+.item.locked::after { right: 10px; bottom: 17px; width: 10px; height: 8px; border: 2.5px solid #3b0a18; border-bottom: 0; border-radius: 6px 6px 0 0; background: none; }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .swatch, .swatches input { width: 34px; height: 34px; padding: 0; border: 3px solid var(--deep); border-radius: 50%; background: #fff; cursor: pointer; }
 .swatch[aria-pressed="true"], .swatches input.on { box-shadow: 0 0 0 3px var(--plane), 0 0 0 6px var(--ink); }
@@ -270,6 +274,9 @@ details.rack input { width: min(100%, 560px); }
 .party { width: min(540px, calc(100vw - 32px)); text-align: center; }
 .party h2 { font-size: 34px; }
 .party p { margin: 8px auto 0; max-width: 42ch; }
+.loot { margin: 12px 0 14px; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.loot li { width: 46px; aspect-ratio: 1; padding: 3px; border-radius: 12px; overflow: hidden; background: color-mix(in srgb, var(--band) 42%, #fff); }
+.loot svg { display: block; width: 100%; height: 100%; border-radius: 8px; }
 .party .speech { color: var(--ink); font-weight: 500; }
 .party .actions { justify-content: center; margin-top: 20px; }
 .scene { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; margin: -28px -28px 20px; padding: 0 24px 18px; overflow: hidden; background: var(--band) url(muster.svg); position: relative; }
@@ -286,7 +293,7 @@ details.rack input { width: min(100%, 560px); }
   .closet { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   /* Der Spiegel bleibt oben stehen, sonst sähe man beim Aussuchen nicht, was man tut */
   .booth { top: 0; z-index: 2; margin: 0 -18px; padding: 10px 18px 8px; grid-template-columns: 172px minmax(0, 1fr); gap: 6px 14px; align-items: center; background: var(--plane); }
-  .plate { justify-content: start; margin: 0; }
+  .plate { justify-self: stretch; justify-content: start; margin: 0; }
   .plate input { flex: 1 1 80px; width: 0; font-size: 16px; }
   .frame { grid-row: span 3; padding: 17px; border-radius: 24px; background-size: 19.200px 19.200px, auto;
     background-image: radial-gradient(circle, #fff 0 1.500px, #ffe9a3 2px 4px, var(--deep) 4.500px 6px, transparent 6.500px), repeating-linear-gradient(#e7eef1 0 3px, #aebcc4 3px 6px); }

@@ -379,6 +379,7 @@ class Site:
 
     def overview(self, who=""):
         cfg, store = self.cfg, self.store
+        tally = store.tally(who)
         spam, ham = store.totals()
         accounts = []
         for account in cfg.accounts:
@@ -393,6 +394,7 @@ class Site:
             "active": cfg.active, "spam_from": cfg.spam_threshold, "unsure_from": cfg.unsure_threshold,
             "need": cfg.min_trained, "need_wanted": cfg.min_wanted, "error": "" if who else self.service.watch.error, "repaired": None if who else self._repaired(),
             "learned": {"spam": spam, "ham": ham, "contacts": store.contact_count()}, "accounts": accounts,
+            "total": {what: tally.get(what, 0) for what in ("eaten", "kept", "days")},   # über das Protokoll hinaus, siehe store.py
             "doubts": 0 if who else len(self._doubts()), "medals": [] if cfg.web.serious else self.medals(who),
             # Ändert sich dieser Wert, holt der Browser Punkte und Liste neu.
             "stamp": "%d %d %d %d" % (*store.newest(DAYS, who), spam, ham),

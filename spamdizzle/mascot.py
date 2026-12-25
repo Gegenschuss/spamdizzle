@@ -1,7 +1,7 @@
 """Das Maskottchen. In allen Texten heißt es Dieter, gezeigt wird dafür der Name, den es hier wirklich trägt.
 
-Angezogen wird es, wie man will, deshalb ist nirgends von „er“ oder „sie“ die Rede, in keiner Sprache. Alle Einzelteile
-gibt es von Anfang an, die fertigen Kostüme verdient es sich: eins je Medaille.
+Angezogen wird es, wie man will, deshalb ist nirgends von „er“ oder „sie“ die Rede, in keiner Sprache. Kostüme
+und Einzelteile verdient es sich mit den Medaillen. Welches Teil es mit welcher gibt, steht in static/parts.js.
 """
 
 import base64

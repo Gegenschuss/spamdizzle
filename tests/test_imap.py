@@ -1698,6 +1698,65 @@ class NewsTest(ImapCase):
         self.assertEqual(self.where(start), "Junk")
 
 
+class QuietTest(ImapCase):
+    """Solange nichts Neues kommt, wird auch nichts noch einmal geladen: Sonst liefe die Leitung Tag und Nacht"""
+
+    def test_first_start_leaves_old_mail_alone(self):
+        """Im Posteingang liegen vielleicht Zehntausende: Ob etwas davon einmal im Spamordner lag, sieht er nicht nach"""
+        self.train()
+        worker, box = self.machine()
+        looked, real = [], box.fetch
+
+        def fetch(uids, item, size=0):
+            if item == engine.KEY_FIELDS and box.folder == "INBOX":
+                looked.append(len(uids))
+            return real(uids, item, size)
+        with mock.patch.object(box, "fetch", fetch):
+            for _ in range(2):
+                worker.learn(box)
+                worker.check(box)
+            self.assertEqual(looked, [])
+            self.new("ham")
+            worker.learn(box)
+            self.assertEqual(looked, [1])
+
+    def test_nothing_new_nothing_loaded(self):
+        with mock.patch("spamdizzle.store.MODEL_PAUSE", 0):
+            for i in range(60, 75):   # mehr, als er beim ersten Mal ansieht
+                self.put("INBOX", mail("ham", i), "", OLD)
+            self.train()
+            own = self.account(news_folder="Newsletter", maybe_folder="Vielleicht Spam")
+            machines = [self.machine(name, account=own, unsure_threshold=engine.WAVERED, learn_max=40) for name in "ab"]
+
+            def rounds(n):
+                for _ in range(n):
+                    for worker, box in machines:
+                        worker.learn(box)
+                        worker.check(box)
+            rounds(2)
+            for i in range(3):
+                self.new("spam")
+                self.new("ham")
+                self.new("ham", sender="post@shop%d.example" % i, subject="neues projekt storyboard", headers=NewsTest.OFF)
+                self.new("ham", sender="info@neu%d.example" % i, subject="einladung hallenbau", body=SecondLookTest.WAVE)
+            rounds(2)
+            folders = {name for _, name in machines[0][1].folders()}
+            self.assertLessEqual({"Newsletter", "Vielleicht Spam"}, folders)
+            moved = next(iter(self.content("Newsletter")))
+            self.user_move(moved, "Newsletter", "INBOX")
+            self.user_move(next(iter(self.content("Vielleicht Spam"))), "Vielleicht Spam", "INBOX")
+            rounds(3)
+            before, again = {name: self.content(name) for name in folders}, []
+            for worker, box in machines:
+                with mock.patch.object(box, "fetch", side_effect=lambda uids, item, size=0: again.append((box.folder, item, uids)) or []), \
+                        mock.patch.object(box, "mark", side_effect=lambda uids, add="", remove="": uids and again.append((box.folder, add, remove, uids))):
+                    for _ in range(2):
+                        worker.learn(box)
+                        worker.check(box)
+            self.assertEqual(again, [])
+            self.assertEqual({name: self.content(name) for name in folders}, before)
+
+
 class ChaosTest(AsideTest):
     """Zwei Maschinen und ein Nutzer in zufälliger Reihenfolge, dazu Verbindungen, die mitten in der Arbeit abreißen,
     eine volle Platte und Maschinen, die in den Probelauf wechseln und wieder zurück.

@@ -3,7 +3,7 @@
 
 import { $, api, busy, complain, el, graft, keepFocus, lang, locale, number, percent, plural, state, svg, t } from "./core.js";
 import { calm, dress, fanfare, hop, placeDieter } from "./dieter.js";
-import { COSTUMES, INK, TINS, split } from "./parts.js";
+import { COSTUMES, INK, SOURCES, TINS, sketch, split } from "./parts.js";
 
 /** Der Name des Kostüms und der Medaille dazu */
 export const NAMES = {
@@ -32,7 +32,7 @@ const longDate = new Intl.DateTimeFormat(locale, { dateStyle: "long" });
 
 const rowOf = costume => state.overview.medals.find(([one]) => one === costume);
 const isWon = ([, , goal, have, won]) => Boolean(won) || have >= goal;
-/** Fertige Kostüme gibt es zur Medaille. Fehlt sie noch: was es dafür braucht und wie weit es ist */
+/** Teile und Kostüme gibt es zur Medaille. Fehlt sie noch: was es dafür braucht und wie weit es ist */
 export function missing(costume) {
   const row = rowOf(costume);
   if (!row || isWon(row)) return null;
@@ -44,6 +44,16 @@ export function missing(costume) {
     part = (got / others.length + Math.min(1, days / goal)) / 2;
   }
   return { title: NAMES[costume][1], deed: DEEDS[what](goal), far, part };
+}
+/** Dasselbe für ein Einzelteil. Führen mehrere Medaillen dorthin, zählt die, die am nächsten ist. */
+export function lacking(slot, part) {
+  const lacks = (SOURCES[slot + "." + part] || []).map(missing);
+  return lacks.length && lacks.every(Boolean) ? lacks.reduce((best, one) => one.part > best.part ? one : best) : null;
+}
+/** Die Teile, die mit dieser Medaille dazukamen: [[Regal, Teil]] */
+function loot(costume) {
+  const when = rowOf(costume)[4], before = one => one !== costume && rowOf(one)?.[4] && rowOf(one)[4] < when;
+  return Object.entries(SOURCES).filter(([, from]) => from.includes(costume) && !from.some(before)).map(([part]) => part.split("."));
 }
 
 // --- Die Medaille: ein Dosendeckel, durch dessen Lasche ein Band läuft ---
@@ -81,7 +91,7 @@ function lid(costume, goal, won) {
 function card(row, next) {
   const [costume, what, goal, , won] = row, [dressed, title] = NAMES[costume], text = [el("strong", { textContent: title }), el("span", { textContent: DEEDS[what](goal) })];
   if (isWon(row)) {
-    return el("li", { "data-id": costume }, el("button", { type: "button", on: { click: () => party([costume], true) } }, lid(costume, goal, true), ...text,
+    return el("li", { "data-id": costume }, el("button", { type: "button", on: { click: () => party([costume], true).catch(complain) } }, lid(costume, goal, true), ...text,
       el("small", { textContent: won ? longDate.format(won * 1000) : "" }), el("small", { textContent: t("Kostüm: {0}", dressed) })));
   }
   const { far, part } = missing(costume), bar = el("i");
@@ -96,7 +106,7 @@ export function drawMedals() {
   drawn = key;
   keepFocus($("view-medaillen"), () => $("view-medaillen").replaceChildren(
     el("h1", { textContent: t("Medaillen") }),
-    el("p", { className: "intro", textContent: t("{0} von {1}. Zu jeder gehört ein Kostüm.", number.format(rows.filter(isWon).length), number.format(rows.length)) }),
+    el("p", { className: "intro", textContent: t("{0} von {1}. Jede bringt ein Kostüm und neue Einzelteile.", number.format(rows.filter(isWon).length), number.format(rows.length)) }),
     el("a", { className: "dress", href: "#umkleide", textContent: t("Zur Umkleide") }),
     ...SHELVES.map(([title, ...whats]) => {
       const here = rows.filter(([, what]) => whats.includes(what)), open = here.filter(row => !isWon(row));
@@ -119,17 +129,18 @@ export async function celebrate() {
   await api("dieter", { cheered: fresh });
   for (const one of fresh) rowOf(one)[4] = Date.now() / 1000;
   if (!$("view-medaillen").hidden) drawMedals();
-  party(fresh);
+  return party(fresh);
 }
 
-function party(costumes, again = false) {
+async function party(costumes, again = false) {
+  const { sample, save } = await import("./wardrobe.js");
   if (document.querySelector("dialog[open]")) return;
   const one = costumes.length === 1, last = costumes.at(-1), [, what, goal] = rowOf(last), [dressed, title] = NAMES[last];
   const leave = el("button", { type: "button", className: "plain", textContent: t("Weiter"), on: { click: () => box.close() } });
   const main = el("button", { type: "button", className: "solid", autofocus: true, textContent: one ? t("Anziehen") : t("Medaillen ansehen"), on: { click: async () => {
     if (one) {
       try {
-        await busy(main, async () => (await import("./wardrobe.js")).save(COSTUMES[last]));
+        await busy(main, () => save(COSTUMES[last]));
       } catch (error) {
         complain(error);
       }
@@ -141,7 +152,11 @@ function party(costumes, again = false) {
       el("button", { id: "podium", type: "button", "aria-label": t("Tusch!"), title: t("Tusch!"), on: { click: () => { hop(); fanfare(); } } }),
       el("div", { className: one ? "hung" : "hung many" }, ...costumes.map(costume => lid(costume, rowOf(costume)[2], true)))),
     el("h2", { id: "party-title", textContent: one ? title : t("{0} Medaillen auf einmal", number.format(costumes.length)) }),
-    el("p", { textContent: one ? t("{0}. Dafür gibt es das Kostüm „{1}“.", DEEDS[what](goal), dressed) : t("Da hat sich einiges angesammelt. Die Kostüme dazu hängen schon in der Umkleide.") }),
+    el("p", { textContent: one ? t("{0}. Dafür gibt es das Kostüm „{1}“ und neue Einzelteile:", DEEDS[what](goal), dressed) : t("Da hat sich einiges angesammelt. Die Kostüme und Einzelteile dazu hängen schon in der Umkleide.") }),
+    one ? el("ul", { className: "loot" }, ...loot(last).map(([slot, part]) => {
+      const { name, value } = sample(slot, part), [view, drawing] = sketch(slot, value, {});
+      return el("li", { title: name }, graft(svg("svg", { viewBox: view, role: "img", "aria-label": name }), drawing));
+    })) : null,
     el("p", { className: "speech" }, el("q", { textContent: SPEECHES[Math.floor(Math.random() * SPEECHES.length)] })),
     el("div", { className: "actions" }, main, leave));
   document.body.append(box);

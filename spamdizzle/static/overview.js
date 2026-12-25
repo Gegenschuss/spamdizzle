@@ -194,8 +194,9 @@ function drawBoxes() {
 }
 
 function drawLearned() {
-  const { learned } = state.overview;
+  const { learned, total } = state.overview;
   $("learned").textContent = t("Gelernt aus {0} Spam-Mails und {1} erwünschten. {2}.", number.format(learned.spam), number.format(learned.ham), plural(learned.contacts, "bekannter Kontakt", "bekannte Kontakte"));
+  if (total.days) $("learned").append(" ", t("Seit der Einrichtung aussortierter Spam: {0}, durchgelassene Mails: {1}, Tage im Einsatz: {2}.", number.format(total.eaten), number.format(total.kept), number.format(total.days)));
 }
 
 // --- Nährwerte: die nackten Zahlen, etikettiert wie auf jeder Dose ---

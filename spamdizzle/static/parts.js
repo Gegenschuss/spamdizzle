@@ -390,3 +390,38 @@ export const COSTUMES = {
   olympus: { can: "#8ccbf5", tin: "gold", hat: "laurel#f7c232", beard: "full#f4f1ee", top: "bare#ffffff", back: "cape#ffffff", extras: ["belt#f7c232"], shoes: "#e2b64c", teeth: "shiny", prop: "trident#f7c232" },
   angel: { can: "#ffffff", back: "angel#ffffff", hat: "halo#f7c232", hair: "curls#f0c04a", lashes: "long", eyes: "#8ccbf5", prop: "wand#f7c232", tin: "gold" },
 };
+
+// --- Was es wann gibt ---
+
+/** Damit fängt jede Dose an, dazu alle Farben */
+export const STARTER = { tin: "silver", teeth: "below one three", hair: "three kiss stubble", beard: "goatee", brows: "thin", print: "stripes", hat: "pot", extras: "plaster buttons", prop: "fork none" };
+/** Alles andere bringen die Medaillen: jede ihr Kostüm mit allen Teilen daraus, und was hier noch dabeiliegt */
+export const GIFTS = {
+  butcher: { hat: "chef", extras: "barcode", teeth: "crooked", print: "half" },
+  rocker: { hat: "headphones", extras: "zip", hair: "quiff mullet" },
+  punk: { hair: "spikes", teeth: "fang", extras: "bandana", brows: "raised" },
+  street: { hat: "party", glasses: "hearts", print: "hearts", hair: "bunches", extras: "heart" },
+  premiere: { hat: "topper", glasses: "stars", tin: "rose", extras: "spot", hair: "blowdry" },
+  king: { extras: "medal", tin: "black", teeth: "shark", beard: "twirl", glasses: "monocle" },
+  uncle: { hat: "santa", extras: "scarf", pattern: "knit", hair: "comb" },
+  angel: { back: "butterfly", hair: "bob", tin: "mint", teeth: "milk" },
+  ballet: { hat: "ribbon bunny", hair: "ponytail", teeth: "bunny" },
+  tourist: { hat: "sunhat cap", hair: "palm", glasses: "goggles" },
+  farmer: { hat: "cowboy", extras: "lacing", print: "checks", teeth: "half", pattern: "camo" },
+  captain: { hat: "beret beanie", glasses: "patch", prop: "flag" },
+  boss: { hat: "flat", pattern: "pinstripes", extras: "vest", tin: "copper", hair: "parted" },
+  professor: { hat: "propeller", teeth: "braces", glasses: "threed" },
+  lady: { prop: "umbrella", hair: "fringe", teeth: "six", print: "dots" },
+  hippie: { hair: "afro dreads" },
+  hero: { extras: "number", pattern: "hivis", teeth: "double" },
+  vampire: { hat: "cat horns", hair: "messy", teeth: "hole" },
+  viking: { hat: "post", prop: "letter", extras: "sale", print: "bands" },
+};
+/** {hat: "a b"} -> ["hat.a", "hat.b"] */
+const listed = parts => Object.entries(parts).flatMap(([slot, names]) => names.split(" ").map(name => slot + "." + name));
+/** "hat.crown" -> ["king"]: die Kostüme, mit denen es dieses Teil gibt. Was hier fehlt, gibt es immer. */
+export const SOURCES = {};
+for (const [costume, look] of Object.entries(COSTUMES)) {
+  const worn = Object.entries(look).flatMap(([slot, value]) => COLORS.includes(slot) ? [] : [value].flat().map(one => slot + "." + split(one)[0]));
+  for (const part of [...worn, ...listed(GIFTS[costume] || {})]) if (!listed(STARTER).includes(part)) (SOURCES[part] ??= []).push(costume);
+}

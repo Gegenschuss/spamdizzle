@@ -1124,7 +1124,7 @@ class ConfigTest(TempCase):
         web_, account = "[web]\npassword = %s\n", "[account:x]\nhost = h\nuser = u@x.de\npassword = p\nmaybe_folder = %s\n"
         self.assertEqual(self.load(web_ % ("x" * 8)).web.password, "x" * 8)
         self.assertEqual(self.load(account % ("x" * 100)).accounts[0].maybe_folder, "x" * 100)
-        for bad in (web_ % ("x" * 7), account % ("x" * 101), "[account:]\nhost = h\nuser = u\n", "[account: ]\nhost = h\nuser = u\n", "[sonstwas-und-mehr]\nhost = h\nuser = u\n",
+        for bad in (web_ % ("x" * 7), account % ("x" * 101), "[account:]\nhost = h\nuser = u\n", "[account: ]\nhost = h\nuser = u\n", "[sonstwas-und-mehr]\nhost = h\nuser = u\npassword = p\n",
                     "[addressbook:b]\nurl = ftp://dav.example/\nuser = u\npassword = p\n"):
             self.assertRaises(config.ConfigError, self.load, bad)
 
@@ -2068,7 +2068,8 @@ class TransferTest(TempCase):
             view = f.read()
         before = [self.there.totals(), self.text(self.new)]
         other = json.loads(about)
-        bad = [b"", b"kein zip", {}, {"umzug.json": b"{", "gelernt.db": learned}, {"umzug.json": about},
+        number = json.dumps(dict(other, sections={"account:neu": {"host": "h.example", "user": "u", "port": 993}})).encode()
+        bad = [b"", b"kein zip", {"umzug.json": number, "gelernt.db": learned}, {}, {"umzug.json": b"{", "gelernt.db": learned}, {"umzug.json": about},
                {"umzug.json": about, "gelernt.db": b"unsinn" * 1000}, {"umzug.json": about, "gelernt.db": learned[:len(learned) // 2]},
                {"umzug.json": json.dumps(dict(other, signature="99")).encode(), "gelernt.db": learned},
                {"umzug.json": json.dumps(dict(other, sections={"filter": {"spam_threshold": "7"}})).encode(), "gelernt.db": learned},
@@ -3060,8 +3061,9 @@ class WebTest(TempCase):
             self.db.learn("s%d" % i, {"a"}, "spam")
             self.db.learn("h%d" % i, {"b"}, "ham")
             self.assertEqual(have()["learned"], (33, 66, 100, 100)[i])
-        self.service.cfg.web.serious = True
-        self.assertEqual(self.site.overview()["medals"], [])
+        self.service.cfg.web.serious = True   # dort gibt es nur die Zahlen
+        self.assertEqual((self.site.overview()["medals"], self.site.overview()["total"], self.site.overview("t")["total"]["eaten"]),
+                         ([], {"eaten": 100, "kept": 0, "days": 0}, 1))
 
     def test_hardest_medal(self):
         """Alle anderen und tausend Arbeitstage, das eine reicht nicht ohne das andere"""
@@ -3084,13 +3086,31 @@ class WebTest(TempCase):
     def test_medals_and_costumes(self):
         """Zu jeder Medaille gibt es ein Kostüm, einen Namen und eine Beschreibung, und zu jedem Kostüm eine Medaille"""
         read = lambda name: self.site.files["/" + name][1].decode()
-        costumes = re.findall(r"^  (\w+): \{", read("parts.js").split("export const COSTUMES")[1], re.M)
+        costumes = re.findall(r"^  (\w+): \{", read("parts.js").split("export const COSTUMES")[1].split("\n};")[0], re.M)
         names = re.findall(r"(\w+): \[t\(", read("medals.js").split("export const NAMES")[1].split("};")[0])
         deeds = re.findall(r"^  (\w+): ", read("medals.js").split("const DEEDS")[1].split("};")[0], re.M)
         self.assertEqual((sorted(names), sorted(costumes)), (sorted(list(mascot.MEDALS) + ["original"]),) * 2)
         self.assertEqual(sorted(deeds), sorted({what for what, _ in mascot.MEDALS.values()}))
         for what in deeds:
             self.assertIn('"%s"' % what, read("medals.js").split("const SHELVES")[1].split(";")[0])
+
+    def test_every_piece_can_be_earned(self):
+        """Jedes Teil liegt von Anfang an im Regal, gehört zu einem Kostüm oder liegt genau einer Medaille bei"""
+        read = lambda name: self.site.files["/" + name][1].decode()
+        shelves = dict(re.findall(r"^  (\w+): \[(.+?)\],\n(?=  \w+: \[|\};)", read("wardrobe.js").split("const PARTS = {\n")[1].split("const COLOR_NAMES")[0], re.M | re.S))
+        there = {"%s.%s" % (slot, part) for slot, shelf in shelves.items() for part in re.findall(r'\["(\w+)", t\(', shelf)}
+        listed = lambda text: ["%s.%s" % (slot, part) for slot, parts in re.findall(r'(\w+): "([\w ]+)"', text) for part in parts.split()]
+        parts = read("parts.js")
+        starter = listed(re.search(r"const STARTER = (.+?);", parts).group(1))
+        gifts = dict(re.findall(r"^  (\w+): \{(.+)\},$", parts.split("export const GIFTS = {")[1].split("\n};")[0], re.M))
+        given = [part for text in gifts.values() for part in listed(text)]
+        colors = re.findall(r'"(\w+)"', re.search(r"const COLORS = (.+?);", parts).group(1))
+        worn = {"%s.%s" % (slot, part) for _, look in re.findall(r"^  (\w+): \{(.+)\},$", parts.split("export const COSTUMES")[1].split("\n};")[0], re.M)
+                for slot, value in re.findall(r'(\w+): (\[.+?\]|"[^"]+")', look) if slot not in colors for part in re.findall(r'"(\w+)(?:#\w+)?"', value)}
+        self.assertGreater(len(there), 150)
+        self.assertLessEqual(set(gifts), set(mascot.MEDALS))
+        self.assertEqual(sorted(given), sorted(there - worn - set(starter)))
+        self.assertLessEqual(set(starter) | worn, there)
 
     def test_drawing_of_dieter(self):
         """dieter.html ist die Zeichnung aus parts.js. Nach Änderungen dort neu erzeugen, der Befehl steht hier."""

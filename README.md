@@ -108,7 +108,7 @@ Hier wohnt Dieter, die Dose: frisst Spam, kommentiert die Lage und verträgt Ans
 steht immer in schlichten Worten daneben. Wem das zu bunt ist: Der **Serious Mode** zeigt dieselbe Oberfläche ohne Dose
 und ohne Witze. Einschalten lässt er sich in den Einstellungen, oder gleich beim Installieren: `deploy/install.sh --serious`.
 
-![Die Umkleide: Dieter mit Krone vor dem Spiegel, daneben die Regale mit Kostümen](docs/umkleide.png)
+![Die Umkleide: Dieter mit Zylinder und Umhang vor dem Spiegel, daneben das Hutregal, was noch nicht verdient ist, mit Schloss](docs/umkleide.png)
 
 Beim ersten Start entscheidet das Los, wie die Dose heißt, für jeden Zugang eigens: Klaus, Helga, Rainer, wer eben gerade
 frei ist. In der **Umkleide** änderst du alles, vom Namen bis zu den Socken: Klaus mit Federboa, Helga mit Vollbart. Eigene
@@ -117,8 +117,8 @@ oder SVG), etwa als Avatar.
 
 ![Die Medaillen: Dosendeckel an bunten Bändern, die noch fehlenden als gestrichelter Umriss](docs/medaillen.png)
 
-Fertige Kostüme muss sich die Dose verdienen: Zu jeder der 20 **Medaillen** gehört eins, überreicht mit Konfetti aus
-geschreddertem Spam. Gezählt wird nur, was der Filter wirklich getan hat, vom ersten gefressenen Spam bis zu
+Die Garderobe muss sich die Dose verdienen: Jede der 20 **Medaillen** bringt ein Kostüm und neue Einzelteile, überreicht
+mit Konfetti aus geschreddertem Spam. Gezählt wird nur, was der Filter wirklich getan hat, vom ersten gefressenen Spam bis zu
 10.000 durchgelassenen guten Mails. Die schwerste verlangt alle anderen und tausend Arbeitstage.
 
 - **Übersicht:** jede Mail der letzten 30 Tage zwischen erwünscht (Brief), unsicher (Ei) und Spam (Fleisch), dazu Post

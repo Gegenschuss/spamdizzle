@@ -111,7 +111,7 @@ the filter actually did is always stated next to it in plain words. If that is t
 the same interface without the tin and without jokes. You find it in the settings, or right at installation:
 `deploy/install.sh --serious`.
 
-![The dressing room: Dieter wearing a crown in front of the mirror, next to the shelves of costumes](docs/wardrobe.png)
+![The dressing room: Dieter in a top hat and cape in front of the mirror, next to the hat shelf, with padlocks on what is yet to be earned](docs/wardrobe.png)
 
 On the first start, the tin's name is drawn by lot, separately for everyone with a password of their own: Klaus, Helga,
 Rainer, whoever happens to be free. In the **dressing room** you change everything, from the name down to the socks: Klaus
@@ -120,8 +120,8 @@ studio turns the result into a picture (PNG up to 2048 pixels, or SVG), for exam
 
 ![The medals: tin lids on colourful ribbons, the missing ones as dashed outlines](docs/medals.png)
 
-Ready-made costumes have to be earned: each of the 20 **medals** comes with one, presented with confetti made of shredded
-spam. Only what the filter really did counts, from the first spam eaten to 10,000 good emails let through. The
+The wardrobe has to be earned: each of the 20 **medals** brings a costume and new single pieces, presented with confetti
+made of shredded spam. Only what the filter really did counts, from the first spam eaten to 10,000 good emails let through. The
 hardest one takes all the others plus a thousand working days.
 
 - **Overview:** every email of the last 30 days between wanted (letter), unsure (egg) and spam (meat), plus mail per day,
