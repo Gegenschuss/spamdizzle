@@ -24,7 +24,7 @@ The built-in game also runs [in your browser, with nothing to install](https://g
   spam unless the sender is provably forged. Set `auth_server` for this if `check` recommends a value. The protection
   ends once you have dragged more of that contact's emails into the spam folder than you kept after reading, or
   immediately with `block`.
-- **Warns about lookalikes:** an email from `rnueller.de`, when you only know `mueller.de`, counts as unsure. In a trial with
+- **Warns about lookalikes:** an email from `rnueller.example`, when you only know `mueller.example`, counts as unsure. In a trial with
   faked senders, 390 of 431 were noticed, without a false alarm among 522 genuine emails.
 - **Remembers senders:** if someone has sent you wanted mail and never spam, their mail stays in the inbox, provided the
   server confirms the sender is genuine. If the content is almost certainly spam (0.99 or more), it takes two wanted
@@ -36,7 +36,7 @@ The web interface, the commands and the log speak five languages. The comments i
 Contents: [Setup](#setup) · [Web interface](#web-interface) · [Address book](#address-book) · [Commands](#commands) ·
 [What it learns from](#what-it-learns-from) · [Importing mail](#importing-mail-to-start-with) ·
 [Several mailboxes](#several-mailboxes-one-filter) · [Several machines](#several-machines-one-mailbox) ·
-[Moving](#moving-to-another-machine) · [Limits](#limits) · [Alternatives](#alternatives) ·
+[Moving](#moving-to-another-machine) · [Uninstalling](#uninstalling) · [Limits](#limits) · [Alternatives](#alternatives) ·
 [Accuracy](#accuracy) · [Internals](#internals) · [License](#license)
 
 ## How it works
@@ -83,13 +83,20 @@ have been learned. A mailbox you add later therefore waits until the filter know
 
 On each machine, as a normal user:
 
-1. Run `deploy/install.sh`. It shows the address and password of the web interface. With `--serious` the interface is plain.
+1. Fetch and install it. At the end you see the address and password of the web interface:
+   ```sh
+   git clone https://github.com/Gegenschuss/spamdizzle.git
+   cd spamdizzle
+   deploy/install.sh              # --serious: plain interface, --lang en: fix the language
+   ```
 2. Start the filter:
    - **Workstation:** `systemctl --user enable --now spamdizzle`, plus `loginctl enable-linger` so that it runs without
      anyone being logged in. Log: `journalctl --user -u spamdizzle`.
    - **Synology:** create a task in the DSM Task Scheduler, `install.sh` shows the values. It starts the filter every
      15 minutes for 895 seconds. That way it comes back by itself after a restart, a crash or a DSM update, and DSM reports
-     problems by email. During the handover it is away for a few seconds.
+     problems by email, the same one once a day at most. During the handover it is away for a few seconds.
+     Log: `~/.local/state/spamdizzle/filter.log`, four files of 1 MB at most.
+   - **Without systemd:** `spamdizzle run`, or `spamdizzle run --for 895` from cron every 15 minutes.
 3. Add your mailboxes in the web interface. It checks the connection and shows what the filter will learn from.
 4. Leave it in trial mode for a few days. The mailbox is not changed during that time, and the overview shows what the filter
    would have filtered out. If you are happy with it, switch from “Just sniff” to “Eat” at the top right (in Serious Mode
@@ -101,9 +108,10 @@ which change anything in the mailbox. After trial mode, set `active = yes`.
 Changes take effect immediately when made in the web interface, and after about ten seconds when the file was edited by
 hand. If it contains a mistake, the filter keeps running with the old values and says so.
 
-To update, run `deploy/install.sh` again. Configuration and learned data are kept. If the new version evaluates emails
+To update, run `git pull`, then `deploy/install.sh` again. Configuration and learned data are kept. If the new version evaluates emails
 differently, `status` and the log say so: it learns the folders again and keeps what is no longer there. Repeat an import
-with `import --replace` in that case.
+with `import --replace` in that case. You can also go back to an older version. If it doesn't know one of your settings yet, it
+names it when starting, and you have to take it out of the configuration.
 
 ## Web interface
 
@@ -113,6 +121,43 @@ the same interface without the tin and without jokes. You find it in the setting
 `deploy/install.sh --serious`.
 
 ![The dressing room: Dieter in a top hat and cape in front of the mirror, next to the hat shelf, with padlocks on what is yet to be earned](docs/wardrobe.png)
+
+- **Overview:** every email of the last 30 days between wanted (letter), unsure (egg) and spam (meat), plus mail per day,
+  the state of the mailboxes and where the spam comes from.
+- **Emails:** list and search, with the reasons in words. “Spam” and “Wanted” move the email in the mailbox, and both machines
+  learn from it. The arrow keys, `S` and `E` make it faster. If a learned email does not fit its kind, the filter asks about
+  it under “Tummy rumbles” (plain: “Doubts”). That is how you find what your provider or an earlier filter sorted wrongly.
+  The “Sniff test” (plain: “Check an email”) judges a single email you drop in, without keeping it.
+- **Mailboxes:** add, check, change, remove. The switch keeps a single one in trial mode. If you like, a weekly report is
+  waiting in that inbox every Monday: figures and the closest calls. Nothing is sent for this, the filter puts the email
+  there itself, and only once even with two machines.
+- **Settings:** strictness, with a preview of what it would have changed for your recent mail, block and allow lists,
+  timing, colour (seven suggestions or your own; light, dark or like the device), language, address book, moving, legal notice.
+  If you like, you get a message when a mailbox is down for more than three hours: as an email in another mailbox, or on your
+  phone via [ntfy](https://ntfy.sh). It contains the reason and the names of the mailbox and the
+  machine, nothing from your emails.
+- **Help, privacy, legal notice:** how everything works, what is stored and who runs this installation. These three pages are
+  available without signing in.
+
+The interface is only accessible with a password, loads nothing from the internet and never shows stored passwords.
+`spamdizzle password` sets a new password. Without a password in the configuration it does not start.
+
+At first it only answers on the machine itself, at `http://127.0.0.1:8377/`. From other devices:
+
+- **SSH:** `ssh -L 8377:127.0.0.1:8377 NAS`, then open the same address.
+- **Tailscale on a Synology:** works without any setup, `http://NAS:8377/`. The package passes requests from the tailnet on
+  to the machine itself, so the interface is visible to all devices in the tailnet there, with a password of course.
+- **Tailscale on a workstation:** set `listen` to its Tailscale address (`tailscale ip -4`), the connection is encrypted. Or
+  `tailscale serve --bg 8377`, then via HTTPS.
+- **Synology:** Control Panel > Login Portal > Advanced > Reverse Proxy, source HTTPS, destination `http://localhost:8377`.
+- **On the home network:** set `listen` to the address of the machine. The password then travels unencrypted.
+
+On a phone you can add it to the home screen, it then opens like an app.
+
+Do not make it reachable from the internet: anyone with the password can see the senders and subjects of your mail. For other
+people's mailboxes this can be restricted, see [below](#mailboxes-of-family-and-colleagues).
+
+### Dressing room, medals and Tin Frenzy
 
 On the first start, the tin's name is drawn by lot, separately for everyone with a password of their own: Klaus, Helga,
 Rainer, whoever happens to be free. In the **dressing room** you change everything, from the name down to the socks: Klaus
@@ -153,41 +198,6 @@ of it costs anything, nobody has to wait, and the lucky wheel tells you itself t
 
 ![A scene from the story: Dieter and a fish wearing a headset who says: To confirm, simply click on this hook](docs/story.png)
 
-- **Overview:** every email of the last 30 days between wanted (letter), unsure (egg) and spam (meat), plus mail per day,
-  the state of the mailboxes and where the spam comes from.
-- **Emails:** list and search, with the reasons in words. “Spam” and “Wanted” move the email in the mailbox, and both machines
-  learn from it. The arrow keys, `S` and `E` make it faster. If a learned email does not fit its kind, the filter asks about
-  it under “Tummy rumbles” (plain: “Doubts”). That is how you find what your provider or an earlier filter sorted wrongly.
-  The “Sniff test” (plain: “Check an email”) judges a single email you drop in, without keeping it.
-- **Mailboxes:** add, check, change, remove. The switch keeps a single one in trial mode. If you like, a weekly report is
-  waiting in that inbox every Monday: figures and the closest calls. Nothing is sent for this, the filter puts the email
-  there itself, and only once even with two machines.
-- **Settings:** strictness, with a preview of what it would have changed for your recent mail, block and allow lists,
-  timing, colour (seven suggestions or your own; light, dark or like the device), language, address book, moving, legal notice.
-  If you like, you get a message when a mailbox is down for more than three hours: as an email in another mailbox, or on your
-  phone via [ntfy](https://ntfy.sh). It contains the reason and the names of the mailbox and the
-  machine, nothing from your emails.
-- **Help, privacy, legal notice:** how everything works, what is stored and who runs this installation. These three pages are
-  available without signing in.
-
-The interface is only accessible with a password, loads nothing from the internet and never shows stored passwords.
-`spamdizzle password` sets a new password. Without a password in the configuration it does not start.
-
-At first it only answers on the machine itself, at `http://127.0.0.1:8377/`. From other devices:
-
-- **SSH:** `ssh -L 8377:127.0.0.1:8377 NAS`, then open the same address.
-- **Tailscale on a Synology:** works without any setup, `http://NAS:8377/`. The package passes requests from the tailnet on
-  to the machine itself, so the interface is visible to all devices in the tailnet there, with a password of course.
-- **Tailscale on a workstation:** set `listen` to its Tailscale address (`tailscale ip -4`), the connection is encrypted. Or
-  `tailscale serve --bg 8377`, then via HTTPS.
-- **Synology:** Control Panel > Login Portal > Advanced > Reverse Proxy, source HTTPS, destination `http://localhost:8377`.
-- **On the home network:** set `listen` to the address of the machine. The password then travels unencrypted.
-
-On a phone you can add it to the home screen, it then opens like an app.
-
-Do not make it reachable from the internet: anyone with the password can see the senders and subjects of your mail. For other
-people's mailboxes this can be restricted, see [below](#mailboxes-of-family-and-colleagues).
-
 ## Address book
 
 In the settings you can subscribe to an address book via CardDAV. Anyone in it counts as a contact, even if you have never
@@ -218,6 +228,11 @@ runs on the same machine (`http://localhost:...`). For a self-signed certificate
 | `export FILE` | write everything learned and the settings to a file, for [moving](#moving-to-another-machine) |
 | `restore FILE` | load such a file here |
 | `import` | learn raw emails to start with (`--spam PATH --ham PATH`), plus known senders (`--senders FILE`) |
+
+If the terminal can't find `spamdizzle`, it is at `~/.local/bin/spamdizzle`. `--account NAME` limits `check`, `learn`, `evaluate`
+and `explain` to one mailbox. `evaluate --max N` uses fewer or more emails, `status --last N` shows more decisions, and `explain -`
+reads the email from standard input. `-v` (log wanted mail, too), `--log FILE`, `--config` and `--state` go before the
+command. `spamdizzle COMMAND --help` explains the rest.
 
 ## What it learns from
 
@@ -254,12 +269,10 @@ can be exchanged with `--replace` without losing what the filter learned by itse
 them from emails takes precedence.
 
 ```sh
-spamdizzle import --spam privat/training/TrainSpam --ham privat/training/TrainGood \
-                   --senders privat/training/absender.txt
+spamdizzle import --spam privat/spam --ham privat/wanted --senders privat/senders.txt
 ```
 
-Your own training emails belong in `privat`, which Git ignores. If the folder of the repository is mirrored to a shared drive,
-make `privat` a link to a protected folder outside of it.
+The folder `privat` is meant for your own emails, Git ignores it.
 
 **Make sure the classification is clean.** A few wrong ones are enough to halve detection. The filter looks for them itself
 and asks in the web interface, the most conspicuous first. In tests with one percent of the emails deliberately swapped,
@@ -298,8 +311,8 @@ their passwords are stored there. The privacy page of the web interface has more
 ## Several machines, one mailbox
 
 Each machine has its own learned data but learns from the same folders. What has been judged is recorded on the email as an
-IMAP keyword (`sf-ham`, `sf-unsure`, `sf-claim`, `sf-spam`) and applies to all of them. Before moving an email, a machine
-reserves it so that it doesn't end up in the spam folder twice. `status` then shows “andere Maschine” (other machine) on the
+IMAP keyword (`sf-ham`, `sf-unsure`, `sf-claim`, `sf-spam`, `sf-maybe`, `sf-news`) and applies to all of them. Before moving an email, a machine
+reserves it so that it doesn't end up in the spam folder twice. `status` then shows “other machine” on the
 other one. The exact interplay is described at the top of `spamdizzle/engine.py`.
 
 Both configurations should be the same, above all `active`, `allow` and `block`. The web interface only changes that of its own
@@ -323,6 +336,19 @@ spamdizzle restore move.zip         # new machine, stop the filter first
 - **Filtering only starts** when you switch it on on the new machine.
 - Both machines need a version that evaluates emails the same way, otherwise `restore` rejects the file.
 
+## Uninstalling
+
+```sh
+systemctl --user disable --now spamdizzle      # Synology: delete the task in the Task Scheduler instead
+rm -f ~/.config/systemd/user/spamdizzle.service ~/.local/bin/spamdizzle
+rm -r ~/.local/share/spamdizzle                # the program
+rm -r ~/.config/spamdizzle ~/.local/state/spamdizzle      # settings with passwords and everything learned
+```
+
+No emails are lost. In the mailboxes, the invisible keywords `sf-…` stay on the emails, where they bother nobody, and so do the
+folders for unsure mail and newsletters if you had set them up. `loginctl disable-linger` withdraws the permission to run
+without anyone being logged in, if nothing else needs it.
+
 ## Limits
 
 - Sign-in only with user name and password or app password. Microsoft 365 and Outlook.com require OAuth and therefore don't
@@ -334,7 +360,7 @@ spamdizzle restore move.zip         # new machine, stop the filter first
   your corrections.
 - Only unread emails that are at most `max_age_days` old are touched.
 - If you take back an email your provider has only just filtered out, the filter may move it once more. It stays the second time.
-- If the server can only copy and delete instead of moving (`check` shows “MOVE: nein”), the same spam may be in the spam folder
+- If the server can only copy and delete instead of moving (`check` shows “no” first after “MOVE / IDLE”), the same spam may be in the spam folder
   twice after a crash at the wrong moment.
 - Some programs upload an email again when you take it back instead of moving it, for example between two accounts. The filter
   then doesn't recognise it and may move it again as long as it is unread.

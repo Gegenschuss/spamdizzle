@@ -196,6 +196,7 @@ def _run(args, cfg, store, began):
                     "mit --replace wiederholen")
         store.adopt()
     if args.once:
+        _accounts(cfg, None)
         code = engine.run_once(cfg, store)
         if store.due():
             service.keep(store)
@@ -369,6 +370,7 @@ def main(argv=None):
     handlers = [logging.StreamHandler()]
     try:
         if args.log:
+            os.makedirs(os.path.dirname(os.path.abspath(args.log)), mode=0o700, exist_ok=True)
             handlers.append(logging.handlers.RotatingFileHandler(args.log, maxBytes=1_000_000, backupCount=3, encoding="utf-8"))
     except OSError as e:
         print(word("Fehler: %s", word("Protokoll nicht schreibbar: %s", e)), file=sys.stderr)

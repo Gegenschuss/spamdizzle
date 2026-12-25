@@ -58,7 +58,8 @@ class Service:
         return next((w for w in self.workers if w.account.name == name), None)
 
     def run(self, seconds=None):
-        """Läuft bis SIGTERM/SIGINT oder seconds. -> 1, wenn am Ende ein Postfach gestört war"""
+        """Läuft bis SIGTERM/SIGINT oder seconds. -> 1, wenn am Ende ein Postfach gestört war. Mit seconds nur
+        einmal am Tag, denn der Aufgabenplaner schickt dann jedes Mal eine E-Mail"""
         for number in (signal.SIGTERM, signal.SIGINT):
             signal.signal(number, self.signal)
         end = float("inf") if seconds is None else time.monotonic() + seconds
@@ -78,7 +79,16 @@ class Service:
             if thread:
                 thread.join(STOP_SECONDS)
         LOG.info("beendet")
-        return 0 if healthy else 1
+        last = float(self.store.get("scolded") or 0)
+        if healthy:
+            if last:
+                self.store.set("scolded", "0")
+            return 0
+        if seconds is not None:
+            if abs(time.time() - last) < 86400:
+                return 0
+            self.store.set("scolded", time.time())
+        return 1
 
     def adapt(self, patience):
         """Gleicht die Worker an die Konfiguration an. Was sich nicht geändert hat, bleibt verbunden.

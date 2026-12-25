@@ -1,6 +1,7 @@
 #!/bin/sh
 # Installiert oder aktualisiert den Spamfilter für den aktuellen Nutzer (ohne root).
-# Aufruf: deploy/install.sh [--serious]    --serious: schlichte Oberfläche ohne Dieter, die Dose
+# Aufruf: deploy/install.sh [--serious] [--lang de|en|es|fr|pt]
+#   --serious: schlichte Oberfläche ohne Dieter, die Dose    --lang: Sprache festlegen, sonst entscheiden Terminal und Browser
 # Workstation: richtet einen systemd-Nutzerdienst ein.  Synology: zeigt die Aufgabe für den Aufgabenplaner.
 set -eu
 
@@ -12,13 +13,27 @@ case $locale in
 esac
 say() { if [ "$german" ]; then echo "$1"; else echo "$2"; fi; }
 
-serious=
-for option; do
-  case $option in
+usage() { say "Aufruf: deploy/install.sh [--serious] [--lang de|en|es|fr|pt]" "Usage: deploy/install.sh [--serious] [--lang de|en|es|fr|pt]" >&2; exit 2; }
+
+serious='' lang=''
+while [ $# -gt 0 ]; do
+  case $1 in
     --serious) serious=1 ;;
-    *) say "Aufruf: deploy/install.sh [--serious]" "Usage: deploy/install.sh [--serious]" >&2; exit 2 ;;
+    --lang)
+      shift
+      case ${1:-} in
+        de) german=1 ;;
+        en|es|fr|pt) german= ;;
+        *) usage ;;
+      esac
+      lang=$1 ;;
+    *) usage ;;
   esac
+  shift
 done
+case $locale$lang in
+  ''|C|C.*|POSIX) echo "(This terminal has no language set. For English: deploy/install.sh --lang en)" ;;
+esac
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 app="$HOME/.local/share/spamdizzle"
@@ -30,8 +45,10 @@ config="$HOME/.config/spamdizzle/config.ini"
 [ -w "$HOME" ] || { say "Kein beschreibbares Home-Verzeichnis ($HOME). Synology: Systemsteuerung > Benutzer und
 Gruppe > Erweitert > Benutzer-Home-Dienst aktivieren." "No writable home directory ($HOME). Synology: Control Panel > User & Group >
 Advanced > Enable user home service." >&2; exit 1; }
-python3 -c 'import sys, sqlite3, ssl; sys.exit(sys.version_info < (3, 8) or sqlite3.sqlite_version_info < (3, 24))' ||
+python3 -c 'import sys, sqlite3, ssl; sys.exit(sys.version_info < (3, 8))' 2>/dev/null ||
   { say "Python 3.8 oder neuer (mit sqlite3 und ssl) wird gebraucht." "Python 3.8 or newer (with sqlite3 and ssl) is needed." >&2; exit 1; }
+python3 -c 'import sys, sqlite3; sys.exit(sqlite3.sqlite_version_info < (3, 24))' ||
+  { say "Das SQLite in diesem Python ist zu alt, gebraucht wird 3.24 oder neuer." "The SQLite in this Python is too old, 3.24 or newer is needed." >&2; exit 1; }
 
 mkdir -p "$app" "$HOME/.local/bin" "$(dirname "$config")"
 # Erst alles daneben kopieren, dann tauschen: Reicht der Platz nicht, läuft das bisherige Programm weiter.
@@ -52,13 +69,15 @@ if [ ! -e "$config" ]; then
   say "Neue Konfiguration: $config" "New configuration: $config"
 fi
 chmod 600 "$config"
-[ -z "$serious" ] || PYTHONPATH="$app" python3 -B -c 'import sys; from spamdizzle import config
-config.edit(sys.argv[1], {"web": {"serious": "yes"}})' "$config"
+[ -z "$serious$lang" ] || PYTHONPATH="$app" python3 -B -c 'import sys; from spamdizzle import config
+config.edit(sys.argv[1], {"web": {key: value for key, value in (("serious", sys.argv[2] and "yes"), ("language", sys.argv[3])) if value}})' "$config" "$serious" "$lang"
 # Manche Laufwerke führen keine Programme aus, dann springt Python ein.
+quoted() { case $1 in *[!A-Za-z0-9/._-]*) echo "'$1'" ;; *) echo "$1" ;; esac; }
+run=$(quoted "$bin")
 if "$bin" --version >/dev/null 2>&1; then
-  run=$bin; start() { "$bin" "$@"; }
+  start() { "$bin" "$@"; }
 else
-  run="python3 $bin"; start() { python3 "$bin" "$@"; }
+  run="python3 $run"; start() { python3 "$bin" "$@"; }
 fi
 version=$(start --version) || { say "$bin lässt sich nicht starten." "$bin does not start." >&2; exit 1; }
 say "Installiert: $bin ($version)" "Installed: $bin ($version)"
@@ -71,7 +90,8 @@ elif ! awk '/^\[/ { web = /^\[web\]/ } web && /^password *[=:] *[^ ]/ { found = 
 fi
 
 if [ -e /etc/synoinfo.conf ]; then
-  [ "$german" ] || run="LANG=$locale $run"   # im Aufgabenplaner ist keine Sprache eingestellt
+  log=$(quoted "$HOME/.local/state/spamdizzle/filter.log")
+  [ "$german$lang" ] || run="LANG=$locale $run"   # im Aufgabenplaner ist keine Sprache eingestellt
   say "
 Synology: in DSM unter Systemsteuerung > Aufgabenplaner anlegen
   Erstellen > Geplante Aufgabe > Benutzerdefiniertes Skript
@@ -79,14 +99,14 @@ Synology: in DSM unter Systemsteuerung > Aufgabenplaner anlegen
   Zeitplan:   täglich, alle 15 Minuten, erste Ausführung 00:00, letzte 23:45
   Einstellungen: Ausführungsdetails nur bei abnormaler Beendigung per E-Mail senden
   Skript:
-    $run --log $app/filter.log run --for 895" "
+    $run --log $log run --for 895" "
 Synology: create this in DSM under Control Panel > Task Scheduler
   Create > Scheduled Task > User-defined script
   User:       $(id -un)   (not root)
   Schedule:   daily, every 15 minutes, first run 00:00, last run 23:45
   Settings:   send run details by email only when the script terminates abnormally
   Script:
-    $run --log $app/filter.log run --for 895"
+    $run --log $log run --for 895"
 elif command -v systemctl >/dev/null && systemctl --user show-environment >/dev/null 2>&1; then
   mkdir -p "$HOME/.config/systemd/user"
   cp "$here/deploy/spamdizzle.service" "$HOME/.config/systemd/user/"
@@ -99,4 +119,20 @@ elif command -v systemctl >/dev/null && systemctl --user show-environment >/dev/
 Auch ohne Anmeldung laufen lassen:  loginctl enable-linger" "Start it:                        systemctl --user enable --now spamdizzle
 Keep it running when logged out: loginctl enable-linger"
   fi
+else
+  say "
+Hier gibt es keinen systemd-Nutzerdienst. Von Hand starten:
+  $run run
+Oder alle 15 Minuten von cron, dann kommt er nach einem Neustart von selbst wieder (crontab -e):
+  */15 * * * * $run run --for 895" "
+There is no systemd user service here. Start it by hand:
+  $run run
+Or every 15 minutes from cron, then it comes back by itself after a restart (crontab -e):
+  */15 * * * * $run run --for 895"
 fi
+case :$PATH: in
+  *":$HOME/.local/bin:"*) ;;
+  *) say "
+Damit \"spamdizzle\" ohne Pfad geht, gehört ~/.local/bin in den PATH. Oft genügt es, sich neu anzumelden." "
+To use \"spamdizzle\" without its path, ~/.local/bin has to be in your PATH. Logging in again is often enough." ;;
+esac

@@ -25,6 +25,7 @@ import socket
 import sqlite3
 import ssl
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -1781,8 +1782,13 @@ class CommandTest(TempCase):
         lock = engine.lock(self.path("hier"))
         self.addCleanup(lock.close)
         self.assertIn("läuft auf dieser Maschine bereits", self.run_cli("run"))
+        with mock.patch.object(cli, "HANDOVER_SECONDS", 0.1):
+            self.assertIn("läuft auf dieser Maschine bereits", self.run_cli("run", "--for", "1"))
+        threading.Timer(1, lock.close).start()   # ein Lauf löst den vorigen ab
+        self.assertNotIn("läuft auf dieser Maschine bereits", self.run_cli("run", "--for", "2", code=1))
         self.write("leer.ini", b"[web]\nlanguage = en\npassword = lang-genug\n")
         self.assertRegex(self.run_cli("check", place="leer", code=2), "^Error: No mailbox")
+        self.assertIn("Error: No mailbox", self.run_cli("run", "--once", place="leer", code=2))
 
     def test_without_a_backup_it_starts_again(self):
         self.write("hier.ini", b"[account:a]\nhost = 127.0.0.1\nport = 9\nuser = u\npassword = p\n")
@@ -1960,6 +1966,76 @@ class StopTest(TempCase):
             with mock.patch.object(service, "STOP_SECONDS", 2):
                 self.assertEqual(service.Service(path, store).run(1), 1)
             self.assertLess(time.monotonic() - start, 6)   # nacheinander wären es neun
+
+
+    def test_the_task_complains_once_a_day(self):
+        """Der Aufgabenplaner startet alle 15 Minuten und schickt bei jedem Fehler eine E-Mail"""
+        path = os.path.join(self.dir, "c.ini")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("[web]\npassword = lang-genug\n")
+        os.chmod(path, 0o600)
+        db, ill = self.store(), mock.Mock(healthy=False, patience=0, problem="x")
+        with mock.patch.multiple(service.Service, open_web=mock.DEFAULT, adapt=mock.DEFAULT, finish=mock.DEFAULT, wait=lambda *_: False), \
+                mock.patch.object(service.signal, "signal"):
+            one = service.Service(path, db)
+            one.workers, now = [ill], time.time()
+            codes = []
+            for hours, seconds, healthy in ((0, 9, 0), (1, 9, 0), (1, None, 0), (23, 9, 0), (25, 9, 0), (26, 9, 1), (26, 9, 0), (26, 9, 0)):
+                ill.healthy = bool(healthy)
+                with mock.patch.object(service.time, "time", return_value=now + hours * 3600):
+                    codes.append(one.run(seconds))
+        self.assertEqual(codes, [1, 0, 1, 0, 1, 0, 1, 0])
+
+
+class InstallTest(TempCase):
+    """deploy/install.sh in einem eigenen Heim, mit nachgemachtem systemctl"""
+
+    def install(self, *options, locale="de_DE.UTF-8", systemd=True, code=0):
+        tools, home = os.path.join(self.dir, "tools"), os.path.join(self.dir, "Heim mit Leerzeichen")
+        os.makedirs(tools, exist_ok=True)
+        os.makedirs(home, exist_ok=True)
+        for name, does in (("systemctl", '[ "$2" != is-active ] && %s' % ("true" if systemd else "false")), ("python3", 'exec "%s" "$@"' % sys.executable)):
+            with open(os.path.join(tools, name), "w", encoding="utf-8") as f:
+                f.write("#!/bin/sh\n%s\n" % does)
+            os.chmod(f.name, 0o755)
+        env = {"HOME": home, "PATH": "%s:/usr/bin:/bin" % tools, "LANG": locale}
+        done = subprocess.run(["/bin/sh", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "deploy", "install.sh")] + list(options), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              universal_newlines=True, encoding="utf-8", timeout=60)
+        self.assertEqual(done.returncode, code, done.stdout)
+        return home, done.stdout
+
+    @unittest.skipIf(os.path.exists("/etc/synoinfo.conf") or os.getuid() == 0, "zeigt dort etwas anderes")
+    def test_install_and_update(self):
+        home, out = self.install()
+        path, app = os.path.join(home, ".config/spamdizzle/config.ini"), os.path.join(home, ".local/share/spamdizzle")
+        password = re.search(r"Passwort: +(\S+)", out).group(1)
+        self.assertEqual((config.load(path).web.password, config.load(path).web.language, os.stat(path).st_mode & 0o777), (password, "auto", 0o600))
+        self.assertIn("systemctl --user enable --now spamdizzle", out)
+        self.assertIn("in den PATH", out)
+        with open(os.path.join(home, ".config/systemd/user/spamdizzle.service"), encoding="utf-8") as f:
+            self.assertIn("ExecStart=%h/.local/bin/spamdizzle run\n", f.read())
+        found = subprocess.run([os.path.join(home, ".local/bin/spamdizzle"), "status"], env={"HOME": home, "PATH": os.path.join(self.dir, "tools") + ":/usr/bin:/bin"}, stdout=subprocess.PIPE)
+        self.assertEqual((found.returncode, b"Probelauf" in found.stdout), (0, True))
+        self.assertTrue(os.path.exists(os.path.join(home, ".local/state/spamdizzle/spamdizzle.db")))   # wie im README
+        self.assertGreaterEqual(len(password), 12)
+        with open(os.path.join(app, "spamdizzle", "alt.py"), "w", encoding="utf-8"):
+            pass
+        out = self.install("--serious", "--lang", "en")[1]
+        self.assertEqual((config.load(path).web.password, config.load(path).web.serious, config.load(path).web.language), (password, True, "en"))
+        self.assertFalse(os.path.exists(os.path.join(app, "spamdizzle", "alt.py")))   # vom vorigen Stand bleibt nichts
+        self.assertEqual(sorted(os.listdir(app)), ["LICENSE", "bin", "config.example.en.ini", "config.example.ini", "spamdizzle"])
+        self.assertIn("Installed: ", out)
+        self.assertNotIn(password, out)
+
+    @unittest.skipIf(os.path.exists("/etc/synoinfo.conf") or os.getuid() == 0, "zeigt dort etwas anderes")
+    def test_without_systemd_or_language(self):
+        home, out = self.install(locale="C", systemd=False)
+        self.assertIn("Von Hand starten:\n  '%s/.local/bin/spamdizzle' run\n" % home, out)
+        self.assertFalse(os.path.exists(os.path.join(home, ".config/systemd")))
+        self.assertIn("deploy/install.sh --lang en", out)
+        self.assertNotIn("--lang en", self.install(locale="en_US.UTF-8", systemd=False)[1])
+        for wrong in (("--lang",), ("--lang", "xx"), ("--ernst",), ("--serious", "--lang", "")):
+            self.assertIn("Aufruf: ", self.install(*wrong, code=2)[1])
 
 
 class CorpusTest(TempCase):
@@ -4328,6 +4404,7 @@ class WebTest(TempCase):
         """Nur gestörte Postfächer zählen. Eines, das gerade erst verbindet, ist noch keines."""
         soon, late = time.monotonic() + 60, time.monotonic() - 1
         for healthy, patience, problem, code in ((True, late, "", 0), (False, soon, "", 0), (False, soon, "Passwort falsch", 1), (False, late, "", 1)):
+            self.db.set("scolded", "0")   # siehe test_the_task_complains_once_a_day
             running = service.Service(self.config, self.db)
             running.workers = [mock.Mock(healthy=healthy, patience=patience, problem=problem)]
             with mock.patch.object(running, "adapt"), mock.patch.object(running, "wait", return_value=False), mock.patch("signal.signal"):

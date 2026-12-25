@@ -24,7 +24,7 @@ Das eingebaute Spiel gibt es auch [ohne Installation im Browser](https://gegensc
   nicht im Spam, außer der Absender ist nachweislich gefälscht. Dafür `auth_server` setzen, wenn `check` einen Wert
   empfiehlt. Der Schutz endet, wenn du mehr Mails des Kontakts in den Spamordner gezogen als gelesen behalten hast,
   oder sofort mit `block`.
-- **Warnt vor Doppelgängern:** Kommt eine Mail von `rnueller.de`, obwohl du nur `mueller.de` kennst, gilt sie als unsicher.
+- **Warnt vor Doppelgängern:** Kommt eine Mail von `rnueller.example`, obwohl du nur `mueller.example` kennst, gilt sie als unsicher.
   Im Versuch mit nachgemachten Absendern fielen 390 von 431 auf, bei 522 echten Mails gab es keinen Fehlalarm.
 - **Merkt sich Absender:** Von wem schon Erwünschtes und noch nie Spam kam, der bleibt im Posteingang, sofern
   der Server die Echtheit bestätigt. Ist der Inhalt fast sicher Spam (ab 0,99), müssen es zwei erwünschte Mails
@@ -36,7 +36,7 @@ Inhalt: [Einrichten](#einrichten) · [Weboberfläche](#weboberfläche) · [Adres
 [Befehle](#befehle) · [Woraus gelernt wird](#woraus-gelernt-wird) ·
 [Startbestand](#startbestand-importieren) · [Mehrere Postfächer](#mehrere-postfächer-ein-filter) ·
 [Mehrere Maschinen](#mehrere-maschinen-ein-postfach) · [Umzug](#umzug-auf-eine-andere-maschine) ·
-[Grenzen](#grenzen) · [Alternativen](#alternativen) · [Technik](#technik) · [Lizenz](#lizenz)
+[Deinstallieren](#deinstallieren) · [Grenzen](#grenzen) · [Alternativen](#alternativen) · [Technik](#technik) · [Lizenz](#lizenz)
 
 ## So arbeitet er
 
@@ -81,13 +81,20 @@ Ein später hinzugefügtes wartet also, bis der Filter es kennt.
 
 Auf jeder Maschine, als normaler Nutzer:
 
-1. `deploy/install.sh` ausführen. Es zeigt Adresse und Passwort der Weboberfläche an. Mit `--serious` ist sie schlicht.
+1. Holen und installieren. Am Ende stehen dort Adresse und Passwort der Weboberfläche:
+   ```sh
+   git clone https://github.com/Gegenschuss/spamdizzle.git
+   cd spamdizzle
+   deploy/install.sh              # --serious: schlichte Oberfläche, --lang en: Sprache festlegen
+   ```
 2. Den Filter starten:
    - **Workstation:** `systemctl --user enable --now spamdizzle`, dazu `loginctl enable-linger`,
      damit er auch ohne Anmeldung läuft. Protokoll: `journalctl --user -u spamdizzle`.
    - **Synology:** Aufgabe im DSM-Aufgabenplaner anlegen, `install.sh` zeigt die Werte an. Sie startet den
      Filter alle 15 Minuten für 895 Sekunden. So kommt er nach Neustart, Absturz oder DSM-Update von
-     selbst wieder, und DSM meldet Störungen per E-Mail. Beim Wechsel ist er ein paar Sekunden lang weg.
+     selbst wieder, und DSM meldet Störungen per E-Mail, dieselbe höchstens einmal am Tag. Beim Wechsel ist er ein paar
+     Sekunden lang weg. Protokoll: `~/.local/state/spamdizzle/filter.log`, höchstens vier Dateien zu 1 MB.
+   - **Ohne systemd:** `spamdizzle run`, oder alle 15 Minuten `spamdizzle run --for 895` von cron.
 3. In der Weboberfläche die Postfächer hinzufügen. Sie prüft die Verbindung und zeigt, woraus der Filter lernt.
 4. Ein paar Tage im Probelauf zusehen. Dabei ändert er am Postfach nichts, und die Übersicht zeigt, was er aussortiert
    hätte. Passt das, oben rechts von „Nur schnuppern" auf „Fressen" stellen (im Serious Mode von „Probelauf" auf
@@ -99,9 +106,11 @@ aufrufen, die am Postfach nichts ändern. Nach dem Probelauf `active = yes` setz
 Änderungen gelten sofort, wenn sie aus der Weboberfläche kommen, und nach etwa zehn Sekunden, wenn die Datei von Hand
 geändert wurde. Enthält sie einen Fehler, läuft der Filter mit den alten Werten weiter und meldet das.
 
-Aktualisieren: `deploy/install.sh` erneut ausführen. Konfiguration und Lerndaten bleiben erhalten. Wertet die
+Aktualisieren: `git pull`, dann `deploy/install.sh` erneut ausführen. Konfiguration und Lerndaten bleiben erhalten. Wertet die
 neue Version Mails anders aus, steht das in `status` und im Protokoll: Sie lernt die Ordner noch einmal und behält,
 was dort nicht mehr liegt. Einen Import dann mit `import --replace` wiederholen.
+Zurück zu einer älteren Version geht auch. Kennt sie eine Einstellung noch nicht, nennt sie die beim Start; sie muss dann aus der
+Konfiguration heraus.
 
 ## Weboberfläche
 
@@ -110,6 +119,44 @@ steht immer in schlichten Worten daneben. Wem das zu bunt ist: Der **Serious Mod
 und ohne Witze. Einschalten lässt er sich in den Einstellungen, oder gleich beim Installieren: `deploy/install.sh --serious`.
 
 ![Die Umkleide: Dieter mit Zylinder und Umhang vor dem Spiegel, daneben das Hutregal, was noch nicht verdient ist, mit Schloss](docs/umkleide.png)
+
+- **Übersicht:** jede Mail der letzten 30 Tage zwischen erwünscht (Brief), unsicher (Ei) und Spam (Fleisch), dazu Post
+  pro Tag, Zustand der Postfächer und woher der Spam kommt.
+- **Mails:** Liste und Suche, dazu in Worten, was den Ausschlag gab. „Spam" und „Erwünscht" verschieben die Mail im
+  Postfach, und beide Maschinen lernen daraus. Schneller geht es mit Pfeiltasten, `S` und `E`. Passt eine gelernte Mail
+  nicht zu ihrer Sorte, fragt der Filter unter „Magengrummeln" (schlicht: „Zweifel") nach. So findet sich, was der
+  Anbieter oder ein früherer Filter falsch einsortiert hat. Die „Riechprobe" (schlicht: „Mail prüfen") beurteilt eine
+  einzelne eingeworfene Mail, ohne sie zu behalten.
+- **Postfächer:** hinzufügen, prüfen, ändern, entfernen. Mit dem Schalter bleibt ein einzelnes im Probelauf. Auf Wunsch
+  liegt dort montags ein Wochenbericht im Posteingang: Zahlen und die knappsten Urteile. Verschickt wird dafür nichts,
+  der Filter legt die Mail selbst ab, auch bei zwei Maschinen nur einmal.
+- **Einstellungen:** Strenge mit Vorschau, was sie an der letzten Post geändert hätte, Sperr- und Freigabeliste, Fristen,
+  Farbe (sieben Vorschläge oder eine eigene, hell, dunkel oder wie das Gerät), Sprache, Adressbuch, Umzug, Impressum.
+  Auf Wunsch kommt eine Nachricht, wenn ein Postfach länger als drei Stunden nicht geht: als Mail in ein anderes Postfach
+  oder über [ntfy](https://ntfy.sh) aufs Handy. Darin stehen der Grund und die Namen von Postfach und
+  Maschine, nichts aus den Mails.
+- **Hilfe, Datenschutz, Impressum:** wie alles funktioniert, was gespeichert wird und wer die Installation betreibt.
+  Diese drei Seiten gibt es auch ohne Anmeldung.
+
+Sie ist nur mit Passwort erreichbar, holt nichts aus dem Netz und zeigt gespeicherte Passwörter nie an. Ein neues
+Passwort setzt `spamdizzle password`. Ohne Passwort in der Konfiguration startet sie nicht.
+
+Zunächst antwortet sie nur auf der Maschine selbst, unter `http://127.0.0.1:8377/`. Von anderen Geräten aus:
+
+- **SSH:** `ssh -L 8377:127.0.0.1:8377 NAS`, dann dieselbe Adresse öffnen.
+- **Tailscale auf der Synology:** geht ohne Einstellung, `http://NAS:8377/`. Das Paket reicht Anfragen aus dem Tailnet an
+  die Maschine selbst durch, sie ist dort also für alle Geräte im Tailnet sichtbar, natürlich nur mit Passwort.
+- **Tailscale auf der Workstation:** `listen` auf ihre Tailscale-Adresse setzen (`tailscale ip -4`), der Weg ist
+  verschlüsselt. Oder `tailscale serve --bg 8377`, dann per HTTPS.
+- **Synology:** Systemsteuerung > Anmeldeportal > Erweitert > Reverse Proxy, Quelle HTTPS, Ziel `http://localhost:8377`.
+- **Im Heimnetz:** `listen` auf die Adresse der Maschine setzen. Das Passwort geht dann unverschlüsselt durchs Netz.
+
+Auf dem Handy lässt sie sich auf den Startbildschirm legen und öffnet sich dann wie eine App.
+
+Nicht aus dem Internet erreichbar machen: Wer das Passwort hat, sieht Absender und Betreff deiner Post. Für Postfächer
+von anderen lässt sich das einschränken, siehe [unten](#postfächer-von-familie-und-kollegen).
+
+### Umkleide, Medaillen und Dosenrausch
 
 Beim ersten Start entscheidet das Los, wie die Dose heißt, für jeden Zugang eigens: Klaus, Helga, Rainer, wer eben gerade
 frei ist. In der **Umkleide** änderst du alles, vom Namen bis zu den Socken: Klaus mit Federboa, Helga mit Vollbart. Eigene
@@ -150,42 +197,6 @@ kostet das alles nichts, niemand muss warten, und das Glücksrad sagt selbst, da
 
 ![Eine Szene aus der Geschichte: Dieter und ein Fisch mit Kopfhörer, der sagt: Klicken Sie zur Bestätigung einfach auf diesen Haken](docs/geschichte.png)
 
-- **Übersicht:** jede Mail der letzten 30 Tage zwischen erwünscht (Brief), unsicher (Ei) und Spam (Fleisch), dazu Post
-  pro Tag, Zustand der Postfächer und woher der Spam kommt.
-- **Mails:** Liste und Suche, dazu in Worten, was den Ausschlag gab. „Spam" und „Erwünscht" verschieben die Mail im
-  Postfach, und beide Maschinen lernen daraus. Schneller geht es mit Pfeiltasten, `S` und `E`. Passt eine gelernte Mail
-  nicht zu ihrer Sorte, fragt der Filter unter „Magengrummeln" (schlicht: „Zweifel") nach. So findet sich, was der
-  Anbieter oder ein früherer Filter falsch einsortiert hat. Die „Riechprobe" (schlicht: „Mail prüfen") beurteilt eine
-  einzelne eingeworfene Mail, ohne sie zu behalten.
-- **Postfächer:** hinzufügen, prüfen, ändern, entfernen. Mit dem Schalter bleibt ein einzelnes im Probelauf. Auf Wunsch
-  liegt dort montags ein Wochenbericht im Posteingang: Zahlen und die knappsten Urteile. Verschickt wird dafür nichts,
-  der Filter legt die Mail selbst ab, auch bei zwei Maschinen nur einmal.
-- **Einstellungen:** Strenge mit Vorschau, was sie an der letzten Post geändert hätte, Sperr- und Freigabeliste, Fristen,
-  Farbe (sieben Vorschläge oder eine eigene, hell, dunkel oder wie das Gerät), Sprache, Adressbuch, Umzug, Impressum.
-  Auf Wunsch kommt eine Nachricht, wenn ein Postfach länger als drei Stunden nicht geht: als Mail in ein anderes Postfach
-  oder über [ntfy](https://ntfy.sh) aufs Handy. Darin stehen der Grund und die Namen von Postfach und
-  Maschine, nichts aus den Mails.
-- **Hilfe, Datenschutz, Impressum:** wie alles funktioniert, was gespeichert wird und wer die Installation betreibt.
-  Diese drei Seiten gibt es auch ohne Anmeldung.
-
-Sie ist nur mit Passwort erreichbar, holt nichts aus dem Netz und zeigt gespeicherte Passwörter nie an. Ein neues
-Passwort setzt `spamdizzle password`. Ohne Passwort in der Konfiguration startet sie nicht.
-
-Zunächst antwortet sie nur auf der Maschine selbst, unter `http://127.0.0.1:8377/`. Von anderen Geräten aus:
-
-- **SSH:** `ssh -L 8377:127.0.0.1:8377 NAS`, dann dieselbe Adresse öffnen.
-- **Tailscale auf der Synology:** geht ohne Einstellung, `http://NAS:8377/`. Das Paket reicht Anfragen aus dem Tailnet an
-  die Maschine selbst durch, sie ist dort also für alle Geräte im Tailnet sichtbar, natürlich nur mit Passwort.
-- **Tailscale auf der Workstation:** `listen` auf ihre Tailscale-Adresse setzen (`tailscale ip -4`), der Weg ist
-  verschlüsselt. Oder `tailscale serve --bg 8377`, dann per HTTPS.
-- **Synology:** Systemsteuerung > Anmeldeportal > Erweitert > Reverse Proxy, Quelle HTTPS, Ziel `http://localhost:8377`.
-- **Im Heimnetz:** `listen` auf die Adresse der Maschine setzen. Das Passwort geht dann unverschlüsselt durchs Netz.
-
-Auf dem Handy lässt sie sich auf den Startbildschirm legen und öffnet sich dann wie eine App.
-
-Nicht aus dem Internet erreichbar machen: Wer das Passwort hat, sieht Absender und Betreff deiner Post. Für Postfächer
-von anderen lässt sich das einschränken, siehe [unten](#postfächer-von-familie-und-kollegen).
-
 ## Adressbuch
 
 Unter Einstellungen lässt sich ein Adressbuch per CardDAV abonnieren. Wer darin steht, gilt als Kontakt, auch wenn du ihm
@@ -216,6 +227,11 @@ Konfiguration `ca_file` im Abschnitt `[addressbook:NAME]` angeben.
 | `export DATEI` | alles Gelernte und die Einstellungen für einen [Umzug](#umzug-auf-eine-andere-maschine) in eine Datei schreiben |
 | `restore DATEI` | eine solche Datei hier einspielen |
 | `import` | Rohmails als Startbestand einlernen (`--spam PFAD --ham PFAD`), dazu bekannte Absender (`--senders DATEI`) |
+
+Findet das Terminal `spamdizzle` nicht, liegt es unter `~/.local/bin/spamdizzle`. `check`, `learn`, `evaluate` und `explain`
+beschränkt `--account NAME` auf ein Postfach. `evaluate --max N` rechnet mit weniger oder mehr Mails, `status --last N` zeigt mehr
+Entscheidungen, und `explain -` liest die Mail von der Standardeingabe. Vor dem Befehl stehen `-v` (auch Erwünschtes
+protokollieren), `--log DATEI`, `--config` und `--state`. `spamdizzle BEFEHL --help` erklärt den Rest.
 
 ## Woraus gelernt wird
 
@@ -254,12 +270,10 @@ verlieren. Er ist auf jeder Maschine einmal nötig.
 Was über sie aus Mails gelernt wurde, hat Vorrang.
 
 ```sh
-spamdizzle import --spam privat/training/TrainSpam --ham privat/training/TrainGood \
-                       --senders privat/training/absender.txt
+spamdizzle import --spam privat/spam --ham privat/erwuenscht --senders privat/absender.txt
 ```
 
-Eigene Trainingsmails gehören nach `privat`, das ignoriert Git. Wird der Repo-Ordner auf eine gemeinsame
-Freigabe gespiegelt, `privat` als Verweis auf einen geschützten Ordner außerhalb anlegen.
+Der Ordner `privat` ist für eigene Mails gedacht, Git ignoriert ihn.
 
 **Auf saubere Einstufungen achten.** Wenige falsche genügen, um die Erkennung zu halbieren. Der Filter sucht sie selbst
 und fragt in der Weboberfläche nach, die auffälligsten zuerst. Von einem Prozent absichtlich vertauschter Mails standen
@@ -298,7 +312,7 @@ denn ihre Passwörter liegen dort. Mehr dazu steht auf der Datenschutzseite der 
 ## Mehrere Maschinen, ein Postfach
 
 Jede Maschine hat eigene Lerndaten, lernt aber aus denselben Ordnern. Was beurteilt ist, steht als
-IMAP-Markierung (`sf-ham`, `sf-unsure`, `sf-claim`, `sf-spam`) an der Mail und gilt für alle. Vor dem
+IMAP-Markierung (`sf-ham`, `sf-unsure`, `sf-claim`, `sf-spam`, `sf-maybe`, `sf-news`) an der Mail und gilt für alle. Vor dem
 Verschieben reserviert eine Maschine die Mail, damit sie nicht doppelt im Spamordner landet. `status`
 zeigt dann bei der anderen „andere Maschine". Das genaue Zusammenspiel steht oben in `spamdizzle/engine.py`.
 
@@ -323,6 +337,19 @@ spamdizzle restore umzug.zip         # neue Maschine, Filter vorher anhalten
 - **Gefiltert wird erst**, wenn du es auf der neuen Maschine einschaltest.
 - Beide Maschinen brauchen eine Version, die Mails gleich auswertet, sonst lehnt `restore` die Datei ab.
 
+## Deinstallieren
+
+```sh
+systemctl --user disable --now spamdizzle      # Synology: stattdessen die Aufgabe im Aufgabenplaner löschen
+rm -f ~/.config/systemd/user/spamdizzle.service ~/.local/bin/spamdizzle
+rm -r ~/.local/share/spamdizzle                # das Programm
+rm -r ~/.config/spamdizzle ~/.local/state/spamdizzle      # Einstellungen mit Passwörtern und alles Gelernte
+```
+
+Mails gehen dabei nicht verloren. In den Postfächern bleiben die unsichtbaren Markierungen `sf-…` an den Mails, sie stören
+niemanden, und die Ordner für Unsicheres und Newsletter, falls du welche eingerichtet hattest. `loginctl disable-linger` nimmt
+die Erlaubnis zurück, ohne Anmeldung zu laufen, falls sonst nichts sie braucht.
+
 ## Grenzen
 
 - Anmeldung nur mit Benutzername und Passwort oder App-Passwort. Microsoft 365 und Outlook.com
@@ -336,7 +363,7 @@ spamdizzle restore umzug.zip         # neue Maschine, Filter vorher anhalten
 - Angefasst werden nur ungelesene Mails, die höchstens `max_age_days` alt sind.
 - Holst du eine Mail zurück, die der Anbieter eben erst aussortiert hat, kann der Filter sie einmal erneut
   verschieben. Beim zweiten Zurückholen bleibt sie.
-- Kann der Server Mails nur kopieren und löschen statt verschieben (`check` zeigt „MOVE: nein"), kann nach
+- Kann der Server Mails nur kopieren und löschen statt verschieben (`check` zeigt hinter „MOVE / IDLE" als Erstes „nein"), kann nach
   einem Absturz mittendrin derselbe Spam doppelt im Spamordner liegen.
 - Manche Programme laden eine Mail beim Zurückholen neu hoch, statt sie zu verschieben, etwa zwischen zwei
   Konten. Der Filter erkennt sie dann nicht wieder und kann sie erneut verschieben, solange sie ungelesen ist.

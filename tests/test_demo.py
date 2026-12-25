@@ -47,6 +47,8 @@ class DemoTest(unittest.TestCase):
                 for found in re.findall(pattern, text):
                     self.assertIn(found, names, name)
         self.assertEqual(names & {"app.js", "book.js", "wardrobe.js", "medals.js", "hilfe.html", "seite.html"}, set())   # nur das Spiel, nicht das Programm
+        for font in {re.split("[-.]", name)[0] for name in names if name.endswith(".woff2")}:   # ihre Lizenz verlangt, dass der Text dabei liegt
+            self.assertIn("SIL OPEN FONT LICENSE", demo.read(self.dir, font + "-OFL.txt"), font)
 
     def test_nothing_from_outside(self):
         """Sie lädt nichts von anderen Servern und läuft in jedem Unterordner"""

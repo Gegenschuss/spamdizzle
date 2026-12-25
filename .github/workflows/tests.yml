@@ -1,6 +1,8 @@
 # Läuft auf GitHub und auf Forgejo. Forgejo liest diese Datei, solange es kein .forgejo/workflows gibt.
 name: Tests
 on: [push, pull_request]
+permissions:
+  contents: read
 
 jobs:
   tests:
