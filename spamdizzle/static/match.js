@@ -12,8 +12,9 @@ export const OFFERS = 19, SOLID = 26, HURRY = 9, PRICE = 2;
  * dazwischen. Grenzt der Brief dabei an die Beute, geht er mit unter, und das kostet SLIP Züge. Unten im Eingang ist er sicher und bringt einen. */
 export const LEARNS = 3, NEED = 4, DEAR = 8, SLIP = 2;
 /** Ab Level SUSPECT setzt man eine Sorte auf den Filter: Davon reicht eine Reihe weniger, Ketten zählen mit, und der Fang gilt doppelt.
- * Dafür ist Dieter dann übereifrig: Geht Omas Brief mit unter, kostet das einen Zug mehr. */
-export const SUSPECT = 5;
+ * Dafür ist Dieter dann übereifrig: Geht Omas Brief mit unter, kostet das einen Zug mehr. Haben aber nur Ketten die letzte Reihe gebracht, konnte niemand
+ * etwas dafür, und der Brief bleibt liegen. REFILTERS mal je Level lässt sich umstempeln, das kostet nichts. */
+export const SUSPECT = 5, REFILTERS = 2;
 /** Endlos gibt es nur ein Zügekonto: womit es losgeht, und was jede weitere Runde dazulegt. Was übrig bleibt, geht mit.
  * Gemessen: Ein mittlerer Testspieler kommt so in Runde 6 bis 7, ein starker in Runde 11 bis 13. */
 export const START = 30, supply = round => Math.max(7, 18 - Math.floor(round / 2)), CASTS = 3;
@@ -94,6 +95,7 @@ export class Match {
     this.passed = 0;  // Unverdauliches, das unten angekommen ist
     this.taught = Array(KINDS).fill(0);   // wie oft es jede Sorte schon zu üben gab
     this.suspect = -1;   // welche Sorte auf dem Filter steht
+    this.refilters = REFILTERS;
     do this.lay(); while (this.count("locked") < goal.locks || this.possible().length < 3);
     this.whole = this.todo();
     this.sticky = this.left().aspic * 1.6;
@@ -242,10 +244,19 @@ export class Match {
     for (const { kind } of this.cells) if (kind >= 0) often[kind]++;
     return often.indexOf(Math.max(...often));
   }
+  /** Mitten im Level eine andere Sorte auf den Filter setzen -> Hat es geklappt? */
+  refilter(kind) {
+    if (!this.refilters || !(kind >= 0) || kind === this.suspect) return false;
+    this.suspect = kind;
+    this.refilters--;
+    return true;
+  }
   /** Dieter merkt sich, was es zu fressen gab, siehe LEARNS */
   learn(steps, lessons) {
-    if (this.goal.number < LEARNS || !lessons.length || this.won) return;
+    if (this.goal.number < LEARNS || this.won) return;
+    const own = new Set(lessons);
     for (const { what, chain, groups = [], gone } of steps) if (what === "clear" && chain > 1) lessons.push(...groups.map(cells => gone.find(({ at }) => at === cells[0])?.kind).filter(kind => kind === this.suspect && kind >= 0));
+    if (!lessons.length) return;
     for (const kind of lessons) this.taught[kind]++;
     steps.push({ what: "taught", taught: [...this.taught] });
     for (const kind of new Set(lessons)) {
@@ -253,7 +264,7 @@ export class Match {
       this.taught[kind] = 0;
       const cells = [...this.cells.keys()].filter(at => this.cells[at].kind === kind);
       if (!cells.length || this.won) continue;
-      const slip = cells.flatMap(at => this.beside(at)).find(at => this.cells[at].dear), sure = kind === this.suspect, lost = slip === undefined ? 0 : Math.min(SLIP + sure, Math.max(0, this.moves - 1));   // den letzten Zug frisst der Irrtum nie
+      const slip = own.has(kind) ? cells.flatMap(at => this.beside(at)).find(at => this.cells[at].dear) : undefined, sure = kind === this.suspect, lost = slip === undefined ? 0 : Math.min(SLIP + sure, Math.max(0, this.moves - 1));   // den letzten Zug frisst der Irrtum nie
       steps.push({ what: "learned", kind, cells, slip, sure, id: this.cells[slip]?.id, lost, taught: [...this.taught] });
       this.moves -= lost;
       if (slip !== undefined) this.cells[slip] = null;
@@ -458,7 +469,7 @@ export class Match {
 
   /** Kostet keinen Zug. at: das Feld, auf das gezielt wird. strength: 0 schwach, 1 normal, 2 stark, je nachdem, wie das Minispiel davor lief */
   cast(spell, at = 0, strength = 1) {
-    if (spell === "idle") { const more = [2, 5, 8][strength]; this.moves += more; return [{ what: "moves", more }]; }
+    if (spell === "idle") { const more = (this.purse ? [1, 3, 4] : [2, 5, 8])[strength]; this.moves += more; return [{ what: "moves", more }]; }
     if (spell === "store") return [this.arm([1, 3, 5][strength])];
     if (spell === "sort") return [this.shuffle(), ...strength ? [this.arm([0, 1, 3][strength])] : []];
     return this.settle([this.clear(this.reach(spell, at, strength), 1, [], { power: spell, at }), this.fall()]);

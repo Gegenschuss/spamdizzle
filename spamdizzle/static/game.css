@@ -423,9 +423,10 @@
   .stars { height: 12px; }
   .mark { width: 20px; height: 20px; margin-left: -10px; top: -7px; }
   .spells { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; width: min(100%, 640px); margin-top: 12px; }
+  .spells:has(.filter:not([hidden])):not(:has(.spell[hidden])) { grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .spell { border-width: 2px; grid-template: "icon" auto "name" auto / 1fr; justify-items: center; padding: 5px 0 4px; border-radius: 12px; }
   .spell svg { width: 30px; height: 30px; }
-  .spell code { font-size: 10px; letter-spacing: -.06em; }
+  .spell code { font-size: clamp(9px, 2.6vw, 10px); letter-spacing: -.06em; white-space: nowrap; }
   .spell small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .spell b { right: -4px; top: -8px; min-width: 22px; height: 22px; font-size: 13px; line-height: 22px; }
   .shell { width: min(100%, 640px); grid-template-rows: 82px auto auto; }

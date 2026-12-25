@@ -108,6 +108,7 @@ export const zap = wait => { note(700 + Math.random() * 500, { to: 2600, wait, l
 /** Eine Silbe Gebrabbel, jeder in seiner Tonlage */
 export const voice = pitch => { const from = pitch * (.85 + Math.random() * .4); note(from, { to: from * (.8 + Math.random() * .5), long: .07, wave: "triangle", loud: .16 }); };
 export const key = () => { hiss(2300 + Math.random() * 1400, 1500, { long: .03, loud: .5, sharp: 3 }); };
+export const stamp = () => { note(130, { to: 55, long: .13, wave: "square", loud: .16 }); hiss(300, 1200, { long: .07, loud: .12 }); };
 export const magic = () => { for (let i = 0; i < 12; i++) note(pitch(3 + i), { wait: i * .028, long: .3, wave: "triangle", loud: .1 }); hiss(900, 9000, { long: .5, loud: .12, sharp: 3 }); };
 export const letter = isNew => { clang(1319, 0, .16); clang(isNew ? 1976 : 1047, .1, .16); if (isNew) clang(2637, .2, .14); };
 export const forward = () => { hiss(300, 3000, { long: .25, loud: .2 }); [233, 220, 165].forEach((one, i) => note(one, { wait: .08 + i * .1, long: .16, wave: "square", loud: .08 })); };

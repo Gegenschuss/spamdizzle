@@ -9,7 +9,7 @@ import { calm, chomp, hop, placeDieter, spit, spitOut, welcome } from "./dieter.
 import * as course from "./chapters.js";
 import * as fair from "./fair.js";
 import { badge, cabinet, earned, haul, title as honour } from "./feats.js";
-import { CELLS, DEAR, HURRY, LEARNS, NEED, PRICE, SINCE, SIZE, SLIP, SPELLS, SHAPED, START, SUSPECT, CASTS, Match, known, level, near, supply } from "./match.js";
+import { CELLS, DEAR, HURRY, LEARNS, NEED, PRICE, REFILTERS, SINCE, SIZE, SLIP, SPELLS, SHAPED, START, SUSPECT, CASTS, Match, known, level, near, supply } from "./match.js";
 import * as noise from "./noise.js";
 
 const COLORS = ["#ff8fa8", "#4b86f5", "#ffd21f", "#2fb36a", "#9a63f0", "#f0913a", "#23c4c0"];
@@ -984,7 +984,7 @@ async function command(event) {
   const before = saved.lore.length;
   const lines = shell.answer(line, {
     lore: saved.lore, moves: match ? match.moves : Number(run.tally.dataset.left), place: Math.floor((course.place(run.number) - 1) / 12) % 3, level: course.total(saved) + 1, pixel: blocky, tube,
-    cast(name) { if (SINCE[name] > skill()) return "sealed"; if (name !== "noop" && (!run.started || run.busy)) return run.started ? "busy" : "no"; choose(name); return "yes"; },
+    cast(name) { if (name === "filter" ? !filing() : SINCE[name] > skill()) return "sealed"; if (name !== "noop" && (!run.started || run.busy)) return run.started ? "busy" : "no"; choose(name); return "yes"; },
     eat() { chomp(); noise.crunch(3, 4); }, boom() { shock(16); noise.boom(1); }, sparkle() { rain(); noise.magic(); }, cheer() { hop(); noise.cheer(2); },
   });
   for (const one of lines) print("* " + one, one === lines[0] ? "" : "good");
@@ -1028,14 +1028,20 @@ function eatMail(at, wait) {
 /** Zu sehen ist, was schon da ist, und als Vorgeschmack der nächste, versiegelt */
 function drawSpells() {
   const next = SPELLS.find(name => SINCE[name] > skill());
+  const spent = Boolean(match?.purse && run.casts >= CASTS);   // im Endloslauf sind nur ein paar Zauber erlaubt
+  if (run.refile.hidden !== !filing()) run.refile.hidden = !filing();
+  run.refile.disabled = !match?.refilters;
+  run.refile.classList.toggle("none", !match?.refilters);
+  run.refile.querySelector("b").textContent = number.format(match?.refilters || 0);
+  run.refile.setAttribute("aria-pressed", run.aim === "filter");
   for (const [name, button] of Object.entries(run.spells)) {
     const free = run.free === name, left = (saved.spells[name] || 0) + free, sealed = SINCE[name] > skill();
     if (button.classList.contains("sealed") !== sealed) {
       button.classList.toggle("sealed", sealed);
-      button.disabled = sealed;
       button.querySelector("code").textContent = sealed ? "???" : name.toUpperCase();
       button.querySelector("small").textContent = button.title = sealed ? t("ab Level {0}", SINCE[name]) : MAGIC[name].does;
     }
+    button.disabled = sealed || spent;
     button.hidden = sealed && name !== next;
     button.classList.toggle("none", !left);
     button.classList.toggle("gratis", free);
@@ -1057,7 +1063,7 @@ function gift(at, name = some(known(skill()))) {
 
 // --- Spielen ---
 
-const target = (spell, at) => spell === "search" ? match.cells.flatMap(({ kind }, i) => kind >= 0 && kind === match.cells[at].kind ? [i] : []) : spell === "move" ? Array.from({ length: SIZE }, (_, i) => rows(at) * SIZE + i) : match.around(at, 2, true);
+const target = (spell, at) => spell === "search" || spell === "filter" ? match.cells.flatMap(({ kind }, i) => kind >= 0 && kind === match.cells[at].kind ? [i] : []) : spell === "move" ? Array.from({ length: SIZE }, (_, i) => rows(at) * SIZE + i) : match.around(at, 2, true);
 
 /** Omas Brief zittert, solange daneben etwas liegt, das Dieter nach der nächsten Reihe allein holt */
 function worry() {
@@ -1197,9 +1203,30 @@ async function nothing() {
   if (++run.idle === NOTHING.length && generous) { generous = false; noise.win(); rain(true); for (const name of known(skill())) gift(undefined, name); }
   act([]);
 }
+/** Gibt es in diesem Level einen Filter? */
+const filing = () => Boolean(match && course.step(run.number) >= SUSPECT);
+/** Eine andere Sorte auf den Filter, siehe REFILTERS */
+async function refile(at) {
+  const { kind } = match.cells[at], here = run;
+  if (!match.refilter(kind)) { noise.refuse(); say(kind >= 0 ? t("Die steht schon auf dem Filter.") : t("Das ist keine Sorte. Zeig auf ein ganz normales Teil.")); return; }
+  run.aim = "";
+  run.busy = true;
+  drawSpells();
+  noise.stamp();
+  if (!calm.matches) run.shake = Math.max(run.shake, 5);
+  const { cell, stamp } = run;
+  if (!calm.matches) target("filter", at).forEach((i, n) => { const [x, y] = spot(i); show(240, (ctx, z) => { const big = cell * (2.4 - 1.4 * z * z); ctx.globalAlpha = Math.min(1, z * 3); ctx.drawImage(stamp, x - big / 2, y - big / 2, big, big); }, n * 22); });
+  say(some([t("Umgestempelt. Ich halte mich an die neue Dienstanweisung."), t("Ach, DIE Sorte ist Spam. Sag das doch gleich."), t("Neue Sorte, neuer Appetit.")]));
+  const mine = tag();
+  await type(`${mine} SETFILTER "${word[dishes[kind]]}"`);
+  if (run !== here) return;
+  print(`* FILTER ON "${word[dishes[kind]]}"`, "good");
+  act([]);
+}
 /** Gezielt und getroffen, außer SEARCH soll etwas suchen, das zu keiner Sorte gehört */
 function shoot(at) {
   if (run.busy) return;
+  if (run.aim === "filter") { refile(at).catch(crash); return; }
   const { kind, solid } = match.cells[at];
   if (run.aim !== "search" || kind >= 0) { cast(run.aim, at); return; }
   noise.refuse();
@@ -1210,15 +1237,23 @@ function choose(name) {
   if (name === "noop") return nothing();
   if (SINCE[name] > skill()) { noise.refuse(); say(t("Den Zauber kann ich noch nicht. Der kommt ab Level {0}.", SINCE[name])); return; }
   if (run.busy || !run.started) return;
+  if (name === "filter") {
+    if (!filing() || !match.refilters) { noise.refuse(); say(t("Mehr als zweimal umstempeln gibt der Dienstweg nicht her.")); return; }
+    aimWith(name);
+    return;
+  }
   if (match.purse && run.casts >= CASTS) { noise.refuse(); say(t("Drei Zauber je Lauf. Mehr gibt die Küche nicht her.")); return; }
   if (!saved.spells[name] && run.free !== name) { noise.refuse(); say(SAYINGS.empty[0]); return; }
   if (!MAGIC[name].aim) return cast(name, 0);
+  aimWith(name);
+}
+function aimWith(name) {
   run.aim = run.aim === name ? "" : name;
   run.picked = 0;
   run.over = run.aim ? run.cursor : -1;
   noise.pick();
   drawSpells();
-  say(run.aim ? t("Zeig mir, wohin damit.") : opener());
+  say(run.aim === "filter" ? t("Welche Sorte ist ab jetzt Spam?") : run.aim ? t("Zeig mir, wohin damit.") : opener());
   if (run.aim) run.field.focus({ preventScroll: true });
 }
 
@@ -1608,7 +1643,7 @@ function recipe(n) {
     locks && aspic ? t("Alles auf einmal: Sülze, Ketten und Spam. Der Koch hatte schlechte Laune.") : aspic ? t("Unter den Teilen klebt Sülze. Räum darüber ab, dann ist sie weg.") : locks ? t("Kettenbriefe hängen fest. Räum daneben ab, dann springt das Schloss auf.") : t("Friss, was oben steht, bevor dir die Züge ausgehen.");
   const fresh = [k === LEARNS && t("Neu: Dieter lernt mit! Nach {0} Reihen derselben Sorte holt sich Dieter alle davon allein. Die Punkte auf den Teilen zählen mit.", NEED), k === DEAR && t("Neu: Omas Brief. Liegt das gute Stück neben Teilen, die Dieter sich holt, ist es mit weg und kostet {0} Züge, bei der Sorte auf dem Filter {1}. Bring es nach unten in den Eingang, dafür gibt es einen Zug dazu.", SLIP, SLIP + 1),
     match.goal.shape >= 0 && t("{0}: Dieses Postfach ist zu {1} % voll mit nichts.", FORMS[match.goal.shape], Math.round(match.goal.holes.length / CELLS * 100)) + (k === SHAPED ? " " + t("Was fällt, rutscht hinter den Lücken durch.") : ""),
-    k === SUSPECT && t("Neu: Sag Dieter, was Spam ist. Von der Sorte auf dem Filter reichen {0} Reihen, Ketten zählen mit, und der Fang gibt doppelte Kalorien.", NEED - 1),
+    k === SUSPECT && t("Neu: Sag Dieter, was Spam ist. Von der Sorte auf dem Filter reichen {0} Reihen, Ketten zählen mit, und der Fang gibt doppelte Kalorien. Mit FILTER stempelst du unterwegs um, {1}-mal je Level.", NEED - 1, REFILTERS),
     news && course.fresh(saved, n) && t("Neu: {0}", news.toUpperCase()) + ". " + MAGIC[news].does + ".", bonus() && t("Siegesserie: {0}. Der Sprengstoff liegt schon bereit.", number.format(saved.wins))];
   return { how, count: match.moves, aims: null, fresh };
 }
@@ -2213,6 +2248,9 @@ export async function enter() {
   agreed = stock(there);
   const spell = (name, does, icon) => el("button", { type: "button", className: "spell", title: does, on: { click: event => { run.keyed = !event.detail; choose(name); } } },
     rune(icon), el("code", { textContent: name.toUpperCase() }), el("small", { textContent: does }), name === "noop" ? null : el("b"));
+  const refile = spell("filter", t("Stempelt eine andere Sorte. Kostet nichts."), '<path d="M14 20h72L60 52v30l-20-10V52z"/>');
+  refile.classList.add("filter");
+  refile.hidden = true;
   const spells = Object.fromEntries(SPELLS.map(name => [name, spell(name, MAGIC[name].does, MAGIC[name].icon)]));
   const field = el("canvas", { id: "field", tabIndex: 0, role: "application", "aria-label": t("Spielfeld. Mit den Pfeiltasten wählen, mit der Leertaste greifen, dann mit einer Pfeiltaste tauschen."), on: { pointerdown: press, pointermove: drag, pointerup: letGo, pointercancel: letGo, pointerleave: () => { if (run) run.over = -1; }, keydown: keys } });
   const part = (tagName, className, more = {}) => el(tagName, { className, ...more });
@@ -2230,12 +2268,12 @@ export async function enter() {
       el("div", { className: "meters" }, lid, el("div", { className: "goal" }, aims, el("div", { className: "score" }, el("p", {}, el("span", {}, figure, " ", t("Kalorien")), trophy), el("div", { className: "stars", "aria-hidden": "true" }, bar, ...marks)),
         el("div", { className: "cheat", "aria-hidden": "true" }, el("span", { textContent: t("gegen dich") }), el("div", {}, needle), el("span", { textContent: t("für dich") })))),
       tray,
-      el("div", { className: "spells", role: "group", "aria-label": t("Zauberbefehle") }, ...Object.values(spells), spell("noop", t("Tut nichts. Kostet auch nichts."), '<circle cx="50" cy="50" r="32" stroke-dasharray="10 14"/>')),
+      el("div", { className: "spells", role: "group", "aria-label": t("Zauberbefehle") }, ...Object.values(spells), refile, spell("noop", t("Tut nichts. Kostet auch nichts."), '<circle cx="50" cy="50" r="32" stroke-dasharray="10 14"/>')),
       el("div", { className: "shell" }, terminal, el("form", { className: "cli", autocomplete: "off", on: { submit: command } }, el("span", { "aria-hidden": "true", textContent: ">" }), cli), el("p", { className: "help", textContent: t("Alles nur Theater: Diese Befehle laufen nirgends, kein Postfach wird angefasst.") }),
         el("p", { className: "help", textContent: t("Und ja, das Spiel schummelt: Wer vorn liegt, bekommt schlechteren Nachschub, wer zurückliegt, besseren.") }))),
     sky, spoken);
   document.documentElement.classList.add("playing");
-  run = { field, sky, tray, title, banter, aims, tally: left, lid, figure, trophy, bar, marks, needle, card: panel, terminal, cli, spells, spoken, tag: 0, pieces: new Map(), board: [], aspic: [], glides: [], sparks: [], shake: 0, stop: 0, speed: 1, clock: 0, now: performance.now(), left: 0, top: 0, cursor: 27, over: -1, aim: "", earned: earned([haul(saved)]) };
+  run = { refile, field, sky, tray, title, banter, aims, tally: left, lid, figure, trophy, bar, marks, needle, card: panel, terminal, cli, spells, spoken, tag: 0, pieces: new Map(), board: [], aspic: [], glides: [], sparks: [], shake: 0, stop: 0, speed: 1, clock: 0, now: performance.now(), left: 0, top: 0, cursor: 27, over: -1, aim: "", earned: earned([haul(saved)]) };
   noise.mute(!saved.sound);
   placeDieter("stand");
   print("* OK [CAPABILITY IMAP4rev1 IDLE MOVE RUELPS] " + t("Dosenserver bereit"));

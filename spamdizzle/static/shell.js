@@ -3,7 +3,7 @@ import { number, t } from "./core.js";
 
 const PLACES = [t("Speiseröhre. Es geht steil abwärts. Von oben kommt Post."), t("Du stehst im Magen. Die Säure steht auch. Irgendwo tropft ein Newsletter."),
   t("Du bist in einem Labyrinth aus lauter gleichen Darmschlingen.")];
-const SPELL = /^(?:uid )?(search|move|expunge|store|idle|sort|noop)\b/, HELP = /^(\?|help|info|hilfe|ayuda|aide|ajuda)$/;
+const SPELL = /^(?:uid )?(search|move|expunge|store|idle|sort|filter|noop)\b/, HELP = /^(\?|help|info|hilfe|ayuda|aide|ajuda)$/;
 
 /** Worauf es hört, was es antwortet und was dabei noch passiert. Neues nur hinten anhängen: Gemerkt wird die Stelle in der Liste. */
 const LORE = [

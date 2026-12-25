@@ -668,6 +668,29 @@ const tests = {
     assert.equal(stage(), null);
   },
   /** Räumen Ketten die markierte Sorte öfter ab, als Dieter Lektionen braucht, wird trotzdem weitergemalt */
+  /** FILTER stempelt mitten im Level um, zweimal, ohne Zug und ohne Vorrat. Im Endloslauf sind nach drei Zaubern die Knöpfe zu. */
+  async stamp_another_kind() {
+    const { game, peek } = await load(stand({ level: 9, stars: "2".repeat(8), told: [9, 9, 9, 9, 9] }));
+    await game.enter();
+    await run(100);
+    byText("Los geht’s").click();
+    await run(2500);
+    const { run: now, match } = peek(), field = now.field, { moves } = match, press = async at => { const [x, y] = [now.left + (at % 8 + .5) * now.cell, now.top + (Math.floor(at / 8) + .5) * now.cell]; field.fire("pointerdown", { clientX: x, clientY: y, button: 0, pointerId: 1 }); await run(1500); };
+    const other = not => match.cells.findIndex(({ kind }) => kind >= 0 && kind !== match.suspect && kind !== not), was = match.suspect;
+    assert.deepEqual([now.refile.hidden, now.refile.disabled, now.refile.querySelector("b").textContent], [false, false, "2"]);
+    now.refile.click();
+    await press(match.cells.findIndex(({ kind }) => kind === was));
+    assert.deepEqual([match.suspect, match.refilters, now.aim], [was, 2, "filter"]);
+    const first = other(was), { kind } = match.cells[first];
+    await press(first);
+    assert.deepEqual([match.suspect, match.refilters, now.aim, now.busy, match.moves, now.refile.querySelector("b").textContent], [kind, 1, "", false, moves, "1"]);
+    now.refile.click();
+    await press(other(was));
+    assert.deepEqual([match.refilters, now.refile.disabled], [0, true]);
+    game.leave();
+    await run(50);
+    assert.deepEqual(errors, []);
+  },
   async more_lessons_than_dots() {
     const { game, peek } = await load(stand({ ways: [36, 0, 0, 0], level: 37, stars: "3".repeat(36), wins: 3 }));
     await game.enter();

@@ -1,7 +1,7 @@
 // Die Regeln von Dosenrausch: node tests/test_match.mjs. Aus test_unit.py heraus läuft das mit, wenn es node gibt.
 import assert from "node:assert/strict";
 
-const { CELLS, DEAR, HURRY, KINDS, LEARNS, Match, NEED, OFFERS, PRICE, SHAPED, SINCE, SIZE, SLIP, SOLID, SPELLS, START, SUSPECT, dice, known, level, near, supply } = await import("../spamdizzle/static/match.js");
+const { CELLS, DEAR, HURRY, KINDS, LEARNS, Match, NEED, REFILTERS, OFFERS, PRICE, SHAPED, SINCE, SIZE, SLIP, SOLID, SPELLS, START, SUSPECT, dice, known, level, near, supply } = await import("../spamdizzle/static/match.js");
 
 /** Ein Spielfeld aus Text: 0 bis 5 sind Teile, S eine Spammail, k ein Kettenbrief, u etwas Unverdauliches. Der Rest ist so gefüllt, dass nichts zusammenpasst. */
 function field(...lines) {
@@ -62,6 +62,15 @@ const tests = {
     chained.learn(kinds, [3]);
     assert.deepEqual(chained.taught.slice(0, 4), [1, 0, 0, 1]);
     for (let n = SUSPECT; n < 50; n++) { const match = new Match(level(n), dice(n)), { eat, kinds: many } = match.goal, kind = match.guess(); assert.ok(kind >= 0 && kind < many && (!eat.length || kind === eat[0][0])); }
+  },
+  /** Umstempeln kostet nichts, geht zweimal, und Geübtes bleibt geübt. Bringt erst eine Kette die letzte Reihe, bleibt Omas Brief liegen. */
+  refilters() {
+    const match = new Match(level(9), dice(3)); match.suspect = 1; match.taught[2] = 2;
+    assert.deepEqual([match.refilter(1), match.refilter(-1), match.refilter(undefined), match.refilters], [false, false, false, REFILTERS]);
+    assert.deepEqual([match.refilter(2), match.suspect, match.taught[2], match.moves, match.refilter(3), match.refilter(1), match.suspect], [true, 2, 2, level(9).moves, true, false, 3]);
+    const lesson = own => { const one = field("0", "", "0", "", "", "", "0"); one.goal = { ...one.goal, number: 9 }; one.moves = 9; one.suspect = 0; one.cells[8].dear = true; one.cells[8].kind = -1; one.taught[0] = NEED - 2;
+      const steps = [{ what: "clear", chain: 2, groups: own ? [] : [[5]], gone: own ? [] : [{ at: 5, kind: 0 }] }]; one.learn(steps, own ? [0] : []); return steps.find(({ what }) => what === "learned"); };
+    assert.equal(lesson(true).lost, SLIP + 1); assert.deepEqual([lesson(false).lost, lesson(false).slip], [0, undefined]);
   },
   levels() {
     for (let n = 1; n <= 500; n++) {
