@@ -32,13 +32,12 @@ function pick(game, hand, wide, high = wide) {
     if (!near) return -1;
     return game.on = near[1];
   }
-  if (spots[game.on]?.gone) game.on = spots.findIndex(({ gone }) => !gone);
   for (const key of hand.hits) {
     const [dx, dy] = WAYS[key], from = spots[game.on];
     const [next] = spots.map((spot, i) => { const x = spot.x - from.x, y = spot.y - from.y, far = x * dx + y * dy; return [far > 2 && !spot.gone ? far + 2.2 * Math.abs(x * dy + y * dx) : Infinity, i]; }).sort(([a], [b]) => a - b);
     if (next[0] < Infinity) { game.on = next[1]; noise.tick(); }
   }
-  return hand.act ? game.on : -1;
+  return hand.act && !spots[game.on].gone ? game.on : -1;   // der Rahmen springt nicht von selbst weiter, sonst genügte blindes Drücken
 }
 function mixed(random, list) {
   const out = [...list];
@@ -173,6 +172,7 @@ export const GAMES = {
     get score() { return this.spots.filter(({ gone }) => gone).length / 6; },
     draw(pen, hand) {
       this.spots.forEach(({ x, y, text, wall, gone }, i) => {
+        if (!hand.mouse && i === this.on) pen.frame(x - 11, y + 7, 33, 25);
         if (gone) return;
         pen.box(x - 11, y + 7, 31, 23, WHITE);
         pen.box(x - 11, y - 1, 31, 7, wall);
@@ -180,13 +180,12 @@ export const GAMES = {
         pen.dot(x, y - 1, 4.5, RED);
         pen.line([[x - 1.7, y - 2.7], [x + 1.7, y + .7]], 1.4, WHITE);
         pen.line([[x + 1.7, y - 2.7], [x - 1.7, y + .7]], 1.4, WHITE);
-        if (!hand.mouse && i === this.on) pen.frame(x - 11, y + 7, 33, 25);
       });
     },
   }) },
   nothing: { order: t("Nicht drücken!"), wall: "#ffd86b", how: "", long: 3.6, start: () => ({
     done: false, clock: 0,
-    step(dt, hand, pen) { this.clock += dt; if (!pressed(hand)) return; this.done = true; noise.refuse(); pen.burst(50, 52, RED, 30); },
+    step(dt, hand, pen) { this.clock += dt; if (!pressed(hand) && !hand.hits.length) return; this.done = true; noise.refuse(); pen.burst(50, 52, RED, 30); },
     get over() { return this.done; },
     get score() { return this.done ? 0 : 1; },
     draw(pen) {
@@ -196,7 +195,7 @@ export const GAMES = {
       pen.dot(50, this.done ? 58 : 52, 28 * beat, "", { line: "#ff7d92", thick: 1.3 });
       pen.words(t("GEWINN"), 50, this.done ? 53 : 47, 12, { color: WHITE, most: 46 });
       pen.words(t("ABHOLEN"), 50, this.done ? 65 : 59, 12, { color: WHITE, most: 46 });
-      pen.words(this.done ? t("Reingefallen.") : t("Nur noch {0} Sekunden!", number.format(Math.max(0, Math.ceil(3.6 - this.clock)))), 50, 13, 7, { loud: false });
+      pen.words(this.done ? t("Reingefallen.") : t("Noch durchhalten: {0}", number.format(Math.max(0, Math.ceil(3.6 - this.clock)))), 50, 13, 7, { loud: false });
     },
   }) },
   catch: { order: t("Auffangen!"), wall: "#ffc9a3", how: "sides", start: (random, pace) => {
@@ -540,7 +539,7 @@ export const GAMES = {
   whack: { order: t("Draufhauen!"), wall: "#a78bd6", how: "cross", start: (random, pace) => {
     let last = "";
     return {
-      bugs: Array.from({ length: 6 }, (_, i) => { last = mixed(random, ROUND.filter(way => way !== last))[0]; return { way: last, from: .15 + i * .72 / pace, state: "" }; }), clock: 0, hits: Object.fromEntries(ROUND.map(way => [way, 0])),
+      bugs: Array.from({ length: 6 }, (_, i) => { last = mixed(random, ROUND.filter(way => way !== last))[0]; return { way: last, from: .15 + i * .72 / pace, state: "" }; }), clock: 0, missed: 0, hits: Object.fromEntries(ROUND.map(way => [way, 0])),
       step(dt, hand, pen) {
         this.clock += dt;
         for (const way of ROUND) this.hits[way] = Math.max(0, this.hits[way] - dt * 5);
@@ -548,11 +547,11 @@ export const GAMES = {
         for (const way of hand.tap ? [toward(hand.tap.x, hand.tap.y)] : hand.hits) {
           this.hits[way] = 1;
           const bug = this.bugs.find(one => one.way === way && !one.state && this.clock >= one.from), [dx, dy] = WAYS[way];
-          if (bug) { bug.state = "flat"; noise.boom(.3); pen.burst(50 + dx * 30, 50 + dy * 30, "#7ed957", 16); } else noise.land();
+          if (bug) { bug.state = "flat"; noise.boom(.3); pen.burst(50 + dx * 30, 50 + dy * 30, "#7ed957", 16); } else { this.missed++; noise.land(); }
         }
       },
       get over() { return this.bugs.every(({ state }) => state); },
-      get score() { return this.bugs.filter(({ state }) => state === "flat").length / 6; },
+      get score() { return clamp(this.bugs.filter(({ state }) => state === "flat").length / 6 - Math.max(0, this.missed - 2) * .1); },   // blind drauflos hilft nicht
       draw(pen) {
         for (const way of ROUND) {
           const [dx, dy] = WAYS[way], x = 50 + dx * 31, y = 50 + dy * 31;
@@ -606,7 +605,7 @@ export const GAMES = {
       else for (const key of hand.hits) if (!this.turned || key === ROUND[(ROUND.indexOf(this.last) + 1) % 4]) { this.last = key; more += TURN / 4; this.angle += TURN / 4; }   // anfangen darf man überall
       this.seen += (((this.angle - this.seen) % TURN + TURN * 1.5) % TURN - Math.PI) * Math.min(1, dt * 18);
       const before = Math.floor(this.turned / 1.2);
-      this.turned = clamp(this.turned + clamp(more, -.3, 1.6), 0, TURN * 3);
+      this.turned = clamp(this.turned + clamp(more, -1.6, 1.6), 0, TURN * 3);
       if (Math.floor(this.turned / 1.2) > before) { noise.key(); pen.burst(50 + Math.cos(this.seen) * 34, 50 + Math.sin(this.seen) * 34, STEEL, 3); }
     },
     get over() { return this.turned >= TURN * 3 - .01; },
@@ -677,22 +676,29 @@ export const quit = () => stop?.(null);
 export function duel(tray, { pace = 1, keys = false, say = () => {}, name = draw() } = {}) {
   const { order, wall, how, long = LONG, start } = GAMES[name], canvas = el("canvas", { id: "micro", "aria-hidden": "true" }), pen = new Pen(canvas), game = start(Math.random, pace);
   const hand = { x: 50, y: 50, mouse: !keys, tap: null, act: false, keys: new Set(), hits: [] };
-  let next = 0, clock = -INTRO, before = performance.now(), result = -1, ticked = 0;
+  let next = 0, clock = -INTRO, before = performance.now(), result = -1, ticked = 0, still = null;
   const fit = () => { const { width } = tray.getBoundingClientRect(); if (width) canvas.width = canvas.height = Math.round(width * Math.min(devicePixelRatio || 1, 2)); pen.sheets.clear(); };
   const point = event => { const box = canvas.getBoundingClientRect(); Object.assign(hand, { x: clamp((event.clientX - box.left) / box.width * 100, 0, 100), y: clamp((event.clientY - box.top) / box.height * 100, 0, 100), mouse: true }); };
+  // Wer mit den Tasten spielt, streift die Maus manchmal nur. Sie übernimmt erst, wenn sie sich wirklich bewegt.
+  const move = event => {
+    if (hand.keys.size) return;
+    still ??= [event.clientX, event.clientY];
+    if (hand.mouse || Math.hypot(event.clientX - still[0], event.clientY - still[1]) > 12) point(event);
+  };
   const press = event => { if (event.button) return; event.preventDefault(); point(event); hand.tap = { x: hand.x, y: hand.y }; canvas.setPointerCapture?.(event.pointerId); };
   const key = event => {
     const one = KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+    if (event.type === "keyup") hand.keys.delete(one);   // losgelassen ist losgelassen, auch mit Strg oder hinter einem Fenster
     if (!one || event.ctrlKey || event.metaKey || event.altKey || busy()) return;
     event.preventDefault();
     event.stopPropagation();
-    if (event.type === "keyup") return hand.keys.delete(one);
-    if (event.repeat) return;
+    if (event.repeat || event.type === "keyup") return;
     hand.mouse = false;
+    still = null;
     if (one === "act") hand.act = true; else { hand.keys.add(one); hand.hits.push(one); }
   };
   const blur = () => hand.keys.clear(), busy = () => document.querySelector("dialog[open]");   // solange jemand in der Speisekarte liest, steht die Zeit
-  for (const [type, act] of [["pointerdown", press], ["pointermove", point]]) canvas.addEventListener(type, act);
+  for (const [type, act] of [["pointerdown", press], ["pointermove", move]]) canvas.addEventListener(type, act);
   for (const type of ["keydown", "keyup"]) addEventListener(type, key, true);
   addEventListener("blur", blur);
   addEventListener("resize", fit);

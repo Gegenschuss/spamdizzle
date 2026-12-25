@@ -3,7 +3,7 @@
 
 import { BOSS, INK } from "./art.js";
 import { el, graft, number, svg, t } from "./core.js";
-import { hop, placeDieter } from "./dieter.js";
+import { calm, hop, placeDieter } from "./dieter.js";
 import * as noise from "./noise.js";
 
 // --- Wer mitspielt, gezeichnet auf 100 mal 100: [Pfad, Füllung, Linie, Breite] ---
@@ -186,12 +186,13 @@ export function tell(key, home) {
     `<path d="${d}" fill="${fill || "none"}" stroke="${line}" stroke-width="${line === BARE ? 0 : wide}" stroke-linejoin="round" stroke-linecap="round"/>`).join(""));
   const hero = el("div", { id: "scene-dieter", className: "actor" }), guest = el("div", { className: "actor guest" }), name = el("strong", { className: "speaker" }), said = el("span"), rest = el("span", { className: "rest" }), aloud = el("p", { className: "unseen", role: "status" }), dots = lines.map(() => el("i"));
   const go = el("button", { type: "button", className: "go", textContent: t("Weiter") }), skip = el("button", { type: "button", className: "hurry", textContent: t("Überspringen") });
-  const box = el("section", { className: "tale", role: "dialog", "aria-label": t("Geschichte") }, graft(svg("svg", { viewBox: "0 0 400 230", preserveAspectRatio: "xMidYMax slice", "aria-hidden": "true", class: "place" }), view), skip,
+  const box = el("section", { className: "tale", role: "dialog", "aria-modal": "true", "aria-label": t("Geschichte") }, graft(svg("svg", { viewBox: "0 0 400 230", preserveAspectRatio: "xMidYMax slice", "aria-hidden": "true", class: "place" }), view), skip,
     el("div", { className: "actors" }, hero, guest), el("div", { className: "speech" }, name, el("p", { "aria-hidden": "true" }, said, rest), aloud, el("div", { className: "nav" }, el("span", { className: "dots", "aria-hidden": "true" }, ...dots), go)));
   box.style.background = sky;
+  const behind = [...home.children].filter(node => !node.inert), opened = performance.now();
   let at = -1, frame = 0, there = "";
   return new Promise(done => {
-    const end = () => { cancelAnimationFrame(frame); away = null; if (hero.firstChild) placeDieter("stand"); box.remove(); done(); };
+    const end = () => { cancelAnimationFrame(frame); away = null; for (const node of behind) node.inert = false; if (hero.firstChild) placeDieter("stand"); box.remove(); done(); };
     const next = () => {
       if (++at === lines.length) return end();
       const [who, text] = lines[at], { name: called, pitch, art } = CAST[who], mine = who === "dieter", since = performance.now();
@@ -204,10 +205,10 @@ export function tell(key, home) {
       dots.forEach((dot, i) => dot.classList.toggle("lit", i <= at));
       said.textContent = "";
       rest.textContent = text;   // steht unsichtbar schon da, damit nichts springt
-      aloud.textContent = `${called}: ${text}`;
       let shown = 0;
       const type = now => {
-        const many = Math.min(text.length, Math.ceil((now - since) * .09));
+        if (!shown) aloud.textContent = `${called}: ${text}`;   // erst jetzt, sonst überhören manche Vorleseprogramme den ersten Satz
+        const many = calm.matches ? text.length : Math.min(text.length, Math.ceil((now - since) * .09));
         if (many > shown) { if (many >> 2 > shown >> 2) noise.voice(pitch); shown = many; said.textContent = text.slice(0, many); rest.textContent = text.slice(many); }
         if (many < text.length) frame = requestAnimationFrame(type);
       };
@@ -216,9 +217,17 @@ export function tell(key, home) {
       go.focus({ preventScroll: true });
     };
     away = end;
-    box.addEventListener("click", event => { noise.open(); if (event.target === skip) end(); else next(); });
-    box.addEventListener("keydown", event => { if (event.key === "Escape") { event.preventDefault(); end(); } });
+    box.addEventListener("click", event => {
+      if (performance.now() - opened < 350) return;   // noch der Doppelklick auf den Knopf davor
+      noise.open();
+      if (event.target === skip) end(); else next();
+    });
+    box.addEventListener("keydown", event => {
+      if (event.repeat) event.preventDefault();   // eine gehaltene Eingabetaste blätterte sonst durch alles hindurch
+      else if (event.key === "Escape") { event.preventDefault(); end(); }
+    });
     home.append(box);
+    for (const node of behind) node.inert = true;
     placeDieter("scene-dieter");
     // Wer als Erstes schweigt, steht trotzdem schon da
     const first = lines.find(([who]) => who !== "dieter")[0];

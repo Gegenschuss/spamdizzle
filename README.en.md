@@ -347,17 +347,17 @@ kept learning, with the same waiting times as in operation (`confirm_days`, `ham
 
 | `spam_threshold` | 9 to 24 December 2026: detected, wrong | February to December 2026: detected, wrong |
 | --- | --- | --- |
-| 0.80 | 91.2%, 1 of 955 | 87.3%, 3 of 2,538 |
-| **0.90** | **84.9%, 0 of 955** | **83.0%, 1 of 2,538** |
-| 0.95 | 79.6%, 0 of 955 | 77.5%, 1 of 2,538 |
+| 0.80 | 91.6%, 1 of 955 | 87.5%, 4 of 2,538 |
+| **0.90** | **85.3%, 0 of 955** | **83.3%, 1 of 2,538** |
+| 0.95 | 80.4%, 0 of 955 | 77.7%, 1 of 2,538 |
 
 That is the first verdict. The second look at mail that is still unread raises detection over the eleven months to 86% after one
 day and 87% after three, still with 1 of 2,538.
 
-Word statistics alone, as used by most learning filters, reached 67.3% and 10 of 2,538 at 0.90.
+Word statistics alone, as used by most learning filters, reached 67.9% and 14 of 2,538 at 0.90.
 
 This applies with a few thousand learned emails. Starting with only 100 of each kind and learning from there on, it reached 79
-to 82% and 2 to 4 false alarms over the same eleven months (four runs with different starting sets). Below that the filter
+to 82% and 1 to 2 false alarms over the same eleven months (four runs with different starting sets). Below that the filter
 does not judge anything yet (`min_trained`). If far more spam than wanted mail has been learned, it becomes more careful by itself.
 
 What slips through is mostly advertising and cold calls from new senders. What counts as spam or wanted is the classification
@@ -365,7 +365,7 @@ from daily use, corrected and without unclear cases. The outliers of this very f
 features are any good was tried out on the same mail. So the figures are probably a little too favourable.
 
 For comparison, the public SpamAssassin corpus (6,046 emails, early 2000s, English, five-fold cross-validation): at 0.90,
-95.6% are detected and 2 of 4,150 moved by mistake.
+96% are detected and, depending on how the emails are split, 3 to 6 of 4,150 moved by mistake.
 
 `evaluate` measures what applies to your own mailbox.
 
@@ -379,6 +379,9 @@ hidden text, mismatched link targets, the delivery route or the provider's verdi
 are normal features whose weight is learned (`spamdizzle/tokenizer.py`). In addition there is the way an email is built: the
 order of the headers, template and fonts, the shape of the links, the salutation, a faked reply or your own name as the
 sender. Anyone can rewrite a text in seconds these days, but hardly anyone changes their mailing software.
+
+The usual tricks lead nowhere: invisible characters between the letters are dropped, Cyrillic letters in the middle of a word
+are noticed, and whatever is only in the plain text version of an HTML email, where nobody reads it, is not counted.
 
 One process per machine (`spamdizzle/service.py`) runs the mailboxes and the web interface (`spamdizzle/web.py`,
 `spamdizzle/static/`).

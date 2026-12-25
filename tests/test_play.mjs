@@ -1,6 +1,6 @@
 // Dosenrausch als Ganzes, ohne Browser: node tests/test_play.mjs [Fall [Startwert]]. Aus test_unit.py heraus läuft das mit, wenn es node gibt.
 import assert from "node:assert/strict";
-import { $, byText, card, clock, errors, fireWindow, intervals, load, onward, pointer, run, server, settle, stage, swap, waitingFrames, windowListeners } from "./stage.mjs";
+import { Node, $, byText, card, clock, errors, fireWindow, intervals, load, onward, pointer, run, server, settle, stage, swap, waitingFrames, windowListeners } from "./stage.mjs";
 const { dice } = await import("../spamdizzle/static/match.js");
 
 const HOUR = 36e5, Real = Date;
@@ -25,7 +25,7 @@ async function win(peek) {
   while (peek().run.started) await run(33);
 }
 /** Die Geschichte lädt erst, wenn sie gebraucht wird */
-const opened = async () => { for (let i = 0; i < 500 && !stage(); i++) await run(1, 1); assert.ok(stage()); };
+const opened = async () => { for (let i = 0; i < 500 && !stage(); i++) await run(1, 1); assert.ok(stage()); await run(360); };   // ein Doppelklick auf den Knopf davor zählt nicht
 const meal = async () => { while (card().hidden) await run(33); await run(100); };
 
 const tests = {
@@ -245,6 +245,88 @@ const tests = {
     onward(true);
     await run(50);
     assert.deepEqual([card().hidden, peek().saved.seen], [false, 12]);
+  },
+  async a_scene_is_not_skipped_by_accident() {
+    const { game } = await load(stand({ level: 1, stars: "", seen: 0, day: 0 }));
+    await game.enter();
+    for (let i = 0; i < 500 && !stage(); i++) await run(1, 1);
+    const speaker = () => stage().querySelector(".dots").children.filter(dot => dot.classList.contains("lit")).length, held = [];
+    onward();   // der zweite Klick eines Doppelklicks
+    assert.equal(speaker(), 1);
+    await run(400);
+    onward();
+    assert.equal(speaker(), 2);
+    for (const repeat of [false, true, true]) stage().fire("keydown", { key: "Enter", repeat, preventDefault: () => held.push(repeat) });
+    assert.deepEqual(held, [true, true]);
+    // Was dahinter liegt, ist so lange nicht erreichbar
+    const behind = $("view-spiel").children.filter(node => node !== stage());
+    assert.ok(behind.length > 2 && behind.every(node => node.inert));
+    onward(true);
+    assert.ok(behind.every(node => !node.inert));
+  },
+  async another_device_plays_meanwhile() {
+    const { game, peek } = await load(stand({ spells: { sort: 1 } })), knob = name => [...$("view-spiel").all()].find(node => node.attrs["aria-label"] === name);
+    const hide = async () => { for (const hidden of [true, false]) { document.hidden = hidden; document.fire("visibilitychange"); await run(50); } };
+    await game.enter();
+    await start(peek);
+    // Der letzte Zauber wird anderswo verbraucht, während hier das Minispiel läuft. Umgestelltes bleibt umgestellt.
+    knob("Musik").click();
+    const { music } = peek().saved;
+    server.games[""] = { ...stand({ spells: { sort: 0 } }), music: !music, rev: 70 };
+    spell("SORT").click();
+    await run(1500);
+    await hide();
+    await settle(peek);
+    assert.deepEqual([peek().saved.spells.sort, peek().saved.music], [0, music]);
+    knob("Speisekarte und Sammelalbum").click();
+    server.games[""] = { ...server.games[""], rev: 80, plain: false };
+    const box = document.body.querySelector(".album").querySelector("input");
+    box.checked = true;
+    box.fire("change");
+    await run(50);
+    assert.deepEqual([peek().saved.plain, server.games[""].plain, server.games[""].music], [true, true, music]);
+    server.games[""] = { ...server.games[""], rev: 90, plain: false };   // später anderswo wieder eingeschaltet: Das gilt
+    knob("Ton").click();
+    await hide();
+    assert.equal(peek().saved.plain, false);
+    game.leave();
+    await run(50);
+    // Die Geschichte läuft nicht rückwärts, und das Geschenk zum Schluss gibt es nur einmal
+    server.games[""] = stand({ level: 12, stars: "3".repeat(11), seen: 9, spells: { sort: 5 } });
+    await game.enter();
+    await opened();
+    peek().saved.seen = 37;
+    onward(true);
+    await run(50);
+    assert.equal(peek().saved.seen, 37);
+    game.leave();
+    await run(50);
+    server.games[""] = stand({ level: 37, stars: "3".repeat(36), seen: 36, spells: { sort: 5 } });
+    await game.enter();
+    await opened();
+    peek().saved.seen = 37;
+    onward(true);
+    await run(50);
+    assert.deepEqual([peek().saved.spells.sort, card().hidden], [5, false]);
+  },
+  async keys_and_mouse_do_not_fight() {
+    const { micro } = await load(), tray = new Node("div"), key = (type, name, more) => fireWindow(type, { key: name, stopPropagation() {}, ...more });
+    let hand;
+    micro.GAMES.catch.start = () => ({ step(_, now) { hand = now; }, draw() {}, score: 1, over: false });
+    document.body.append(tray);
+    const done = micro.duel(tray, { name: "catch", keys: true }), canvas = tray.querySelector("canvas"), move = x => canvas.fire("pointermove", { clientX: x, clientY: 20 });
+    await run(1200);
+    key("keydown", "ArrowRight");
+    for (const x of [10, 40]) move(x);   // solange eine Taste gehalten wird, zählt die Maus nicht
+    assert.deepEqual([hand.mouse, [...hand.keys]], [false, ["right"]]);
+    key("keyup", "ArrowRight", { ctrlKey: true });
+    assert.equal(hand.keys.size, 0);
+    for (const x of [20, 24, 28]) move(x);
+    assert.equal(hand.mouse, false);   // nur gestreift
+    move(40);
+    assert.equal(hand.mouse, true);
+    micro.quit();
+    assert.equal(await done, null);
   },
   async new_game_plus() {
     const { game, peek } = await load(stand({ level: 37, stars: "3".repeat(36), seen: 36 }));

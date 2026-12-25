@@ -349,17 +349,17 @@ dazugelernt, mit denselben Wartezeiten wie im Betrieb (`confirm_days`, `ham_days
 
 | `spam_threshold` | 9. bis 24. Dezember 2026: erkannt, falsch | Februar bis Dezember 2026: erkannt, falsch |
 | --- | --- | --- |
-| 0.80 | 91,2 %, 1 von 955 | 87,3 %, 3 von 2.538 |
-| **0.90** | **84,9 %, 0 von 955** | **83,0 %, 1 von 2.538** |
-| 0.95 | 79,6 %, 0 von 955 | 77,5 %, 1 von 2.538 |
+| 0.80 | 91,6 %, 1 von 955 | 87,5 %, 4 von 2.538 |
+| **0.90** | **85,3 %, 0 von 955** | **83,3 %, 1 von 2.538** |
+| 0.95 | 80,4 %, 0 von 955 | 77,7 %, 1 von 2.538 |
 
 Das ist das erste Urteil. Der zweite Blick auf noch Ungelesenes hebt die Erkennung über elf Monate auf 86 % nach einem Tag und
 87 % nach dreien, bei weiterhin 1 von 2.538.
 
-Die Wortstatistik allein, wie sie die meisten lernenden Filter verwenden, kam bei 0.90 auf 67,3 % und 10 von 2.538.
+Die Wortstatistik allein, wie sie die meisten lernenden Filter verwenden, kam bei 0.90 auf 67,9 % und 14 von 2.538.
 
 Das gilt mit einigen tausend gelernten Mails. Wer mit nur je 100 anfängt und von da an dazulernt, kam über dieselben elf
-Monate auf 79 bis 82 % und 2 bis 4 Fehlalarme (vier Versuche mit verschiedenen Anfängen). Darunter beurteilt der Filter
+Monate auf 79 bis 82 % und 1 bis 2 Fehlalarme (vier Versuche mit verschiedenen Anfängen). Darunter beurteilt der Filter
 noch nichts (`min_trained`). Ist viel mehr Spam als Erwünschtes gelernt, wird er von selbst vorsichtiger.
 
 Was durchrutscht, ist überwiegend Werbung und Kaltakquise von neuen Absendern. Als Spam oder erwünscht gelten
@@ -368,7 +368,7 @@ Ausreißer dieses Filters, und welche Merkmale etwas taugen, wurde an derselben 
 also eher etwas zu günstig.
 
 Zum Vergleich der öffentliche SpamAssassin-Bestand (6.046 Mails, frühe 2000er, englisch, fünffache
-Kreuzvalidierung): bei 0.90 werden 95,6 % erkannt und 2 von 4.150 fälschlich verschoben.
+Kreuzvalidierung): bei 0.90 werden 96 % erkannt und je nach Aufteilung der Mails 3 bis 6 von 4.150 fälschlich verschoben.
 
 Was für dein Postfach gilt, misst `evaluate`.
 
@@ -383,6 +383,9 @@ Urteil des Anbieters (`X-Spam-Flag`, `X-Spamd-Bar` und ähnliche) sind normale M
 wird (`spamdizzle/tokenizer.py`). Dazu kommt die Machart: die Reihenfolge der Kopfzeilen, Vorlage und Schriften, die
 Bauart der Links, die Anrede, eine vorgetäuschte Antwort oder der eigene Name als Absender. Einen Text schreibt heute
 jeder in Sekunden um, sein Versandprogramm wechselt kaum jemand.
+
+Die üblichen Tricks laufen ins Leere: Unsichtbare Zeichen zwischen den Buchstaben fallen weg, kyrillische Buchstaben mitten im
+Wort fallen auf, und was nur in der Textfassung einer HTML-Mail steht, wo es kein Mensch liest, wird nicht mitgezählt.
 
 Ein Prozess je Maschine (`spamdizzle/service.py`) betreibt die Postfächer und die Weboberfläche (`spamdizzle/web.py`,
 `spamdizzle/static/`).

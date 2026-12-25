@@ -156,6 +156,32 @@ class TokenizerTest(unittest.TestCase):
         many = {"+%s:%d" % (kind, i) for kind in ("an", "ho") for i in range(600)} | {"+st:%s:%d" % (kind, i) for kind in ("class", "font") for i in range(600)}
         self.assertEqual(sorted(collections.Counter(t.rpartition(":")[0] for t in tokenizer._bounded(many)).values()), [tokenizer.MAX_KIND] * 4)
 
+    def test_disguised_words(self):
+        """Unsichtbare Zeichen im Wort ändern nichts, fremde Buchstaben darin fallen auf"""
+        def words(text, title="Hallo"):
+            return tokenizer.tokenize(tokenizer.parse(("From: x@y.example\r\nSubject: %s\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n%s" % (title, text)).encode()))
+        plain = words("Gewinnen Sie heute noch", "Gewinn")
+        for sign in "\u034f\u180e\ufe0f\u200d\u00ad\U000e0020\u3164":
+            self.assertEqual(words("Gew%sinnen Sie heu%ste no%sch" % (sign, sign, sign), "Gew%sinn" % sign), plain, ascii(sign))
+        self.assertIn("s:!mixed-script", words("Hallo", "Gеwinn"))   # das erste e ist kyrillisch
+        for text in ("Привет Gewinn", "Müller", "Привет"):
+            self.assertNotIn("s:!mixed-script", words("Hallo", text), text)
+
+    def test_unseen_text_version(self):
+        """Was nur in der Textfassung steht, sieht kein Mensch: Damit lässt sich der Filter nicht beschwatzen"""
+        seen = "Gewinnspiel Casino Bonus heute " + " ".join("wort" + a + b for a in "abcde" for b in "abcde")
+        decoy = " ".join("harmlos" + a + b for a in "abcdefgh" for b in "abcdefgh")
+
+        def words(text, page, kind="alternative", turned=False):
+            parts = ["Content-Type: text/plain\r\n\r\n%s\r\n" % text, "Content-Type: text/html\r\n\r\n<p>%s</p>\r\n" % page]
+            return tokenizer.tokenize(tokenizer.parse(("Content-Type: multipart/%s; boundary=x\r\n\r\n--x\r\n%s--x--\r\n" % (kind, "--x\r\n".join(parts[::-1 if turned else 1]))).encode()))
+        self.assertFalse({"harmlosaa", "harmloshh"} & words(decoy, seen))
+        self.assertIn("casino", words(decoy, seen))
+        for told, text, page, more in (("daneben, nicht statt dessen", decoy, seen, {"kind": "mixed"}), ("fast nichts zu sehen", decoy, "Bild", {}),
+                                       ("sagt dasselbe und etwas mehr", seen + " harmlosaa", seen, {}), ("steht dahinter", decoy, seen, {"turned": True})):
+            self.assertIn("harmlosaa", words(text, page, **more), told)
+        self.assertIn("casino", words(decoy * 80, seen))   # eine lange Textfassung verdrängt die sichtbare nicht
+
     def test_forged_proof_is_rejected(self):
         """Befunde aus dem Audit: Wege, sich als bekannter Kontakt auszugeben."""
         def verdict(head):

@@ -76,4 +76,18 @@ for (const name of Object.keys(GAMES)) {
     if (!fine) { console.log(`${name} ${pace} ${how || "nichts"}: perfekt ${share(2)}, gut ${share(1)}`); process.exitCode = 1; }
   }
 }
+// Ohne hinzusehen darf man nichts perfekt spielen. Ausgenommen, was nur schnell gehen muss, und wo man auch raten kann.
+const BLIND = {
+  Leertaste: clock => ({ act: beat(clock, .12) }), Kreis: clock => beat(clock, .1) ? { hits: [ROUND[Math.floor(clock / .1) % 4]] } : {}, "Kreis und Leertaste": clock => beat(clock, .1) ? { hits: [ROUND[Math.floor(clock / .1) % 4]], act: true } : {},
+  Klicken: clock => ({ x: 50, y: 50, tap: beat(clock, .12) }), Wischen: clock => ({ x: 50 + Math.sin(clock * 22) * 30, y: 58, tap: beat(clock, .12) }),
+}, beat = (clock, gap) => Math.floor(clock / gap) > Math.floor((clock - DT) / gap);
+for (const name of Object.keys(GAMES).filter(one => !["pump", "shake", "opener", "shells"].includes(one) && (!only || only === "alle" || only === one))) for (const [how, blind] of Object.entries(BLIND)) for (const pace of [1, 1.45]) {
+  let perfect = 0;
+  for (let seed = 0; seed < 60; seed++) {
+    const { start, long = LONG } = GAMES[name], game = start(dice(seed * 13 + 5), pace);
+    for (let clock = DT; clock < long && !game.over; clock += DT) { const { x, y, tap: hit, act = false, hits = [] } = blind(clock); game.step(DT, { x: x ?? 50, y: y ?? 50, mouse: x !== undefined, tap: hit ? { x, y } : null, act, hits, keys: new Set() }, pen); }
+    perfect += grade(game.score) === 2;
+  }
+  if (perfect > 20 && !(name === "popups" && how === "Kreis und Leertaste")) { console.log(`${name} ${pace}: ${how} genügt in ${perfect} von 60 für perfekt`); process.exitCode = 1; }
+}
 process.exit();

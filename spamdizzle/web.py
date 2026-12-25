@@ -102,6 +102,7 @@ class Problem(Exception):
 _FIXED = {
     "+twin:": "Absender sieht einer bekannten Domain zum Verwechseln ähnlich", "like:spam": "ähnelt gelerntem Spam", "like:ham": "ähnelt gelernten erwünschten Mails",
     "s:!empty": "Betreff fehlt", "s:!caps": "Betreff in Großbuchstaben", "s:!symbol": "Symbol oder Emoji im Betreff",
+    "s:!mixed-script": "gemischte Schriften in einem Wort des Betreffs", "name:!mixed-script": "gemischte Schriften im Absendernamen",
     "name:!other-address": "Absendername nennt eine fremde Adresse", "from:missing": "Absender fehlt",
     "replyto:same": "Antworten gehen an dieselbe Domain", "replyto:other": "Antworten gehen an eine andere Domain",
     "rpath:same": "Rücksendeadresse passt zum Absender", "rpath:other": "Rücksendeadresse passt nicht zum Absender",

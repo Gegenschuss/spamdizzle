@@ -836,11 +836,12 @@ async function cast(name, at) {
   const { type: words, echo, answer } = MAGIC[name], mine = tag(), before = match.moves, here = run;
   run.busy = run.casting = true;
   run.aim = "";
+  run.sparks = [];   // der Name des vorigen Zaubers stünde sonst über der Ansage
   drawSpells();
   const strength = saved.plain ? 1 : await contest(here);
   if (run !== here || strength === null) return;
   run.field.focus({ preventScroll: true });
-  saved.spells[name]--;
+  saved.spells[name] = Math.max(0, saved.spells[name] - 1);   // vielleicht hat ihn derweil ein anderes Gerät verbraucht
   dirty = true;
   drawSpells();
   await type(`${mine} ${words(at, match.cells[at] || {})}`);
@@ -1069,7 +1070,7 @@ function begin(n) {
   run.trophy.classList.remove("lit");
   run.bar.style.width = "0";
   run.marks.forEach((mark, i) => { mark.classList.remove("lit"); mark.style.left = match.goal.stars[i] / (match.goal.stars[1] * 1.08) * 100 + "%"; });
-  run.title.textContent = t("Level {0}", number.format(n)) + (plus(n) ? ", " + plusName(n) : "");
+  run.title.replaceChildren(t("Level {0}", number.format(n)), ...plus(n) ? [el("span", { textContent: ", " + plusName(n) })] : []);
   document.documentElement.classList.toggle("plus", plus(n) > 0);
   drawMoves(match.moves);
   drawSpells();
@@ -1115,9 +1116,10 @@ function plot(n) {
   if (!key) return false;
   watch(key).then(shown => {
     if (!shown) return;
-    saved.seen = first ? 1 : n;
+    const before = saved.seen;   // vielleicht hat ein anderes Gerät schon weitererzählt
+    saved.seen = Math.max(before, first ? 1 : n);
     dirty = true;
-    if (first || n % LAST !== 1 || n < LAST) return invite(n);
+    if (first || before >= n || n % LAST !== 1 || n < LAST) return invite(n);
     for (const name of SPELLS) saved.spells[name] = Math.min(99, (saved.spells[name] || 0) + 1);
     drawSpells();
     noise.win();
@@ -1238,8 +1240,8 @@ function highscore() {
   const others = el("div", { className: "others" }), box = el("dialog", { className: "confirm highscore", "aria-labelledby": "highscore-title" }, el("h2", { id: "highscore-title", textContent: t("Highscore") }),
     saved.best.length ? el("table", {}, el("tbody", {}, ...saved.best.map(([score, n, day], i) => row(i + 1, [t("{0} Kalorien", number.format(score)), t("Level {0}", number.format(n)), dated.format(new Date(day * 864e5))])))) : el("p", { textContent: t("Noch leer. Ein gewonnenes Level reicht für Platz eins.") }),
     el("label", { className: "join" }, el("input", { type: "checkbox", checked: saved.open, on: { change: async event => {
-      const wanted = event.target.checked;
-      for (let i = 0; i < 2 && (saved.open !== wanted || !i); i++) { saved.open = wanted; dirty = true; await keep(); }   // zweimal, falls gerade ein anderes Gerät gespeichert hat
+      decide("open", event.target.checked);
+      await keep();
       compare();
     } } }), el("span", {}, t("Mit den anderen Zugängen auf dieser Maschine vergleichen"),
       el("small", { textContent: t("Sie sehen dann Name, Rekord, Level und Sterne deines Maskottchens, und du ihre. Sonst nichts.") }))), others,
@@ -1261,7 +1263,7 @@ function album() {
     el("div", { className: "pages", tabIndex: 0, role: "region", "aria-labelledby": "album-title" },
       el("ul", { className: "menu", "aria-label": t("Speisekarte") }, ...MENU.map((why, i) => el("li", {}, picture(ART[i] || MAIL), el("div", {}, el("strong", { textContent: NAMES[i] || t("Spammail") }), el("span", { textContent: why }))))),
       el("p", { textContent: t("{0} von {1} Spammails gekostet.", number.format(saved.mails.length), number.format(MAILS.length)) }), el("ol", {}, ...MAILS.map(([from, subject], i) => saved.mails.includes(i) ? el("li", {}, el("span", { textContent: from }), el("strong", { textContent: subject })) : el("li", { className: "missing" }, el("span", { textContent: "???" }), el("strong", { textContent: t("Noch nicht gefressen") }))))),
-    el("label", { className: "join" }, el("input", { type: "checkbox", checked: saved.plain, on: { change: event => { saved.plain = event.target.checked; dirty = true; keep(); } } }), el("span", {}, t("Zaubern ohne Minispiel"),
+    el("label", { className: "join" }, el("input", { type: "checkbox", checked: saved.plain, on: { change: event => { decide("plain", event.target.checked); keep(); } } }), el("span", {}, t("Zaubern ohne Minispiel"),
       el("small", { textContent: t("Dann wirkt jeder Zauber normal stark, nie schwach und nie stark.") }))),
     el("div", { className: "actions" }, el("button", { type: "button", className: "solid", textContent: t("Zuklappen"), on: { click: () => box.close() } })));
   box.addEventListener("close", () => box.remove());
@@ -1272,12 +1274,14 @@ function album() {
 // --- Kommen und Gehen ---
 
 const whole = stand => { const all = { ...spare, ...stand, spells: { ...spare.spells, ...stand.spells }, mails: [...stand.mails || []] }; delete all.table; return all; };   // die Rekorde der anderen gehören nicht dazu
-/** Zwei Geräte haben gespielt: Der Fortschritt zählt von beiden, der Rest vom neueren Stand */
+/** Zwei Geräte haben gespielt: Der Fortschritt zählt von beiden, der Rest vom neueren Stand, außer was hier gerade umgestellt wurde */
 const unite = (newer, mine) => ({
-  ...newer, level: Math.max(newer.level, mine.level), fails: mine.level > newer.level ? mine.fails : newer.fails, mails: [...new Set([...newer.mails, ...mine.mails])], seen: Math.max(newer.seen, mine.seen),
+  ...newer, ...Object.fromEntries([...decided].map(what => [what, mine[what]])), level: Math.max(newer.level, mine.level), fails: mine.level > newer.level ? mine.fails : newer.fails, mails: [...new Set([...newer.mails, ...mine.mails])], seen: Math.max(newer.seen, mine.seen),
   stars: Array.from({ length: Math.max(newer.stars.length, mine.stars.length) }, (_, i) => Math.max(newer.stars[i] || 0, mine.stars[i] || 0)).join(""),
   best: [...newer.best, ...mine.best.filter(one => !newer.best.some(other => String(other) === String(one)))].sort((a, b) => b[0] - a[0]).slice(0, 10),
 });
+const decided = new Set();   // hier umgestellt und noch nicht gespeichert
+function decide(what, value) { saved[what] = value; decided.add(what); dirty = true; }
 let dirty = false, saving = Promise.resolve(), again = 0;   // again: wann ein gescheitertes Speichern wiederholt wird
 function keep() {
   if (dirty) {
@@ -1291,7 +1295,9 @@ async function send() {
   try {
     for (let tries = 1; ; tries++) {
       try {
+        const sent = [...decided].map(what => [what, mine[what]]);
         mine.rev = (await api("game", mine)).rev;
+        for (const [what, value] of sent) if (mine[what] === value) decided.delete(what);
         break;
       } catch (error) {
         if (error.status !== 409 || tries > 3) throw error;
@@ -1324,8 +1330,7 @@ const styled = () => $("game-style") ? null : new Promise(done => { const link =
 
 function toggle(what, label, icon) {
   const node = el("button", { type: "button", className: "round", "aria-label": label, title: label, "aria-pressed": saved[what], on: { click: () => {
-    saved[what] = !saved[what];
-    dirty = true;
+    decide(what, !saved[what]);
     node.setAttribute("aria-pressed", saved[what]);
     noise.open();
     if (what === "sound") noise.mute(!saved.sound); else noise.music(saved.music && run.started);

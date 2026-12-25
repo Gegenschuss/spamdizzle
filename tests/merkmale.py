@@ -97,6 +97,11 @@ From: x@y.example
 Subject: BILDER DES TAGES
 Content-Type: text/html
 Content-Transfer-Encoding: base64""", base64.encodebytes(b'<a href="https://t.y.example/1"><img src="https://i.y.example/2.jpg"></a>').decode("ascii")),
+    "zwei fassungen": _parts("""
+From: =?utf-8?b?UNCweVBhbA==?= <service@y.example>
+Subject: =?utf-8?b?R9C1d2lubg==?=""",
+                             "Content-Type: text/plain\n\nEin harmloser Brief von Tante Erna, der nichts mit alledem zu tun hat, was man in Wirklichkeit zu sehen bekommt.",
+                             "Content-Type: text/html\n\n<p>" + " ".join("gewinn%s bonus%s" % (c, c) for c in "abcdefghijkl") + "</p>", kind="alternative"),
     "leer": _mail("Subject: \nContent-Type: application/pdf", "x"),
 }
 

@@ -21,7 +21,7 @@ from email.parser import BytesParser
 from email.policy import compat32
 
 # Erhöhen, sobald sich die erzeugten Tokens ändern: der Speicher lernt dann neu.
-VERSION = 11
+VERSION = 12
 MAX_BYTES = 200_000   # so viel wird pro Mail geladen, große Anhänge bleiben auf dem Server
 MAX_TEXT = 40_000     # so viele Zeichen Text werden ausgewertet
 MAX_SOURCE = 150_000  # so viel HTML-Quelltext wird auf seine Machart angesehen
@@ -42,6 +42,9 @@ _ANGLE = re.compile(r"<\s*([^\s<>@]{1,64}@[^\s<>@]{1,253})\s*>")
 _DOMAIN_TEXT = re.compile(r"\b((?:[a-z0-9-]{1,63}\.){1,5}[a-z]{2,18})\b", re.I)
 _IPV4 = re.compile(r"(?<![\d.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\d.])")
 _ZERO_WIDTH = re.compile("[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]")
+# Alles, was keine Mail anzeigt. Zwischen die Buchstaben gestreut, machte es aus jedem Wort ein unbekanntes.
+_INVISIBLE = re.compile("[\u00ad\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f"
+                        "\ufeff\uffa0\U000e0000-\U000e0fff]")
 _PIECE = re.compile(r"""\\.|[\\"()]|[^\\"()]+""", re.S)
 _GAP = "; \t\r\n"
 # Hier begänne eine neue Angabe. "(client-ip=1.2.3.4; helo=mx.firma.de)" ist dagegen ein üblicher Kommentar.
@@ -535,8 +538,10 @@ def _header_tokens(msg, auth_server):
         add.add(kind + "@" + from_base)
     else:
         add.add("from:missing")
-    for word in _words(name):
-        add.add("name:" + word)
+    names = _words(name)
+    add.update("name:" + word for word in names)
+    if _mixed(names):
+        add.add("name:!mixed-script")
     shown = addresses(name)
     if shown and base_domain(domain_of(shown[-1])) != from_base:
         add.add("name:!other-address")   # mit "!" beginnt kein Wort, ein Name kann es also nicht vortäuschen
@@ -545,6 +550,8 @@ def _header_tokens(msg, auth_server):
     words = _words(title)
     add.update("s:" + w for w in words)
     add.update("s2:%s_%s" % pair for pair in zip(words, words[1:]))
+    if _mixed(words):
+        add.add("s:!mixed-script")
     if not title.strip():
         add.add("s:!empty")
     letters = [c for c in title if c.isalpha()]
@@ -593,10 +600,19 @@ def _header_tokens(msg, auth_server):
 
 # --- Inhalt -----------------------------------------------------------------
 
+def _mixed(words):
+    """Steht mitten in lateinischer Schrift ein kyrillisches oder griechisches Zeichen, das genauso aussieht?"""
+    for word in words:
+        if not word.isascii() and any("a" <= c <= "z" for c in word) \
+                and {unicodedata.name(c, "?").split()[0] for c in word if ord(c) > 127 and c.isalpha()} & {"CYRILLIC", "GREEK"}:
+            return True
+    return False
+
+
 def _words(text, unique=False):
     """Wörter in ihrer Reihenfolge; unique: jedes nur einmal, dafür ungeordnet und schneller."""
     if not text.isascii():
-        text = unicodedata.normalize("NFKC", _ZERO_WIDTH.sub("", text))
+        text = unicodedata.normalize("NFKC", _INVISIBLE.sub("", text))
     out, found = [], _WORD.findall(text.casefold())
     for word in set(found) if unique else found:
         word = word.rstrip("'’-")
@@ -786,12 +802,36 @@ def _payload(part):
     return b"".join(base64.b64decode(d + b"=" * (-len(d) % 4)) for d in data)
 
 
+def _twins(parts):
+    """Die Textfassungen, zu denen es dieselbe Mail noch einmal als HTML gibt. Die zeigt kein übliches Programm an."""
+    found = set()
+    for box in parts:
+        if box.get_content_type() == "multipart/alternative" and box.is_multipart():
+            before = []
+            for part in box.get_payload():
+                kinds = [p.get_content_type() for p in ([part] + part.get_payload() if part.is_multipart() else [part])]
+                if kinds == ["text/plain"]:
+                    before.append(id(part))
+                elif "text/html" in kinds:
+                    found.update(before)
+    return found
+
+
+def _visible(texts, twins):
+    """Ohne die Textfassungen, die etwas ganz anderes sagen als das, was man sieht: Dort steht sonst gern harmloser Text,
+    den nur der Filter zu lesen bekommt."""
+    shown = [t for i, t in enumerate(texts) if i not in twins]
+    seen, unseen = (set(_words(_URL.sub(" ", " ".join(some)), unique=True)) for some in (shown, [texts[i] for i in twins]))
+    return shown if len(seen) >= 20 and len(unseen - seen) >= max(10, len(unseen) / 2) else texts
+
+
 def _body_tokens(msg):
     """-> (Merkmale, Text, HTML-Quelltext)"""
     add, texts, sources = set(), [], []
-    kinds = set()
+    parts = list(msg.walk())
+    kinds, twins, unseen = set(), _twins(parts), set()
     budget = MAX_TEXT
-    for part in msg.walk():
+    for part in parts:
         kind = part.get_content_type().split()[0]
         if part.is_multipart():
             continue
@@ -825,6 +865,9 @@ def _body_tokens(msg):
             text, extra = html_to_text(text)
             add |= extra
         texts.append(text[:budget])
+        if id(part) in twins:   # zehrt nichts auf, sonst bliebe hinter einer langen die HTML-Fassung ungelesen
+            unseen.add(len(texts) - 1)
+            continue
         budget -= len(texts[-1])
         if budget <= 0:
             break
@@ -833,10 +876,12 @@ def _body_tokens(msg):
     elif not kinds:
         add.add("mime:no-text")
 
-    text = "\n".join(texts)
+    text = "\n".join(_visible(texts, unseen) if unseen else texts)
     plain = text.isascii()
     if not plain and len(_ZERO_WIDTH.findall(text)) > 5:
         add.add("text:zero-width")
+    if not plain:
+        text = _INVISIBLE.sub("", text)
     add.update("text:" + c * 2 for c in "!?$€*" if c * 2 in text)
     if "€" in text or "$" in text or "%" in text or "£" in text:
         add.update("text:amount:" + (b or a) for a, b in set(_AMOUNT.findall(text)))
@@ -849,13 +894,8 @@ def _body_tokens(msg):
     for address in addresses(text)[:50]:
         add.add("mail:@" + base_domain(domain_of(address)))
     words = set(_words(without_links, unique=True))
-    for word in () if plain else words:
-        if word.isascii():
-            continue
-        scripts = {unicodedata.name(c, "?").split()[0] for c in word if ord(c) > 127 and c.isalpha()}
-        if scripts & {"CYRILLIC", "GREEK"} and any("a" <= c <= "z" for c in word):
-            add.add("text:mixed-script")
-            break
+    if not plain and _mixed(words):
+        add.add("text:mixed-script")
     add |= words
     if all(t.startswith("mime:") for t in add):
         add.add(EMPTY)
