@@ -1,291 +1,269 @@
-// Die Regeln von Klickbetrug: node tests/test_clicker.mjs. Mit „messen SPIELE [Level …]“ spielen stattdessen die drei Bots und sagen, wie oft sie gewinnen.
+// Klickbetrug, der Betrieb: node tests/test_clicker.mjs. Erst die Regeln, dann ein paar Besuche auf der Bühne aus Pappe.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { $, clock, errors, fireWindow, load, run, waitingFrames, windowListeners } from "./stage.mjs";
 
-const { Firm, HELP, HOME, LINK, SINCE, plan } = await import("../spamdizzle/static/clicker.js");
-
-/** Drei Spieler. hold: so viel der Zeit wird geklickt, aim: so oft liegt der Finger auf dem Link, every: Sekunden zwischen zwei Käufen, wise: wie gut gekauft wird,
- * see: wie sicher und slow: wie schnell auf etwas reagiert wird, slip: wie oft danebengegriffen wird */
-const BOTS = {
-  schwach: { hold: .78, aim: .4, every: 1.9, wise: .55, see: .5, slow: 2.8, slip: .22 }, mittel: { hold: .86, aim: .56, every: 1.3, wise: .78, see: .72, slow: 2.1, slip: .1 }, stark: { hold: .94, aim: .72, every: .8, wise: .95, see: .92, slow: 1.5, slip: .03 },
-  nurklicken: { hold: .95, aim: .75, every: 1e9, wise: 1, see: .9, slow: 1.5, slip: 0 },
-};
-/** Der Kauf, der sich am schnellsten lohnt */
-function best(firm) {
-  const out = firm.flow, { helpers } = firm.plan;
-  return helpers.map(name => { const price = firm.price(name); firm.count[name]++; const gain = firm.flow - out; firm.count[name]--; return [price / Math.max(1e-9, gain) + (firm.is("budget") ? 0 : Math.max(0, price - firm.money) / out), name]; }).sort((a, b) => a[0] - b[0])[0][1];
-}
+const { EXTRA, FIRMS, FLOORS, HARD, HOME, LAST, SHAPE, SINCE, SPELLS, STAFF, TIERS, Works, sane } = await import("../spamdizzle/static/clicker.js");
+const HOUR = 3600, near = (a, b, why) => assert.ok(Math.abs(a - b) <= Math.abs(b) * 1e-9 + 1e-6, `${why}: ${a} statt ${b}`);
 const minimal = n => () => (n = (n * 16807) % 2147483647) / 2147483647;
-function play(k, bot, seed, more = {}) {
-  const random = minimal(seed * 7919 + 11), form = .6 + random() * .8, { hold, every, wise, see, slow, slip } = BOTS[bot], aim = BOTS[bot].aim * form, firm = new Firm(k, { seed, ...more });   // form: Jeder hat gute und schlechte Tage
-  let next = 1.5, until = 0, wish = null, blocked = 0, on = false, hits = false;
-  const seen = new Map();
-  while (firm.state === "play") {
-    if (firm.waiting) { const strength = Math.min(2, Math.floor(random() * (1.2 + wise * 1.8))); if (firm.waiting === "finale") firm.finish(strength); else firm.release(strength); continue; }
-    if (firm.time > until) { on = random() < hold; hits = random() < aim; until = firm.time + .5; }
-    let press = on;
-    firm.at = hits ? [...firm.link] : [firm.spot[0], firm.spot[1] + 90];
-    for (const one of firm.things) {
-      if (!seen.has(one.id)) seen.set(one.id, [firm.time + slow * (.4 + random() * .5), random()]);
-      const [when, luck] = seen.get(one.id);
-      if (one.kind === "letter" && Math.abs(one.x - firm.at[0]) < 80) press = luck < slip;
-      if (firm.time > when && !one.gone && one.kind !== "letter" && Math.abs(one.x - 300) < 300 && luck < (one.kind === "fake" ? slip * 1.5 : see)) firm.grab(one);
+/** Spielt, bis firms Firmen pleite sind. own: Klickt der Bot auch selbst? greedy: kauft immer das Teuerste, was gerade geht */
+function works({ own = false, greedy = false, seed = 3, stars = 216, saved = null, firms = LAST, most = 3e4, watch = () => {} } = {}) {
+  const random = minimal(seed * 7 + 1), w = new Works({ stars, seed, saved });
+  let t = 0, next = 0, gap = 0, last = 0;
+  for (let on = true; w.firm <= firms && t < most; t += .1) {
+    if (w.waiting === "finale") w.finish(1); else if (w.waiting) w.release(1);
+    if (own) {
+      if (random() < .01) on = random() < .6;
+      w.at = on ? random() < .4 ? [...w.link] : [w.spot[0] + 100, w.spot[1] + 60] : null; w.hold(on);
+      for (const one of w.things) if (one.kind === "gold" && one.age > 2.5 && one.n % 5 < 3) w.grab(one);
+      if (random() < .006) for (const spell of SPELLS) if (w.cast(spell)) { w.release(1); break; }
     }
-    firm.hold(press);
-    if (firm.block) {
-      if (!blocked) blocked = firm.time + slow * (.6 + random() * .6);
-      if (firm.time > blocked) { const { block } = firm, right = block.kind === "cookie" ? 0 : block.kind === "decoy" ? block.real : [...block.want].find(i => !block.got.has(i)); firm.answer(random() < slip ? (right + 1) % (block.want ? 6 : block.real === undefined ? 2 : 4) : right); blocked = firm.block ? firm.time + slow * .25 : 0; }
-    } else blocked = 0;
-    if (firm.time > next) {
-      const { helpers } = firm.plan;
-      if (firm.count.intern && firm.awake <= 0 && random() < .3 * wise) firm.buy("intern");
-      if (firm.door && firm.money > firm.door) firm.pay();
-      wish ??= random() < wise ? best(firm) : helpers[Math.floor(random() * helpers.length)];
-      if (firm.buy(wish)) { wish = null; next = firm.time + Math.max(.67, every * (.7 + random() * .6) / form); } else if (random() < .03) wish = null;
+    watch(w, w.step(.1), t);
+    if (t <= next) continue;
+    next = t + 2.5 * (.7 + random() * .6);
+    for (let n = 0; n < 3; n++) {
+      const { advice } = w, can = advice.filter(([, price]) => price <= w.money), pick = greedy ? can.sort((a, b) => b[1] - a[1])[0] : random() < .85 ? advice[0] : can[0];
+      if (!pick || pick[1] > w.money || !pick[2]()) break;
+      gap = Math.max(gap, t - last); last = t;
     }
-    if (firm.spells.EXPUNGE && (firm.floor === firm.floors.length - 1 || firm.block) && random() < .02 * wise) firm.cast("EXPUNGE");
-    if (firm.spells.IDLE && firm.time > 15 && random() < .03 * wise) firm.cast("IDLE");
-    firm.step(.1);
   }
-  return firm;
+  return { w, t, gap };
 }
+const JUNK = [undefined, null, "", "Betrieb", 7, NaN, true, [], [1], {}, { v: 2 }, { v: "1" }, () => 1];
+/** Ein Betrieb mitten im Leben */
+const middle = (more = {}) => new Works({ stars: 216, seed: 4, saved: { ...works({ firms: 6 }).w.save(1e12), part: .4, ...more } });
 
-const average = list => list.reduce((sum, one) => sum + one, 0) / (list.length || 1);
-/** Was die drei schaffen sollen: am Anfang, in der Mitte, am Ende. Endgegner etwas darunter. */
-function wanted(k, hard) {
-  if (hard) return [.4, .7, .89];
-  const part = Math.min(1, (k - 1) / 35), between = ([a, b, c]) => part < .5 ? a + (b - a) * part * 2 : b + (c - b) * (part * 2 - 1);
-  return [[.88, .7, .45], [.97, .87, .8], [.98, .93, .92]].map(list => between(list) - (plan(k).boss ? .06 : 0));
-}
-const quota = (k, bot, many, more) => average(Array.from({ length: many }, (_, i) => Number(play(k, bot, i + 1, more).state === "won")));
-/** So viele Runden schafft ein Bot endlos hintereinander */
-function endless(bot, seed) { let round = 0; while (round < 60 && play(37 + round, bot, seed * 97 + round).state === "won") round++; return round; }
-if (process.argv[2] === "endlos") {
-  const many = Number(process.argv[3]) || 40;
-  for (const bot of ["schwach", "mittel", "stark"]) { const all = Array.from({ length: many }, (_, i) => endless(bot, i + 1)).sort((a, b) => a - b); console.log(bot, "im Mittel", average(all).toFixed(1), "Runden, die Hälfte schafft", all[many >> 1], "die beste Partie", all.at(-1)); }
-  process.exit();
-}
-if (process.argv[2]) {
-  const [, , what, count, ...some] = process.argv, many = Number(count) || 60, hard = process.env.HART === "1", bots = ["schwach", "mittel", "stark"];
-  for (const k of some.length ? some.map(Number) : Array.from({ length: hard ? 3 : 36 }, (_, i) => i + 1)) {
-    let { goal } = plan(k, hard);
-    if (what === "eichen") {   // Welche Zehnerpotenz trifft die Wunschquoten am besten?
-      const want = wanted(k, hard); let low = 1.5, high = 14;
-      for (let i = 0; i < 9; i++) { goal = (low + high) / 2; const over = bots.slice(0, 2).reduce((sum, bot, j) => sum + quota(k, bot, many, { hard, goal }) - want[j], 0); if (over > 0) low = goal; else high = goal; }
-      goal = Math.round(goal * 100) / 100;
+const TESTS = {
+  // --- Speichern ---
+  save_and_load() {
+    for (const firms of [1, 5, 9]) {
+      const one = works({ firms }).w, text = JSON.stringify(one.save(1.7e12)), other = new Works({ saved: JSON.parse(text), stars: 216 });
+      assert.equal(JSON.stringify(other.save(1.7e12)), text);
+      near(other.flow, one.flow, "Ertrag"); assert.ok(Math.abs(other.price(3) / other.course / (one.price(3) / one.course) - 1) < 1e-6, "Preis");
     }
-    const line = Object.keys(BOTS).map(bot => { const all = Array.from({ length: many }, (_, i) => play(k, bot, i + 1, { hard, goal })), won = all.filter(one => one.state === "won"); return `${bot} ${String(Math.round(won.length / many * 100)).padStart(3)}% ${average(won.map(one => one.stars)).toFixed(1)}* ${Math.round(average(won.map(one => one.time)))}s ${Math.round(average(all.map(one => one.buys)))}K`; });
-    console.log(String(k).padStart(2), plan(k, hard).name.padEnd(9), goal, line.join(" | "));
-  }
-  process.exit();
-}
-
-/** Eine Firma, in der nur passiert, was die Prüfung will. Sie hält ewig, wenn goal nichts anderes sagt. */
-const firmly = (k, more = {}) => { const firm = new Firm(k, { seed: 5, goal: 30, ...more }); firm.nextGold = firm.nextLetter = firm.nextMemo = 1e9; return firm; };
-/** Lässt die Zeit laufen und sammelt, was geschieht */
-const run = (firm, seconds, each = () => {}) => { const all = []; for (let i = 0; i < seconds * 20 && firm.state === "play"; i++) { each(firm); all.push(...firm.step(.05)); } return all; };
-const near = (a, b, far = 1e-6) => assert.ok(Math.abs(a - b) <= far * Math.max(1, Math.abs(b)), `${a} statt ${b}`);
-
-const tests = {
+  },
+  shape_fits_the_frame() {   // was der Rahmen annimmt: höchstens 40 Felder, 99 Einträge, 1e30, Namen aus Kleinbuchstaben
+    const all = Object.entries(SHAPE);
+    assert.ok(all.length <= 40 && JSON.stringify(middle().save(1.7e12)).length < 1500);
+    for (const [key, [low, high, , long = 0]] of all) assert.ok(/^[a-z]{1,12}$/.test(key) && low <= high && high <= 1e30 && long <= 99, key);
+    for (const key of ["v", "runs", "firm", "sum"]) assert.ok(key in SHAPE, key);
+    assert.equal(SHAPE.staff[3], STAFF.length); assert.equal(SHAPE.tier[3], STAFF.length); assert.equal(SHAPE.extra[3], EXTRA.length);
+  },
+  sane_against_junk() {
+    for (const junk of JUNK) assert.equal(sane(junk), null);
+    const good = middle().save(5);
+    for (const key of Object.keys(SHAPE)) for (const junk of [...JUNK, -1, -1e300, 1e300, Infinity, -Infinity, .5, "9", [NaN, "3", -5, 1e99, {}], Array(500).fill(7)]) {
+      const one = sane({ ...good, [key]: junk });
+      if (key === "v") { if (junk !== 1) assert.equal(one, null); continue; }
+      assert.deepEqual(sane(one), one, key);
+      for (const [name, [low, high, whole, long]] of Object.entries(SHAPE)) for (const n of long ? one[name] : [one[name]]) assert.ok(Number.isFinite(n) && n >= low && n <= high && (!whole || Number.isInteger(n)), `${key} -> ${name}: ${n}`);
+      const w = new Works({ saved: one, stars: junk });
+      for (let i = 0; i < 10; i++) { w.step(.1); if (w.waiting) w.finish(junk); }
+      for (const n of [w.money, w.sum, w.flow, w.done, w.price(0), w.score, w.medal]) assert.ok(Number.isFinite(n), `${key}: ${n}`);
+    }
+    assert.deepEqual(Object.keys(sane({ ...good, eaten: 12, fremd: "x" })), Object.keys(SHAPE));
+  },
   same_seed_same_game() {
-    const [a, b] = [1, 2].map(() => play(24, "mittel", 9));
-    assert.deepEqual([a.time, a.got, a.score, a.buys], [b.time, b.got, b.score, b.buys]);
-    assert.notEqual(play(24, "mittel", 10).got, a.got);
+    const [a, b] = [1, 2].map(() => JSON.stringify(works({ own: true, firms: 2, seed: 9 }).w.save(0)));
+    assert.equal(a, b);
   },
-  every_level_has_its_plan() {
-    for (let k = 1; k <= 60; k++) {
-      const one = plan(k), names = [...one.helpers, ...one.crew];
-      assert.ok(one.time >= 30 && one.time <= 75 && one.floors >= 3 && one.goal > 2, `Level ${k}`);
-      assert.ok(one.helpers.length <= 4 && one.helpers[0] === "fork" && new Set(names).size === names.length, `Regal in ${k}`);
-      if (k <= 36) assert.deepEqual([...names].sort(), HELP.filter(name => SINCE[name] <= k).sort(), `Helfer in ${k}`);
-      assert.equal(one.boss, [12, 24, 36].includes(k));
-    }
-    for (const k of [1, 2, 3]) assert.ok(!plan(k, true).boss && plan(k, true).rules.size === 2, "Püree: zwei Regeln, kein Endgegner");
-    assert.ok([...plan(41).rules].filter(Boolean).length === 1 && plan(37).goal < plan(55).goal);
+
+  // --- Weg sein und echter Spam ---
+  away() {
+    const { flow } = middle(), earned = seconds => { const w = middle(), { money, sum, firm } = w, { time, much } = w.away(seconds); near(w.money - money, much, "Pfand"); assert.equal(w.sum, sum); assert.equal(w.firm, firm); assert.ok(w.done < 1); return [time, much]; };
+    for (const none of [0, -5, -1e9, NaN, -Infinity, undefined, "60"]) assert.deepEqual(earned(none), [0, 0]);
+    near(earned(300)[1], flow * 150, "fünf Minuten"); near(earned(8 * HOUR)[1], flow * 4 * HOUR, "acht Stunden");
+    for (const long of [72 * HOUR, 1e12]) assert.deepEqual(earned(long), earned(8 * HOUR));
+    assert.deepEqual(earned(Infinity), [0, 0]);
   },
-  numbers_grow() {
-    const firm = play(4, "stark", 3);
-    assert.ok(firm.got > 1e4 && HELP.some(name => firm.count[name] > 2));
-  },
-  clicking_alone_wins_only_at_first() {
-    assert.ok(quota(1, "nurklicken", 10) > .5);
-    for (const k of [4, 12, 20, 36]) assert.equal(quota(k, "nurklicken", 6), 0, `Level ${k}`);
-  },
-  most_people_win() {
-    for (const [k, weak, middle] of [[6, .5, .85], [18, .35, .8], [30, .2, .7], [36, .1, .65]]) { const got = ["schwach", "mittel", "stark"].map(bot => quota(k, bot, 24)); assert.ok(got[0] >= weak && got[0] < 1 && got[1] >= middle && got[2] >= .85, `Level ${k}: ${got}`); }
-    for (const k of [1, 2, 3]) { const hard = ["schwach", "mittel", "stark"].map(bot => quota(k, bot, 24, { hard: true })); assert.ok(hard[0] < .6 && hard[1] >= .5 && hard[1] < 1 && hard[2] >= .7, `Püree ${k}: ${hard}`); assert.ok(quota(k, "schwach", 24, { hard: true, help: 2 }) > hard[0] + .1, `Hilfe im Püree ${k}`); }
-  },
-  link_counts_three_times() {
-    const firm = firmly(8), bite = at => { firm.at = at; firm.time += 1; firm.press(); return firm.events.at(-1); };
-    const on = bite([...firm.link]), off = bite([firm.link[0] - 2 * LINK, firm.link[1]]);
-    assert.ok(on.spot && !off.spot && on.much > off.much * 2.9);
-    assert.ok(firm.heap > 0, "der Haufen wächst mit");
-    assert.equal(firm.press(), false, "wer hämmert, klickt nicht schneller");
-    firm.at = [20, 20]; firm.time += 1;
-    assert.equal(firm.press(), false, "daneben");
-    assert.ok(!firmly(1).linked, "im ersten Level erst ab der zweiten Etage");
-  },
-  heap_pays_and_shrinks() {
-    const firm = firmly(8), plain = firm.boost;
-    firm.pile(2); near(firm.boost, plain * 1.5);
-    run(firm, 10); assert.ok(firm.heap < .7);
-  },
-  holding_clicks_and_coasts() {
-    const firm = firmly(8), bites = list => list.filter(one => one.kind === "bite").length;
-    firm.hold(true); const held = bites(run(firm, 2)); assert.ok(held >= 13 && held <= 15, held);
-    firm.hold(false); const more = bites(run(firm, 2)); assert.ok(more === 2 || more === 3, "klickt nach dem Loslassen kurz weiter");
-  },
-  buying_and_prices() {
-    const firm = firmly(3); firm.money = 1e6;
-    const first = firm.price("oma"), before = firm.work;
-    assert.ok(firm.buy("oma") && firm.work > before); near(firm.price("oma"), first * 5, .01);
-    assert.equal(firm.buy("hole"), false, "gibt es noch nicht");
-    firm.money = 0; assert.equal(firm.buy("oma"), false);
-  },
-  first_level_waits_for_the_first_buy() {
-    const firm = firmly(1); run(firm, 5); assert.equal(firm.left, plan(1).time);
-    firm.money = 100; firm.buy("fork"); run(firm, 5); near(firm.left, plan(1).time - 5, .01);
-  },
-  extra_seconds() { assert.equal(new Firm(5, { extra: 10 }).left, plan(5).time + 10); },
-  real_spam_feeds() {
-    const firm = firmly(5), { left } = firm;
-    assert.deepEqual([firm.feed(2), firm.feed(4), firm.feed(1)], [2, 1, 0]);
-    assert.equal(firm.left, left + 15);
-    firm.state = "lost"; firm.fed = 0; assert.equal(firm.feed(1), 0);
-  },
-  rescue_goes_on() {
-    const firm = firmly(5); run(firm, 100); assert.equal(firm.state, "lost");
-    firm.rescue(15); assert.deepEqual([firm.state, firm.left], ["play", 15]);
-  },
-  help_makes_it_smaller() { const [a, b] = [0, 1].map(help => new Firm(9, { help }).floors.reduce((x, y) => x + y)); near(b, a / 2); },
-  intern_sleeps_until_poked() {
-    const firm = firmly(4); firm.money = 1e6; firm.buy("intern");
-    assert.ok(run(firm, 11).some(one => one.kind === "sleep")); assert.equal(firm.rate("intern"), 0);
-    firm.money = 0; assert.ok(firm.buy("intern")); assert.ok(firm.rate("intern") > 0 && firm.count.intern === 1);
-  },
-  letters_want_a_lifted_finger() {
-    for (const held of [true, false]) {
-      const firm = firmly(8), { left } = firm; firm.at = [HOME[0], HOME[1] + 100]; firm.hold(held);
-      firm.spawn("letter", { x: -50, y: HOME[1] - 60, vx: 160, wide: 40, high: 36 });
-      const kinds = run(firm, 5.5).map(one => one.kind);
-      assert.deepEqual([kinds.includes("letter"), kinds.includes("post")], [held, !held], "nur die Breite zählt");
-      near(left - firm.left, held ? 8.5 : 5.5, .02);
-      if (held) assert.ok(firm.slips === 1 && firm.bonus < 0);
+  last_blow_is_seen() {   // Wegsein und Spam bringen eine Firma nie ganz um
+    for (let firm = 1; firm <= LAST; firm++) {
+      const w = middle({ firm, part: .9 });
+      w.away(8 * HOUR); w.feed(1e9); w.away(8 * HOUR);
+      assert.ok(w.firm === firm && w.done > .9 && w.done < .9999 && !w.waiting, `Firma ${firm}: ${w.done}`);
+      w.earn(w.whole * .1); if (firm % 4 === 0) { assert.equal(w.waiting, "finale"); w.finish(0); }
+      assert.ok(w.firm === firm + 1 && w.events.some(({ kind }) => kind === "fall"), `Firma ${firm} fällt nicht`);
     }
   },
-  headlines_true_and_fake() {
-    const firm = firmly(9); firm.bait(120, false); assert.ok(firm.snatch() && firm.turbo > 0); near(firm.boost, 3);
-    firm.things = []; firm.turbo = 0; firm.bait(120, true); firm.snatch(); near(firm.boost, .5);
-    run(firm, 4.2); near(firm.boost, 1);
+  real_spam() {
+    const w = middle(), { flow, money } = w;
+    assert.equal(w.feed(3).took, 3); near(w.money - money, flow * 90, "drei Mails");
+    const old = w.money, { all, took, much } = w.feed(500);
+    assert.deepEqual([all, took, w.mails], [500, 20, 503]); near(much, flow * 600, "zwanzig Mails"); near(w.money - old, much, "Pfand");
+    for (const junk of [0, -3, NaN, undefined, "x"]) assert.equal(w.feed(junk).took, 0);
   },
-  tricks_follow_the_rules() {
-    for (let seed = 1; seed < 12; seed++) {
-      const firm = new Firm(23, { seed, goal: 40 }), strikes = []; firm.nextGold = firm.nextLetter = 1e9; let said = 0, open = 0, longest = 0;
-      firm.money = 0; firm.count.bots = 2;
-      for (const one of run(firm, 50, () => { open = firm.block ? open + .05 : 0; longest = Math.max(longest, open); })) { if (one.kind === "memo") said++; if (one.kind === "strike") strikes.push(one.trick); }
-      assert.ok(said >= 2 && said <= 3 && strikes.length <= 3, `${said} Rundmails`);
-      assert.ok(strikes.every((one, i) => one !== strikes[i - 1]), strikes.join());
-      assert.ok(longest < 8, `stand ${longest} Sekunden im Weg`);
+
+  // --- Durchspielen ---
+  playable_and_never_stuck() {
+    const human = works({ own: true }), lazy = works(), greedy = works({ greedy: true });
+    for (const [name, { w, gap }] of Object.entries({ human, lazy, greedy })) { assert.ok(w.won, `${name} wird nicht fertig`); assert.ok(gap < 100, `${name}: ${Math.round(gap)} s nichts zu kaufen`); }
+    assert.ok(human.t > 40 * 60 && human.t < 65 * 60, `Mensch: ${Math.round(human.t / 60)} min`);
+    assert.ok(lazy.t / human.t < 1.7, `ohne Klicken ${(lazy.t / human.t).toFixed(2)}-mal so lang`);
+    assert.ok(greedy.t < 2.5 * HOUR, `wer nie spart und nie klickt: ${Math.round(greedy.t / 60)} min`);
+    assert.equal(human.w.medal, 3); near(human.w.first, human.w.time, "erstes Durchspielen");
+    assert.ok(human.w.score > 1000 && human.w.score < 1e7);
+  },
+  no_stars_needed() { const { w, t } = works({ own: true, stars: 0 }); assert.ok(w.won && t < 2 * HOUR, `${Math.round(t / 60)} min`); },
+  sum_and_runs_never_fall() {
+    let last = 0, floors = 0;
+    const watch = (w, events) => { assert.ok(w.sum >= last); last = w.sum; floors += events.filter(({ kind }) => kind === "floor").length; };
+    const { w } = works({ own: true, watch });
+    assert.equal(floors, LAST * (FLOORS - 1));
+    const { sum, first, mails } = w;
+    assert.ok(w.bankrupt());
+    assert.deepEqual([w.runs, w.sum, w.first, w.mails, w.firm, w.money, w.many, w.auto, w.scene], [1, sum, first, mails, 1, 0, 0, 1, w.scene]);
+    works({ saved: w.save(0), firms: 3, watch });
+  },
+  bankruptcy() {
+    const w = middle(); assert.equal(w.bankrupt(), false);
+    const time = runs => works({ own: true, saved: { v: 1, runs, auto: 1 } }).t, all = [1, 2, 5, 6, 20].map(time);
+    assert.ok(all[0] < 35 * 60 && all[1] < all[0] && all[2] < all[1], all.map(Math.round).join()); assert.ok(all[4] > all[3] * .9 && all[4] < 25 * 60, all.map(Math.round).join());
+    const at = runs => new Works({ saved: { v: 1, runs, firm: 5 } });
+    assert.deepEqual([0, 1, 2].map(runs => at(runs).rules.length), [1, 1, 2]);
+    assert.deepEqual([2, 3].map(runs => new Works({ saved: { v: 1, runs, firm: 12 } }).known), [12, 13]);
+    assert.ok(at(HARD).whole > at(HARD - 1).whole && at(1).whole === at(0).whole);
+    assert.ok(Number.isFinite(at(1e6).whole) && at(1e6).whole <= 1e28);
+  },
+  clerk_buys_alone() {
+    const saved = { v: 1, runs: 1, auto: 1 }, w = new Works({ saved }), off = new Works({ saved: { ...saved, auto: 0 } });
+    for (let i = 0; i < 1200; i++) { w.step(.1); off.step(.1); }
+    assert.ok(w.many > 10); assert.equal(off.many, 0);
+  },
+
+  // --- Einzelheiten ---
+  bosses_wait_for_the_blow() {
+    for (const junk of [0, 1, 2, null, undefined, NaN, 99, "x"]) {
+      const w = middle({ firm: 4, part: .999 });
+      while (!w.waiting) w.step(.1);
+      const { sum } = w; w.step(5); assert.equal(w.sum, sum);
+      w.finish(junk); assert.equal(w.firm, 5);
     }
   },
-  new_trick_comes_first() { for (const [k, trick] of [[5, "cookie"], [10, "captcha"], [14, "price"], [18, "flee"], [21, "decoy"]]) { const firm = new Firm(k, { seed: 3, goal: 40 }); firm.count.oma = firm.count[plan(k).helpers.at(-1)] = 1; assert.equal(run(firm, 12).find(one => one.kind === "memo")?.trick, trick, `Level ${k}`); } },
-  tricks_can_be_answered() {
-    const firm = firmly(23);
-    firm.strike("cookie", "fork"); firm.time += 1; assert.equal(firm.press(true), false, "der Banner steht im Weg"); assert.ok(firm.answer(0) && !firm.block);
-    firm.strike("cookie", "fork"); assert.ok(!firm.answer(1) && firm.slips === 1); run(firm, 5.5); assert.equal(firm.block?.kind, "cookie", "wer annimmt, bekommt ihn noch einmal"); firm.block = null;
-    firm.strike("decoy", "fork"); const { real } = firm.block; assert.ok(!firm.answer((real + 1) % 4)); assert.equal(firm.answer(real), false, "kurz gesperrt"); firm.time += 2; assert.ok(firm.answer(real) && !firm.block);
-    firm.count.bots = 1; firm.strike("captcha", "bots"); assert.equal(firm.rate("bots"), 0); firm.time += 1; assert.ok(firm.press(true), "beim Captcha klickt die Hand weiter"); for (const i of firm.block.want) firm.answer(i); assert.ok(!firm.block && firm.rate("bots") > 0);
-    const cheap = firm.price("bots"); firm.strike("price", "bots"); near(firm.price("bots"), cheap * 3, .01);
+  buying() {
+    const w = middle(), i = 2; w.money = 1e12;
+    let one = 0; const many = w.price(i, 10), copy = new Works({ saved: w.save(0), stars: 216 });
+    for (let n = 0; n < 10; n++) { one += copy.price(i); copy.staff[i]++; }
+    assert.ok(Math.abs(one - many) < 12, `${one} gegen ${many}`);
+    const top = w.most(i); assert.ok(w.price(i, top) <= w.money && w.price(i, top + 1) > w.money);
+    const old = w.staff[i], left = w.money - w.price(i, top); assert.ok(w.buy(i, Infinity)); assert.equal(w.staff[i], old + top); near(w.money, left, "Rest");
+    w.money = 0; for (const bad of [0, -1, 12, 99, NaN, undefined]) assert.equal(w.buy(bad), false);
+    assert.equal(w.build("oma9"), false);
   },
-  spells() {
-    for (const [strength, part] of [[0, .25], [1, .45], [2, .7]]) {
-      const firm = firmly(23); firm.strike("decoy", "fork"); assert.ok(firm.cast("EXPUNGE") && !firm.cast("EXPUNGE")); const { hp } = firm; assert.equal(firm.step(1).length, 0, "die Uhr wartet"); firm.release(strength);
-      near(hp - firm.hp, firm.floors[0] * part); assert.equal(firm.block, null, "räumt auf");
+  upgrades_all_come() {
+    const { w } = works(); assert.ok(w.extra.every(Boolean) || w.offers.length, "Ausbauten fehlen");
+    w.money = 1e30; w.staff = w.staff.map((_, i) => i < 12 ? 100 : 0);
+    for (let n = 0; n < 200 && w.offers.length; n++) assert.ok(w.build(w.offers[0].id));
+    assert.ok(w.extra.every(Boolean)); assert.ok(w.tier.slice(0, 12).every(n => n === TIERS.length));
+    near(w.strength(0), 100 * 2 ** TIERS.length * w.bonus, "Oma voll ausgebaut");
+  },
+  link_needs_a_hand() {   // weder das Maskottchen noch das ruhende Fadenkreuz treffen den Link
+    const w = new Works({ seed: 2 }); let spots = 0; w.hold(true);
+    for (let i = 0; i < 1200; i++) for (const one of w.step(.1)) spots += Number(Boolean(one.spot));
+    assert.equal(spots, 0);
+    w.at = [...w.link]; assert.ok(w.onLink); w.at = null; w.steer(1, 0); w.aim = [...w.link]; assert.ok(w.onLink);
+  },
+  tricks_block_nothing() {
+    for (const trick of ["cookie", "captcha", "decoy", "price"]) {
+      const w = middle(); w.strike(trick, 3);
+      const { sum } = w; w.at = [...HOME]; w.last = -9; assert.ok(w.press()); w.money = 1e12; assert.ok(w.buy(0)); w.step(1); assert.ok(w.sum > sum);
+      for (let i = 0; i < 400; i++) w.step(.1);
+      assert.ok(!w.dull || w.dull.until > w.clock); assert.ok(!w.block || w.block.until > w.clock, trick);
     }
-    const firm = firmly(23); firm.cast("IDLE"); firm.release(2); assert.ok(run(firm, 3).some(one => one.kind === "bite" && one.spot), "klickt von selbst, und zwar auf den Link");
   },
-  boss_needs_a_last_blow() {
-    const firm = firmly(12, { goal: 1 }); firm.hold(true); run(firm, 3); assert.equal(firm.waiting, "finale");
-    firm.finish(0); assert.equal(firm.state, "play"); near(firm.hp, firm.floors.at(-1) * .05);
-    run(firm, 5); firm.finish(1); assert.equal(firm.state, "won"); assert.ok(firm.stars >= 1 && firm.spare <= 9);
+  nothing_comes_too_early() {
+    const w = works({ firms: 1 }).w; assert.deepEqual(Object.keys(SINCE).filter(what => w.has(what)).sort(), ["IDLE", "gold", "letter"]);
+    assert.equal(new Works({}).known, 1); assert.equal(FIRMS.length, LAST + 1);
   },
-  house_rules() {
-    const ring = firmly(12); ring.count.oma = 1; ring.time = 10; assert.equal(ring.work, 0);
-    const refill = firmly(15); refill.earn(refill.floors[0] * 1.01, "fork"); assert.deepEqual([refill.floor, refill.left], [1, plan(15).time + 5]);
-    const sale = firmly(17), full = sale.price("fork"); sale.time += 20; assert.ok(sale.price("fork") < full * .6);
-    const course = firmly(19), prices = Array.from({ length: 70 }, (_, i) => { course.time = i / 10; return course.price("fork"); }); near(Math.max(...prices) / Math.min(...prices), 4, .05);
-    const budget = firmly(23), { money } = budget; budget.hold(true); run(budget, 2); assert.equal(budget.money, money);
-    const memory = firmly(24); memory.money = 1e40; for (const name of plan(24).helpers.slice(1)) memory.buy(name); run(memory, 2); assert.equal(plan(24).helpers.slice(1).filter(name => memory.count[name]).length, 2);
-    const caps = firmly(25), loud = caps.hand; caps.time = 9; assert.ok(loud > caps.hand * 2);
-    const regrow = firmly(27); regrow.hp = 1; run(regrow, 1); assert.ok(regrow.hp > 1);
-    const orbit = firmly(28), away = []; run(orbit, 8, () => away.push(Math.abs(orbit.spot[0] - HOME[0]))); assert.ok(Math.max(...away) > 50);
-    const fee = firmly(31, { goal: 8 }); fee.money = 0; fee.earn(fee.floors[0] * 1.01, "fork"); assert.ok(fee.door > 0 && fee.floor === 0); fee.money = fee.door; assert.ok(fee.pay() && fee.floor === 1 && !fee.door);
-    const chain = firmly(32); chain.bait(100, false); chain.snatch(); assert.equal(chain.things.filter(one => !one.gone).length, 2);
-    const coffee = firmly(33); coffee.count.oma = 1; coffee.bait(100, false); coffee.snatch(); assert.ok(coffee.turbo > 8); run(coffee, 9.2); assert.ok(coffee.flat > 0 && coffee.work === 0);
-    const title = firmly(34); title.money = 1e60; const [, name] = plan(34).helpers; for (let i = 0; i < 5; i++) title.buy(name); assert.equal(title.count[name], 3);
-    const ink = firmly(35), before = ink.price(plan(35).helpers[1]); ink.money = 1e60; ink.buy("fork"); near(ink.price(plan(35).helpers[1]), before * 1.1, .01);
-    const choir = new Firm(36, { goal: 10, seed: 2 }); assert.equal(choir.singers, 4);
+
+  // --- Auf der Bühne ---
+  async numbers_never_nan() {
+    const { firms: { digits, short, unit } } = await open();
+    for (const junk of [NaN, undefined, null, -5, -Infinity, "x", 0]) { assert.equal(digits(junk), "0"); assert.equal(short(junk), "0"); }
+    for (let e = -2; e < 40; e += .01) { const text = short(10 ** e) + unit(10 ** e); assert.ok(!/NaN|undefined|∞.*∞|1\.000 [kMGTPEZY]|Infinity/.test(text), `1e${e.toFixed(2)}: ${text}`); }
+    assert.ok(short(Infinity) && unit(Infinity)); assert.equal(short(999999), "1 M"); assert.equal(short(9999), "9.999");
+    for (const n of [1e21, 1e24, 1e27, 1e30, 1e33]) assert.ok(short(n).length < 8 && unit(n));
   },
-  reasons_fit() {
-    const lost = play(12, "nurklicken", 1); assert.equal(lost.state, "lost"); assert.equal(lost.why, "lazy");
-    const idle = firmly(5); run(idle, 100); assert.equal(idle.why, "hold");
-    const blind = firmly(5); blind.at = [HOME[0], HOME[1] + 140]; blind.hold(true); blind.count.fork = 0; run(blind, 100, () => { blind.money = 0; }); assert.equal(blind.why, "link");
+  async first_visit() {
+    const v = await visit();
+    assert.ok(v.card().textContent.includes("Dein Betrieb")); assert.deepEqual(v.scenes, [1]);
+    v.yes(); await run(2000);
+    assert.equal(v.count(), 0); await run(16000);
+    v.tiles()[0].click(); assert.equal(v.count(), 1); assert.equal(v.last().staff[0], 1);   // jeder Kauf wird gleich gespeichert
+    fireWindow("keydown", { key: " ", target: v.field() }); await run(3000); fireWindow("keyup", { key: " " });
+    const kept = v.stored.length; v.halt.abort(); await run(50);
+    assert.equal(v.stored.length, kept + 1); assert.equal(v.out, null); v.gone();
+  },
+  async coming_back() {
+    const firm = middle().save(Date.now() - 8 * HOUR * 1000), v = await visit({ firm, mails: 7 });
+    assert.ok(v.card().textContent.includes("Während du weg warst") && v.card().textContent.includes("7 echte Spammails"), v.card().textContent);
+    assert.ok(v.last().money > firm.money && v.last().firm === firm.firm && v.last().mails === firm.mails + 7);
+    v.yes(); await run(500); v.halt.abort(); await run(50); v.gone();
+    const soon = await visit({ firm: { ...firm, at: Date.now() - 20000 } }); assert.equal(soon.card(), null); soon.halt.abort(); await run(50); soon.gone();
+    const ahead = await visit({ firm: { ...firm, at: Date.now() + 1e9 } }); assert.equal(ahead.card(), null); assert.ok(ahead.last().money < firm.money * 1.02, "Uhr zurück"); ahead.halt.abort(); await run(50); ahead.gone();
+  },
+  async all_twelve_then_bankruptcy() {
+    const v = await visit({ firm: { ...middle().save(Date.now()), firm: 12, part: .999999999, scene: 11 }, strength: 2 });
+    await run(12000);
+    assert.deepEqual(v.scenes, [12]); assert.equal(v.finales, 1);
+    assert.ok(v.out?.won && v.out.stars >= 1 && v.out.stars <= 3 && v.out.score > 0 && v.out.score <= 1e7 && v.out.lines.length <= 3, JSON.stringify(v.out));
+    assert.equal(v.rated.at(-1), v.out.stars); assert.ok(v.rated.slice(0, -2).includes(undefined)); v.gone();
+    const again = await visit({ firm: v.last() });
+    await run(500); again.root().querySelector(".clicker-door").click(); assert.ok(again.card()); again.yes(); await run(3000);
+    assert.equal(again.last().runs, 1); assert.equal(again.last().firm, 1); assert.ok(again.last().sum >= v.last().sum); again.halt.abort(); await run(50); again.gone();
+  },
+  async leaving_any_time() {   // auch während einer Karte, eines Zaubers und des letzten Schlags
+    for (const [firm, act] of [[undefined, () => {}], [middle().save(Date.now()), v => v.root().querySelector(".clicker-idle").click()], [{ ...middle().save(Date.now()), firm: 4, part: .999999, scene: 4 }, () => run(2000)]]) {
+      const v = await visit({ firm, slow: true }); await act(v); await run(300); v.halt.abort(); await run(300); assert.equal(v.out, null); await run(9000); v.gone();
+    }
+  },
+  async hidden_tab() {
+    const v = await visit({ firm: { ...middle().save(Date.now()), scene: 12 } }); await run(500);
+    const real = Date.now, { money } = v.last(), kept = v.stored.length;
+    document.hidden = true; await run(5000); assert.equal(v.stored.length, kept);
+    Date.now = () => real() + 600000; document.hidden = false; await run(200); Date.now = real;
+    assert.ok(v.card()?.textContent.includes("10 Minuten"), v.card()?.textContent); assert.ok(v.last().money > money); v.halt.abort(); await run(50); v.gone();
+  },
+  sources_are_clean() {
+    for (const name of ["clicker.js", "clicker-view.js", "clicker-crowd.js", "clicker-firms.js"]) {
+      const text = readFileSync(new URL("../spamdizzle/static/" + name, import.meta.url), "utf8");
+      assert.ok(!/innerHTML\s*=|insertAdjacentHTML|\beval\(|localStorage|sessionStorage|indexedDB|https?:/.test(text), name);
+      if (name === "clicker.js") assert.ok(!/Math\.random|document|window/.test(text), name);
+    }
   },
 };
-/** Auf der Bühne aus Pappe: einmal ganz durchspielen, mit allem, was der Rahmen dazugibt */
-const { errors, fireWindow, load, run: wait, waitingFrames, windowListeners } = await import("./stage.mjs");
-const { folder } = await load(), view = await import(pathToFileURL(join(folder, "clicker-view.js"))), texts = await import(pathToFileURL(join(folder, "clicker-firms.js"))), { WORLD } = await import(pathToFileURL(join(folder, "town.js")));
-const quiet = new Proxy({}, { get: () => () => {} }), told = [];
-function begin(k, more = {}) {
-  const stage = document.createElement("div"), box = { stage, listeners: windowListeners(), said: [] }; document.body.append(stage); told.length = 0;
-  const signal = Object.assign(document.createElement("i"), { aborted: false }), g = { hard: false, help: 0, calm: { matches: false }, noise: quiet, some: list => list[0], signal, paused: () => box.halt, show: one => told.push(one), say: text => box.said.push(text), shout() {}, spell: async () => 2, finale: async () => 2, more: async () => 0, face: () => ({ width: 200, height: 200 }), ...more };
-  box.end = null; box.signal = signal; view.play(stage, k, g).then(end => { box.end = end; }, error => { box.end = error; errors.push(error.stack); });
-  return box;
+
+/** Frisch geladene Module auf einer leeren Bühne */
+async function open() {
+  const { folder } = await load(), get = name => import(pathToFileURL(join(folder, name)));
+  globalThis.document.hidden = false;
+  return { view: await get("clicker-view.js"), firms: await get("clicker-firms.js"), art: await get("art.js") };
 }
-const gone = ({ stage, listeners }) => { assert.equal(stage.childNodes.length, 0, "Bühne leer"); assert.equal(windowListeners(), listeners, "keine Lauscher mehr"); assert.deepEqual(errors, []); };
-Object.assign(tests, {
-  briefs() {
-    for (const [k, hard] of [...Array.from({ length: 48 }, (_, i) => [i + 1]), [1, true], [2, true], [3, true]]) {
-      const { how, count, label, per, aims: [[name, shapes, floors]] } = view.brief(k, hard);
-      assert.ok(how.length > 20 && how.length < 230 && name && shapes.length && floors >= 3 && label === "Sekunden", `Level ${k}`);
-      assert.equal(count, plan(k, hard).time); assert.equal(per, 15);
-    }
-    assert.ok(Object.values(SINCE).filter(k => k > 1).every(k => view.brief(k).fresh), "Neues wird angekündigt");
-  },
-  houses_are_on_the_map() {   // clicker-firms.js schneidet sie aus der Stadtkarte aus
-    const map = WORLD.draw(), all = [...map.matchAll(/translate\((\S+) (\S+)\)/g)];
-    for (let k = 1; k <= 36; k++) { const { place, art, name } = texts.firmOf(k); assert.ok(name, `Level ${k}`); if (art) continue; const [, , x, y] = WORLD.places[place]; assert.ok(all.some(at => Math.hypot(at[1] - x, at[2] - y) < 40), `Level ${k}: ${name}`); }
-  },
-  every_reason_has_words() { for (const why of ["close", "door", "lazy", "letter", "fake", "block", "hold", "link", "plan"]) assert.ok(texts.WHY[why]); },
-  async wins_on_stage() {
-    let feed = null; const box = begin(1, { extra: 1, fed: f => { feed = f; } }), root = box.stage.childNodes[0], canvas = root.childNodes[0];
-    assert.equal(told[0].count, plan(1).time + 10, "zehn Sekunden mehr, gleich zu Beginn"); assert.deepEqual([feed(2), feed(2)], [2, 1]);
-    await wait(100); fireWindow("keydown", { key: " ", target: canvas, preventDefault() {} });
-    for (let i = 0; i < 90 && !box.end; i++) { fireWindow("keydown", { key: "1", target: canvas, preventDefault() {} }); fireWindow("keyup", { key: "1" }); await wait(1000); }
-    assert.ok(box.end?.won && box.end.stars >= 1 && box.end.score > 5000 && box.end.spare >= 0 && !("why" in box.end), JSON.stringify(box.end)); assert.equal(told.at(-1).score, box.end.score); gone(box);
-  },
-  async boss_on_stage() {
-    let blows = 0; const box = begin(12, { help: 4, finale: async () => blows++ ? 2 : 0 }), canvas = box.stage.childNodes[0].childNodes[0], press = key => { fireWindow("keydown", { key, target: canvas, preventDefault() {} }); fireWindow("keyup", { key }); };
-    await wait(100); fireWindow("keydown", { key: " ", target: canvas, preventDefault() {} });
-    for (let i = 0; i < 90 && !box.end; i++) { press("4"); press("3"); press("2"); press("1"); await wait(800); }
-    assert.ok(blows >= 2 && box.end?.won, `${blows} Schläge, ${JSON.stringify(box.end)}`); gone(box);
-  },
-  async loses_with_a_reason() {
-    let asked = 0; const box = begin(8, { more: async () => asked++ ? 0 : 5 }); await wait(63000);
-    assert.equal(asked, 2, "einmal gerettet"); assert.ok(box.end && !box.end.won && box.end.stars === 0 && Object.values(texts.WHY).includes(box.end.why), JSON.stringify(box.end)); gone(box);
-  },
-  async pause_and_quit() {
-    const box = begin(36); await wait(50); assert.deepEqual(errors, []); const { count } = told[0]; box.halt = true; await wait(3000); assert.equal(told.at(-1).count, count, "in der Pause steht die Uhr");
-    box.halt = false; await wait(5000); assert.ok(told.at(-1).count < count); box.signal.fire("abort"); await wait(100); assert.equal(box.end.won, false); assert.equal(waitingFrames(), 0); gone(box);
-  },
-  async wild_and_calm() { for (const [k, more] of [[24, {}], [2, { hard: true }], [50, { calm: { matches: true } }]]) { const box = begin(k, more), canvas = box.stage.childNodes[0].childNodes[0]; fireWindow("keydown", { key: " ", target: canvas, preventDefault() {} }); for (const key of ["i", "e", "s", "2", "3", "4"]) { fireWindow("keydown", { key, target: canvas, preventDefault() {} }); await wait(3000); } box.signal.fire("abort"); await wait(100); gone(box); } },
-  clean_files() {
-    for (const name of ["clicker", "clicker-view", "clicker-crowd", "clicker-firms"]) { const code = readFileSync(new URL(`../spamdizzle/static/${name}.js`, import.meta.url), "utf-8"); assert.doesNotMatch(code, /innerHTML\s*=|insertAdjacentHTML|\beval\(|localStorage|sessionStorage|indexedDB|https?:/); }
-    assert.doesNotMatch(readFileSync(new URL("../spamdizzle/static/clicker.js", import.meta.url), "utf-8"), /Math\.random|document|window/);
-  },
-});
-for (const [name, test] of Object.entries(tests)) {
-  try { await test(); } catch (error) { process.stdout.write(`${name}: ${error.stack}\n`); process.exitCode = 1; }
+/** Ein Besuch im Betrieb. firm: was gespeichert war, mails: so viel echter Spam wartet schon, slow: Minispiele werden nie fertig */
+async function visit({ firm = null, mails = 0, strength = 1, slow = false } = {}) {
+  const { view } = await open(), before = windowListeners(), stage = document.createElement("div"), halt = new AbortController(), face = document.createElement("canvas");
+  Object.assign(stage, { clientWidth: 390 }); face.width = face.height = 200; $("view-spiel").append(stage);
+  const quiet = new Proxy({}, { get: () => () => {} }), v = { halt, stored: [], rated: [], scenes: [], finales: 0, out: undefined };
+  const wait = value => slow ? new Promise(() => {}) : Promise.resolve(value);
+  view.play(stage, 1, {
+    firm, stars: 216, calm: { matches: false }, noise: quiet, some: list => list[0], say() {}, shout() {}, hurry() {}, show: ({ count, score, bar }) => assert.ok(count >= 0 && score > 0 && bar[0] < bar[1], "Der Rahmen braucht Punkte und Sternmarken"), paused: () => false, face: () => face, signal: halt.signal,
+    store: (one, stars) => { assert.ok(view.sane(one)); assert.deepEqual(view.sane(one), one); v.stored.push(one); v.rated.push(stars); }, scene: async i => { v.scenes.push(i); }, fed: take => { if (mails) take(mails); }, spell: () => wait(strength), finale: () => { v.finales++; return wait(strength); },
+  }).then(out => { v.out = out; }, error => errors.push(String(error.stack)));
+  Object.assign(v, { root: () => stage.querySelector(".clicker-root"), field: () => stage.querySelector(".clicker-field"), tiles: () => stage.querySelectorAll(".clicker-buy"), last: () => v.stored.at(-1), count: () => Number(v.tiles()[0].children[3].hidden ? 0 : v.tiles()[0].children[3].textContent),
+    card: () => { const one = stage.querySelector(".clicker-card"); return one && !one.hidden ? one : null; }, yes: () => v.card().querySelector(".clicker-yes").click(),
+    gone: () => { assert.equal(stage.children.length, 0, "Reste auf der Bühne"); assert.equal(windowListeners(), before, "Horcher bleiben"); assert.equal(waitingFrames(), 0, "es malt weiter"); stage.remove(); assert.deepEqual(errors, []); } });
+  await run(200);
+  return v;
 }
+
+const only = process.argv[2], from = process.hrtime.bigint();
+let failed = 0, count = 0;
+for (const [name, test] of Object.entries(TESTS)) {
+  if (only && name !== only) continue;
+  count++;
+  const start = process.hrtime.bigint();
+  try { await test(); if (only || process.env.ZEIT) console.log(name, Number(process.hrtime.bigint() - start) / 1e9); } catch (error) { failed++; process.stdout.write(`FEHLER ${name}: ${error.stack.split("\n").slice(0, 5).join("\n")}\n`); }
+}
+if (failed || only || process.env.ZEIT) console.log(`${count - failed} von ${count} Tests zu Klickbetrug bestanden, ${(Number(process.hrtime.bigint() - from) / 1e9).toFixed(1)} s, Uhr ${Math.round(clock.now / 1000)} s`);
+process.exitCode = failed ? 1 : 0;

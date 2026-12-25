@@ -117,7 +117,8 @@ class LanguageTest(unittest.TestCase):
             texts = re.findall(r'(\b(?:t|tone)\(|, |: )?(%s|`[^`]*`)' % TEXT, code)
             known = page_texts()
             for _, text in texts:
-                if re.search(r"\w \w.*[.!?]$", text[1:-1]) and text[0] in '"`':
+                # Bloß klein geschriebene Wörter sind kein Satz, sondern eine Liste von Mails fürs Band
+                if re.search(r"\w \w.*[.!?]$", text[1:-1]) and re.search(r"[A-ZÄÖÜ{]", text) and text[0] in '"`':
                     self.assertIn(text[1:-1] if text[0] == "`" else json.loads(text), known, os.path.basename(path))
 
     def test_every_reason_is_explained(self):

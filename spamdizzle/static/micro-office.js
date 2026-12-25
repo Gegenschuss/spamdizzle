@@ -64,7 +64,7 @@ export const GAMES = {
     };
   } },
   queue: { order: t("Deine Nummer!"), wall: "#ffe3a6", how: "tap", start: (random, pace) => {
-    const a = 1 + Math.floor(random() * 9), b = (a + 1 + Math.floor(random() * 7)) % 9 + 1, mine = a * 10 + b, near = mixed(random, [b * 10 + a, mine + 1, mine - 1, a * 10 + b % 9 + 1, (a % 9 + 1) * 10 + b]).filter((one, i, all) => one !== mine && one > 9 && one < 100 && all.indexOf(one) === i), at = 2 + Math.floor(random() * 3);
+    const a = 1 + Math.floor(random() * 9), b = (a + 1 + Math.floor(random() * 7)) % 9 + 1, mine = a * 10 + b, near = mixed(random, [b * 10 + a, mine + 1, mine - 1, a * 10 + b % 9 + 1, (a % 9 + 1) * 10 + b]).filter((one, i, all) => one !== mine && one > 9 && one < 100 && all.indexOf(one) === i), at = 1 + Math.floor(random() * 4) + (pace > 1.2 ? 1 : 0);
     const calls = [...near, 11, 88, 23].filter(one => one !== mine).slice(0, 6);
     calls.splice(at, 0, mine);
     return {
@@ -79,7 +79,7 @@ export const GAMES = {
         if (this.now === mine) { this.hit = true; noise.cash(); pen.burst(50, 28, GOLD, 26); } else { this.wrong++; this.sore = 1; noise.refuse(); }
       },
       get over() { return this.hit; },
-      get score() { return this.hit ? clamp(1 - this.wrong * .3) : 0; },
+      get score() { return this.hit ? clamp(1 - this.wrong * .55) : 0; },   // wer sich vordrängelt, steht wieder hinten
       draw(pen) {
         const shy = Math.sin(this.sore * 25) * this.sore * 3;
         pen.box(50, 90, 110, 24, "#c98a5e");
@@ -141,9 +141,11 @@ export const GAMES = {
     };
   } },
   flap: { order: t("Flattern!"), wall: "#8ccbf5", how: "tap", start: (random, pace, fresh) => {
-    const one = 36 + random() * 24, two = clamp(one + (random() * 2 - 1) * 20, 34, 62);
+    // Oben, Mitte oder unten: Wer nur gleichmäßig flattert, trifft davon eins. Hinunter dauert es länger.
+    const edge = () => random() < .5 ? 0 : 2, first = random() < .28 ? 1 : edge(), second = first === 1 ? edge() : random() < .5 ? 1 : first;
+    const [one, two] = [first, second].map(at => [25, 49, 72][at] + random() * 2 - 1), sink = second > first ? 14 + (pace - 1) * 34 : 0;
     return {
-      y: 46, fall: -34, walls: fresh ? [{ x: 90, gap: one }, { x: 140, gap: two }] : [{ x: 80, gap: one }, { x: 134, gap: two }], passed: 0, crashed: false, clock: 0, flap: 0,
+      y: 48 + random() * 6, fall: -34, walls: [{ x: fresh && !sink ? 90 : 80, gap: one }, { x: (fresh ? 137 : 134) + sink, gap: two }], passed: 0, crashed: false, clock: 0, flap: 0,
       step(dt, hand, pen) {
         this.clock += dt;
         this.flap = Math.max(0, this.flap - dt * 5);
@@ -176,7 +178,7 @@ export const GAMES = {
   tug: { order: t("Ziehen bei Grün!"), wall: "#f2c6e6", how: "tap", start: (random, pace) => {
     const ends = [.6, 1.05, 1.7, 2.15, 9].map((end, i) => i < 4 ? end + random() * .1 : end);
     return {
-      pulled: 0, clock: 0, tug: 0, sore: 0, shown: 0,
+      pulled: 0, clock: 0, tug: 0, sore: 0, shown: 0, wrong: 0,
       get green() { return ends.findIndex(end => this.clock < end) % 2 === 0; },
       step(dt, hand, pen) {
         const before = this.green;
@@ -187,10 +189,10 @@ export const GAMES = {
         if (this.green !== before) if (this.green) noise.pick(); else noise.alarm();
         this.pulled = Math.max(0, this.pulled - .25 * pace * dt);
         if (!pressed(hand) || this.tug > .2) return;   // so schnell greift niemand nach
-        if (this.green) { this.pulled++; this.tug = 1; noise.land(); if (this.over) { noise.cash(); pen.burst(30, 60, GOLD, 40); } } else { this.pulled = Math.max(0, this.pulled - 2); this.sore = 1; noise.refuse(); }
+        if (this.green) { this.pulled++; this.tug = 1; noise.land(); if (this.over) { noise.cash(); pen.burst(30, 60, GOLD, 40); } } else { this.pulled = Math.max(0, this.pulled - 2); this.wrong++; this.sore = 1; noise.refuse(); }
       },
       get over() { return this.pulled >= 6; },
-      get score() { return clamp(this.pulled / 6); },
+      get score() { return clamp(this.pulled / 6 - Math.max(0, this.wrong - 1) * .2); },   // einmal zu spät losgelassen ist noch kein Beinbruch
       draw(pen) {
         const x = 61 - this.shown * 5.2 + Math.sin(this.sore * 25) * this.sore * 2, { green } = this;
         pen.box(50, 94, 110, 22, "#b06a9b");
@@ -236,10 +238,10 @@ export const GAMES = {
     };
   } },
   rocket: { order: t("Rechtzeitig verkaufen!"), wall: "#1f3a4d", how: "tap", start: (random, pace) => {
-    const end = (1.35 + random() * 1.05) / Math.sqrt(pace), high = clock => (Math.min(clock, end) / end) ** 1.5;
+    const end = 1.15 + random() * 1.65, hot = .5 / pace ** .3, high = clock => (Math.min(clock, end) / end) ** 1.5;
     return {
       end, clock: 0, sold: 0, fell: 0, high,
-      get hot() { return this.clock > end - .5 && !this.fell; },
+      get hot() { return this.clock > end - hot && !this.fell; },
       step(dt, hand, pen) {
         const before = this.clock;
         this.clock += dt;
@@ -247,7 +249,7 @@ export const GAMES = {
         if (pressed(hand)) { this.sold = this.clock; noise.cash(); pen.burst(14 + this.clock * 26, 78 - high(this.clock) * 58, GOLD, 34); } else if (this.clock >= end) { this.fell = 1; noise.boom(.9); pen.burst(14 + end * 26, 20, RED, 40); }
       },
       get over() { return Boolean(this.sold || this.fell); },
-      get score() { return this.fell || !this.sold ? 0 : this.sold / end > .7 ? 1 : this.sold / end > .45 ? .6 : .2; },
+      get score() { return this.fell || !this.sold ? 0 : this.sold > end - hot ? 1 : this.sold > end - hot - .15 ? .6 : .2; },
       draw(pen) {
         for (let i = 0; i < 5; i++) pen.line([[8, 20 + i * 14.5], [94, 20 + i * 14.5]], .5, "#3f6d86");
         const now = Math.min(this.sold || this.clock, end), curve = Array.from({ length: 25 }, (_, i) => { const at = now * i / 24; return [14 + at * 26, 78 - high(at) * 58]; }), [x, y] = curve.at(-1), shy = this.hot && !this.sold ? Math.sin(this.clock * 70) * 1.6 : 0;

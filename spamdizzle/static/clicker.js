@@ -1,341 +1,355 @@
-// Klickbetrug, die Regeln: eine Spam-Firma, eine Uhr und Helfer, die mitklicken. Ohne Bild und Ton, dieselbe Saat bringt dasselbe Spiel.
+// Klickbetrug, die Regeln: ein Betrieb, der bleibt, und zwölf Firmen, die nacheinander aufgefressen werden. Ohne Bild und Ton, dieselbe Saat bringt dasselbe Spiel.
 
 import { dice } from "./match.js";
 
-export const WIDE = 600, HIGH = 800, HOME = [300, 332], BIG = 138;   // wo die Firma steht und wie groß sie ist
-export const PACE = 7, LINK = 52;   // so oft je Sekunde klickt, wer hält. So nah muss man am wandernden Abmelde-Link sein, dann zählt es dreifach
-const HASTE = .1, COAST = .4;   // so lang ist der Abstand zwischen zwei Klicks mindestens, und so lange klickt es nach dem Loslassen weiter
-/** Was es zu kaufen gibt: die Gabel macht den eigenen Klick stärker, alle anderen klicken selbst */
-export const HELP = ["fork", "oma", "intern", "shred", "bots", "call", "cloud", "hole"];
-/** Ab welchem Level es was gibt. Neues kommt einzeln. crew: Die älteren Helfer arbeiten schon und stehen nicht mehr im Regal. */
-export const SINCE = { fork: 1, oma: 2, gold: 3, intern: 4, cookie: 5, letter: 6, EXPUNGE: 7, shred: 8, crew: 8, fake: 9, captcha: 10, bots: 11, IDLE: 13, price: 14, call: 16, flee: 18, cloud: 20, decoy: 21, hole: 30 };
-const AGAINST = { hand: ["cookie", "flee", "decoy"], work: ["captcha", "price"] }, TRICKS = [...AGAINST.hand, ...AGAINST.work];
-const LOOK = 9, AGAIN = 14, WARN = 4.5, MOST = 3, LONG = { cookie: 6, captcha: 7, decoy: 6, flee: 7, price: 8 };   // Rundmails: die erste, der Abstand, die Vorwarnung, wie viele, und wie lange es dann dauert
-const COST = 5, GAIN = 3.2, FIRST = [25, 70, 350, 1750], RATE = [1, 12, 69, 390];   // Regalplätze: Was der erste Kauf kostet und bringt. Jeder weitere kostet das COST-Fache und bringt das GAIN-Fache
-const HEAP = .5;   // so viel mehr bringt alles, wenn der Trümmerhaufen voll ist. Er wächst mit jedem Klick auf den Link und wird langsam weggetragen.
-const SLIP = 100, MAIL = 5, MAILS = 3;   // so viele Punkte kostet ein Ausrutscher, so viele Sekunden bringt eine echte Spammail, und so viele dürfen es je Runde sein
-
-/** Die Level: Firma, Sekunden, Etagen, Zehnerpotenz der Kalorien darin (geeicht mit den Bots in test_clicker.mjs), Hausregel */
-const LEVELS = [
-  ["box", 40, 3, 3.35, "wait"], ["customs", 40, 4, 4.1], ["boss", 40, 4, 4.55], ["sale", 42, 5, 5.19], ["support", 46, 5, 4.99], ["today", 48, 5, 5.09],
-  ["mine", 50, 5, 5.43], ["singles", 50, 5, 5.72], ["wheel", 52, 5, 5.58], ["grandson", 52, 5, 5.77], ["jackpot", 54, 6, 5.72], ["modem", 60, 6, 5.92, "ring"],
-  ["before", 54, 5, 5.92], ["pump", 54, 6, 6.02], ["copies", 30, 7, 6.16, "refill"], ["pharmacy", 55, 6, 5.97], ["outlet", 55, 6, 6.07, "sale"], ["exit", 56, 6, 6.21],
-  ["bank", 56, 6, 6.31, "course"], ["palace", 57, 6, 6.31], ["clinic", 57, 6, 6.26], ["fax", 58, 6, 6.41, "twins"], ["book", 50, 6, 5.82, "budget"], ["giant", 65, 7, 5.58, "memory"],
-  ["first", 58, 6, 6.7, "caps"], ["uncles", 58, 6, 6.16, "uncles"], ["copier", 58, 6, 6.31, "regrow"], ["ring", 60, 6, 6.46, "orbit"], ["pyramid", 60, 6, 6.85, "pyramid"], ["cafe", 60, 7, 7.43],
-  ["toll", 60, 6, 7.14, "fee"], ["tree", 60, 6, 7.24, "chain"], ["bus", 60, 6, 7.43, "coffee"], ["doctor", 60, 6, 6.41, "title"], ["ink", 60, 6, 6.46, "ink"], ["vikings", 70, 8, 8.12, "choir"],
-];
-/** Fürs Püree: bekannte Hausregeln, aber je zwei auf einmal */
-const MIXED = [["bank", 60, 6, 7.53, "course", "orbit"], ["tree", 60, 6, 6.25, "chain", "memory"], ["uncles", 60, 6, 7.4, "uncles", "regrow"]];
-/** Endlos: Firma, Hausregel und die Zehnerpotenz, bei der es für Geübte gerade noch geht */
-const POOL = [["bank", "course", 7.2], ["ring", "orbit", 7.05], ["pyramid", "pyramid", 7.6], ["tree", "chain", 7.2], ["uncles", "uncles", 6.8], ["copier", "regrow", 7.05], ["ink", "ink", 6.3], ["toll", "fee", 7], ["bus", "coffee", 7.2], ["first", "caps", 7.45], ["fax", "twins", 7.3], ["outlet", "sale", 7.15]];
-
-/** Der Plan für Level k. Endlos zieht aus den Hausregeln, erst eine, ab Runde 6 zwei */
-export function plan(k, hard = false) {
-  const round = hard ? 0 : Math.max(0, k - LEVELS.length), random = dice(k * 977 + 5), one = POOL[Math.floor(random() * POOL.length)], two = POOL[Math.floor(random() * POOL.length)];
-  const [name, time, floors, goal, ...rules] = hard ? MIXED[k - 1] : round ? [one[0], 60, 6, (round > 5 ? Math.min(one[2], two[2]) : one[2]) - .8 + round * .16, one[1], round > 5 ? two[1] : ""] : LEVELS[k - 1];
-  const at = hard ? 34 : Math.min(k, 36), has = what => SINCE[what] <= at, known = HELP.filter(has);
-  return { k, name, time, floors, goal, rules: new Set(rules), has, boss: !hard && !round && k % 12 === 0, unit: 10 ** (at < 8 ? 0 : Math.min(23, Math.round((k + (hard ? 30 : 0) - 6) * .75))), helpers: ["fork", ...known.slice(1).slice(-3)], crew: known.slice(1, -3), fresh: TRICKS.find(what => SINCE[what] === k) };
+/** Der gespeicherte Betrieb: [kleinster Wert, größter Wert, ganze Zahl?], bei einer Liste dazu ihre Länge und dieselbe Angabe für jeden Eintrag.
+ * Fehlt etwas oder ist es keine endliche Zahl, gilt der kleinste Wert, sonst wird auf die Grenzen gestutzt und abgerundet. Unbekanntes fliegt raus. Mehr wird nicht geprüft. */
+export const SHAPE = {
+  v: [1, 1, true], at: [0, 1e14, true], runs: [0, 1e6, true], sum: [0, 1e30], money: [0, 1e30],   // Fassung, wann gespeichert (Millisekunden), Insolvenzen, je verdient, Pfand
+  firm: [1, 13, true], part: [0, 1], time: [0, 1e9], first: [0, 1e9], scene: [0, 12, true], auto: [0, 1, true], mails: [0, 1e9, true],   // welche Firma, wie viel davon schon weg ist, gespielte Sekunden in dieser Runde, und wie viele es beim ersten Durchspielen waren, gezeigte Szenen, Prokurist an, echter Spam
+  staff: [0, 1000, true, 13], tier: [0, 4, true, 13], extra: [0, 1, true, 17],   // Helfer je Sorte, ihre Ausbaustufe, sonstige Ausbauten
+};
+const number = (x, [low, high, whole]) => { const n = typeof x === "number" && Number.isFinite(x) ? Math.min(high, Math.max(low, x)) : low; return whole ? Math.floor(n) : n; };
+/** Räumt einen gespeicherten Betrieb auf -> Betrieb oder null, wenn es keiner ist */
+export function sane(firm) {
+  if (!firm || typeof firm !== "object" || Array.isArray(firm) || firm.v !== 1) return null;
+  return Object.fromEntries(Object.entries(SHAPE).map(([key, rule]) => [key, rule[3] ? Array.from({ length: rule[3] }, (_, i) => number(Array.isArray(firm[key]) ? firm[key][i] : 0, rule)) : number(firm[key], rule)]));
 }
 
-export class Firm {
-  /** help: 0 bis 4, nach Niederlagen steckt weniger in der Firma. extra: Sekunden mehr. goal: eine andere Zehnerpotenz, zum Eichen. calm: Schlagzeilen fliegen langsamer */
-  constructor(k, { seed = 1, hard = false, help = 0, extra = 0, goal, calm = false } = {}) {
-    const p = this.plan = plan(k, hard), whole = 10 ** (goal ?? p.goal) * .5 ** help * p.unit, rich = p.has("crew"), first = Math.min((rich ? 250 : 60) * p.unit, whole / p.floors);
-    // Jede Etage hält ein Vielfaches der vorigen aus. So fällt alle paar Sekunden eine, obwohl die Zahlen davonlaufen.
-    const raw = Array.from({ length: p.floors }, (_, i) => first * (whole / first) ** (i / (p.floors - 1))), sum = raw.reduce((a, b) => a + b);
-    Object.assign(this, { random: dice(seed), calm, floors: raw.map(one => one * whole / sum), floor: 0, time: 0, left: p.time + extra, state: "play", events: [], money: 0, got: 0, count: Object.fromEntries(HELP.map(name => [name, 0])), earned: {} });
-    this.hp = this.floors[0];
-    if (rich) this.money = FIRST[2] * p.unit;
-    if (this.is("budget")) this.money = 1.2e5 * p.unit;
-    Object.assign(this, { at: null, aim: [...HOME], held: false, coast: 0, wait: 0, spot: [...HOME], link: [...HOME], angle: this.random() * 6, things: [], ids: 0, nextGold: 6, nextLetter: 9 + this.random() * 5 });
-    Object.assign(this, { block: null, memo: null, strikes: 0, nextMemo: LOOK, trick: "", again: Infinity, dull: null, fed: 0, heap: 0, turbo: 0, idle: 0, flee: 0, leak: 0, flat: 0, awake: 10, bought: 0, buys: 0, order: [], due: [], door: 0, paid: false, singers: this.is("choir") ? 4 : 0 });
-    Object.assign(this, { bonus: 0, caught: 0, slips: 0, delivered: 0, waiting: null, spells: { EXPUNGE: Number(p.has("EXPUNGE")), IDLE: Number(p.has("IDLE")) }, full: p.boss ? 6200 : 5000, tally: { letter: 0, fake: 0, block: 0, lazy: 0, bites: 0, spots: 0 } });
+export const WIDE = 600, HIGH = 800, HOME = [300, 262], BIG = 138;   // wo die Firma steht und wie groß sie ist
+export const LINK = 52, PACE = 4, COAST = .3;   // so nah am wandernden Abmelde-Link zählt ein eigener Klick dreifach. So oft je Sekunde klickt, wer hält, und so lange nach dem Loslassen noch
+const HASTE = .12, SHARE = .035, BITE = .09;   // schneller hintereinander geht nicht, und so viel vom Ertrag der Helfer bringt jeder eigene Klick mit und jeder Biss des Maskottchens
+/** Die Belegschaft, vom Billigsten zum Teuersten. Die letzte Sorte kommt erst nach der dritten Insolvenz. */
+export const STAFF = ["oma", "intern", "shred", "bots", "call", "cloud", "tube", "chain", "law", "data", "past", "hole", "card"];
+const COST = i => 12 * 9 ** i, RATE = i => 6.5 ** i, MORE = 1.15;   // was der erste kostet, was jeder je Sekunde schafft, und um so viel teurer wird jeder weitere
+export const TIERS = [10, 25, 50, 100], TRIPLE = 3;   // ab so vielen Stück gibt es den nächsten Ausbau. Er verdoppelt die Sorte und kostet das Dreifache des Stückpreises
+/** Drei Leihgaben, eine aus jedem Kapitel: alle so viele Sekunden eine Ladung. Jede schafft im Schnitt so viel wie die erste Oma und außerdem ein wenig vom Ertrag aller. */
+export const GIFTS = { cannon: 9, viking: 14, three: 21 };
+/** Sonstige Ausbauten: [Art, der wievielte, ab welcher Firma]. fork stärkt eigene Klicks, self das Maskottchen, gold die Schlagzeilen, all den ganzen Betrieb */
+export const EXTRA = [["fork", 1, 1], ["fork", 2, 4], ["fork", 3, 7], ["fork", 4, 10], ["self", 1, 2], ["self", 2, 5], ["self", 3, 9], ["gold", 1, 3], ["gold", 2, 8], ["all", 1, 2], ["all", 2, 3], ["all", 3, 5], ["all", 4, 6], ["all", 5, 8], ["all", 6, 9], ["all", 7, 11], ["all", 8, 12]];
+const DEAR = { fork: 5, self: 8, gold: 10, all: 14 }, ALL = 1.2, STALE = .15;   // so viele Stück der neuesten Sorte kostet das, so viel bringt jeder „all“, und auf so viel fällt der Preis eines Ladenhüters
+/** Die zwölf Firmen: Name, was sie aushalten, Hausregel. Der Name einer Sorte heißt, dass die hier dreimal so viel schafft. 4, 8 und 12 sind Endgegner. Danach kommt nur noch das Gericht. */
+export const FIRMS = [["box", 6e4, ""], ["boss", 3.4e6, "oma"], ["customs", 3e7, "toll"], ["return", 4e8, "shred"], ["support", 5.9e9, "call"], ["bank", 2.8e10, "course"], ["pyramid", 4.3e11, "pyramid"], ["calendar", 3.2e12, "week"], ["giant", 2.1e13, "memory"], ["copier", 5.9e13, "copies"], ["palace", 2.8e14, "sale"], ["rear", 3e15, "hole"], ["court", 1e18, ""]];
+export const FLOORS = 5, BOSS = 4, LAST = 12;
+/** In wie vielen Sekunden es zwei und drei Sterne gibt, und bei wie vielen Kalorien sie deshalb am Balken stehen */
+const QUICK = [6600, 4200], worth = seconds => 12000 - seconds * .6;
+export const STARS = QUICK.map(worth);
+/** Ab welcher Firma es was gibt */
+export const SINCE = { gold: 1, letter: 2, IDLE: 2, cookie: 3, many: 3, EXPUNGE: 5, fake: 5, captcha: 6, SEARCH: 7, price: 8, decoy: 9 };
+/** Was die ersten Insolvenzen freischalten */
+export const PERKS = { clerk: 1, twice: 2, card: 3 }, HARD = 6;   // Prokurist, zwei Hausregeln je Firma, eine neue Sorte. Ab der sechsten halten die Firmen jedes Mal mehr aus
+export const SPELLS = ["IDLE", "EXPUNGE", "SEARCH"], REST = [200, 200, 220];   // so viele Sekunden, bis sie wieder gehen
+const TRICKS = { cookie: 14, captcha: 16, decoy: 14, price: 18 }, WARN = 4, AGAIN = 60, PRIZE = 3;   // Schikanen und wie lange sie dauern. Jede geht von allein vorbei, keine hält die Klicks auf. Wer sie wegräumt, bekommt so viele Sekunden Ertrag
+const AWAY = 8 * 3600, DOZE = .5, NEARLY = .996, MAIL = 30, MAILS = 20;   // so lange wird allein weitergearbeitet, so schnell, und bis kurz vor Schluss. Eine echte Spammail bringt so viele Sekunden Ertrag, höchstens so viele zählen auf einmal
+const HEAP = .15, WEEK = 20, ROOM = 4;   // so viel mehr bringt alles bei vollem Trümmerhaufen, so lange ist im Kalender eine Sorte dran, so viele Sorten passen in den Großrechner
+
+export class Works {
+  /** saved: der gespeicherte Betrieb oder null. stars: Sterne aus den drei Kapiteln, jeder bringt 0,3 Prozent mehr */
+  constructor({ saved = null, stars = 0, seed = 1, calm = false } = {}) {
+    const { part, ...old } = sane(saved) || sane({ v: 1 });
+    Object.assign(this, old, { random: dice(seed), stars: Math.max(0, Math.min(324, Number(stars) || 0)), calm, events: [] });
+    this.eaten = this.whole * part;
+    Object.assign(this, { at: null, aim: [HOME[0], HOME[1] + 60], steered: -9, held: false, coast: 0, wait: 0, lick: 1, last: -1, clock: 0, spot: [...HOME], link: [...HOME], angle: this.random() * 6, things: [], ids: 0, nextGold: 14, nextFake: 70, nextLetter: 40, nextMemo: 40, nextBuy: 1, heap: 0, turbo: 0, idle: 0, leak: 0, block: null, memo: null, dull: null, trick: "", waiting: null, copies: 0, bought: -99, shown: {}, gift: Object.fromEntries(Object.entries(GIFTS).map(([name, every]) => [name, every * .4])) });
   }
-  tell(kind, more = {}) { this.events.push({ ...more, kind }); }   // kind zuletzt: Was fliegt, hat selbst eins
-  is(rule) { return this.plan.rules.has(rule); }
+  tell(kind, more = {}) { this.events.push({ ...more, kind }); }
+  /** Zum Wegspeichern */
+  save(now) { return sane({ ...Object.fromEntries(Object.keys(SHAPE).map(key => [key, this[key]])), v: 1, at: now, part: this.done }); }
 
   // --- Rechnen ---
-  get done() { return Math.min(1, (this.floor + (this.floor < this.floors.length ? 1 - Math.max(0, this.hp) / this.floors[this.floor] : 0)) / this.floors.length); }
-  get score() { return Math.max(0, Math.round((this.done * this.full + this.bonus) / 10) * 10); }
-  get bar() { return [this.full * 1.12, this.full * 1.38]; }
-  /** Wie Pfand gerade steht: 0,5 bis 2 */
-  get course() { return this.is("course") ? 2 ** Math.sin(this.time * .9) : 1; }
-  /** Klicks oder Helfer: Wer zählt gerade doppelt? */
-  get loud() { return Math.floor(this.time / 8) % 2 === 0; }
-  price(name) {
-    const { unit, helpers } = this.plan, slot = helpers.indexOf(name), n = this.count[name] + this.due.filter(one => one.name === name).length;
-    let price = FIRST[slot] * COST ** n * unit / this.course;
-    if (name === "intern") price *= .7;
-    if (this.dull?.name === name) price *= 3;
-    if (this.is("sale")) price *= Math.max(.3, .97 ** (this.time - this.bought));
-    if (this.is("ink")) price *= 1.1 ** this.buys;
-    return Math.ceil(price);
-  }
-  /** Was ein Helfer je Sekunde schafft, ohne dass ihn etwas aufhält */
-  strength(name) {
-    const { unit, helpers } = this.plan, slot = helpers.indexOf(name), n = this.count[name];
-    if (slot < 1 || !n) return 0;
-    let rate = RATE[slot] * GAIN ** (n - 1) * unit;
-    if (name === "hole") rate *= .5 * 1.6 ** this.floor;
-    if (name === "cloud") rate *= this.held && !this.idle ? .8 : 1.6;
-    if (this.is("pyramid") && slot > 1) rate *= 1 + .3 * this.count[helpers[slot - 1]];
+  get name() { return FIRMS[this.firm - 1][0]; }
+  /** Hausregeln: eine je Firma, nach der zweiten Insolvenz noch die einer anderen dazu */
+  get rules() { const { firm } = this, all = firm > LAST ? [] : [FIRMS[firm - 1][2]]; if (all.length && this.runs >= PERKS.twice) all.push(FIRMS[(firm + 4) % LAST][2]); return all.filter(Boolean); }
+  is(rule) { return this.rules.includes(rule); }
+  get whole() { return Math.min(1e28, FIRMS[this.firm - 1][1] * Math.max(1, (this.runs + 1) / HARD) ** 2); }
+  get boss() { return this.firm % BOSS === 0 && this.firm <= LAST; }
+  get done() { return Math.max(0, Math.min(1, this.eaten / this.whole)); }
+  get floor() { return Math.min(FLOORS - 1, Math.floor(this.done * FLOORS)); }
+  /** Alle zwölf sind pleite, jetzt läuft der Betrieb zum Spaß */
+  get won() { return this.firm > LAST; }
+  has(what) { return this.firm >= SINCE[what] || this.runs > 0; }
+  get many() { return this.staff.reduce((sum, n) => sum + n, 0); }
+  /** Wie viele sonstige Ausbauten dieser Art stehen */
+  grown(kind) { return EXTRA.reduce((sum, one, id) => sum + (one[0] === kind ? this.extra[id] : 0), 0); }
+  /** Was dauerhaft gilt */
+  get bonus() { return (1 + .003 * this.stars) * (1 + this.runs) * ALL ** this.grown("all"); }
+  /** Was nur gerade gilt */
+  get boost() { return (this.turbo > 0 ? 3 : 1) * (this.idle > 0 ? 2 : 1) * (this.leak > 0 ? .5 : 1) * (1 + HEAP * this.heap); }
+  /** So viele Sorten gibt es: jede Firma bringt eine neue, die zweite kommt schon nach der ersten Etage */
+  get known() { return Math.min(this.runs >= PERKS.card ? 13 : 12, this.firm === 1 && this.done < .2 ? 1 : this.firm + 1); }
+  /** Bei der Bank schwanken die Preise, im Palast fallen sie, solange niemand kauft, und der Zoll nimmt von der häufigsten Sorte doppelt */
+  get course() { return (this.is("course") ? 1.5 ** Math.sin(this.clock * .3) : 1) * (this.is("sale") ? 1.3 * Math.max(.45, .97 ** (this.clock - this.bought)) : 1); }
+  get top() { return this.staff.reduce((top, n, i) => n > this.staff[top] ? i : top, 0); }
+  /** Was so viele Stück auf einmal kosten */
+  price(i, many = 1) { return Math.ceil(COST(i) * MORE ** this.staff[i] * (MORE ** many - 1) / (MORE - 1) * this.course * (this.is("toll") && this.top === i ? 2 : 1)); }
+  /** So viele gehen sich gerade aus */
+  most(i) { return Math.max(0, Math.min(1000 - this.staff[i], Math.floor(Math.log(1 + this.money / this.price(i) * (MORE - 1)) / Math.log(MORE) + 1e-9))); }
+  /** Was eine Sorte je Sekunde schafft, ohne Hausregeln, die mehrere Sorten betreffen */
+  strength(i) {
+    if (!this.staff[i]) return 0;
+    let rate = this.staff[i] * RATE(i) * 2 ** this.tier[i] * this.bonus;
+    if (this.is(STAFF[i])) rate *= 3;
+    if (this.is("pyramid") && i) rate *= 1 + Math.min(1, this.staff[i - 1] / 50);
+    if (this.is("week") && this.today === i) rate *= 4;
     return rate;
   }
-  /** Und was er gerade wirklich schafft. Oma lässt sich von keiner Schikane aufhalten. */
-  rate(name) {
-    if (name === "intern" && this.awake <= 0 || this.flat > 0 || this.ringing) return 0;
-    if (this.block?.kind === "captcha" && this.block.name === name) return 0;
-    return this.strength(name) * (this.dull?.name === name ? .4 : 1) * (this.is("caps") ? this.loud ? .7 : 2 : 1) * (1 - .15 * this.singers) * this.boost;
+  /** Im Kalender ist reihum eine der vier neuesten Sorten dran */
+  get today() { return this.known - 1 - Math.floor(this.clock / WEEK) % 4; }
+  /** Was jede Sorte je Sekunde wirklich schafft */
+  get rates() {
+    const all = this.staff.map((_, i) => this.strength(i));
+    if (this.is("memory")) { const least = [...all].sort((a, b) => b - a)[ROOM - 1]; all.forEach((rate, i) => { all[i] = rate >= least ? rate * 1.6 : 0; }); }
+    return all.map((rate, i) => rate * (this.block?.who === i || this.dull?.who === i ? .5 : 1));
   }
-  get boost() { return (this.turbo > 0 ? 3 : 1) * (this.leak > 0 ? .5 : 1) * (1 + HEAP * this.heap); }
-  /** „Besetzt“: Beim Modem klingelt es alle 12 Sekunden, dann hält nur die Hand die Leitung */
-  get ringing() { return this.is("ring") && this.time % 12 > 9.5; }
-  get crew() { return this.plan.crew.length && !this.flat && !this.ringing ? 6 * this.plan.unit * this.boost : 0; }
-  get work() { return this.crew + this.plan.helpers.reduce((sum, name) => sum + this.rate(name), 0); }
-  /** Ein Klick */
-  get hand() { return GAIN ** this.count.fork * this.plan.unit * (this.is("caps") ? this.loud ? 2 : .7 : 1) * this.boost + .03 * this.work; }
-  get flow() { return this.work + this.hand * PACE; }
+  get work() { return this.rates.reduce((sum, rate) => sum + rate, 0); }
+  /** Ein Biss des Maskottchens */
+  get lap() { return this.bonus + BITE * this.work; }
+  /** Ein eigener Klick */
+  get hand() { return (this.bonus + SHARE * this.work) * (1 + .1 * this.grown("fork")); }
+  get self() { return 1 + this.grown("self"); }
+  /** Eine Ladung der Leihgaben, auf eine Sekunde gerechnet */
+  get lent() { return this.bonus + .02 * this.work; }
+  /** Alles, was ohne Zutun hereinkommt */
+  get flow() { return this.work + this.self * this.lap + 3 * this.lent; }
+  /** So lange zählt nach einer goldenen Schlagzeile alles dreifach */
+  get gild() { return 3 + .5 * this.grown("gold"); }
+  /** Ausbauten, die es gerade zu kaufen gibt, die billigsten zuerst. Was lange liegen bleibt, wird billiger: Wer nie spart, soll sie trotzdem bekommen. */
+  get offers() {
+    const all = [];
+    for (let i = 0; i < this.known; i++) if (this.tier[i] < TIERS.length && this.staff[i] >= TIERS[this.tier[i]]) all.push({ id: STAFF[i] + this.tier[i], kind: "staff", of: i, level: this.tier[i] + 1, price: this.price(i) * TRIPLE });
+    EXTRA.forEach(([kind, level, since], i) => { if (!this.extra[i] && (this.firm >= since) && this.grown(kind) === level - 1) all.push({ id: kind + level, kind, of: i, level, price: Math.ceil(COST(since) * DEAR[kind] * (since === 1 ? .2 : 1)) }); });
+    for (const one of all) one.price = Math.ceil(one.price * Math.max(STALE, .984 ** Math.max(0, this.clock - (this.shown[one.id] ??= this.clock) - 20)));
+    return all.sort((a, b) => a.price - b.price);
+  }
+  /** Was sich am schnellsten lohnt -> [Wartezeit bis es sich bezahlt gemacht hat, Preis, kaufen], das Beste zuerst. Daran hält sich der Prokurist. */
+  get advice() {
+    const { flow, known, offers } = this, all = [], add = (more, price, act) => all.push([price / Math.max(1e-9, more) + Math.max(0, price - this.money) / flow, price, act]);
+    for (let i = 0; i < known; i++) { const price = this.price(i); this.staff[i]++; const more = this.flow - flow; this.staff[i]--; add(more, price, () => this.buy(i)); }
+    for (const one of offers) add(one.kind === "staff" ? this.rates[one.of] * 1.1 : flow * { fork: .02, self: .08, gold: .03, all: ALL - 1 }[one.kind], one.price, () => this.build(one.id));
+    return all.sort((a, b) => a[0] - b[0]);
+  }
 
   // --- Zeit ---
   step(seconds) {
+    for (let rest = Math.min(seconds, 1); rest > 1e-9 && !this.waiting; rest -= .05) this.tick(Math.min(rest, .05));
+    const { events } = this;
     this.events = [];
-    for (let rest = Math.min(seconds, .5); rest > 1e-9 && this.state === "play" && !this.waiting; rest -= 1 / 60) this.tick(Math.min(rest, 1 / 60));
-    return this.events;
+    return events;
   }
   tick(dt) {
-    const busy = this.turbo > 0, rang = this.ringing, { loud, tally, plan: { helpers } } = this;
-    this.time += dt;
-    for (const name of ["turbo", "idle", "flee", "leak", "flat", "coast"]) this[name] = Math.max(0, this[name] - dt);
-    if (busy && !this.turbo && this.is("coffee")) { this.flat = 3; this.tell("flat"); }
-    if (rang !== this.ringing) this.tell(rang ? "line" : "ring");
-    if (this.is("caps") && loud !== this.loud) this.tell("caps", { loud: this.loud });
-    if (this.count.intern && this.awake > 0 && (this.awake -= dt) <= 0) this.tell("sleep");
-    for (const one of this.due.filter(({ at }) => this.time >= at)) { this.due.splice(this.due.indexOf(one), 1); this.arrive(one.name); }
-    if (this.block) tally.block += dt;
-    if (helpers.some(name => this.price(name) < this.money)) tally.lazy += dt;
+    this.clock += dt;
+    if (!this.won) this.time = Math.min(1e9, this.time + dt);
+    for (const name of ["turbo", "idle", "leak", "coast"]) this[name] = Math.max(0, this[name] - dt);
+    if (!this.ready) this.ready = [0, 0, 0];
+    this.ready = this.ready.map((left, i) => { if (left > 0 && left <= dt && this.has(SPELLS[i])) this.tell("ready", { spell: SPELLS[i] }); return Math.max(0, left - dt); });
     this.move(dt);
     this.fly(dt);
     this.learn();
-    this.earn(this.crew * dt, "crew");
-    for (const name of helpers) this.earn(this.rate(name) * dt, name);
-    this.heap = Math.max(0, this.heap - .035 * dt);
-    this.wait -= dt;
-    const alone = this.idle > 0;
-    if (this.state === "play" && (this.held || this.coast > 0 || alone) && this.wait <= 0) { this.press(true); this.wait = 1 / PACE; }
-    if (this.is("regrow") && !this.held && !this.coast && !alone && this.hp > 0) this.hp = Math.min(this.floors[this.floor], this.hp + this.floors[this.floor] * .05 * dt);
-    if (this.state !== "play" || this.is("wait") && !this.buys) return;
-    this.left -= dt;
-    if (this.left <= 0) { this.left = 0; this.state = "lost"; this.tell("lost"); }
+    this.heap = Math.max(0, this.heap - .02 * dt);
+    const { boost } = this;
+    this.earn(this.work * boost * dt);
+    for (const [name, every] of Object.entries(GIFTS)) if ((this.gift[name] -= dt) <= 0) { this.gift[name] += every; const loot = this.lent * boost * every; this.tell("gift", { name, much: loot }); this.earn(loot); }
+    if ((this.lick -= dt) <= 0) { this.lick += 1 / this.self; const much = this.lap * boost; this.tell("lick", { much }); this.earn(much); }
+    this.wait = Math.max(this.wait - dt, -dt);
+    if (this.wait <= 0 && (this.held || this.coast > 0)) { this.wait += 1 / PACE; this.press(true); }
+    if (this.auto && this.runs >= PERKS.clerk && this.clock > this.nextBuy) this.clerk();
   }
+  /** Der Prokurist kauft das Vernünftigste. Lohnt sich etwas anderes viel mehr, spart auch der Prokurist. */
+  clerk() {
+    this.nextBuy = this.clock + .35;
+    const { advice } = this;
+    advice.find(([worth, price]) => price <= this.money && worth < advice[0][0] * 1.5)?.[2]();
+  }
+  cash(much) { this.money = Math.min(1e30, this.money + much); }
   /** Was abgebissen ist, ist zugleich Pfand */
-  earn(much, from) {
-    if (!much || this.state !== "play" || this.waiting) return;
-    if (!this.is("budget")) this.money += much;
-    this.got += much;
-    this.earned[from] = (this.earned[from] || 0) + much;
-    this.hp -= much;
-    while (this.hp <= 0 && this.state === "play") {
-      if (this.is("fee") && this.floor < this.floors.length - 1 && !this.paid) { if (!this.door) { this.door = this.floors[this.floor] * .35; this.tell("door", { price: this.door }); } this.hp = 0; return; }
-      this.floor++;
-      this.paid = false;
-      if (this.is("refill") && this.floor < this.floors.length) this.left += 5;
-      if (this.singers && this.floor % 2 === 0) { this.singers--; this.tell("singer"); }
-      if (this.floor < this.floors.length) { this.hp += this.floors[this.floor]; this.tell("floor", { floor: this.floor, last: this.floor === this.floors.length - 1 }); continue; }
-      this.hp = 0;
-      if (this.plan.boss && !this.beaten) { this.waiting = "finale"; this.floor--; this.hp = 1; this.tell("finale"); return; }
-      this.win();
-    }
+  earn(much) {
+    if (this.waiting || !(much > 0)) return;
+    this.cash(much);
+    this.sum = Math.min(1e30, this.sum + much);
+    const { floor } = this;
+    this.eaten += much;
+    if (this.eaten < this.whole) { if (this.floor > floor) this.tell("floor", { floor: this.floor, last: this.floor === FLOORS - 1 }); return; }
+    if (this.boss) { this.eaten = this.whole; this.waiting = "finale"; this.tell("finale"); } else this.fall(1);
   }
-  /** Die winzige Gebühr für die nächste Etage */
-  pay() {
-    if (!this.door || this.money < this.door || this.state !== "play") return false;
-    this.money -= this.door;
-    this.door = 0;
-    this.paid = true;
-    this.tell("paid");
-    this.earn(1e-9, "crew");
+  /** Eine Firma ist pleite, die nächste rutscht nach. strength 0 bis 2 bestimmt nur, wie laut es wird. */
+  fall(strength) {
+    const loot = this.flow * 20, { firm } = this;
+    this.waiting = this.block = this.memo = this.dull = null;
+    this.leak = this.heap = 0;
+    this.things = [];
+    this.firm = Math.min(LAST + 1, firm + 1);
+    this.eaten = 0;
+    this.nextMemo = this.clock + 45;
+    this.tell("fall", { firm, loot, strength });
+    this.cash(loot);
+    this.sum = Math.min(1e30, this.sum + loot);
+    if (firm === LAST) { if (!this.runs) this.first = this.time; this.tell("won"); }
+  }
+  /** Der letzte Schlag gelingt immer */
+  finish(strength) { if (this.waiting === "finale") this.fall(Math.max(0, Math.min(2, Math.floor(strength) || 0))); }
+  /** Drei Sterne unter 70 Minuten, zwei unter 110. Es zählt nur Zeit, in der gespielt wird. */
+  get medal() { return this.time < QUICK[1] ? 3 : this.time < QUICK[0] ? 2 : 1; }
+  get score() { return Math.max(1000, Math.round((12000 * (Math.min(LAST, this.firm - 1) + (this.won ? 0 : this.done)) / LAST - this.time * .6) / 10) * 10); }
+  /** Von vorn, aber mit dauerhaft mehr Ertrag. Was je verdient wurde, bleibt stehen. */
+  bankrupt() {
+    if (!this.won) return false;
+    const { stars, calm, sum, runs, first, scene, mails } = this;
+    Object.assign(this, new Works({ saved: { v: 1, sum, runs: runs + 1, first, scene, mails, auto: 1 }, stars, seed: Math.floor(this.random() * 1e9), calm }));
+    this.tell("bankrupt", { runs: this.runs });
     return true;
   }
-  win() { this.state = "won"; this.bonus += Math.round(Math.min(25, this.left) * this.full * .018); this.tell("won"); }
-  /** Der letzte Schlag: 0 heißt, der Rest steht noch einmal auf */
-  finish(strength) {
-    this.waiting = null;
-    if (strength) { this.beaten = true; this.hp = 0; this.floor = this.floors.length; this.win(); } else this.hp = this.floors.at(-1) * .05;
+  /** Geld auf einmal. Von der Firma geht dabei höchstens so viel ab, dass der letzte Bissen übrig bleibt: Den will man sehen. Zählt nicht zu sum, sonst überholt ein liegen gebliebenes Gerät das andere. */
+  grant(much) { this.cash(much); this.eaten = Math.max(this.eaten, Math.min(this.whole * NEARLY, this.eaten + much)); return much; }
+  /** Während niemand da war: halb so schnell, höchstens acht Stunden. Unsinn zählt nicht. */
+  away(seconds) {
+    const time = Number.isFinite(seconds) ? Math.max(0, Math.min(AWAY, seconds)) : 0;
+    this.ready = (this.ready || [0, 0, 0]).map(left => Math.max(0, left - time));
+    return { time, much: this.grant(this.flow * DOZE * time) };
   }
-  /** Sekunden aus dem Vorrat */
-  rescue(seconds) { this.left += seconds; this.state = "play"; this.held = false; }
-  /** Der echte Filter hat n Spammails gefressen: Das gibt Zeit -> so viele wurden genommen */
+  /** Der echte Filter hat n Spammails gefressen -> so viele zählen, und so viel gab es dafür. Mitgezählt werden alle. */
   feed(n) {
-    const took = this.state === "play" ? Math.max(0, Math.min(n, MAILS - this.fed)) : 0;
-    this.fed += took;
-    this.left += took * MAIL;
-    return took;
+    const all = Math.max(0, Math.min(1e9, Math.floor(n) || 0)), took = Math.min(MAILS, all);
+    this.mails = Math.min(1e9, this.mails + all);
+    return { all, took, much: this.grant(this.flow * MAIL * took) };
   }
-  get spare() { return this.state === "won" ? Math.min(9, Math.floor(this.left)) : 0; }
-  get stars() { const [two, three] = this.bar; return this.state !== "won" ? 0 : this.score >= three ? 3 : this.score >= two ? 2 : 1; }
-  slip(kind) { this.slips++; this.bonus -= SLIP; if (kind) this.tally[kind]++; }
-  /** Woran lag es? Das Auffälligste zuerst */
-  get why() {
-    const { letter, fake, block, lazy, bites, spots } = this.tally, { time } = this;
-    if (this.done > .88) return "close";
-    if (this.door) return "door";
-    if (lazy > time * .4) return "lazy";
-    if (letter > 1) return "letter";
-    if (fake > 1) return "fake";
-    if (block > 8) return "block";
-    if (bites < time * PACE * .5) return "hold";
-    return spots < bites * .4 ? "link" : "plan";
+
+  // --- Kaufen ---
+  /** many: so viele auf einmal, oder so viele, wie gehen (Infinity) */
+  buy(i, many = 1) {
+    if (!(i >= 0 && i < this.known)) return false;
+    const n = many === Infinity ? this.most(i) : many, price = this.price(i, n), old = this.staff[i];
+    if (n < 1 || this.money < price || old + n > 1000) return false;
+    this.money -= price;
+    this.staff[i] += n;
+    this.bought = this.clock;
+    if (this.is("copies")) { this.copies += n; const free = Math.min(1000 - this.staff[i], Math.floor(this.copies / 5)); this.copies %= 5; if (free) { this.staff[i] += free; this.tell("copy", { who: i, free }); } }
+    this.tell("buy", { who: i, from: old, to: this.staff[i] });
+    return true;
+  }
+  build(id) {
+    const one = this.offers.find(offer => offer.id === id);
+    if (!one || this.money < one.price) return false;
+    this.money -= one.price;
+    if (one.kind === "staff") this.tier[one.of]++; else this.extra[one.of] = 1;
+    this.tell("build", { ...one, what: one.kind });
+    return true;
+  }
+  cast(spell) {
+    const i = SPELLS.indexOf(spell);
+    if (i < 0 || this.waiting || !this.has(spell) || this.ready?.[i] > 0) return false;
+    this.waiting = spell;
+    return true;
+  }
+  /** strength 0 bis 2, aus dem Minispiel */
+  release(strength) {
+    const spell = this.waiting, i = SPELLS.indexOf(spell);
+    if (i < 0) return;
+    this.waiting = null;
+    this.ready[i] = REST[i];
+    this.tell("cast", { spell, strength });
+    if (spell === "IDLE") this.idle = [8, 12, 16][strength];
+    if (spell === "SEARCH") for (let n = 0; n < 1 + strength; n++) this.bait(false, n);
+    if (spell === "EXPUNGE") { this.block = this.dull = this.memo = null; this.leak = 0; this.pile(.4); this.earn(this.flow * [5, 9, 14][strength]); }
   }
 
   // --- Klicken ---
-  /** Wo hingeklickt wird: der Finger, oder mit den Tasten ein Fadenkreuz, das dem Link ein wenig nachläuft */
   get point() { return this.at || this.aim; }
-  /** Wer loslässt, um einzukaufen, verliert nichts: Es klickt noch einen Augenblick weiter */
   hold(on) { if (on) this.held = true; else if (this.held) { this.held = false; this.coast = COAST; } }
   over([x, y], [a, b], far) { return Math.hypot(x - a, y - b) < far; }
-  /** Ein eigener Klick. auto: von selbst, weil gehalten wird oder IDLE läuft */
+  /** Der Link zählt nur, wenn jemand wirklich zielt: mit Finger, Maus oder Pfeiltasten */
+  get onLink() { return Boolean(this.at || this.clock - this.steered < 5) && this.over(this.point, this.link, LINK); }
+  steer(x, y) { this.at = null; this.steered = this.clock; this.aim = [Math.max(150, Math.min(WIDE - 150, this.aim[0] + x)), Math.max(130, Math.min(400, this.aim[1] + y))]; }
+  /** Ein eigener Klick. auto: weil gehalten wird */
   press(auto = false) {
-    if (this.state !== "play" || this.waiting || !auto && this.time - (this.last ?? -1) < HASTE) return false;
-    const free = auto && this.idle > 0, point = free ? this.link : this.point, [x, y] = point;
+    if (this.waiting || !auto && this.clock - this.last < HASTE) return false;
+    const { point } = this, [x, y] = point;
     if (!auto) {
       this.wait = 1 / PACE;
       const one = this.things.findLast(one => !one.gone && Math.abs(one.x - x) < one.wide && Math.abs(one.y - y) < one.high);
       if (one) { this.grab(one); return true; }
     }
-    this.last = this.time;
-    if (this.block && this.block.kind !== "captcha" && !free || !this.over(point, this.spot, BIG + 12)) return false;
-    const spot = this.linked && this.over(point, this.link, LINK), much = this.hand * (spot ? 3 : 1);
-    this.tally.bites++;
-    this.tally.spots += Number(spot);
-    if (spot) this.pile(.022);
+    this.last = this.clock;
+    if (!this.over(point, this.spot, BIG + 14)) return false;
+    const spot = this.onLink, much = this.hand * this.boost * (spot ? 3 : 1);
+    if (spot) this.pile(.03);
     this.tell("bite", { x, y, much, spot });
-    this.earn(much, "fork");
+    this.earn(much);
     return true;
   }
   pile(more) { this.heap = Math.max(0, Math.min(1, this.heap + more)); }
-  /** Im allerersten Level taucht der Link erst mit der zweiten Etage auf */
-  get linked() { return this.plan.k > 1 || this.floor > 0; }
   /** Etwas, das durchs Bild fliegt */
   grab(one) {
     one.gone = true;
-    if (one.kind === "gold") { this.caught++; this.turbo = this.is("coffee") ? 9 : 5; this.bonus += this.full * .02; }
-    if (one.kind === "fake") { this.slip("fake"); this.leak = 4; }
-    if (one.kind === "letter") { this.slip("letter"); this.left = Math.max(1, this.left - 3); this.pile(-.4); }
+    if (one.kind === "gold") this.turbo = Math.max(this.turbo, this.gild);
+    if (one.kind === "fake") this.leak = 8;
+    if (one.kind === "letter") this.pile(-.5);
     this.tell(one.kind, one);
-    if (this.is("chain") && one.kind !== "letter" && this.things.length < 6) for (const lane of [100, 144]) this.bait(lane, this.random() < .4, .4);
   }
-  /** Mit der Taste S: das Älteste, das vorbeifliegt, außer der Post */
-  snatch() { const one = this.things.find(({ kind, gone }) => !gone && kind !== "letter"); if (one) this.grab(one); return Boolean(one); }
-  buy(name) {
-    if (this.state !== "play" || this.waiting || !this.plan.helpers.includes(name)) return false;
-    const woke = name === "intern" && this.count.intern > 0 && this.awake <= 0, price = this.price(name);
-    if (woke) { this.awake = 10; this.tell("wake"); }
-    if (this.money < price || this.titled(name)) return woke;
-    this.money -= price;
-    this.bought = this.time;
-    this.buys++;
-    if (this.is("memory")) this.due.push({ name, at: this.time + 1.5 }); else this.arrive(name);
-    this.tell("buy", { name });
-    return true;
-  }
-  /** Doktor in 5 Minuten: Jeder Helfer höchstens dreimal, der Titel reicht */
-  titled(name) { return this.is("title") && name !== "fork" && this.count[name] >= 3; }
-  /** Beim Großrechner passen nur zwei Sorten Helfer in den Speicher, die dritte wirft die älteste hinaus */
-  arrive(name) {
-    this.count[name]++;
-    if (!this.is("memory") || name === "fork" || this.order.includes(name)) return;
-    this.order.push(name);
-    if (this.order.length > 2) { const old = this.order.shift(); this.count[old] = 0; this.tell("evict", { name: old }); }
-  }
-  cast(spell) {
-    if (this.state !== "play" || this.waiting || !this.spells[spell]) return false;
-    this.spells[spell]--;
-    this.waiting = spell;
-    return true;
-  }
-  /** strength 0 bis 2, aus dem Minispiel. EXPUNGE räumt auch weg, was gerade im Weg steht. */
-  release(strength) {
-    const spell = this.waiting;
-    this.waiting = null;
-    this.tell("cast", { spell, strength });
-    if (spell === "EXPUNGE") { this.block = this.dull = null; this.flee = this.leak = 0; this.again = Infinity; this.earn(this.floors[this.floor] * [.25, .45, .7][strength], "spell"); this.pile(.3); }
-    if (spell === "IDLE") this.idle = [6, 9, 13][strength];
-  }
+  /** Mit der Taste S: die älteste echte Schlagzeile */
+  snatch() { const one = this.things.find(({ kind, gone, x }) => !gone && kind === "gold" && x > -60 && x < WIDE + 60); if (one) this.grab(one); return Boolean(one); }
 
   // --- Was sich bewegt ---
   move(dt) {
-    const turn = this.time * .8, goal = this.is("orbit") ? [HOME[0] + Math.cos(turn) * 74, HOME[1] + Math.sin(turn) * 34] : HOME, near = Math.min(1, dt * 6);
-    this.spot = this.spot.map((x, i) => x + (goal[i] - x) * near);
-    this.angle += dt * (.32 + Math.min(36, this.plan.k) * .009) * (this.flee > 0 ? 3.6 : 1);
-    this.link = [this.spot[0] + Math.cos(this.angle) * 74, this.spot[1] + Math.sin(this.angle * 1.7) * 66];
-    const next = this.linked ? this.link : this.spot, dx = next[0] - this.aim[0], dy = next[1] - this.aim[1], go = Math.min(1, 62 * dt / (Math.hypot(dx, dy) || 1));
-    this.aim = [this.aim[0] + dx * go, this.aim[1] + dy * go];
+    this.angle += dt * (.35 + .015 * this.firm);
+    this.link = [this.spot[0] + Math.cos(this.angle) * 74, this.spot[1] + Math.sin(this.angle * 1.7) * 62];
   }
   spawn(kind, more) { const one = { id: ++this.ids, kind, age: 0, gone: false, n: Math.floor(this.random() * 1e6), ...more }; this.things.push(one); this.tell("spawn", { ...one, what: kind }); return one; }
-  bait(lane, fake, ahead = 0) { const way = this.random() < .5 ? 1 : -1, fast = this.calm ? 100 : 150 + this.random() * 40; this.spawn(fake ? "fake" : "gold", { x: way > 0 ? -130 - ahead * 200 : WIDE + 130 + ahead * 200, y: lane, vx: way * fast, wide: 126, high: 36 }); }
+  bait(fake, late = 0) { const way = this.random() < .5 ? 1 : -1, fast = this.calm ? 80 : 90 + this.random() * 25; this.spawn(fake ? "fake" : "gold", { x: way > 0 ? -130 - late * 280 : WIDE + 130 + late * 280, y: 116 + this.random() * 18, vx: way * fast, wide: 128, high: 40 }); }
   fly(dt) {
-    const { plan } = this;
-    if (plan.has("gold") && this.time > this.nextGold && !this.memo && !this.block) {
-      const fake = plan.has("fake") && this.random() < .4;
-      if (this.is("twins")) { const up = this.random() < .5; this.bait(100, up); this.bait(152, !up); } else this.bait(104 + this.random() * 36, fake);
-      this.nextGold = this.time + 8.5 + this.random() * 4;
-    }
-    if (plan.has("letter") && this.time > this.nextLetter) {
-      const way = this.random() < .5 ? 1 : -1, many = this.is("uncles") ? 3 : 1;
-      for (let i = 0; i < many; i++) this.spawn("letter", { x: way > 0 ? -50 - i * 74 : WIDE + 50 + i * 74, y: HOME[1] - 40 + this.random() * 90, vx: way * 160, wide: 40, high: 36 });
-      this.nextLetter = this.time + (many > 1 ? 9 : 13) + this.random() * 6;
+    if (this.clock > this.nextGold) { this.bait(false); this.nextGold = this.clock + 21 + this.random() * 8; }
+    if (this.clock > this.nextFake) { if (this.has("fake")) this.bait(true); this.nextFake = this.clock + 60 + this.random() * 40; }
+    if (this.clock > this.nextLetter && this.has("letter")) {
+      const way = this.random() < .5 ? 1 : -1;
+      this.spawn("letter", { x: way > 0 ? -50 : WIDE + 50, y: HOME[1] - 40 + this.random() * 80, vx: way * 130, wide: 40, high: 36 });
+      this.nextLetter = this.clock + 55 + this.random() * 30;
     }
     for (const one of this.things) {
       one.age += dt;
       one.x += one.vx * dt;
-      if (one.kind === "letter" && !one.gone && this.held && Math.abs(one.x - this.point[0]) < one.wide && this.over(this.point, this.spot, BIG + 12)) this.grab(one);   // nur die Breite zählt: loslassen, wenn der Brief über die Firma zieht
-      if (one.kind === "fake" && !one.gone && one.n % 2 && this.count.shred && one.age > 1) { one.gone = true; this.tell("shred", one); }   // der Schredder frisst jeden zweiten Reinfall
-      if (!one.gone && (one.vx > 0 ? one.x > WIDE + 140 : one.x < -140)) { one.gone = true; if (one.kind === "letter") { this.delivered++; this.bonus += this.full * .02; if (!this.is("budget")) this.money += this.flow * (this.is("uncles") ? 5 : 3); this.tell("post", one); } }
+      if (one.kind === "letter" && !one.gone && this.held && Math.abs(one.x - this.point[0]) < one.wide && this.over(this.point, this.spot, BIG + 14)) this.grab(one);   // loslassen, wenn der Brief über die Firma zieht
+      if (one.kind === "fake" && !one.gone && one.n % 2 && this.staff[2] && one.age > 1.5) { one.gone = true; this.tell("shred", one); }   // der Schredder frisst jeden zweiten Reinfall
+      if (one.gone || !(one.vx > 0 ? one.x > WIDE + 140 : one.x < -140)) continue;
+      one.gone = true;
+      if (one.kind === "letter") { const much = this.flow * PRIZE; this.tell("post", { ...one, much }); this.earn(much); }
     }
     this.things = this.things.filter(one => !one.gone);
   }
 
-  // --- Die Firma lernt auch ---
+  // --- Die Firma wehrt sich ---
   learn() {
-    const { block } = this;
-    if (block && this.time > block.until) { this.block = null; this.slip(); this.tell("over", { trick: block.kind }); }
-    if (this.dull && this.time > this.dull.until) this.dull = null;
-    if (this.time > this.again && !this.block) { this.again = Infinity; this.strike("cookie"); }
-    if (this.memo && this.time > this.memo.at) { const { trick, name } = this.memo; this.memo = null; this.strike(trick, name); return; }
-    if (this.memo || this.block || this.time < this.nextMemo || this.left < WARN + 3 || this.strikes >= (this.is("choir") ? TRICKS.length : MOST)) return;
-    this.nextMemo = this.time + AGAIN;
-    const ready = TRICKS.filter(one => this.plan.has(one));
+    const { block, memo } = this;
+    if (block && this.clock > block.until) { this.block = null; this.tell("over", { trick: block.kind }); }
+    if (this.dull && this.clock > this.dull.until) this.dull = null;
+    if (memo && this.clock > memo.at) { this.memo = null; this.strike(memo.trick, memo.who); return; }
+    if (memo || this.block || this.clock < this.nextMemo) return;
+    this.nextMemo = this.clock + AGAIN + this.random() * 25;
+    const ready = Object.keys(TRICKS).filter(name => this.has(name) && name !== this.trick);
     if (!ready.length) return;
-    // Womit wurde seit der letzten Rundmail am meisten verdient? Dagegen kommt etwas, und zwar mit Namen. Oma ist unaufhaltsam.
-    const { fresh, helpers } = this.plan, top = helpers.filter(name => name !== "oma" && this.earned[name]).sort((a, b) => this.earned[b] - this.earned[a]), side = top[0] === "fork" || !top.length ? "hand" : "work";
-    const pick = list => list[Math.floor(this.random() * list.length)], other = ready.filter(one => one !== this.trick), fit = other.filter(one => AGAINST[side].includes(one));
-    const trick = this.is("choir") ? TRICKS[this.strikes] : !this.strikes && fresh || pick(fit.length ? fit : other.length ? other : ready), name = AGAINST.hand.includes(trick) ? "fork" : top.find(name => name !== "fork");
-    this.earned = {};
-    if (!name) return;
-    this.strikes++;
-    this.trick = trick;
-    this.memo = { trick, name, at: this.time + WARN + (this.count.call ? 3 : 0) };   // das Callcenter hält sie länger in der Leitung
+    // Gegen die Sorte, die am meisten schafft, geht es. Oma ist unaufhaltsam.
+    const { rates } = this, who = rates.reduce((top, rate, i) => i && rate > rates[top] ? i : top, 1), fresh = ready.find(name => SINCE[name] === this.firm && !this.runs && this.done < .5);
+    this.trick = fresh || ready[Math.floor(this.random() * ready.length)];
+    this.memo = { trick: this.trick, who, at: this.clock + WARN };
     this.tell("memo", this.memo);
   }
-  strike(trick, name) {
-    const until = this.time + LONG[trick];
-    if (trick === "price") this.dull = { name, until };
-    if (trick === "flee") this.flee = LONG.flee;
+  strike(trick, who) {
+    const until = this.clock + TRICKS[trick];
+    if (trick === "price") this.dull = { who, until };
     if (trick === "cookie") this.block = { kind: trick, until, flip: this.random() < .5 };
     if (trick === "decoy") this.block = { kind: trick, until, real: Math.floor(this.random() * 4), shut: 0, gone: [] };
-    if (trick === "captcha") { const want = new Set(); while (want.size < 2) want.add(Math.floor(this.random() * 6)); this.block = { kind: trick, until, name, want, got: new Set(), shut: 0, n: Math.floor(this.random() * 1e6) }; }
-    this.tell("strike", { trick, name });
+    if (trick === "captcha") { const want = new Set(); while (want.size < 2) want.add(Math.floor(this.random() * 6)); this.block = { kind: trick, until, who, want, got: new Set(), shut: 0, n: Math.floor(this.random() * 1e6) }; }
+    this.tell("strike", { trick, who });
   }
-  /** Eine Antwort auf das, was gerade im Weg steht -> richtig? Falsch kostet Zeit und Punkte. */
+  /** Eine Antwort auf das, was gerade im Weg steht -> richtig? */
   answer(i) {
     const { block } = this;
-    if (!block || this.state !== "play" || block.shut > this.time) return false;
+    if (!block || block.shut > this.clock) return false;
     let right = true;
-    if (block.kind === "cookie") { right = i === 0; this.block = null; if (!right) this.again = this.time + 5; }   // 0: ablehnen. Wer annimmt, bekommt ihn noch einmal
+    if (block.kind === "cookie") { right = i === 0; this.block = null; if (!right) this.leak = 20; }   // 0: ablehnen. Annehmen bringt sofort mehr und kostet danach
     if (block.kind === "decoy") { right = i === block.real; if (right) this.block = null; else block.gone.push(i); }
     if (block.want) { right = block.want.has(i); if (right) block.got.add(i); if (block.got.size === block.want.size) this.block = null; }
-    if (!right) { this.slip(); block.shut = this.time + 1.5; block.until += 1.5; }
-    this.tell("answer", { trick: block.kind, right, i, open: Boolean(this.block) });
+    const much = this.block ? 0 : this.flow * (right ? PRIZE : 12);
+    if (this.block && !right) block.shut = this.clock + 1;
+    this.tell("answer", { trick: block.kind, right, i, much, open: Boolean(this.block) });
+    this.earn(much);
     return right;
   }
 }

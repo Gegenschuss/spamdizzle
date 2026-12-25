@@ -237,11 +237,11 @@ export const GAMES = {
     };
   } },
   hatch: { order: t("Klappe auf!"), wall: "#ffd9c2", how: "tap", start: (random, pace) => {
-    const fast = (36 + random() * 14) * pace, goal = 63 + random() * 11;
+    const fast = (36 + random() * 14) * pace, goal = 63 + random() * 11, late = random() * clamp(2.15 * fast - goal - 4, 0, 40);
     return {
-      roll: -4, goal, fast, off: null, opened: 0, fall: 0, rung: 0, clock: 0,
+      roll: -4 - late, goal, fast, off: null, opened: 0, fall: 0, rung: 0, clock: 0,
       /** Um so viele Sekunden daneben: 1 fällt glatt hinein, .6 streift den Rand */
-      get worth() { return this.off === null ? 0 : this.off < .13 ? 1 : this.off < .27 ? .6 : 0; },
+      get worth() { return this.off === null ? 0 : this.off < .13 ? 1 : this.off < .2 ? .6 : 0; },
       step(dt, hand, pen) {
         this.clock += dt;
         this.opened = Math.max(0, this.opened - dt * (this.worth ? 1 : 4));
@@ -302,7 +302,7 @@ export const GAMES = {
   cloth: { order: t("Tischdecke wegziehen!"), wall: "#ffe3a6", how: "sides", start: (random, pace) => {
     const way = random() < .5 ? "left" : "right", [dx] = WAYS[way], lands = [.2, .34, .46 + random() * .3].map(at => at / Math.sqrt(pace));
     return {
-      way, dx, clock: 0, wound: 0, shy: 0, from: null, moved: 0, at: 50, pulled: 0, worth: 0,
+      way, dx, off: dx, clock: 0, wound: 0, shy: 0, from: null, back: 0, moved: 0, at: 50, need: 32, pulled: 0, worth: 0,   // off: wohin die Decke rutscht
       /** Erst wenn alles gedeckt ist, darf man ziehen */
       get laid() { return this.clock > lands[2]; },
       pull(worth, pen) {
@@ -317,28 +317,31 @@ export const GAMES = {
         this.shy = Math.max(0, this.shy - dt * 4);
         if (lands.some(at => before < at && this.clock >= at)) noise.land();
         if (this.pulled) { this.pulled += dt; return; }
-        // Tasten: einmal ausholen und gleich in die andere Richtung. Es zählt, wie schnell das geht.
+        // Tasten: zweimal schnell in die gezeigte Richtung, einmal anfassen und einmal reißen. Alles andere wackelt nur.
         for (const key of hand.hits) {
           const since = this.clock - this.wound;
-          if (key === way && this.wound && since < .8) { this.pull(since < .26 ? 1 : since < .42 ? .6 : 0, pen); return; }
-          this.wound = key !== way && WAYS[key][0] ? this.clock : 0;
+          if (key === way && this.wound && since < .42) { this.pull(since < .26 ? 1 : .6, pen); return; }
+          this.wound = key === way ? this.clock : 0;
           this.shy = 1;
           noise.tick();
         }
+        if (hand.act) this.wound = 0;
         if (!hand.mouse) return;
-        // Maus und Finger: anfassen und reißen. Es zählt, wie weit man in zwei Zehntelsekunden kommt.
-        if (hand.tap) { this.from = hand.tap.x; this.moved = 0; }
+        // Maus und Finger: anfassen und reißen. Es zählt, wie weit man in zwei Zehntelsekunden kommt. Wer nah am Rand anfasst, hat es kürzer.
+        const grab = x => { this.from = x; this.moved = 0; this.need = clamp((dx > 0 ? 100 - x : x) * .8, 7, 32); };
+        if (hand.tap) { grab(hand.tap.x); this.back = hand.tap.x; }
         this.at = hand.x;
         if (this.from === null) return;
-        if ((hand.x - this.from) * dx < 0) { this.from = hand.x; this.moved = 0; }   // ausholen darf man
-        const far = (hand.x - this.from) * dx;
+        if ((hand.x - this.from) * dx < 0) grab(hand.x);   // ausholen darf man, aber nicht in die falsche Richtung reißen
+        if ((this.back - hand.x) * dx > 34) { this.off = -dx; this.pull(0, pen); return; }
+        const far = (hand.x - this.from) * dx, { need } = this;
         if (far > 4) this.moved += dt;
-        if (far > 32) this.pull(1, pen); else if (this.moved > .2 || !hand.down && far > 8) this.pull(far > 19 ? .6 : 0, pen); else if (!hand.down) { this.from = null; this.shy = 1; }
+        if (far > need) this.pull(1, pen); else if (this.moved > .2 || !hand.down && far > need * .25) this.pull(far > need * .35 ? .6 : 0, pen); else if (!hand.down) { this.from = null; this.shy = 1; }
       },
       get over() { return this.pulled > .75; },
       get score() { return this.worth; },
       draw(pen, hand) {
-        const { ctx } = pen, { clock, pulled, worth } = this, z = clamp(pulled / .2), slip = pulled ? dx * z * z * 120 : (this.from === null ? this.wound && clock - this.wound < .8 ? -dx * 3 : 0 : clamp((hand.x - this.from) * .3, -8, 8)), bare = pulled > 0;
+        const { ctx } = pen, { clock, pulled, worth } = this, z = clamp(pulled / .2), slip = pulled ? this.off * z * z * 120 : (this.from === null ? this.wound && clock - this.wound < .42 ? dx * 3 : 0 : clamp((hand.x - this.from) * .3, -8, 8)), bare = pulled > 0;
         const cover = (off, color, edge) => {
           pen.shape([[8 + off, 66], [92 + off, 66], [95 + off, 84], ...Array.from({ length: 9 }, (_, i) => [95 + off - (i + .5) * 10, i % 2 ? 84 : 89]), [5 + off, 84]], color);
           for (let x = 14; x < 92; x += 12) pen.line([[x + off, 68.5], [x + off + (x - 50) * .04, 82]], 3, edge);
@@ -352,8 +355,8 @@ export const GAMES = {
         const stand = (i, x, draw) => {
           const drop = clamp((lands[i] - clock) / .16), fall = worth === .6 && i !== 1 ? 0 : tip * tip;
           ctx.save();
-          ctx.translate(x + dx * fall * 14, 68 - hop - drop * 70 + fall * 14);
-          ctx.rotate(dx * fall * (1.5 + i * .3) + (this.shy ? Math.sin(clock * 50 + i) * this.shy * .06 : 0));
+          ctx.translate(x + this.off * fall * 14, 68 - hop - drop * 70 + fall * 14);
+          ctx.rotate(this.off * fall * (1.5 + i * .3) + (this.shy ? Math.sin(clock * 50 + i) * this.shy * .06 : 0));
           draw();
           ctx.restore();
         };
@@ -361,9 +364,8 @@ export const GAMES = {
         stand(1, 20, () => { pen.line([[0, -1], [0, -13]], 3); pen.box(0, -1, 12, 2.6, STEEL, { thick: 1.1 }); pen.shape([[-7, -30], [7, -30], [4, -14], [-4, -14]], "#e9f6fb"); pen.shape([[-6, -25], [6, -25], [4, -14], [-4, -14]], "#d8405f", { thick: 0 }); });
         stand(2, 80, () => { pen.box(0, -2, 15, 4, GOLD, { round: 2, thick: 1.2 }); pen.box(0, -15, 6, 22, WHITE, { round: 1 }); pen.shape([[-2.6, -28], [0, -36 - Math.sin(clock * 20)], [2.6, -28], [0, -26]], "#ff8a3c", { thick: 1 }); });
         if (pulled || !this.laid) return;
-        const x = 50 + dx * (12 + Math.sin(clock * 14) * 4);
-        pen.arrow(way, x, 78.5, 25);
-        pen.arrow(way, x, 78.5, 18.5, GOLD);
+        // Der Pfeil steht dort, wo man gut anfasst. Mit den Tasten sind es zwei, weil man zweimal drückt.
+        for (const back of hand.mouse ? [14] : [24, 4]) { const x = 50 - dx * (back + Math.sin(clock * 14) * 4); pen.arrow(way, x, 78.5, 25); pen.arrow(way, x, 78.5, 18.5, GOLD); }
       },
     };
   } },
@@ -392,7 +394,7 @@ export const GAMES = {
         if (this.tries > 1) this.shown = this.clock;
       },
       get over() { return this.shown > 0 && this.clock > this.shown + .55; },
-      get score() { return [0, 1, .6][this.found]; },
+      get score() { return [0, 1, .4][this.found]; },
       draw(pen, hand) {
         const { clock, sly, found } = this;
         pen.box(50, 88, 110, 40, "#9a7fd6");

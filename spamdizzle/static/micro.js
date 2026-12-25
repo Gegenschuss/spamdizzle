@@ -2,7 +2,8 @@
 //
 // Fünfzig Spiele, alle mit Maus, Finger oder Tastatur: zwanzig hier, dreißig in micro-post.js, micro-office.js und micro-belly.js. Dazu
 // der letzte Schlag für jeden Endgegner in micro-boss.js. Die Bühne ist 100 mal 100 groß. Jedes Spiel hat step (was in dt Sekunden
-// geschieht), draw, score (0 bis 1) und, wenn es vor der Zeit entschieden ist, over. test_micro.mjs spielt jedes mit jeder Steuerung.
+// geschieht), draw, score (0 bis 1) und, wenn es vor der Zeit entschieden ist, over. Läuft eine Pointe unter dem Urteil weiter, auch
+// after. test_micro.mjs spielt jedes mit jeder Steuerung.
 
 import { ART, INK, LETTER, MAIL, foe, paint, sheet } from "./art.js";
 import { el, number, t } from "./core.js";
@@ -159,26 +160,31 @@ export class Pen {
 /** order: was zu tun ist. how: welche Tasten es braucht, tap, hold und pick heißen Leertaste. start(random, pace, fresh): pace ab 1, je höher das
  * Level, desto flotter. fresh: Jemand hat das Spiel höchstens zum zweiten Mal vor sich. */
 export const GAMES = {
-  stamp: { order: t("Stempeln!"), wall: "#8ccbf5", how: "tap", start: (random, pace) => ({
-    mails: [0, 1, 2].map(i => ({ x: 4 - i * 34 - random() * 8, done: false })), down: 0, missed: 0, belt: 0,
-    step(dt, hand, pen) {
-      this.belt += 48 * pace * dt;
-      for (const mail of this.mails) mail.x += 48 * pace * dt;
-      this.down = Math.max(0, this.down - dt * 5);
-      if (!pressed(hand) || this.down > .4) return;
-      this.down = 1;
-      const hit = this.mails.find(({ x, done }) => !done && Math.abs(x - 50) < 12);
-      if (hit) { hit.done = true; noise.boom(.3); pen.burst(50, 60, RED); } else { this.missed++; noise.refuse(); }
-    },
-    get over() { return this.mails.every(({ x, done }) => done ? x > 58 : x > 64); },
-    get score() { return clamp(this.mails.filter(({ done }) => done).length / 3 - this.missed * .125); },
-    draw(pen) {
-      pen.box(50, 78, 120, 14, "#5a4a52");
-      for (let i = -1; i < 11; i++) pen.line([[i * 10 + this.belt % 10, 73], [i * 10 + this.belt % 10 - 4, 83]], 1.2, "#8d7a84");
-      for (const { x, done } of this.mails) { pen.art(MAIL, x, 60, 26); if (done) { pen.box(x, 62, 21, 7, "", { line: RED, thick: 1.3, round: 1, turn: -.2 }); pen.words("SPAM", x, 62.5, 6, { color: RED, turn: -.2 }); } }
-      pen.art(STAMP, 50, 20 + this.down * 20, 36);
-    },
-  }) },
+  stamp: { order: t("Stempeln!"), wall: "#8ccbf5", how: "tap", start: (random, pace) => {
+    let x = 4 - random() * 6;
+    const good = Math.floor(random() * 3);   // einer ist von Oma, der bekommt keinen Stempel
+    return {
+      mails: [0, 1, 2, 3].map(i => ({ x: i ? x -= (24 + random() * 4) * pace : x, good: i === good, done: false })), down: 0, missed: 0, belt: 0,
+      step(dt, hand, pen) {
+        this.belt += 48 * pace * dt;
+        for (const mail of this.mails) mail.x += 48 * pace * dt;
+        this.down = Math.max(0, this.down - dt * 5);
+        if (!pressed(hand) || this.down > .4) return;
+        this.down = 1;
+        const hit = this.mails.find(({ x, done }) => !done && Math.abs(x - 50) < 11);
+        if (hit) { hit.done = true; noise.boom(.3); pen.burst(50, 60, hit.good ? "#a5e3c4" : RED); } else this.missed++;
+        if (!hit || hit.good) noise.refuse();
+      },
+      get over() { return this.mails.every(({ x, done }) => done ? x > 58 : x > 64); },
+      get score() { return clamp(this.mails.reduce((sum, { good, done }) => sum + (done ? good ? -.6 : 1 / 3 : 0), 0) - this.missed * .25); },
+      draw(pen) {
+        pen.box(50, 78, 120, 14, "#5a4a52");
+        for (let i = -1; i < 11; i++) pen.line([[i * 10 + this.belt % 10, 73], [i * 10 + this.belt % 10 - 4, 83]], 1.2, "#8d7a84");
+        for (const { x, good, done } of this.mails) { pen.art(good ? LETTER : MAIL, x, 60, 26); if (done) { pen.box(x, 62, 21, 7, "", { line: RED, thick: 1.3, round: 1, turn: -.2 }); pen.words("SPAM", x, 62.5, 6, { color: RED, turn: -.2 }); } }
+        pen.art(STAMP, 50, 20 + this.down * 20, 36);
+      },
+    };
+  } },
   popups: { order: t("Wegklicken!"), wall: "#a5e3c4", how: "cross pick", start: random => ({
     spots: mixed(random, [0, 1, 2, 3, 4, 5]).slice(0, 4).map((at, i) => ({ x: 25 + at % 3 * 31 + random() * 6 - 3, y: (at < 3 ? 26 : 62) + random() * 8 - 4, text: ["SALE", "WOW", "-90 %", "!!!"][i], wall: [GOLD, PINK, BLUE, GREEN][i], gone: false })), on: 0,
     step(dt, hand, pen) {
@@ -224,15 +230,19 @@ export const GAMES = {
     const next = () => { const far = 20 + random() * 20, way = x + far > 88 || x - far > 12 && random() < .5 ? -1 : 1; return x += way * far; };
     do { x = 50; places = Array.from({ length: 4 }, next); } while (places.filter(place => Math.abs(place - 50) < 15).length > 1);   // sonst fängt auch, wer nur dasteht
     return {
-      x: 50, bites: places.map((place, i) => ({ x: place, at: .05 + i * .45 / pace, y: -10, state: "" })), clock: 0, chew: 0,
+      x: 50, bites: places.map((place, i) => ({ x: place, at: .05 + i * .45 / pace, y: -10, state: "" })), clock: 0, chew: 0, rush: 0,
+      /** In voller Fahrt klappt der Deckel zu. Mit den Pfeiltasten wird es nie so schnell. */
+      get shut() { return this.rush > 65; },
       step(dt, hand, pen) {
+        const { x: before } = this;
         this.clock += dt;
         this.chew = Math.max(0, this.chew - dt * 4);
         this.x = steer(this.x, hand, dt);
+        this.rush = hand.mouse ? this.rush + (Math.abs(this.x - before) / dt - this.rush) * Math.min(1, dt * 22) : 0;
         for (const bite of this.bites) {
           if (bite.state || this.clock < bite.at) continue;
           bite.y += 80 * pace * dt;
-          if (bite.y > 68 && bite.y < 78 && Math.abs(bite.x - this.x) < 13) { bite.state = "eaten"; this.chew = 1; noise.crunch(1, 3); pen.burst(bite.x, 68, PINK); }
+          if (bite.y > 68 && bite.y < 81 && !this.shut && Math.abs(bite.x - this.x) < 13) { bite.state = "eaten"; this.chew = 1; noise.crunch(1, 3); pen.burst(bite.x, 68, PINK); }
           if (bite.y > 94) { bite.state = "lost"; noise.refuse(); pen.burst(bite.x, 94, PINK, 6); }
         }
       },
@@ -240,7 +250,7 @@ export const GAMES = {
       get score() { return this.bites.filter(({ state }) => state === "eaten").length / 4; },
       draw(pen) {
         pen.box(50, 97, 110, 8, "#a8623a");
-        pen.art(OPEN, this.x, 80, 27, { high: 1 - this.chew * .15, wide: 1 + this.chew * .1 });
+        pen.art(this.shut ? TIN : OPEN, this.x, 80, 27, { high: 1 - this.chew * .15, wide: 1 + this.chew * .1 });
         for (const { x, y, state } of this.bites) if (!state) pen.art(MEAT, x, y, 18, { turn: y * .05 });
       },
     };
@@ -271,22 +281,21 @@ export const GAMES = {
     },
   }) },
   dodge: { order: t("Ausweichen!"), wall: "#8fb8ff", how: "sides", start: (random, pace) => ({
-    x: 50, hooks: [], clock: 0, hurt: 0, sore: 0,
+    x: 50, hooks: [], casts: mixed(random, [0, 0, 1, 1, 1]).map((beside, i) => ({ beside, at: (.32 + i * .47 + random() * .08) / pace })), clock: 0, hurt: 0, sore: 0,   // 0: einer direkt auf den Brief, 1: links und rechts daneben, da hält man still
     step(dt, hand, pen) {
-      const before = this.clock;
       this.clock += dt;
       this.sore = Math.max(0, this.sore - dt * 2);
       this.x = steer(this.x, hand, dt, 125);
-      if (this.hooks.length < 4 && Math.floor(this.clock * pace / .52) > Math.floor(before * pace / .52)) this.hooks.push({ x: clamp(this.x + random() * 10 - 5, 9, 91), age: 0, hit: false });
+      if (this.casts[0]?.at < this.clock) for (const off of this.casts.shift().beside ? [-27, 27] : [random() * 10 - 5]) this.hooks.push({ x: this.x + off, age: 0, hit: false });
       for (const hook of this.hooks) {
         hook.age += dt * pace;
         const deep = this.deep(hook.age);
         if (!hook.hit && deep > 70 && Math.abs(hook.x - this.x) < 11) { hook.hit = true; this.hurt++; this.sore = 1; noise.refuse(); pen.burst(this.x, 78, WHITE, 16); }
       }
     },
-    /** Erst zeigt sich die Schnur, dann schnellt der Haken herunter und wieder hoch */
-    deep: age => age < .38 ? 4 : age < .6 ? 4 + (age - .38) / .22 * 78 : age < .7 ? 82 : 82 - (age - .7) * 200,
-    get over() { return this.hooks.length === 4 && this.hooks.every(({ age }) => age > .76); },
+    /** Erst zeigt sich die Schnur, dann schnellt der Haken herunter, wartet unten, ob jemand hineinschwimmt, und verschwindet wieder */
+    deep: age => age < .38 ? 4 : age < .6 ? 4 + (age - .38) / .22 * 78 : age < .86 ? 82 : 82 - (age - .86) * 200,
+    get over() { return !this.casts.length && this.hooks.every(({ age }) => age > .92); },
     get score() { return this.clock < 1 ? 1 : clamp(1 - this.hurt * .35); },
     draw(pen) {
       pen.box(50, 97, 110, 10, "#3c5fae");
@@ -508,25 +517,33 @@ export const GAMES = {
     },
   }) },
   jump: { order: t("Springen!"), wall: "#ffe9a8", how: "tap", start: (random, pace) => {
+    const high = Math.floor(random() * 3);   // ein Papierflieger ist dabei, unter dem bleibt man unten
     let x = 32;
     return {
-      y: 0, speed: 0, clock: 0, hurt: 0, sore: 0, mails: Array.from({ length: 3 }, () => ({ x: x += (52 + random() * 8) * pace, hit: false })),
+      y: 0, speed: 0, clock: 0, hurt: 0, sore: 0, wild: 0, idle: 0, useful: false, mails: [50 + random() * 22, ...mixed(random, [51, 74])].map((gap, i) => ({ x: x += (gap + random() * 4) * pace, flies: i === high, hit: false })),
       step(dt, hand, pen) {
         this.clock += dt;
         this.sore = Math.max(0, this.sore - dt * 2);
-        if (pressed(hand) && !this.y) { this.speed = 104; this.y = .01; noise.swap(); }
-        if (this.y) { this.speed -= 320 * dt; this.y += this.speed * dt; if (this.y <= 0) { this.y = 0; noise.land(); } }
+        if (pressed(hand)) if (this.y) this.wild++; else { this.speed = 104; this.y = .01; this.useful = false; noise.swap(); }   // wild: in der Luft gestrampelt, idle: über nichts gesprungen
+        if (this.y) { this.speed -= 320 * dt; this.y += this.speed * dt; if (this.y <= 0) { this.y = 0; if (!this.useful) this.idle++; noise.land(); } }
         for (const mail of this.mails) {
           mail.x -= 74 * pace * dt;
-          if (!mail.hit && Math.abs(mail.x - 26) < 8 && this.y < 8.5) { mail.hit = true; this.hurt++; this.sore = 1; noise.refuse(); pen.burst(28, 74, WHITE, 16); }
+          if (Math.abs(mail.x - 26) > 8) continue;
+          if (this.y && !mail.flies) this.useful = true;
+          if (!mail.hit && (mail.flies ? this.y > 6 : this.y < 8.5)) { mail.hit = true; this.hurt++; this.sore = 1; noise.refuse(); pen.burst(28, 74, WHITE, 16); }
         }
       },
       get over() { return this.mails.at(-1).x < 10; },
-      get score() { return this.mails[0].x > 26 ? 1 : clamp(1 - this.hurt * .35); },
+      get score() { return this.mails[0].x > 26 ? 1 : clamp(1 - this.hurt * .35 - Math.max(0, this.wild - 1) * .15 - this.idle * .25); },
       draw(pen) {
         pen.box(50, 94, 110, 20, "#c98a5e");
         for (let i = 0; i < 6; i++) { const at = (i * 22 + 200 - this.clock * 74 * pace % 22) % 132 - 16; pen.line([[at, 90], [at + 8, 90]], 1.2, "#a8623a"); }
-        for (const mail of this.mails) if (mail.x < 115) pen.art(MAIL, mail.x, mail.hit ? 82 : 77, 17, { turn: mail.hit ? 1 : 0 });
+        for (const { x, flies, hit } of this.mails) if (x < 115) {
+          if (!flies) { pen.art(MAIL, x, hit ? 82 : 77, 17, { turn: hit ? 1 : 0 }); continue; }
+          const y = (hit ? 58 : 44) + Math.sin(this.clock * 9);
+          pen.shape([[x - 12, y + 2], [x + 10, y - 6], [x + 3, y + 7], [x, y + 2]], WHITE);
+          pen.line([[x - 12, y + 2], [x, y + 2], [x + 10, y - 6]], 1.2);
+        }
         pen.art(TIN, 26, 71 - this.y, 29, { turn: this.y ? .2 : Math.sin(this.clock * 22) * .07, see: this.sore && Math.floor(this.sore * 12) % 2 ? .4 : 1 });
       },
     };
@@ -696,10 +713,10 @@ function fuse(pen, left) {
   pen.line([[10, 96], [end, 96]], 2.4);
   pen.line([[10, 96], [end, 96]], 1.2, "#f3d9a4");
   pen.dot(6, 96, 3.6, INK, { thick: 0 });
-  if (left > 0) { pen.dot(end, 96, 1.8 + Math.random() * 1.2, GOLD, { thick: 0 }); pen.dot(end, 96, 1, WHITE, { thick: 0 }); }
+  if (left > 0) { pen.dot(end, 96, calm.matches ? 2.4 : 1.8 + Math.random() * 1.2, GOLD, { thick: 0 }); pen.dot(end, 96, 1, WHITE, { thick: 0 }); }
 }
 
-let bag = [], last = "", stop = null, gone = 0;
+let bag = [], last = "", stop = null, gone = 0, loose = () => {};
 /** Alle fünfzig kommen einmal dran, bevor sich eins wiederholt, und nie zwei aus einer Sippe hintereinander */
 export function draw() {
   const all = [...HERE, ...MORE.flatMap(part => part.slice(1))], kin = KIN.find(names => names.includes(last)) || [], next = () => bag.findLastIndex(name => !kin.includes(name));
@@ -708,7 +725,7 @@ export function draw() {
   return last;
 }
 /** Bricht ab, wenn jemand geht, auch wenn das Spiel noch unterwegs ist */
-export const quit = () => { gone++; stop?.(null); };
+export const quit = () => { gone++; stop?.(null); loose(); };
 
 /** Spielt eins vor tray. Ergibt, wie gut es war (siehe grade), oder null, wenn jemand geht. Kommt eine der anderen Dateien nicht an,
  * gibt es eben eins von hier. */
@@ -741,19 +758,27 @@ function play(tray, { order, wall, how, start }, { pace = 1, keys = false, say =
   };
   const press = event => { if (event.button) return; event.preventDefault(); point(event); hand.tap = { x: hand.x, y: hand.y }; hand.down = true; canvas.setPointerCapture?.(event.pointerId); };
   const lift = () => { hand.down = false; };
+  const known = event => KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key], lying = new Set();
   const key = event => {
-    const one = KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key];
-    if (event.type === "keyup") { hand.keys.delete(one); if (one === "act") lift(); }   // losgelassen ist losgelassen, auch mit Strg oder hinter einem Fenster
+    const one = known(event);
+    if (event.type === "keyup") {   // losgelassen ist losgelassen, auch mit Strg oder hinter einem Fenster. Das Spiel darunter muss es auch erfahren.
+      if (lying.delete(one)) event.preventDefault();
+      hand.keys.delete(one);
+      if (one === "act") lift();
+      return;
+    }
     if (!one || event.ctrlKey || event.metaKey || event.altKey || busy()) return;
     event.preventDefault();
     event.stopPropagation();
-    if (event.repeat || event.type === "keyup") return;
+    lying.add(one);
+    if (event.repeat) return;
     hand.mouse = false;
     still = null;
     if (one === "act") hand.act = hand.down = true; else { hand.keys.add(one); hand.hits.push(one); }
   };
   const blur = () => { hand.keys.clear(); lift(); }, busy = () => document.querySelector("dialog[open]");   // solange jemand in der Speisekarte liest, steht die Zeit
   for (const [type, act] of [["pointerdown", press], ["pointermove", move], ["pointerup", lift], ["pointercancel", lift]]) canvas.addEventListener(type, act);
+  loose();
   for (const type of ["keydown", "keyup"]) addEventListener(type, key, true);
   addEventListener("blur", blur);
   addEventListener("resize", fit);
@@ -769,6 +794,15 @@ function play(tray, { order, wall, how, start }, { pace = 1, keys = false, say =
       removeEventListener("blur", blur);
       removeEventListener("resize", fit);
       canvas.remove();
+      // Liegt noch ein Finger auf einer Taste, gehen ihre Wiederholungen das Spiel darunter nichts an
+      const tail = event => {
+        const one = known(event);
+        if (event.type === "keydown" && event.repeat && lying.has(one)) { event.preventDefault(); event.stopPropagation(); return; }
+        if (lying.delete(one) && event.type === "keyup") event.preventDefault();
+        if (!lying.size) loose();
+      };
+      loose = () => { for (const type of ["keydown", "keyup"]) removeEventListener(type, tail, true); };
+      if (lying.size && outcome !== null) for (const type of ["keydown", "keyup"]) addEventListener(type, tail, true);
       if (error) failed(error); else done(outcome);
     };
     stop = end;
@@ -787,6 +821,7 @@ function play(tray, { order, wall, how, start }, { pace = 1, keys = false, say =
           say(`${VERDICT[result]} ${effect[result]}`);
         }
       }
+      if (result >= 0) game.after?.(dt);   // manche Pointe läuft unter dem Urteil zu Ende
       Object.assign(hand, { tap: null, act: false, hits: [] });   // jeder Druck zählt genau ein Bild lang
       pen.clear(wall);
       game.draw(pen, hand);

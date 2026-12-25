@@ -22,7 +22,7 @@ demo = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(demo)
 
 STAND = dict(level=7, stars="321303", mails=[0, 5, 23], spells={"search": 2, "idle": 0}, sound=True, music=False, ways=[6, 0, 0, 0], told=[4, 0, 0, 0, 0], fails=[2, 0, 0, 0], endless=[0, 0, 0, 0], chapter=0, moves=99, counted=1234, spent=999999, day=20812, streak=3, plain=True, seen=6,
-             wins=4, pig=30, wheel=20812, season=24323, meat=17, gold=True, lore=[0, 5], best=[[12340, 5, 20812]])
+             wins=4, pig=30, wheel=20812, season=24323, meat=17, gold=True, lore=[0, 5], firm=None, best=[[12340, 5, 20812]])
 
 
 class DemoTest(unittest.TestCase):
@@ -107,6 +107,10 @@ class DemoTest(unittest.TestCase):
                     for key in ("moves", "counted", "spent", "day", "streak", "seen", "wins", "pig", "wheel", "season", "meat")})
         odd.update({key: [None, 0, [], [0] * 3, [0] * 4, [0] * 5, [36, 36, 36, 12], [36, 36, 36, 13], [37, 0, 0, 0], [0, 0, 0, -1], [99] * 4, [100] * 4, [999] * 5, [999] * 4, [1000, 0, 0, 0], [1.5, 0, 0, 0], ["1", 0, 0, 0], [True, 0, 0, 0], {"0": 0}]
                     for key in ("ways", "told", "fails", "endless")}, chapter=[-2, -1, 0, 3, 4, None, "1", True, .5])
+        firm = {"v": 1, "at": 1766700000000, "sum": 1.5e18, "have": [3, 0, 12.5], "done": False}
+        odd["firm"] = [None, firm, [], "x", 0, True, {}, {"v": 1}, {"v": True, "sum": 1}, *(dict(firm, **more) for more in (
+            {"sum": -1}, {"sum": 1e30}, {"sum": 1.1e30}, {"sum": "1"}, {"sum": None}, {"X": 1}, {"a" * 13: 1}, {"a1": 1}, {"a": {}}, {"a": None}, {"a": [[1]]}, {"a": [0] * 99}, {"a": [0] * 100}, {"a": [True, -1]}, {"a": []}, {"a": True},
+            {chr(97 + i % 26) * (i // 26 + 6): 1 for i in range(35)}, {chr(97 + i % 26) * (i // 26 + 6): 1 for i in range(36)}))]
         stands = [STAND] + [dict(STAND, **{key: value}) for key, values in odd.items() for value in values]
         full = dict(STAND, ways=[36, 36, 36, 0], level=109, chapter=3)   # was nur zusammen stimmt
         stands += [full, dict(full, level=108), dict(full, ways=[36, 36, 35, 1]), dict(full, endless=[5, 0, 0, 0]), dict(full, endless=[0, 0, 0, 1]), dict(STAND, ways=[7, 0, 0, 0]), dict(STAND, ways=[0, 6, 0, 0]), dict(STAND, endless=[1, 0, 0, 0])]

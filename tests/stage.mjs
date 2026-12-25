@@ -18,7 +18,7 @@ class Events {
   fire(type, more = {}) { const event = { type, target: this, preventDefault() {}, ...more }; this["on" + type]?.(event); return this.dispatchEvent(event); }
 }
 const strict = image => { if (!image || !(image.width > 0) || !(image.height > 0)) throw new Error("drawImage mit " + (image ? `${image.width}x${image.height}` : image)); };
-const paper = canvas => new Proxy({ canvas }, { get: (o, k) => k in o ? o[k] : k === "drawImage" ? strict : k === "measureText" ? () => ({ width: 300 }) : k === "createRadialGradient" ? () => ({ addColorStop() {} }) : () => {}, set: (o, k, v) => { o[k] = v; return true; } });
+const paper = canvas => new Proxy({ canvas }, { get: (o, k) => k in o ? o[k] : k === "drawImage" ? strict : k === "measureText" ? () => ({ width: 300 }) : /^create/.test(k) ? () => ({ addColorStop() {} }) : () => {}, set: (o, k, v) => { o[k] = v; return true; } });
 export class Node extends Events {
   constructor(tag) { super(); this.tag = tag; this.childNodes = []; this.parentNode = null; this.attrs = {}; this.dataset = {}; this.style = new Style(); this.className = ""; this.hidden = false; this.title = ""; this.id = ""; this.type = ""; this.disabled = false; this.tabIndex = 0; this.checked = false; this.value = ""; this.href = ""; this.rel = ""; this.text = null; this.width = 0; this.height = 0; this.scrollTop = 0; this.scrollHeight = 0; this.open = false;
     const self = this, list = () => self.className.split(/\s+/).filter(Boolean);
@@ -136,8 +136,9 @@ writeFileSync(join(temporary, "package.json"), '{"type": "module"}');   // sonst
 process.on("exit", () => rmSync(temporary, { recursive: true, force: true }));
 let shows = 0;
 /** Alles auf Anfang, mit frisch geladenen Modulen. peek() schaut hinein, das gibt es nur in dieser Kopie. */
-/** instead: Dateien, die hier etwas anderes enthalten sollen, {Name: Inhalt} */
-export async function load(stand, { eaten = 0, instead = {} } = {}) {
+/** instead: Dateien, die hier etwas anderes enthalten sollen, {Name: Inhalt}. asked: Die Kapitelwahl beim Start bleibt stehen, sonst geht sie hier gleich
+ * wieder zu, und es geht dort weiter, wo der Spielstand steht. */
+export async function load(stand, { eaten = 0, instead = {}, asked = false } = {}) {
   laps = 0;
   const folder = join(temporary, String(++shows));
   for (const name of readdirSync(source)) if (name.endsWith(".js")) cpSync(join(source, name), join(folder, name));
@@ -148,15 +149,25 @@ export async function load(stand, { eaten = 0, instead = {} } = {}) {
   Object.assign(server, { who: "", games: stand ? { "": stand } : {}, open: { "": stand?.open }, tins: {}, delay: { get: 0, post: 0 }, fail: 0, reloads: 0, overview: { total: { eaten } } });
   G.document = new Doc();
   for (const id of ["view-spiel", "poke", "beware", "say", "door", "toast", "password", "hero", "login", "app"]) { const n = new Node("div"); n.id = id; document.body.append(n); }
-  const asked = new Node("dialog"); asked.id = "confirm"; document.body.append(asked);
-  for (const id of ["confirm-title", "confirm-text", "confirm-yes", "confirm-no"]) { const n = new Node("button"); n.id = id; asked.append(n); }
+  const sure = new Node("dialog"); sure.id = "confirm"; document.body.append(sure);
+  for (const id of ["confirm-title", "confirm-text", "confirm-yes", "confirm-no"]) { const n = new Node("button"); n.id = id; sure.append(n); }
   document.body.append(new Node("dialog"));   // liegt in index.html, geschlossen
   for (const [id, home] of [["dieter", $("poke")], ["game-style", document.head]]) { const n = new Node("i"); n.id = id; home.append(n); }
   const mouth = new Node("g"); mouth.className = "mouth-happy"; mouth.append(new Node("path")); $("dieter").append(mouth);
   const [core, dieter, game, noise, micro, story, fair] = await Promise.all(["core", "dieter", "game", "noise", "micro", "story", "fair"].map(name => import(pathToFileURL(join(folder, name + ".js")))));
   core.state.overview = server.overview;
   core.state.dots = [];
-  return { core, dieter, fair, game, noise, micro, story, folder, peek: () => game.peek() };
+  const enter = async () => {
+    const already = game.peek().run;
+    await game.enter();
+    for (let i = 0; i < 900 && !already && game.peek().run && game.peek().run.card.hidden && !stage(); i++) {
+      const open = document.body.querySelector("dialog[open]");
+      if (open?.querySelector(".poster")) { if (game.peek().saved.chapter >= 0) open.close(); return; }
+      if (open) return;
+      await run(1, 1);
+    }
+  };
+  return { core, dieter, fair, game: asked ? game : { ...game, enter }, noise, micro, story, folder, peek: () => game.peek() };
 }
 export const pointer = (type, at, more = {}) => $("field").fire(type, { clientX: 100 + (at % 8 + .5) * 60, clientY: 50 + (Math.floor(at / 8) + .5) * 60, button: 0, pointerId: 1, ...more });
 /** Ein Zug mit der Maus: zwei Klicks */

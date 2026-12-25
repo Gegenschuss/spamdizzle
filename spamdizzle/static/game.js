@@ -49,7 +49,7 @@ const SAYINGS = {
   mail: [t("Schmeckt nach Rabatt."), t("Außen Betreff, innen nichts."), t("Den Absender spucke ich aus.")],
   attack: [t("Autsch. Das war ein Newsletter ins Gesicht."), t("Der Gegner wirft mit Spam. Wie originell."), t("Volle Deckung, Werbung von oben!")],
   chains: [t("Jetzt verteilt der Gegner Kettenbriefe. Charmant."), t("Angekettet! Das zahlen wir mit Kalorien zurück.")],
-  offers: [t("Der Gegner macht mir ein Angebot. Gleich drei."), t("Rabatte! Der kämpft mit unfairen Mitteln.")],
+  offers: [t("Der Gegner macht mir ein Angebot. Gleich mehrere."), t("Rabatte! Der kämpft mit unfairen Mitteln.")],
   caught: [t("Angebot abgelehnt. Und gegessen."), t("Nur noch heute? Nur noch jetzt."), t("Kein Interesse, aber Hunger.")],
   late: [t("Angebot abgelaufen. Morgen gilt es wieder, aber die Züge sind weg."), t("Zu spät. Jetzt bin ich Stammkunde.")],
   exit: [t("Gute Reise! Und Grüße an die Kanalisation."), t("Das ging glatt durch. Ich sage nicht, wie es sich anfühlt."), t("Hinaus mit dir. Quietsch nicht so.")],
@@ -102,17 +102,17 @@ const FULL = 99, SOLD_OUT = 3;   // mehr Züge passen nicht in den Vorrat, öfte
 let micro = null, story = null, shell = null, shelf = null, arcade = null, chosen = false;   // die Minispiele, geladen beim ersten Zauber, die Geschichte, das Terminal, das Regal und die anderen Spiele. chosen: Welche Dose es sein soll, ist geklärt
 /** So weit sind die Zauber freigeschaltet: Sie gehören zu Dreierlei */
 const skill = () => saved.ways[0] + 1;
-/** Für die Klopskanone und den Klickbetrug gibt es eigene Ware statt Zauber. Je Level kommt höchstens ein Stück davon mit. */
-const WARE = { cannon: "ball", clicker: "shift" };
+/** Für die Klopskanone und die Fleischbeschau gibt es eigene Ware statt Zauber. Je Level kommt höchstens ein Stück davon mit. */
+const WARE = { cannon: "ball", belt: "shift" };
 /** Was es zu gewinnen gibt: nur, was zu den angefangenen Kapiteln passt */
 const goods = () => { const all = [...known(skill()), ...[1, 2].filter(c => saved.ways[c] || saved.chapter === c).map(c => WARE[course.CHAPTERS[c].game])]; return all.length ? all : ["moves"]; };
 /** Wie viel wovon: Jedem Spiel geht etwas anderes aus */
-const AMOUNT = { "": n => plural(n, "Zug", "Züge"), cannon: n => plural(n, "Klops", "Klopse"), clicker: n => plural(n, "Sekunde", "Sekunden"), wall: n => plural(n, "Platz im Bauch", "Plätze im Bauch") }, amount = n => AMOUNT[run.other](n);
-/** So viele Züge aus dem Vorrat kostet eine Hilfe. Bei Dreierlei sind es dieselben Züge, sonst run.per Klopse, Sekunden oder Plätze. */
+const AMOUNT = { "": n => plural(n, "Zug", "Züge"), cannon: n => plural(n, "Klops", "Klopse"), belt: n => plural(n, "Sekunde", "Sekunden") }, amount = n => AMOUNT[run.other](n);
+/** So viele Züge aus dem Vorrat kostet eine Hilfe. Bei Dreierlei sind es dieselben Züge, sonst run.per Klopse oder Sekunden. */
 const HELPING = 5, exchange = moves => run.other ? Math.max(1, Math.round(moves / HELPING * run.per)) : moves;
 let saved = null, match = null, run = null, generous = true, bored = 0;   // run: alles, was gerade zu sehen ist
 const spare = { level: 1, chapter: -1, ways: [0, 0, 0, 0], told: [0, 0, 0, 0, 0], fails: [0, 0, 0, 0], endless: [0, 0, 0, 0], stars: "", mails: [], spells: { search: 0, move: 0, expunge: 0, store: 0, idle: 0, sort: 0 }, sound: true, music: true, moves: 0, counted: 0, spent: 0, day: 0, streak: 0, best: [], open: false, plain: false,
-  wins: 0, pig: 0, wheel: 0, season: 0, meat: 0, gold: false, lore: [], poems: [], who: "", rev: 0, tin: 0 };   // von wins an gehört alles zum Jahrmarkt, siehe fair.js. lore: die Geheimnisse aus shell.js, poems: das Poesiealbum der Klopskanone
+  wins: 0, pig: 0, wheel: 0, season: 0, meat: 0, gold: false, lore: [], poems: [], firm: null, who: "", rev: 0, tin: 0 };   // von wins an gehört alles zum Jahrmarkt, siehe fair.js. lore: die Geheimnisse aus shell.js, poems: das Poesiealbum der Klopskanone, firm: der Betrieb aus dem Finale
 
 // --- Bilder ---
 //
@@ -511,11 +511,13 @@ function floating(text, x, y, size, color = "#fff", long = 900, wait = 0) {
     letters(ctx, text, 0, 0, size, color);
   }, wait);
 }
-/** Ein Wort quer über das ganze Feld */
-function shout(text, color = "#ffd21f") {
-  const x = run.left + run.cell * SIZE / 2, y = run.top + run.cell * SIZE * .42, ctx = run.air || run.sky.getContext("2d");
+/** Zum Auftakt. Von drei Gleichen redet nur, wer sie auch sortiert. */
+const opener = () => some(run.other ? SAYINGS.start.slice(0, -1) : SAYINGS.start);
+/** Ein Wort quer über das ganze Feld. aside: am oberen Rand und kleiner, weil darunter schon weitergespielt wird */
+function shout(text, color = "#ffd21f", aside = false) {
+  const x = run.left + run.cell * SIZE / 2, y = run.top + run.cell * SIZE * (aside ? .08 : .42), ctx = run.air || run.sky.getContext("2d");
   ctx.font = "100px Shrikhand, Barlow, sans-serif";
-  const size = Math.min(run.cell * 1.35, run.cell * SIZE * .92 / ctx.measureText(text).width * 100);
+  const size = Math.min(run.cell * (aside ? .95 : 1.35), run.cell * SIZE * .92 / ctx.measureText(text).width * 100);
   show(1050, (ctx, z) => {
     ctx.translate(x, y);
     ctx.rotate(-.07);
@@ -568,15 +570,16 @@ const move = (piece, at, long, wait = 0, ease = smooth) => {
 };
 const pop = (piece, long = 260, wait = 0) => glide(long, z => { piece.scale = over(z); }, wait);
 
-/** Je länger eine Kette dauert, desto schneller läuft sie. Sonst sieht man nach manchem Zug zwanzig Runden lang nur zu. */
+/** Je länger eine Kette dauert, desto schneller läuft sie, und wer aufs Feld tippt, spult vor. Sonst sieht man nach manchem Zug zwanzig Runden lang nur zu. */
 async function play(steps) {
   const { speed } = run;
   let round = 0;
   for (const step of steps) {
-    if (step.what === "clear" && ++round > 4) run.speed = speed * Math.min(3, 1 + (round - 4) * .15);
+    if (step.what === "clear" && ++round > 2) run.speed = speed * Math.min(3, 1 + (round - 2) * .25);
     await SHOW[step.what](step);
   }
   run.speed = speed;
+  if (!run.feast) run.hurry = false;
 }
 const SHOW = {
   async swap({ a, b }) {
@@ -620,7 +623,7 @@ const SHOW = {
     gain(points);
     if (chain > 1) {
       const n = Math.min(WORDS.length, chain - 1) - 1;
-      if (chain === 2 || chain <= WORDS.length + 1) shout(WORDS[n], COLORS[(chain + 1) % 6]);
+      if (chain === 2 || chain <= WORDS.length + 1) shout(WORDS[n], COLORS[(chain + 1) % 6], true);
       noise.cheer(n);
       shock(chain * 1.6);
       if (chain > 3) { noise.burp(.4 + chain * .08, .1); chomp(); say(some(SAYINGS.chain)); }
@@ -1110,7 +1113,7 @@ async function contest(here, last, more = {}) {
   try {
     micro ??= await import("./micro.js");
     if (run !== here) return null;
-    const how = { pace: course.hard(run.number) ? 1.45 : Math.min(1.45, 1 + course.step(run.number) * .01), keys: run.keyed, say: text => { here.spoken.textContent = text; } };
+    const how = { pace: course.chapter(run.number) === course.MASH ? 1.25 : Math.min(1.45, 1 + course.step(run.number) * .01), keys: run.keyed, say: text => { here.spoken.textContent = text; } };
     return await (last ? micro.finale(here.tray, run.number, { ...how, ...last }) : micro.duel(here.tray, { ...how, ...more }));
   } catch (error) {
     console.error(error);
@@ -1186,7 +1189,7 @@ function choose(name) {
   run.over = run.aim ? run.cursor : -1;
   noise.pick();
   drawSpells();
-  say(run.aim ? t("Zeig mir, wohin damit.") : some(SAYINGS.start));
+  say(run.aim ? t("Zeig mir, wohin damit.") : opener());
   if (run.aim) run.field.focus({ preventScroll: true });
 }
 
@@ -1197,7 +1200,7 @@ function under(event) {
   return x >= 0 && y >= 0 && x < SIZE && y < SIZE ? y * SIZE + x : -1;
 }
 function press(event) {
-  if (run.feast) run.hurry = true;
+  if (run.feast || match && run.busy && run.started) run.hurry = true;
   if (!run.started || event.button) return;
   locate();
   const at = under(event);
@@ -1284,8 +1287,8 @@ function harvest() {
   saved.moves += room;
   run.brought = (run.brought || 0) + fresh;
   if (!run.started) return room;
-  const extra = used * (run.other === "clicker" ? 5 : 1);
-  say(used ? sentences(t("Der Filter hat gerade echten Spam gefressen!"), t("Dafür gibt es {0} extra.", amount(extra))) : sentences(t("Der Filter hat gerade echten Spam gefressen!"), t("Das kommt in den Vorrat.")));
+  const extra = used * (run.other === "belt" ? 5 : 1);
+  say(run.other === "clicker" ? sentences(t("Der Filter hat gerade echten Spam gefressen!"), t("Das gibt Geld in die Kasse.")) : used ? sentences(t("Der Filter hat gerade echten Spam gefressen!"), t("Dafür gibt es {0} extra.", amount(extra))) : sentences(t("Der Filter hat gerade echten Spam gefressen!"), t("Das kommt in den Vorrat.")));
   print(`* ${eaten} EXISTS`);
   noise.letter(true);
   for (let i = 0; i < Math.min(5, fresh); i++) fly(run.mail, [innerWidth - 50, 30], run.lid, i * 120);
@@ -1295,10 +1298,11 @@ function harvest() {
 }
 /** Zu jedem Abschnitt der Karte gehört ein Stück, und die Endgegner haben ihr eigenes */
 const TUNES = [["shanty", "calypso", "fog", "noreply"], ["spa", "lift", "seventies", "modem"], ["polka", "waltz", "cha", "gall"]];
+/** Im Finale hat jede Firma ihr eigenes. Der Marsch kommt dreimal, jedes Mal mit mehr Blech, siehe stage in noise.js. */
+const PARADE = ["march", "shanty", "calypso", "noreply", "lift", "march", "spa", "modem", "seventies", "polka", "march", "mash"];
 function song() {
   const n = run.number, c = course.chapter(n), k = course.place(n), part = Math.floor((k - 1) / 12);
-  if (run.other === "wall") return n === course.LAST ? "mash" : "march";
-  if (c === course.MASH) return TUNES[(k - 1) % course.COURSE][Math.floor((k - 1) / course.COURSE)];
+  if (c === course.MASH) return PARADE[k - 1];
   return n === 72 ? "vikings" : n === 108 ? "tango" : TUNES[c][course.boss(n) ? 3 : course.endless(n) ? k % 3 : part];
 }
 /** Weiter im Level, mit mehr Zügen */
@@ -1328,7 +1332,8 @@ function supplies() {
 }
 const larder = () => el("p", { className: "help", textContent: saved.moves ? t("Im Vorrat: {0}. Für jede echte Spammail, die der Filter frisst, kommt ein Zug dazu.", number.format(saved.moves)) : t("Der Vorrat ist leer. Für jede echte Spammail, die der Filter frisst, kommt ein Zug hinein.") });
 function reload() {
-  if (!run.started || run.busy) return;
+  if (!run.started || run.busy || run.other === "clicker") return;   // der Betrieb verdient selbst
+  if (course.endless(run.number)) return say(t("Endlos heißt: ohne Nachschlag."));
   if (run.extra) return scrape();   // die Frage steht noch, und wer hier „Weiterspielen“ drückt, meint nicht „Aufgeben“
   if (!match) {   // die anderen Spiele fragen selbst, wenn etwas fehlt. Hier steht nur, wie es um den Vorrat bestellt ist.
     noise.pick();
@@ -1397,7 +1402,7 @@ function begin(n, on = false) {
   document.documentElement.classList.toggle("mash", course.chapter(n) === course.MASH);
   run.lid.children[1].textContent = t("Züge");
   dishes = serve(n);
-  match = run.other ? null : new Match(level(course.step(n), course.hard(n)), Math.random, help(n));
+  match = run.other ? null : new Match(level(course.step(n)), Math.random, help(n));
   match?.arm(bonus());
   run.pieces = new Map(match?.cells.map((cell, at) => [cell.id, make(cell.id, at, cell)]));
   run.board = match?.cells.map(({ id }) => id) || [];
@@ -1413,11 +1418,15 @@ function begin(n, on = false) {
   run.trophy.classList.remove("lit");
   run.bar.style.width = "0";
   run.marks.forEach((mark, i) => { mark.classList.remove("lit"); mark.style.left = match ? match.goal.stars[i] / (match.goal.stars[1] * 1.08) * 100 + "%" : i ? "92.600%" : "60%"; });
-  run.title.replaceChildren(graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M7 3v5q0 4 5 4t5 4v5"/>'), course.hard(n) ? `${course.course(n)}: ${course.playing(n)}` : `${course.playing(n)}: ${course.called(n)}`);
+  headline();
   drawMoves(match ? match.moves : 0);
   drawSpells();
   noise.rushed(false);
   run.wake = true;
+}
+function headline() {
+  run.lid.classList.toggle("dry", run.other === "clicker" || Boolean(course.endless(run.number)));   // dort gibt es nichts nachzulegen
+  run.title.replaceChildren(graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M7 3v5q0 4 5 4t5 4v5"/>'), `${course.playing(run.number)}: ${course.called(run.number)}`);
 }
 /** Für jeden Sieg in Folge liegt zu Beginn ein Sprengsatz auf dem Feld, höchstens drei. Aufgegeben ist erst, wer nach einer
  * Niederlage von vorn anfängt oder geht: Wer Züge nachlegt und doch noch gewinnt, behält die Serie. */
@@ -1472,7 +1481,7 @@ const button = (text, click, className = "solid go") => el("button", { type: "bu
 
 export const SCENES = [1, 4, 6, 8, 11, 12, 13, 15, 18, 21, 23, 24, 25, 28, 30, 32, 34, 36, 37, 38, 41, 43, 44, 46, 48, 50, 52, 54, 56, 58, 59, 60, 61, 63, 65, 66, 69, 72, 73, 74, 76, 80, 84, 88, 92, 96, 97, 98, 100, 103, 106, 108, 109, 111, 112, 113, 115, 116, 117, 119, 120];
 /** Welche Szene vor Level n kommt, 0 heißt: keine. Dazu 201 bis 206, siehe story.js */
-const scene = n => n === 1001 || n === 2001 || n === 3001 || n === 4001 ? 206 : SCENES.includes(n) && n;
+const scene = n => n === 1001 || n === 2001 || n === 3001 ? 206 : SCENES.includes(n) && n;
 /** Zeigt, was vor Level n noch nicht erzählt ist, und danach dessen Karte. -> ob es etwas zu erzählen gibt */
 function plot(n) {
   const c = course.endless(n) ? 4 : course.chapter(n), k = course.place(n), intro = !saved.told[c] && k > 1, key = intro ? course.first(c) : scene(n);   // wer schon vor der Geschichte gespielt hat, bekommt erst einmal den Anfang
@@ -1498,8 +1507,9 @@ async function closed(c) {
   noise.win();
   rain(true);
   card(el("h2", { textContent: mash ? t("Geschichte geschafft!") : t("Kapitel geschafft!") }), el("p", {}, el("strong", { textContent: name })),
-    mash ? el("p", { textContent: t("Mehr Geschichte gibt es nicht. Mehr Spam schon.") }) : null, el("p", { className: "perk", textContent: t("Neu: der Endlosmodus für {0}. Runde für Runde schwerer, bis nichts mehr geht.", course.CHAPTERS[c].play) }),
-    served ? el("p", { className: "perk", textContent: t("Und das große Püree ist angerichtet: drei Gänge, alle Spiele im Wechsel. Dieter muss sich selbst verteidigen.") }) : null,
+    mash ? el("p", { textContent: t("Mehr Geschichte gibt es nicht. Mehr Spam schon.") }) : null,
+    el("p", { className: "perk", textContent: mash ? t("Der Betrieb gehört dir und läuft weiter. Wer noch nicht genug hat, meldet Insolvenz an: alles von vorn, aber mit doppeltem Ertrag.") : t("Neu: der Endlosmodus für {0}. Runde für Runde schwerer, bis nichts mehr geht.", course.CHAPTERS[c].play) }),
+    served ? el("p", { className: "perk", textContent: t("Und das große Püree ist angerichtet: zwölf Firmen, ein einziges Level. Dein Betrieb läuft weiter, auch wenn du gehst.") }) : null,
     el("p", { className: "gifts" }, el("span", { textContent: t("Dazu gibt es:") }), ...fair.codes(prize)), button(t("Weiter fressen"), () => pickChapter()));
   keep();
 }
@@ -1535,8 +1545,9 @@ async function watch(key, n = key) {
   return run === here;
 }
 
-/** Die Karte vor dem Level: worum es geht. Schon geschaffte lassen sich noch einmal spielen. */
+/** Die Karte vor dem Level: worum es geht. Schon geschaffte lassen sich noch einmal spielen, nur im Finale nicht: Da geht es immer weiter, wo der Betrieb steht. */
 function invite(n) {
+  if (course.chapter(n) === course.MASH) n = course.next(saved, course.MASH);
   begin(n);
   const c = course.chapter(n), here = run;
   if (saved.chapter !== c) { saved.chapter = c; dirty = true; }
@@ -1547,12 +1558,12 @@ function invite(n) {
   import("./arcade.js").then(async module => {
     arcade = module;
     const { brief } = await arcade.load(here.other);
-    if (run === here && run.number === n && !run.started) offer(n, brief(course.step(n), course.hard(n)));
+    if (run === here && run.number === n && !run.started) (c === course.MASH ? premises : offer)(n, brief(course.step(n)));
   }).catch(error => { stuck(error); if (run === here) card(el("p", { textContent: t("Das Spiel kommt gerade nicht durch die Leitung.") }), button(t("Noch einmal versuchen"), () => invite(n)), button(t("Zur Karte"), () => chart(), "plain")); });
 }
 /** Worum es in einem Level Dreierlei geht -> [wie es geht, wie viel man hat, was man davon hat, was oben steht, was neu ist] */
 function recipe(n) {
-  const { goal } = match, k = course.hard(n) ? 0 : course.step(n), news = !course.endless(n) && !course.hard(n) && SPELLS.find(name => SINCE[name] === k), { offers, solid, aspic, locks } = goal;
+  const { goal } = match, k = course.step(n), news = !course.endless(n) && SPELLS.find(name => SINCE[name] === k), { offers, solid, aspic, locks } = goal;
   const how = k === 1 ? t("Zieh ein Teil neben zwei gleiche. Vier in einer Reihe räumen später eine ganze Zeile ab, eine Ecke explodiert, und fünf fressen alles von einer Sorte.") :
     goal.boss ? t("Endgegner! Jede Kalorie tut ihm weh, gefressene Spammails am meisten. Alle drei Züge schlägt er zurück.") :
     k === 2 ? t("Spammails lassen sich nicht schieben. Räum daneben ab, dann werden sie gefressen. Frisst du in einem Zug keine, leitet sich eine weiter.") :
@@ -1569,10 +1580,8 @@ const THREATS = { 12: t("(kein Betreff)"), 24: t("Wir haben die Bestimmungen ge�
 /** Die Karte selbst. brief: siehe recipe, die anderen Spiele schreiben ihre eigene */
 function offer(n, { how, count: many, label = t("Züge"), aims, fresh = [], per = 1, wish = [] }) {
   const c = course.chapter(n), [from, subject] = course.boss(n) && THREATS[n] ? [foeName(n), THREATS[n]] : MAILS[(n - 1) % MAILS.length], turn = (by, name) => { const to = n + by; return el("button", { type: "button", className: "turn", "aria-label": name, title: name, disabled: course.endless(n) || course.chapter(to) !== c || !course.open(saved, to), textContent: by < 0 ? "‹" : "›", on: { click: () => { noise.open(); noise.pick(); invite(to); } } }); };
-  run.per = per;
   noise.music(saved.music, "map");   // im Vorraum spielt eine Spieluhr
-  run.lid.children[1].textContent = label;
-  if (aims) { run.aims.replaceChildren(...chips(aims.map(([name, shapes, left]) => ({ left, name, shapes, boss: course.boss(n) })))); drawMoves(many); }
+  lay(n, { count: many, label, aims, per });
   card(el("div", { className: "pager" }, turn(-1, t("Voriges Level")), el("h2", { textContent: course.called(n) }), turn(1, t("Nächstes Level"))), stars(n) ? rating(stars(n)) : null,
     el("p", { className: "subject" }, el("span", { textContent: t("Von: {0}", from) }), el("strong", { textContent: subject })), el("ul", { className: "aims" }, ...aims ? chips(aims.map(([name, shapes, left]) => ({ left, name, shapes, boss: course.boss(n) }))) : chips(goals())), el("p", { textContent: how }), wish.length ? el("p", { className: "wanted" }, el("span", { textContent: t("Gesucht:") }), ...wish.map(shapes => picture(shapes))) : null,
     course.endless(n) ? el("p", { textContent: t("Runde für Runde schwerer, ohne Pause und ohne Vorrat, bis nichts mehr geht.") }) : null, course.endless(n) && saved.endless[c] ? el("p", { className: "perk", textContent: t("Dein Rekord: Runde {0}", number.format(saved.endless[c])) }) : null,
@@ -1581,6 +1590,23 @@ function offer(n, { how, count: many, label = t("Züge"), aims, fresh = [], per 
     match?.patience ? el("p", { className: "help", textContent: t("Hier ging es schon schief, also wird jetzt für dich geschummelt. Dafür zählen die Kalorien nur zu {0} %.", number.format(Math.round(100 / (1 + match.patience * .1)))) }) : !match && help(n) ? el("p", { className: "help", textContent: t("Hier ging es schon schief, also wird jetzt für dich geschummelt.") }) : null,
     button(t("Los geht’s"), start), course.endless(n) && course.place(n) === 1 && saved.endless[c] >= SKIP + 3 ? button(t("Gleich bei Runde {0} einsteigen", SKIP), () => invite(n + SKIP - 1), "solid pale") : null,
     el("div", { className: "actions" }, button(t("Zur Karte"), () => chart(), "plain"), button(t("Andere Spiele"), () => pickChapter(), "plain"), scene(n) && !course.endless(n) && saved.told[c] >= course.place(n) ? button(t("Szene noch mal ansehen"), () => watch(scene(n)).then(shown => { if (shown) invite(n); }).catch(crash), "plain") : null));
+}
+/** Was über dem Feld steht: worum es geht und wie viel man hat */
+function lay(n, { count: many, label, aims, per = 1 }) {
+  run.per = per;
+  run.lid.children[1].textContent = label;
+  if (aims) { run.aims.replaceChildren(...chips(aims.map(([name, shapes, left]) => ({ left, name, shapes, boss: course.boss(n) })))); drawMoves(many); }
+}
+/** Die Karte vor dem Finale. Gerechnet und gekauft wird im Spiel, hier steht nur, wie weit der Betrieb ist. */
+function premises(n, { how, aims }) {
+  const c = course.MASH, { firm } = saved, over = course.done(saved, c), left = course.FIRMS - saved.ways[c], old = scene(n) && saved.told[c] >= course.place(n);
+  run.few = 0;
+  noise.music(saved.music, "map");
+  lay(n, { count: left, label: t("Firmen"), aims });
+  card(el("h2", { textContent: over ? t("Dein Betrieb") : t("Firma {0} von {1}", number.format(course.place(n)), number.format(course.FIRMS)) }), over ? rating(stars(n)) : null, el("p", { textContent: how }),
+    firm ? el("p", { className: "perk", textContent: t("Während du weg warst, haben alle weitergemacht.") }) : null, saved.endless[c] ? el("p", { className: "perk", textContent: t("Dein Rekord: {0}", course.record(c, saved.endless[c])) }) : null,
+    button(firm ? t("An die Arbeit") : t("Los geht’s"), start), el("div", { className: "actions" }, button(t("Zur Karte"), () => chart(), "plain"), button(t("Andere Spiele"), () => pickChapter(), "plain"),
+      old ? button(t("Szene noch mal ansehen"), () => watch(scene(n)).then(shown => { if (shown) invite(n); }).catch(crash), "plain") : null));
 }
 const SKIP = 5;   // wer im Endlosmodus schon weiter war, muss nicht jedes Mal ganz vorn anfangen
 /** Die Ware für dieses Spiel: ein Stück darf mit. Angeboten wird es, sobald eins da ist, und vorgeschlagen, wenn es hier schon schiefging. */
@@ -1597,7 +1623,8 @@ function chart(first) {
   noise.open();
   noise.pick();
   fair.map(g, run.number, n => {
-    if (!run || run.going && n === run.number) return;
+    if (!run || run.going && (n === run.number || run.other === "clicker" && course.chapter(n) === course.MASH)) return;
+    if (run.other === "clicker") return invite(n);   // der Betrieb bleibt, wie er ist
     if (!run.going) return invite(n);
     const open = run.started && !run.extra ? null : [...run.card.children], { renew } = run;   // eine Karte mitten im Level, vielleicht mit gekauften Zügen darauf
     run.started = false;
@@ -1632,17 +1659,22 @@ function unseal(name, on) {
   card(el("h2", { textContent: t("Neuer Zauber!") }), el("p", { className: "unsealed" }, rune(MAGIC[name].icon), el("strong", { textContent: name.toUpperCase() })), el("p", { textContent: MAGIC[name].does + "." }),
     el("p", { className: "help", textContent: name === "expunge" ? t("Vor jedem Zauber kommt ein Minispiel, drei Sekunden lang. Je besser es läuft, desto stärker wird er.") : t("Drei Stück liegen schon bereit.") }), button(t("Einpacken"), on));
 }
+/** Die Musik zum Level. Der Marsch im Finale legt von Mal zu Mal zu. */
+function tune() {
+  const k = course.place(run.number);
+  noise.stage(Math.ceil(k / 4));
+  noise.music(saved.music, song(), k - 1);
+}
 async function start() {
   noise.open();
   noise.mood(0);
-  noise.stage(course.step(run.number));
-  noise.music(saved.music, song(), course.place(run.number) - 1);
+  tune();
   noise.pick();
   run.card.hidden = true;
   run.fared = "left";
-  say(some(SAYINGS.start));
+  say(opener());
   hop();
-  if (run.other) return shift().catch(crash);
+  if (run.other) return (run.other === "clicker" ? business() : shift()).catch(crash);
   print(`* 64 EXISTS`);
   const all = [...run.pieces.values()];
   for (const piece of all) piece.y -= 9;
@@ -1655,19 +1687,11 @@ async function start() {
 
 // --- Die anderen Spiele ---
 
-/** Eine Runde Klopskanone, Klickbetrug oder Dosenwall, siehe arcade.js. Was sie anzeigen wollen, landet an denselben Stellen wie bei Dreierlei. */
-async function shift() {
-  let most = 0;
-  const here = run, n = run.number, gone = () => run !== here || here.number !== n, own = {
-    hard: course.hard(n), help: Math.min(4, help(n)), foe: foe(n), extra: Number(run.pack), say, shout, album: { has: i => saved.poems.includes(i) },
-    fed: take => { here.fed = take; },
-    paused: () => document.hidden || !here.card.hidden || Boolean(document.querySelector("dialog[open]")),
-    hurry: on => { if (!gone()) noise.rushed(on); },
-    show: news => {
-      if (gone()) return;
-      if (run.other === "clicker" && news.count > 0) noise.mood(1 - news.count / (most = Math.max(most, news.count)));   // je knapper die Zeit, desto wilder die Kapelle
-      report(news);
-    },
+/** Was alle anderen Spiele vom Rahmen brauchen. gone: Ist die Runde vorbei? */
+function lend(gone) {
+  const here = run;
+  return {
+    say, shout, paused: () => document.hidden || !here.card.hidden || Boolean(document.querySelector("dialog[open]")), hurry: on => { if (!gone()) noise.rushed(on); }, show: news => { if (!gone()) report(news); },
     spell: async (name, effect) => {
       const strength = saved.plain ? 1 : await contest(here, null, { effect });
       if (gone() || strength === null) return 0;
@@ -1676,12 +1700,25 @@ async function shift() {
       noise.magic();
       return strength;
     },
-    finale: async () => {
+  };
+}
+/** Eine Runde Klopskanone oder Fleischbeschau, siehe arcade.js. Was sie anzeigen wollen, landet an denselben Stellen wie bei Dreierlei. */
+async function shift() {
+  let most = 0;
+  const here = run, n = run.number, gone = () => run !== here || here.number !== n, lent = lend(gone), own = {
+    ...lent, help: Math.min(4, help(n)), foe: foe(n), extra: Number(run.pack), album: { has: i => saved.poems.includes(i) }, fed: take => { here.fed = take; },
+    show: news => {
+      if (gone()) return;
+      if (run.other === "belt" && news.count > 0) noise.mood(1 - news.count / (most = Math.max(most, news.count)));   // je knapper die Zeit, desto wilder die Kapelle
+      report(news);
+    },
+    /** sure: Diesmal bleibt der Endgegner auf jeden Fall liegen */
+    finale: async ({ sure = false } = {}) => {
       shout(t("Letzter Schlag!"), "#ff5d73");
       noise.growl();
       Object.assign(here, { final: true, result: { won: true, stars: 1, spare: 0 } });   // Fenster zu heißt gewonnen, siehe book()
       await rest(700);
-      const how = saved.plain || gone() ? 1 : await contest(here, { sure: false });
+      const how = saved.plain || gone() ? 1 : await contest(here, { sure });
       Object.assign(here, { final: false, result: null });
       return how === null ? 1 : Math.abs(how);
     },
@@ -1697,6 +1734,66 @@ async function shift() {
   run.result = out;
   run.score = out.score;
   return out.won ? finish() : lose();
+}
+/** Das Finale: ein einziges Level, das bleibt. Der Betrieb kommt aus dem Spielstand und geht laufend dorthin zurück, gespeichert wird alle Viertelminute,
+ * bei jeder Pleite und beim Gehen. Verlieren kann hier niemand. */
+async function business() {
+  harvest();   // was inzwischen gefressen wurde, zählt gleich im Betrieb, nicht noch einmal mittendrin
+  const c = course.MASH, here = run, mine = saved, halt = new AbortController(), eaten = () => state.overview.total.eaten, gone = () => run !== here || here.halt !== halt, waiting = Math.max(0, eaten() - (saved.firm?.eaten ?? eaten()));
+  let kept = performance.now();
+  Object.assign(run, { started: true, going: true, busy: false, few: 0, halt });
+  const out = await arcade.round(run.tray, run.other, 1, {
+    ...lend(gone), firm: saved.firm, stars: [...saved.stars.slice(0, course.first(c) - 1)].reduce((sum, one) => sum + Number(one), 0),
+    fed: take => { here.fed = many => { take(many); return 0; }; if (waiting) take(waiting); },
+    /** rated: Sind alle zwölf pleite, wie viele Sterne es dafür gibt */
+    store: (firm, rated = 0) => {
+      if (saved !== mine) return;
+      const far = rated ? course.FIRMS : Math.min(course.FIRMS - 1, firm.firm - 1), more = far > mine.ways[c], at = course.first(c) + Math.min(course.FIRMS, firm.firm) - 1;
+      mine.firm = { ...firm, eaten: eaten() };
+      if (more) { mine.ways[c] = far; mine.level = course.total(mine) + 1; }
+      if (rated) mine.stars = mine.stars.padEnd(course.LAST, "0").slice(0, course.first(c) - 1) + String(Math.max(rated, stars(course.LAST))).repeat(course.FIRMS);
+      if (course.done(mine, c)) mine.endless[c] = Math.max(mine.endless[c], Math.min(999, firm.runs || 0));
+      dirty = true;
+      if (more || performance.now() - kept > 15000) { kept = performance.now(); keep(); }
+      if (!gone() && at !== here.number) { here.number = at; headline(); tune(); }
+    },
+    /** Vor manchen Firmen wird etwas erzählt, jede Szene einmal */
+    scene: async i => {
+      const key = scene(course.first(c) + i - 1);
+      if (gone() || !key || mine.told[c] >= i || !await watch(key)) return;
+      mine.told[c] = i;
+      dirty = true;
+      here.tray.querySelector(".arena")?.focus({ preventScroll: true });
+    },
+    finale: async () => {
+      shout(t("Letzter Schlag!"), "#ff5d73");
+      noise.growl();
+      await rest(700);
+      const how = saved.plain || gone() ? 1 : await contest(here, { sure: true });
+      return how === null ? 1 : Math.abs(how);
+    },
+  }, halt.signal);
+  if (gone() || !out) return;
+  here.halt = null;   // die Runde ist zu Ende, da gibt es nichts mehr abzubrechen
+  return triumph(out);
+}
+/** Alle zwölf Firmen sind pleite */
+async function triumph({ stars: now, score = 0, lines = [] }) {
+  const here = run, first = untold(course.MASH), gifts = first ? [some(goods()), some(goods()), some(goods())] : [], title = t("Alle zwölf pleite!");
+  Object.assign(run, { started: false, going: false, fared: "won" });
+  give(gifts);
+  keep();
+  noise.rushed(false);
+  noise.music(false);
+  noise.gala();
+  say(some(SAYINGS.won));
+  await feast({ title, score, rockets: 9, stars: now, record: "", grand: true });
+  if (run !== here || run.fared !== "won") return;
+  rain(true);
+  const lights = rating(now);
+  lights.classList.add("big");
+  card(el("h2", { textContent: title }), lights, ...lines.map(textContent => el("p", { textContent })), gifts.length ? el("p", { className: "gifts" }, el("span", { textContent: t("Dazu gibt es:") }), ...fair.codes(gifts)) : null, ...honours().map(badge),
+    button(t("Weiter"), () => invite(course.LAST)));   // ist das Ende noch nicht erzählt, kommt es jetzt
 }
 function report({ count: left, score, aims, bar }) {
   if (bar) run.limits = bar;
@@ -1731,7 +1828,8 @@ function book() {
   if (forever) saved.endless[c] = Math.max(saved.endless[c], k);
   else if (now > stars(n)) saved.stars = saved.stars.padEnd(n, "0").slice(0, n - 1) + now + saved.stars.slice(n);
   if (first) { saved.ways[c] = k; saved.fails[c] = 0; saved.level = course.total(saved) + 1; }
-  const gifts = Array.from({ length: first ? (now === 3 ? 2 : 1) + (boss ? 2 : 0) : 0 }, () => some(goods())), hidden = boss ? gifts.splice(0) : [], fresh = first && c === 0 && SPELLS.find(name => SINCE[name] === skill());
+  const fresh = first && c === 0 && SPELLS.find(name => SINCE[name] === skill());   // was die nächste Karte erst erklärt, wird hier noch nicht verschenkt
+  const gifts = Array.from({ length: first && !fresh ? (now === 3 ? 1 : 0) + (boss ? 2 : 0) : 0 }, () => some(goods())), hidden = boss ? gifts.splice(0) : [];
   if (!cheap && !forever) {
     saved.wins = Math.min(999, saved.wins + 1);
     if (better) saved.pig = Math.min(fair.PIG, saved.pig + run.spare);
@@ -1764,7 +1862,7 @@ async function finish() {
   if (steps.length > 20) say(t("Der Nachtisch kommt. Antippen spult vor."));
   await play(steps);
   if (!run) return;
-  if (course.endless(n) && course.place(n) < 999) { shout(t("{0} geschafft!", course.called(n)), "#ffd21f"); await rest(900); if (run) { begin(n + 1, true); start(); } return; }
+  if (course.endless(n) && course.place(n) < 999) { shout(t("{0} geschafft!", course.called(n)), "#ffd21f"); return further(n + 1); }
   if (course.endless(n)) return terminus();   // Runde 999. Irgendwann ist auch gut.
   run.speed = 1;
   run.feast = run.hurry = false;
@@ -1789,6 +1887,15 @@ async function finish() {
     ...honours().map(badge), hidden.length ? fair.tin(hidden) : null, run.bought ? null : fair.takings(g),
     el("div", { className: "actions" }, button(course.place(n) === course.CHAPTERS[course.chapter(n)].size ? t("Weiter") : t("Nächstes Level"), () => onwards(n, first)), button(t("Noch mal"), () => invite(n), "plain")));
   run.spoken.textContent = t("{0} von {1} Sternen", now, 3);
+}
+/** Endlos geht es ohne Karte weiter */
+async function further(n) {
+  const here = run;
+  await rest(900);
+  if (run !== here) return;
+  begin(n, true);
+  if (run.other) lay(n, (await arcade.load(run.other)).brief(course.step(n)));
+  if (run === here) return start();
 }
 /** Die Feier, siehe gala.js. Klemmt sie oder soll sich nichts bewegen, kommt gleich die Karte. */
 async function feast(what) {
@@ -1821,8 +1928,8 @@ function lose(back = false) {
   card(el("h2", { textContent: t("Teller nicht leer") }), ...honours().map(badge), run.result?.why ? el("p", { textContent: run.result.why }) : null, left.length ? el("p", { textContent: t("Das ist übrig geblieben:") }) : null, el("ul", { className: "aims" }, ...match ? chips(left) : left.map(({ chip }) => chip.cloneNode(true))),
     saved.wins ? el("p", { className: "perk", textContent: t("Deine Siegesserie ({0}) ist in Gefahr!", number.format(saved.wins)) }) : null,
     match ? supplies() : null, larder(), button(t("Noch mal von vorn"), () => { const again = () => invite(run.number); if (fails === 3) fair.lives(g, again); else again(); }, match ? "plain" : "solid go"),
-    fails >= TIRED ? el("p", { className: "help", textContent: c === course.MASH ? t("Der Gang läuft nicht weg. Morgen schmeckt er anders.") : t("{0} Versuche, dasselbe Level. Nebenan gibt es zwei andere Spiele, die dich noch nicht kennen.", number.format(fails)) }) : null,
-    fails >= TIRED ? el("div", { className: "actions" }, c === course.MASH ? null : button(t("Andere Spiele"), () => pickChapter(), "plain"), fails >= WEARY ? button(t("Durchwinken lassen (ein Stern, kein Highscore)"), wave, "plain") : null) : null);
+    fails >= TIRED ? el("p", { className: "help", textContent: t("{0} Versuche, dasselbe Level. Nebenan gibt es zwei andere Spiele, die dich noch nicht kennen.", number.format(fails)) }) : null,
+    fails >= TIRED ? el("div", { className: "actions" }, button(t("Andere Spiele"), () => pickChapter(), "plain"), fails >= WEARY ? button(t("Durchwinken lassen (ein Stern, kein Highscore)"), wave, "plain") : null) : null);
   run.spoken.textContent = [t("Teller nicht leer"), ...left.map(({ left: rest, name }) => `${name}: ${number.format(rest)}`)].join(", ");
   run.renew = () => lose(true);
   keep();
@@ -1853,7 +1960,7 @@ function highscore() {
   const row = (place, cells, mine) => el("tr", { className: mine ? "mine" : "" }, el("th", { scope: "row", textContent: number.format(place) }), ...cells.map(textContent => el("td", { textContent })));
   const others = el("div", { className: "others" }), box = el("dialog", { className: "confirm highscore", "aria-labelledby": "highscore-title" }, el("h2", { id: "highscore-title", textContent: t("Highscore") }),
     saved.best.length ? el("table", {}, el("tbody", {}, ...saved.best.map(([score, n, day], i) => row(i + 1, [t("{0} Kalorien", number.format(score)), `${course.playing(n)}, ${course.called(n)}`, dated.format(new Date(day * 864e5))])))) : el("p", { textContent: t("Noch leer. Ein gewonnenes Level reicht für Platz eins.") }),
-    saved.endless.some(Boolean) ? el("ul", { className: "endless" }, el("li", {}, el("strong", { textContent: t("Endlosmodus") })), ...course.CHAPTERS.map(({ play }, c) => saved.endless[c] ? el("li", { textContent: `${play}: ${t("Runde {0}", number.format(saved.endless[c]))}` }) : null)) : null,
+    saved.endless.some(Boolean) ? el("ul", { className: "endless" }, el("li", {}, el("strong", { textContent: t("Endlosmodus") })), ...course.CHAPTERS.map(({ play }, c) => saved.endless[c] ? el("li", { textContent: `${play}: ${course.record(c, saved.endless[c])}` }) : null)) : null,
     el("label", { className: "join" }, el("input", { type: "checkbox", checked: saved.open, on: { change: async event => {
       const wish = event.target.checked;
       try {   // sofort und für alle drei Spielstände
@@ -1911,11 +2018,13 @@ function pooled(newer, mine) {
     spells: Object.fromEntries(Object.keys({ ...newer.spells, ...mine.spells }).map(name => [name, Math.min(99, (newer.spells[name] || 0) + Math.max(0, (mine.spells[name] || 0) - (was.spells[name] || 0)))])),
     ...mine.season > newer.season ? { season: mine.season, meat: mine.meat } : { season: newer.season, meat: mine.season === newer.season ? Math.min(9999, newer.meat + Math.max(0, mine.meat - old)) : newer.meat } };
 }
+/** Welcher Betrieb weiter ist: mehr Insolvenzen, sonst mehr verdient. Zusammenlegen lassen sich zwei nicht. */
+const ahead = (one, other) => !one || other && ((other.runs || 0) - (one.runs || 0) || other.sum - one.sum) > 0 ? other : one;
 /** Zwei Geräte haben gespielt: Der Fortschritt zählt von beiden, der Vorrat vom neueren Stand plus dem, was hier dazukam, und der Rest
  * vom neueren, außer was hier gerade umgestellt wurde. */
 const unite = (newer, mine) => ({
   ...newer, ...pooled(newer, mine), ...Object.fromEntries([...decided].map(what => [what, mine[what]])), ...(([ways, told, endless]) => ({ ways, told, endless, level: ways.reduce((sum, one) => sum + one, 1), fails: newer.fails.map((one, c) => mine.ways[c] > newer.ways[c] ? mine.fails[c] : one) }))(["ways", "told", "endless"].map(what => newer[what].map((one, i) => Math.max(one, mine[what][i])))), mails: [...new Set([...newer.mails, ...mine.mails])], gold: newer.gold || mine.gold, lore: [...new Set([...newer.lore, ...mine.lore])], poems: [...new Set([...newer.poems, ...mine.poems])],
-  stars: Array.from({ length: Math.max(newer.stars.length, mine.stars.length) }, (_, i) => Math.max(newer.stars[i] || 0, mine.stars[i] || 0)).join(""),
+  firm: ahead(newer.firm, mine.firm), stars: Array.from({ length: Math.max(newer.stars.length, mine.stars.length) }, (_, i) => Math.max(newer.stars[i] || 0, mine.stars[i] || 0)).join(""),
   best: [...newer.best, ...mine.best.filter(one => !newer.best.some(other => String(other) === String(one)))].sort((a, b) => b[0] - a[0]).slice(0, 10),
 });
 const decided = new Set();   // hier umgestellt und noch nicht gespeichert
@@ -2057,7 +2166,7 @@ export async function enter() {
       el("button", { type: "button", className: "round", "aria-label": t("Speisekarte und Sammelalbum"), title: t("Speisekarte und Sammelalbum"), on: { click: album } }, graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M4 6h16v12H4zM4 7l8 6 8-6"/>')),
       toggle("sound", t("Ton"), '<path d="M4 9.500v5h4l5 4v-13l-5 4zM16 9q2 3 0 6M18.500 6.500q4 5.500 0 11"/>'), toggle("music", t("Musik"), '<path d="M9 18V6l10-2v12M9 18a2.500 2.500 0 1 1-2-2.400M19 16a2.500 2.500 0 1 1-2-2.400"/>')),
     el("div", { className: "table" },
-      el("div", { className: "guest-box" }, el("button", { id: "stand", type: "button", "aria-label": t("Dieter anstupsen"), on: { click: () => { hop(); noise.open(); noise.burp(); say(some(SAYINGS.start)); } } }), banter),
+      el("div", { className: "guest-box" }, el("button", { id: "stand", type: "button", "aria-label": t("Dieter anstupsen"), on: { click: () => { hop(); noise.open(); noise.burp(); say(opener()); } } }), banter),
       el("div", { className: "meters" }, lid, el("div", { className: "goal" }, aims, el("div", { className: "score" }, el("p", {}, el("span", {}, figure, " ", t("Kalorien")), trophy), el("div", { className: "stars", "aria-hidden": "true" }, bar, ...marks)),
         el("div", { className: "cheat", "aria-hidden": "true" }, el("span", { textContent: t("gegen dich") }), el("div", {}, needle), el("span", { textContent: t("für dich") })))),
       tray,
@@ -2074,7 +2183,8 @@ export async function enter() {
   const serve = () => {
     const more = harvest(), first = !saved.day;
     const c = course.unlocked(saved, saved.chapter) ? Math.max(0, saved.chapter) : 0, last = course.next(saved, c);
-    if (saved.chapter < 0) { begin(last); pickChapter(() => { location.hash = "uebersicht"; }); } else if (course.done(saved, c) && !untold(c)) { begin(last); pickChapter(() => invite(last)); } else invite(last);
+    if (saved.chapter >= 0 && untold(c)) invite(last);   // erst kommt das Ende, das noch niemand gesehen hat
+    else { begin(last); pickChapter(saved.chapter < 0 ? () => { location.hash = "uebersicht"; } : () => invite(last)); }   // womit es weitergeht, wird jedes Mal gefragt
     keep();
     say(welcome() || (more && !first ? t("Echter Spam, frisch gefressen! Der Vorrat wächst um {0}.", number.format(more)) : first ? SAYINGS.inside[0] : some(SAYINGS.inside)));
     run.next = requestAnimationFrame(frame);
@@ -2111,7 +2221,7 @@ export function leave() {
   document.querySelector("dialog.album, dialog.highscore, dialog.pantry, dialog.chapters")?.close();
   placeDieter("poke");
   if (["", "#uebersicht"].includes(location.hash)) spitOut(run.fared === "won" ? t("Ahh, viel leichter. Und dich habe ich auch gleich ausgespuckt.") : run.fared === "lost" ? t("Bäh. Da drin ist jetzt mehr Unordnung als vorher.") :
-    run.fared ? t("Mitten im Essen aufstehen? Ich halte dir den Platz warm.") : t("Schon wieder draußen? Du hast da drin ja gar nichts angefasst."));
+    run.fared && run.other === "clicker" ? t("Geh ruhig. Der Betrieb läuft auch ohne dich weiter, halb so schnell, aber ohne Fragen.") : run.fared ? t("Mitten im Essen aufstehen? Ich halte dir den Platz warm.") : t("Schon wieder draußen? Du hast da drin ja gar nichts angefasst."));
   run = match = null;
   $("view-spiel").replaceChildren();
 }

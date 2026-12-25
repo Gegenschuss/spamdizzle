@@ -210,16 +210,17 @@ play button, just a sign on the tin saying "Keep hands out of mouth!". Every cha
 of its own that you can drag and zoom, and 36 levels. Start with whichever you like:
 
 - **The Spam Sea: Triple Treat.** Line up three of a kind and away they go. Spam emails, chain letters and aspic get in the way.
-- **Cliché Springs: Click Fraud.** Click spam companies empty until they go bust. Soon Grandma, interns and a whole data centre
-  are clicking along, and by the end there is a ridiculous amount going on.
+- **Cliché Springs: Meat Inspection.** Here you are the filter. The mail arrives on a conveyor belt: spam gets eaten, Grandma's
+  letter goes through. There are standing orders too, and they keep changing.
 - **Digestion: Meatball Cannon.** Aim, fire, clear the board. Whatever one meatball hits turns into a subject line all by itself.
 
 ![The first world map: islands, a lighthouse, an iceberg and a volcano in the Spam Sea, with the levels as stops in between](docs/world-map.png)
 
-Finish a chapter and you can go on playing its game endlessly. Finish all three and **The Big Mash** is served: three courses, all
-the games taking turns, and in the end the tin has to defend itself behind a rampart of tins. Between the levels, a tin, a letterbox
-and a prince with money troubles go looking for whoever is really sending all that spam. None of the three sees the answer
-coming.
+Finish a chapter and you can go on playing its game endlessly. Finish all three and **The Big Mash** is served: Click Fraud, one
+single level with twelve spam companies that you click into bankruptcy one after the other. Soon Grandma, interns and a whole data
+centre are clicking along. The business is yours to keep: it goes on working while you are away, and by the end there is a
+ridiculous amount going on. Between the levels, a tin, a letterbox and a prince with money troubles go looking for whoever is
+really sending all that spam. None of the three sees the answer coming.
 
 The magic commands have names like EXPUNGE and SEARCH, but they don't actually run anywhere and touch no mailbox. Before every
 spell comes one of fifty mini-games, three seconds long, playable with mouse, finger or keyboard. How it goes decides how strong

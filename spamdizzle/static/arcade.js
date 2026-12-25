@@ -1,12 +1,12 @@
-// Der Rahmen um Klopskanone, Klickbetrug und Dosenwall: lädt das Spiel, das dran ist, stellt ihm eine Bühne hin und reicht ihm, was es braucht.
-// Was die Spiele können müssen: play(stage, k, g) spielt Level k zu Ende, brief(k, hard) sagt vorher, worum es geht.
+// Der Rahmen um Fleischbeschau, Klopskanone und Klickbetrug: lädt das Spiel, das dran ist, stellt ihm eine Bühne hin und reicht ihm, was es braucht.
+// Was die Spiele können müssen: play(stage, k, g) spielt Level k zu Ende, brief(k) sagt vorher, worum es geht.
 
 import { el, state } from "./core.js";
 import { calm } from "./dieter.js";
 import * as noise from "./noise.js";
 import { clean, picture } from "./parts.js";
 
-const GAMES = { cannon: () => import("./cannon-view.js"), clicker: () => import("./clicker-view.js"), wall: () => import("./wall-view.js") };
+const GAMES = { belt: () => import("./belt-view.js"), cannon: () => import("./cannon-view.js"), clicker: () => import("./clicker-view.js") };
 const MOODS = { calm: "happy", open: "hungry", glad: "laugh", sad: "sick" };
 const some = list => list[Math.floor(Math.random() * list.length)];
 

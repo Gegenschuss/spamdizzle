@@ -6,8 +6,8 @@ globalThis.document = { documentElement: { lang: "de", dataset: {}, classList: {
 const { BALL, BODY, Board, CLASSICS, HIGH, LAST, MOUTH, PEG, SINCE, SLOTS, THICK, WIDE, WISH, bars, classic, dice, plan } = await import("../spamdizzle/static/cannon.js");
 const { TITLES, album, brief } = await import("../spamdizzle/static/cannon-view.js");
 
-const ALL = [...Array.from({ length: LAST }, (_, i) => [i + 1, false]), [1, true], [2, true], [3, true]], BOSSES = [12, 24, 36];
-const named = (k, hard) => `${hard ? "Püree" : "Brett"} ${k}`, count = (board, test) => board.pegs.filter(one => !one.gone && test(one)).length;
+const ALL = Array.from({ length: LAST }, (_, i) => i + 1), BOSSES = [12, 24, 36];
+const named = k => `Brett ${k}`, count = (board, test) => board.pegs.filter(one => !one.gone && test(one)).length;
 /** Ein Brett nur mit diesen Stiften */
 function field(pegs, change = {}) {
   const board = new Board(1, { change: { spell: "", ...change } });
@@ -28,37 +28,37 @@ const spam = (x, y, more) => ({ kind: "spam", x, y, ...more });
 
 const tests = {
   every_board() {
-    for (const [k, hard] of ALL) {
-      const board = new Board(k, { hard, seed: k }), { spam: many, need, triples, points, boss, spell, locks = 0, masks = 0, dears = 0, quit } = board.plan, goal = need || triples || points, name = named(k, hard);
+    for (const k of ALL) {
+      const board = new Board(k, { seed: k }), { spam: many, need, triples, points, boss, spell, locks = 0, masks = 0, dears = 0, quit } = board.plan, goal = need || triples || points, name = named(k);
       assert.equal(count(board, one => one.kind === "spam"), many, name);
       assert.deepEqual([count(board, one => one.lock), count(board, one => one.mask), count(board, one => one.kind === "dear"), count(board, one => one.kind === "quit")], [locks, masks, dears, quit ? 1 : 0], name);
-      assert.equal(count(board, one => one.kind === "spell"), spell ? (hard || k > 12) && goal ? 1 : 2 : 0, name);
+      assert.equal(count(board, one => one.kind === "spell"), spell ? k > 12 && goal ? 1 : 2 : 0, name);
       assert.ok([need, triples, points, boss].filter(Boolean).length < 2, name);
       assert.ok(board.left.every(n => n > 0) && board.share === 1 && board.gain === 1, name);
       for (const [sort, n] of Object.entries(need || {})) assert.ok(count(board, one => one.sort === +sort) > 0 && n > 0, `${name}: Sorte ${sort}`);
-      const [two, three] = bars(k, hard);
+      const [two, three] = bars(k);
       assert.ok(two > 0 && three > two, name);
-      assert.ok(BOSSES.includes(k) && !hard ? boss : !boss, name);
+      assert.ok(BOSSES.includes(k) ? boss : !boss, name);
     }
   },
   /** Nichts steht am Rand, im Mund oder in der Fangdose, und wo ein Klops hindurchpassen soll, passt er */
   inside_the_frame() {
     const ends = one => one.half ? [-1, 0, 1].map(k => [one.x + Math.cos(one.turn) * one.half * k, one.y + Math.sin(one.turn) * one.half * k]) : [[one.x, one.y]];
-    for (const [k, hard] of ALL) {
-      const board = new Board(k, { hard }), belts = [21, 101, 103].includes(k + (hard ? 100 : 0)), belt = one => belts && (one.x < 60 || one.x > WIDE - 60);   // Fließbänder laufen über den Rand hinaus
+    for (const k of ALL) {
+      const board = new Board(k), belts = k === 21, belt = one => belts && (one.x < 60 || one.x > WIDE - 60);   // Fließbänder laufen über den Rand hinaus
       for (let time = 0; time < 24; time += .4) {
         for (const one of board.pegs) for (const [x, y] of ends(one)) {
-          assert.ok(y > 140 && y < HIGH - 80, `${named(k, hard)}: ${Math.round(x)}/${Math.round(y)} zur Zeit ${time.toFixed(1)}`);
-          assert.ok(x > 8 && x < WIDE - 8 || belt(one), `${named(k, hard)}: ${Math.round(x)}/${Math.round(y)}`);
-          assert.ok(Math.hypot(x - MOUTH.x, y - MOUTH.y) > 60, `${named(k, hard)}: im Mund`);
+          assert.ok(y > 140 && y < HIGH - 80, `${named(k)}: ${Math.round(x)}/${Math.round(y)} zur Zeit ${time.toFixed(1)}`);
+          assert.ok(x > 8 && x < WIDE - 8 || belt(one), `${named(k)}: ${Math.round(x)}/${Math.round(y)}`);
+          assert.ok(Math.hypot(x - MOUTH.x, y - MOUTH.y) > 60, `${named(k)}: im Mund`);
         }
         board.step(.4);
       }
-      const still = new Board(k, { hard }).pegs;
+      const still = new Board(k).pegs;
       still.forEach((a, i) => still.slice(i + 1).forEach(b => {
         if (a.half && b.half) return;   // Textzeilen dürfen aneinanderstoßen
         const gap = Math.min(...ends(a).flatMap(p => ends(b).map(q => Math.hypot(p[0] - q[0], p[1] - q[1])))) - (a.half ? THICK : PEG) - (b.half ? THICK : PEG);
-        assert.ok(gap > -1, `${named(k, hard)}: ${Math.round(a.x)}/${Math.round(a.y)} und ${Math.round(b.x)}/${Math.round(b.y)} liegen übereinander (${gap.toFixed(1)})`);
+        assert.ok(gap > -1, `${named(k)}: ${Math.round(a.x)}/${Math.round(a.y)} und ${Math.round(b.x)}/${Math.round(b.y)} liegen übereinander (${gap.toFixed(1)})`);
       }));
     }
   },
@@ -72,7 +72,7 @@ const tests = {
     for (const [k, list] of Object.entries(fresh)) { assert.ok(list.length < 2, `Brett ${k}: ${list}`); assert.ok(k < 2 || brief(+k).fresh || brief(+k).how.includes("Endgegner"), `Brett ${k} sagt nichts zu: ${list}`); }
     assert.equal(seen.size, 15);
     for (const [name, k] of Object.entries(SINCE)) { assert.equal(plan(k).spell, name); assert.ok(brief(k).fresh.includes(name)); for (let i = 1; i < k; i++) assert.notEqual(plan(i).spell, name); }
-    assert.equal(new Set(ALL.map(([k, hard]) => JSON.stringify(new Board(k, { hard }).pegs.map(one => [Math.round(one.x), Math.round(one.y), one.half])))).size, ALL.length);   // keins gleicht dem anderen
+    assert.equal(new Set(ALL.map(k => JSON.stringify(new Board(k).pegs.map(one => [Math.round(one.x), Math.round(one.y), one.half])))).size, ALL.length);   // keins gleicht dem anderen
   },
   /** Gleicher Samen, gleiche Schüsse, gleiches Spiel */
   repeatable() {
@@ -83,12 +83,12 @@ const tests = {
   /** Jeder Schuss auf jedem Brett endet, und niemand bringt die Rechnung durcheinander */
   every_shot_ends() {
     const random = dice(3);
-    for (const [k, hard] of [...ALL, [37, false], [60, false], [90, false]]) {
-      const board = new Board(k, { hard, seed: k });
+    for (const k of [...ALL, 37, 60, 90]) {
+      const board = new Board(k, { seed: k });
       board.auto = k % 3;
       for (let i = 0; i < 6 && board.state === "aim"; i++) {
         shoot(board, (random() - .5) * 2.8);
-        assert.ok(Number.isFinite(board.score) && board.pegs.every(one => Number.isFinite(one.x + one.y)) && board.left.every(n => n >= 0) && board.share >= 0, named(k, hard));
+        assert.ok(Number.isFinite(board.score) && board.pegs.every(one => Number.isFinite(one.x + one.y)) && board.left.every(n => n >= 0) && board.share >= 0, named(k));
         board.clear();
         assert.equal(board.flying.length, 0);
       }
@@ -198,7 +198,7 @@ const tests = {
     const goals = Array.from({ length: LAST }, (_, i) => { const { need, triples, points, boss } = plan(i + 1); return need ? "need" : triples ? "triples" : points ? "points" : boss ? "boss" : "all"; });
     assert.ok(!/(all,){4}/.test(goals.join() + ","), "nie mehr als drei gleiche hintereinander");
     assert.ok(goals.filter(goal => goal !== "all").length >= LAST / 3);
-    for (const [k, hard] of ALL) { const { fog, masks } = plan(k, hard); assert.ok(!fog || !masks, named(k, hard)); }
+    for (const k of ALL) { const { fog, masks } = plan(k); assert.ok(!fog || !masks, named(k)); }
   },
   /** Die Ware „Extraklops", und was der echte Filter mitten in der Runde nachliefert */
   extra_balls_from_outside() {
@@ -253,6 +253,78 @@ const tests = {
     const here = new Board(24); here.pegs = [];
     assert.ok(told(shoot(here, here.aim(here.boss.x, here.boss.y - BODY - BALL)), "hurt").length > 0);
   },
+  /** Was ein Klops spät im Flug berührt hat, wirkt beim nächsten Klops trotzdem sofort */
+  touches_do_not_outlive_the_shot() {
+    const late = (board, touch) => { board.fire(0); board.shot.time = 6; board.shot.touched = true; board.flying = [board.ball(300, 300, 0, 0)]; touch(board.flying[0]); Object.assign(board, { state: "aim", flying: [], events: [], balls: 5 }); board.step(.5); };
+    const boss = new Board(24); boss.pegs = [];
+    late(boss, ball => boss.strike(ball));
+    assert.ok(told(shoot(boss), "hurt").length, "Endgegner");
+    const fire = field([{ x: 300, y: 500, half: 60, kind: "fire" }, spam(90, 600)]);
+    late(fire, ball => fire.hit(fire.pegs[0], ball));
+    assert.equal(told(shoot(fire), "burnt").length, 1, "Firewall");
+    const lock = field([spam(300, 400, { lock: 2 }), spam(20, 700, { lock: 9 })]);
+    late(lock, ball => lock.hit(lock.pegs[0], ball));
+    assert.equal(told(shoot(lock), "clank")[0]?.left, 0, "zweites Schloss");
+    for (const kind of ["rock", "spring"]) { const one = field([{ x: 300, y: 400, kind }, spam(90, 600)]); late(one, ball => one.hit(one.pegs[0], ball)); assert.ok(told(shoot(one), kind).length, kind); }
+  },
+  /** Wer beim letzten Schlag patzt, bekommt es genau einmal wieder mit ihm zu tun */
+  bosses_rise_once() {
+    for (const k of BOSSES) {
+      const board = new Board(k);
+      board.fire(0); board.earn(1e6); board.beaten(0);
+      assert.ok(board.boss.risen && board.boss.hp && !board.fever, named(k));
+      board.earn(1e6); board.beaten(0);
+      assert.ok(board.fever && !board.waiting && !board.boss.hp, `${named(k)}: bleibt liegen`);
+    }
+  },
+  /** Zauber und letzter Schlag im selben Augenblick: Der Zauber wirkt, gefragt wird nach dem Schlag */
+  spell_meets_last_blow() {
+    const board = new Board(24, { change: { spell: "SEARCH" } }), one = board.pegs.find(peg => peg.kind === "spell");
+    board.fire(0); board.cast(one, board.flying[0]); board.earn(1e6);
+    assert.ok(board.waiting.boss && board.guide === 3);
+    board.beaten(1);
+    assert.ok(board.fever && !board.waiting);
+    const other = new Board(24, { change: { spell: "SEARCH" } });
+    other.fire(0); other.earn(1e6); other.cast(one, other.flying[0]);
+    assert.ok(other.waiting.boss && other.guide === 3);
+  },
+  /** Die Beipackzettel kreisen, ohne einen Stift zu streifen oder einen Klops einzuklemmen */
+  leaflets_keep_clear() {
+    for (const k of BOSSES.filter(one => plan(one).boss.acts.includes("shield"))) {
+      const board = new Board(k);
+      Object.assign(board, { shots: board.plan.boss.every }); board.boss.acts = board.plan.boss.acts.indexOf("shield"); board.answer();
+      const pages = board.pegs.filter(one => one.page), rest = board.pegs.filter(one => !one.page);
+      assert.equal(pages.length, 8);
+      for (let time = 0; time < 30; time += .1) {
+        board.move(.1);
+        for (const a of pages) for (const side of [-1, 0, 1]) for (const b of rest) { const gap = Math.hypot(a.x + Math.cos(a.turn) * a.half * side - b.x, a.y + Math.sin(a.turn) * a.half * side - b.y) - THICK - PEG; assert.ok(gap > BALL * 2, `${named(k)}: ${gap.toFixed(1)} bei ${Math.round(b.x)}/${Math.round(b.y)}`); }
+      }
+    }
+  },
+  /** Ein gesprengtes Schloss zählt als Treffer, dann leitet sich kein Newsletter weiter */
+  locks_stop_newsletters() {
+    const board = field([spam(300, 400, { lock: 9 }), { x: 60, y: 200 }, { x: 540, y: 200 }], { spread: true, sorts: [2] });
+    assert.ok(told(shoot(board), "clank").length);
+    board.clear();
+    assert.equal(count(board, one => one.kind === "spam"), 1);
+  },
+  /** MOVE stellt die Uhr zurück, nach der jeder Klops verschwinden muss. Verschwindet er in der Luft, wird das gemeldet */
+  move_starts_over() {
+    const board = field([spam(20, 700, { lock: 9 })]);
+    board.fire(0); board.again = 1; board.shot.time = 13.9;
+    Object.assign(board.flying[0], { x: 300, y: HIGH + 14, vy: 50, vx: 0 }); board.tin = () => 80;
+    const said = board.step(.9);
+    assert.ok(told(said, "again").length === 1 && !told(said, "out").length && board.flying.length === 1);
+    board.shot.time += 14; Object.assign(board.flying[0], { x: 300, y: 200, vy: 0, rest: 1 });
+    assert.ok(told(board.step(.02), "out")[0].air);
+    const plain = field([spam(20, 700, { lock: 9 })]); plain.tin = () => 80;
+    assert.ok(told(shoot(plain), "out").every(one => !one.air));
+  },
+  /** Übrige Klopse bringen drei Sterne, nur bei Dreiern nicht */
+  stars() {
+    const at = (k, score, balls) => Object.assign(new Board(k), { state: "won", score, balls }).stars, [two, three] = bars(13);
+    assert.deepEqual([at(1, 0, 0), at(1, 0, 3), at(13, 0, 9), at(13, two, 9), at(13, three, 0), new Board(1).stars], [1, 3, 1, 2, 3, 0]);
+  },
   help_helps() {
     for (const k of [5, 15, 24]) {
       const boards = [0, 1, 2, 3, 4].map(help => new Board(k, { help }));
@@ -265,16 +337,20 @@ const tests = {
     let before = plan(LAST + 1);
     for (let k = LAST + 2; k < 200; k++) { const now = plan(k); assert.ok(now.pace > before.pace && now.balls >= 4 && now.balls <= 11 && !now.boss); before = now; }
     assert.ok(before.locks >= 10 && before.balls < plan(LAST + 1).balls);
+    for (let k = LAST + 1; k < 200; k++) {   // was auf der Karte steht, liegt auch auf dem Brett
+      const { need, triples, points, spam: many, locks, dears, quit } = plan(k), board = new Board(k, { seed: k }), has = kind => count(board, one => one.kind === kind);
+      assert.deepEqual([has("spam"), count(board, one => one.lock), has("dear"), has("quit"), has("spell")], [many, locks, dears, quit ? 1 : 0, need || triples || points ? 1 : 2], named(k));
+    }
     assert.ok(brief(80).how && bars(80)[1] > 0);
   },
   classics() {
     assert.equal(TITLES.length, CLASSICS.length);
     assert.deepEqual(album().map(([i]) => i), CLASSICS.flatMap((goal, i) => goal.many || Object.values(goal).reduce((a, b) => a + b, 0) > 2 ? [i] : []));   // Zweierlei passiert von allein
-    assert.deepEqual([...new Set(ALL.map(([k, hard]) => plan(k, hard).wish))].sort((a, b) => a - b), [-1, ...album().map(([i]) => i).slice(0, -1)]);   // jede wird irgendwo gesucht, nur Bingo nicht
-    for (const [k, hard] of [...ALL, [37, false], [50, false]]) {
-      const { wish, sorts } = plan(k, hard), goal = CLASSICS[wish];
-      assert.equal(Boolean(goal), hard || k >= WISH, named(k, hard));
-      if (goal) assert.ok(Object.keys(goal).every(sort => sorts.includes(+sort)) && album().some(([i]) => i === wish), named(k, hard));
+    assert.deepEqual([...new Set(ALL.map(k => plan(k).wish))].sort((a, b) => a - b), [-1, ...album().map(([i]) => i).slice(0, -1)]);   // jede wird irgendwo gesucht, nur Bingo nicht
+    for (const k of [...ALL, 37, 50]) {
+      const { wish, sorts } = plan(k), goal = CLASSICS[wish];
+      assert.equal(Boolean(goal), k >= WISH, named(k));
+      if (goal) assert.ok(Object.keys(goal).every(sort => sorts.includes(+sort)) && album().some(([i]) => i === wish), named(k));
     }
     const board = field([], { wish: 10 }), before = board.balls;
     for (let i = 0; i < 2; i++) { board.state = "fly"; board.shot = { hits: [], sorts: { 1: 3 }, triples: 0, sum: 0, spam: 3, caught: 0, done: true }; board.landed(); }
@@ -287,11 +363,11 @@ const tests = {
     assert.equal(classic({ 1: 2, 2: 2, 3: 2, 4: 2, 5: 2 }), CLASSICS.length - 1);
   },
   briefs() {
-    for (const [k, hard] of [...ALL, [37, false]]) {
-      const { how, count: balls, label, per, aims, fresh } = brief(k, hard), one = plan(k, hard);
-      assert.ok(how.length > 20 && balls === one.balls && label === "Klopse" && per === 2, named(k, hard));
-      assert.ok(aims.length && aims.every(([name, shapes, n]) => name && Array.isArray(shapes) && Array.isArray(shapes[0]) && n > 0), named(k, hard));
-      assert.ok(fresh === undefined || !hard && fresh.startsWith("Neu: "), named(k, hard));
+    for (const k of [...ALL, 37]) {
+      const { how, count: balls, label, per, aims, fresh } = brief(k), one = plan(k);
+      assert.ok(how.length > 20 && balls === one.balls && label === "Klopse" && per === 2, named(k));
+      assert.ok(aims.length && aims.every(([name, shapes, n]) => name && Array.isArray(shapes) && Array.isArray(shapes[0]) && n > 0), named(k));
+      assert.ok(fresh === undefined || fresh.startsWith("Neu: "), named(k));
     }
   },
   /** Ein schlichter Testspieler, der auf irgendeinen Spam zielt, soll am Anfang gewinnen können und am Ende nicht immer */

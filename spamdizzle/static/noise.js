@@ -426,3 +426,24 @@ export const win = () => once(JINGLES.win);
 export const lose = () => once(JINGLES.lose);
 /** Zum Feuerwerk, sieben Sekunden */
 export const gala = () => once(JINGLES.gala);
+
+// Fleischbeschau: chomp, flap, slam, whoosh, queasy, sob, gong, dial, chant
+/** Eine kleine Melodie, die mit jeder Richtigen in Folge klettert und oben im Kreis läuft */
+const climb = n => pitch(n < 13 ? n : 8 + [0, 2, 4, 1, 3, 5][n % 6]);
+/** Dieter schnappt zu. big: 0 bis 1, je wilder der Akkord */
+export const chomp = (n = 1, big = 0) => { note(240, { to: 48, long: .1 + big * .06, loud: .55 }); hiss(2600, 420, { long: .05, loud: .5, sharp: 1.5 }); hiss(1700, 380, { wait: .055, long: .06, loud: .32, sharp: 2 }); clang(climb(n) / 2, .01, .2); if (big > .5) hiss(5200, 900, { long: .16, loud: .2, kind: "highpass" }); };
+/** Die Klappe zum Posteingang */
+export const flap = (n = 1) => { hiss(900, 2400, { long: .05, loud: .26 }); note(330, { to: 150, wait: .03, long: .05, wave: "square", loud: .09 }); hiss(1500, 600, { wait: .035, long: .035, loud: .34, sharp: 3 }); clang(climb(n), .03, .2); };
+/** Ein Stempel, ein Zettel, eine Mail auf dem Brett */
+export const slam = (loud = 1) => { note(118, { to: 44, long: .13, loud: .55 * loud }); hiss(900, 160, { long: .06, loud: .5 * loud, kind: "lowpass" }); hiss(3200, 1800, { long: .02, loud: .22 * loud, sharp: 3 }); };
+export const whoosh = () => hiss(500, 2600, { long: .1, loud: .16, sharp: 1.4 });
+/** Dieter wird schlecht */
+export const queasy = () => { burp(.55, .12); note(300, { to: 90, long: .5, wave: "triangle", loud: .16 }); for (let i = 0; i < 4; i++) note(150 + Math.random() * 90, { to: 80, wait: .2 + i * .09, long: .08, loud: .16 }); };
+/** Oma ist traurig: eine Geige, die nicht mehr kann */
+export const sob = () => { for (const [one, wait, long] of [[659, 0, .2], [622, .18, .2], [494, .36, .5]]) { note(one, { wait, long, wave: "sawtooth", loud: .07, attack: .05, shake: .018 }); note(one * 1.006, { wait, long, wave: "sawtooth", loud: .05, attack: .05 }); } };
+/** Eilmeldung: ein Gong aus dem Speisesaal */
+export const gong = () => { for (const [one, loud] of [[196, .4], [293, .22], [415, .16], [587, .1], [831, .06]]) note(one, { long: 1.3, loud }); hiss(2400, 500, { long: .25, loud: .2 }); };
+/** Das Modem wählt */
+export const dial = () => { for (let i = 0; i < 4; i++) note(700 + Math.random() * 600, { wait: i * .06, long: .05, wave: "square", loud: .05 }); hiss(1200, 3800, { wait: .24, long: .3, loud: .14, sharp: 5 }); note(2100, { to: 1200, wait: .26, long: .22, wave: "square", loud: .04 }); };
+/** Der Wikingerchor: viermal dasselbe Wort, tief, breit und nicht ganz zusammen */
+export const chant = () => { [98, 98, 98, 131].forEach((root, i) => { const wait = i * .34, long = i > 2 ? .6 : .24; for (const [part, loud] of [[1, .13], [1.5, .08], [2, .07], [2.52, .04]]) note(root * part * (.992 + Math.random() * .016), { wait: wait + Math.random() * .03, long, wave: "sawtooth", loud, attack: .03, shake: .01 }); hiss(3400, 2600, { wait, long: .05, loud: .12, sharp: 2 }); hiss(520, 760, { wait: wait + .03, long, loud: .16, sharp: 5 }); }); };

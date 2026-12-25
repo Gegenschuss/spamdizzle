@@ -211,15 +211,16 @@ Für die Pause gibt es **Dosenrausch**: drei Spiele im Bauch einer Dose, gebaut 
 eigenes Spiel, eine eigene gezeichnete Weltkarte zum Ziehen und Zoomen und 36 Level. Du kannst mit jedem anfangen:
 
 - **Das Spam-Meer: Dreierlei.** Drei Gleiche in eine Reihe, und weg damit. Dazwischen kleben Spammails, Kettenbriefe und Sülze.
-- **Bad Klischee: Klickbetrug.** Klick Spam-Firmen leer, bis sie pleite sind. Bald klicken Oma, Praktikanten und ein
-  Rechenzentrum mit, und am Ende ist lächerlich viel los.
+- **Bad Klischee: Fleischbeschau.** Hier bist du der Filter. Die Post kommt auf dem Fließband: Spam wird gefressen, Omas Brief
+  darf durch. Dienstanweisungen gibt es auch, und sie ändern sich ständig.
 - **Verdauung: Klopskanone.** Zielen, schießen, abräumen. Was ein Klops alles trifft, reimt sich von allein zu einer Betreffzeile.
 
 ![Die erste Weltkarte: Inseln, Leuchtturm, Eisberg und Vulkan im Spam-Meer, dazwischen die Level als Stationen](docs/weltkarte.png)
 
 Wer ein Kapitel schafft, spielt dessen Spiel danach endlos weiter. Wer alle drei schafft, bekommt **Das große Püree**
-vorgesetzt: drei Gänge, alle Spiele im Wechsel, und zum Schluss muss sich die Dose hinter einem Wall aus Dosen selbst verteidigen.
-Zwischen den Leveln suchen eine Dose, ein Briefkasten und ein Prinz mit Geldsorgen den, der den ganzen Spam eigentlich
+vorgesetzt: Klickbetrug, ein einziges Level mit zwölf Spam-Firmen, die du der Reihe nach pleite klickst. Bald klicken Oma,
+Praktikanten und ein Rechenzentrum mit. Der Betrieb gehört dir und bleibt: Er arbeitet weiter, wenn du gehst, und am Ende ist
+lächerlich viel los. Zwischen den Leveln suchen eine Dose, ein Briefkasten und ein Prinz mit Geldsorgen den, der den ganzen Spam eigentlich
 verschickt. Mit der Antwort rechnet keiner der drei.
 
 Die Zauberbefehle heißen EXPUNGE oder SEARCH, laufen aber nirgends und fassen kein Postfach an. Vor jedem Zauber steht eins von

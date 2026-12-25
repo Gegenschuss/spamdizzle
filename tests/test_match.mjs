@@ -6,6 +6,7 @@ const { CELLS, DEAR, HURRY, KINDS, LEARNS, Match, NEED, OFFERS, PRICE, SINCE, SI
 /** Ein Spielfeld aus Text: 0 bis 5 sind Teile, S eine Spammail, k ein Kettenbrief, u etwas Unverdauliches. Der Rest ist so gefüllt, dass nichts zusammenpasst. */
 function field(...lines) {
   const match = new Match(level(1), dice(1));
+  match.moves = 18;
   const text = [...lines, ...Array(SIZE - lines.length).fill("")].map(line => line.padEnd(SIZE, ".")).join("");
   match.cells = [...text].map((one, at) => ({ id: at + 1, kind: "Su".includes(one) ? -1 : /\d/.test(one) ? +one : one === "k" ? 5 : 10 + (at % SIZE + Math.floor(at / SIZE) * 3) % 7, power: "", locked: one === "k", spam: one === "S", timer: 0, solid: one === "u" }));
   return match;
@@ -15,7 +16,7 @@ const tests = {
   levels() {
     for (let n = 1; n <= 500; n++) {
       const goal = level(n), match = new Match(goal, dice(n));
-      assert.ok(goal.moves >= (n > 36 ? 7 : 15) && (goal.eat.length || goal.spam || goal.aspic || goal.locks || goal.offers || goal.solid || goal.boss), `Level ${n}`);
+      assert.ok(goal.moves >= (n > 36 ? 7 : 13) && (goal.eat.length || goal.spam || goal.aspic || goal.locks || goal.offers || goal.solid || goal.boss), `Level ${n}`);
       assert.equal(new Set(goal.eat.map(([kind]) => kind)).size, goal.eat.length);
       assert.ok(goal.eat.every(([kind, many]) => kind < goal.kinds && many > 0 && Number.isInteger(many)));
       assert.ok(match.possible().length && !match.groups().length && !match.won, `Level ${n}`);

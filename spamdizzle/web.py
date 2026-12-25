@@ -670,7 +670,7 @@ class Site:
                     self.store.set(*{"pick": ("tin:" + who, tin), "drop": (mascot.TINS[tin] + who, ""), "open": ("show:" + who, int(data["open"] is True) if "open" in data else 0)}[wish[0]])
             return self.game(who)
         kept = mascot.game(self.store, who, tin)
-        late = {"plain": False, "seen": 0, "wins": 0, "pig": 0, "wheel": 0, "season": 0, "meat": 0, "gold": False, "lore": [], "poems": []}
+        late = {"plain": False, "seen": 0, "wins": 0, "pig": 0, "wheel": 0, "season": 0, "meat": 0, "gold": False, "lore": [], "poems": [], "firm": None}
         data = {**{key: kept.get(key, start) for key, start in late.items()}, **data}   # nach einer Aktualisierung kennt eine offene Seite die neuesten Felder noch nicht
         try:
             data = mascot.chapters(data)   # und eine von vor den Kapiteln weiß auch davon nichts
@@ -685,7 +685,7 @@ class Site:
                 and row("ways", 36, 36, 36, 12) and row("told", *[999] * 5) and row("fails", *[99] * 4) and row("endless", *[999] * 4) and data.get("chapter") in (-1, 0, 1, 2, 3) and type(data["chapter"]) is int
                 and level == sum(data["ways"]) + 1 and (data["chapter"] < 3 or data["ways"][:3] == [36] * 3) and all(ways == most or not rounds for ways, most, rounds in zip(data["ways"], (36, 36, 36, 12), data["endless"]))
                 and isinstance(best, list) and len(best) <= 10 and all(isinstance(row, list) and len(row) == 3 and all(map(whole, row, (10 ** 7, 120, 10 ** 6))) and row[1] for row in best)
-                and all(isinstance(data.get(key), bool) for key in ("sound", "music", "plain", "gold"))):
+                and all(isinstance(data.get(key), bool) for key in ("sound", "music", "plain", "gold")) and mascot.firm(data["firm"])):
             raise Problem(400, "Das ist kein Spielstand.")
         with self.playing:
             rev = mascot.game(self.store, who, tin).get("rev", 0)

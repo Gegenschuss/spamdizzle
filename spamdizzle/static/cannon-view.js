@@ -66,10 +66,10 @@ const aimsOf = ({ need, triples, points, boss, spam, k }) => boss ? [[foeName(FI
 /** Die gesuchte Betreffzeile als Liste von Sorten: Wer sie mit einem Klops zusammenbekommt, bekommt einen Klops und den Eintrag ins Album */
 const wishOf = ({ wish }) => Object.entries(CLASSICS[wish] || {}).flatMap(([sort, n]) => Array(n).fill(+sort));
 /** Für die Karte vor dem Level. wish: Bilder der gesuchten Betreffzeile, kann leer sein. per: so viele Klopse bringt eine Hilfe aus dem Vorrat */
-export function brief(k, hard = false) {
-  const one = plan(k, hard), { need, triples, points, boss } = one;
-  return { count: one.balls, label: t("Klopse"), per: 2, aims: aimsOf(one), wish: wishOf(one).map(sort => SIGN[sort]), fresh: hard ? undefined : FRESH[k], how: boss ? GUARD[k] : k === 1 && !hard ? t("Ziele und lass los. Alles Helle ist Spam und muss weg.") : need ? t("Nur die bestellten Sorten zählen. Nach jedem Klops kommt etwas nach.") :
-    triples ? t("Triff drei Gleiche mit einem einzigen Klops, so oft es oben steht.") : points ? t("Sammle Kalorien. Je mehr ein einziger Klops erwischt, desto mehr zählt jeder Treffer.") : k === 2 && !hard ? t("Friss alle Spammails. Je weniger übrig sind, desto mehr zählt jeder Treffer.") : t("Friss alle Spammails, bevor dir die Klopse ausgehen.") };
+export function brief(k) {
+  const one = plan(k), { need, triples, points, boss } = one;
+  return { count: one.balls, label: t("Klopse"), per: 2, aims: aimsOf(one), wish: wishOf(one).map(sort => SIGN[sort]), fresh: FRESH[k], how: boss ? GUARD[k] : k === 1 ? t("Ziele und lass los. Alles Helle ist Spam und muss weg.") : need ? t("Nur die bestellten Sorten zählen. Nach jedem Klops kommt etwas nach.") :
+    triples ? t("Triff drei Gleiche mit einem einzigen Klops, so oft es oben steht.") : points ? t("Sammle Kalorien. Je mehr ein einziger Klops erwischt, desto mehr zählt jeder Treffer.") : k === 2 ? t("Friss alle Spammails. Je weniger übrig sind, desto mehr zählt jeder Treffer.") : t("Friss alle Spammails, bevor dir die Klopse ausgehen.") };
 }
 
 // --- Bilder ---
@@ -100,7 +100,7 @@ const PLACES = [
   ["#4a1f33", "#170810", "#8a3f52", "M150 700Q70 650 130 590Q60 530 130 470Q60 410 130 350Q90 250 190 260Q240 180 300 250Q360 180 410 260Q510 250 470 350Q540 410 470 470Q540 530 470 590Q530 650 450 700"],   // 15 Dickdarm
   ["#2f2434", "#0b070e", "#5a4a5e", "M230 180V300M370 180V300M170 300H430V430Q430 540 300 540Q170 540 170 430ZM300 540V640Q300 720 400 720H600"]];   // 16 Ausgang, mit Stecker
 const FIRST_LEVEL = 72;   // so viele Level liegen vor diesem Kapitel, danach richtet sich das Bild vom Endgegner
-const LIFT = 70, HOLD = 120, SPARE = 3;   // Finger: so viele Pixel darüber wird gezielt, so viele Millisekunden muss er liegen. SPARE: ab so vielen Restklopsen gibt es drei Sterne
+const LIFT = 70, HOLD = 120, EARLY = 300, LEAST = 11;   // Finger: so viele Pixel darüber wird gezielt, so viele Millisekunden muss er liegen. EARLY: und so viele nach der Landung, wenn er schon vorher lag. LEAST: kleiner als so viele Pixel wird keine Schrift
 const STREAM = ["#7fe3ff", GOLD];   // Rohrpost: Was dieselbe Farbe hat, gehört zusammen
 const ease = part => 1 - (1 - part) ** 3, some = list => list[Math.floor(Math.random() * list.length)];
 
@@ -139,7 +139,7 @@ function drawPeg(c, { kind, half, sort = 0, lock, page }, hit) {
 
 /** Krümel und Schriftzüge, die aufspringen und verschwinden */
 class Fluff {
-  bits = []; words = [];
+  bits = []; words = []; least = 0;
   word(x, y, text, { size = 20, fill = CREAM, long = .9, rise = 34, flat = false } = {}) { this.words.push({ x, y, text, size, fill, long, rise, flat, age: 0 }); if (this.words.length > 24) this.words.shift(); }
   burst(x, y, color, many = 8, fast = 130) {
     many = Math.min(this.calm ? 3 : many, 260 - this.bits.length);
@@ -147,7 +147,7 @@ class Fluff {
   }
   /** Wer schon wieder zielt, will die Schrift vom letzten Schuss nicht mehr sehen */
   hush() { for (const one of this.words) one.long = Math.min(one.long, one.age + .18); }
-  /** flat: Diese Schrift macht eine Kamerafahrt nicht mit */
+  /** flat: Diese Schrift macht eine Kamerafahrt nicht mit. least: kleiner wird keine */
   draw(ctx, dt, scale, top) {
     this.bits = this.bits.filter(one => (one.age += dt) < one.long);
     for (const one of this.bits) { one.vy += 420 * dt; one.x += one.vx * dt; one.y += one.vy * dt; ctx.globalAlpha = 1 - one.age / one.long; ctx.fillStyle = one.color; ctx.fillRect(one.x - one.size / 2, one.y - one.size / 2, one.size, one.size); }
@@ -156,7 +156,7 @@ class Fluff {
     for (const one of [...this.words].sort((a, b) => a.flat - b.flat)) {
       if (one.flat) ctx.setTransform(scale, 0, 0, scale, 0, top * scale);
       const part = one.age / one.long, y = one.y - one.rise * part;
-      if (!one.wide) { ctx.font = "100px Shrikhand, Barlow, sans-serif"; one.wide = ctx.measureText(one.text).width / 100; one.size = Math.min(one.size, (WIDE - 24) / one.wide); }
+      if (!one.wide) { ctx.font = "100px Shrikhand, Barlow, sans-serif"; one.wide = ctx.measureText(one.text).width / 100; one.size = Math.min(Math.max(one.size, this.least), (WIDE - 24) / one.wide); }
       const size = one.size * (.6 + .4 * Math.min(1, one.age * 9)), half = one.wide * size / 2 + 8, x = Math.max(half, Math.min(WIDE - half, one.x));
       ctx.globalAlpha = Math.min(1, (1 - part) * 3); ctx.font = `${size}px Shrikhand, Barlow, sans-serif`; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(5, one.size * .26); ctx.fillStyle = one.fill;
       ctx.strokeText(one.text, x, y); ctx.fillText(one.text, x, y);
@@ -169,13 +169,13 @@ class Fluff {
 
 export class Round {
   angle = .5; zoom = 1; focus = [WIDE / 2, HIGH / 2]; slow = 1; shake = 0; spat = 0; chew = 0; gulp = 0; glow = 0; clearing = 0; ending = 0; clock = 0; last = 0; scale = 1;
-  top = 0; deep = 0; held = 0; aside = false; refind = 0; landed = 0;
+  top = 0; deep = 0; held = 0; aside = false; early = false; pointer = null; touch = matchMedia("(pointer: coarse)").matches; refind = 0; landed = 0;
   trail = []; eaten = []; rings = []; line = []; found = []; keys = new Set(); late = []; preview = null; keyed = false; down = false; drummed = false; mood = ""; told = ""; asked = false; undo = []; sprites = new Map();
 
   constructor(stage, k, g) {
     Object.assign(this, { stage, k, g, calm: Boolean(g.calm?.matches), fluff: new Fluff() });
-    this.board = new Board(k, { seed: Math.floor(Math.random() * 1e9), hard: Boolean(g.hard), help: g.help || 0, extra: g.extra || 0 });
-    this.bar = bars(k, Boolean(g.hard));
+    this.board = new Board(k, { seed: Math.floor(Math.random() * 1e9), help: g.help || 0, extra: g.extra || 0 });
+    this.bar = bars(k);
     this.fluff.calm = this.calm;
     this.moving = this.board.pegs.some(one => one.way || one.blink);
     this.fog = (this.board.plan.fog || []).map(([x, y, r]) => ({ x, y, r, thin: 0 }));
@@ -218,22 +218,30 @@ export class Round {
 
   listen() {
     const { canvas } = this, finger = event => event.pointerType === "touch";
-    // Mit dem Finger zielt man ein Stück darüber, sonst verdeckt er das Ziel. Wer oben oder zur Seite hinauszieht, bricht ab.
-    const target = event => {
+    // Mit dem Finger zielt man ein Stück darüber, sonst verdeckt er das Ziel. Nach unten läuft der Abstand aus, sonst käme niemand an die letzte Reihe.
+    // Wer oben oder zur Seite hinauszieht, bricht ab.
+    const target = this.target = event => {
+      this.pointer = event;
       if (this.board.state !== "aim") return;
+      this.held ||= performance.now();
       const box = canvas.getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top, rim = finger(event) ? 9 : 0, unit = WIDE / box.width;
+      const lift = finger(event) ? Math.min(LIFT, box.height * .13) : 0, low = Math.min(innerHeight - 4, box.bottom + lift), rest = lift && Math.max(0, Math.min(1, (low - event.clientY) / lift));
       this.aside = x < rim || x > box.width - rim || y < 0;
-      this.angle = this.board.aim(x * unit, (y - (finger(event) ? LIFT : 0)) * unit - this.top);
+      this.angle = this.board.aim(x * unit, (y - lift * rest) * unit - this.top);
       this.aimed();
       if (this.clock - this.landed > .45) this.fluff.hush();
     };
     this.on(canvas, "pointermove", event => { if (!finger(event) || this.down) target(event); });
-    this.on(canvas, "pointerdown", event => { if (event.button) return; this.down = true; this.held = event.timeStamp; this.keyed = false; canvas.setPointerCapture?.(event.pointerId); canvas.focus({ preventScroll: true }); this.mail.classList.add("cannon-off"); target(event); });
+    this.on(canvas, "pointerdown", event => { if (event.button) return; this.down = true; this.held = 0; this.early = this.board.state !== "aim"; this.keyed = false; this.touch = finger(event); canvas.setPointerCapture?.(event.pointerId); canvas.focus({ preventScroll: true }); this.mail.classList.add("cannon-off"); target(event); });
     this.on(canvas, "pointerup", event => {
       if (!this.down) return;
+      const long = this.held ? performance.now() - this.held : -1;   // -1: Es gab noch gar nichts zu zielen, der Klops war unterwegs
       target(event);
       this.down = false;
-      if (!this.aside && (!finger(event) || event.timeStamp - this.held >= HOLD)) this.fire(); else { this.aside = false; this.aimed(); }   // ein bloßes Antippen zielt nur
+      if (!this.aside && long >= (this.early ? EARLY : this.touch ? HOLD : 0)) { this.fire(); return; }
+      if (!this.aside && this.touch && long >= 0) this.word(WIDE / 2, 520, t("Halten, ziehen, loslassen"), { size: 34, long: 1.5 });   // ein bloßes Antippen zielt nur
+      this.aside = false;
+      this.aimed();
     });
     this.on(canvas, "pointercancel", () => { this.down = this.aside = false; });
     this.on(window, "keydown", event => {
@@ -302,7 +310,7 @@ export class Round {
 
   heard(events) { for (const { kind, ...one } of events) this[`on_${kind}`]?.(one); }
   on_hit({ peg, many, worth }) {
-    peg.when = this.clock;   // nur fürs Aufleuchten, die Regeln brauchen es nach dem Treffer nicht mehr
+    peg.lit = this.clock;
     this.sound(peg.kind === "spam" ? "hot" : "ping", many);
     this.burst(peg.x, peg.y, look(peg)[1], 5);
     if (peg.kind === "spam") this.add(peg);
@@ -331,7 +339,7 @@ export class Round {
   }
   on_gain({ gain }) { this.word(WIDE / 2, 400, t("Würze ×{0}", gain), { size: 46, fill: GOLD, long: 1.2, flat: true }); this.sound("star", Math.min(4, gain)); }
   on_spell({ peg, spell }) {
-    if (!this.board.waiting || this.asked) return;   // der zweite Zauber im selben Schuss wirkt gleich
+    if (!this.board.waiting?.spell || this.asked) return;   // der zweite Zauber im selben Schuss wirkt gleich
     this.word(peg.x, peg.y - 26, "> " + spell, { size: 28, fill: GREEN, long: 1.3 });
     this.sound("letter", true);
     this.ask(.2, () => this.g.spell(spell, EFFECTS[spell]), strength => this.board.release(strength));
@@ -345,13 +353,14 @@ export class Round {
     this.rings.push({ x: peg.x, y: peg.y, age: 0, color: GREEN, wide: 64 + strength * 38 });
   }
   on_hurt({ much, x, y }) { this.sound("crunch", 1, 3); this.shake = .35; this.sore = this.clock; this.burst(x, y, CREAM, 12, 220); this.word(x, y - 14, "−" + number.format(much), { size: 24, fill: "#ff8fa8" }); }
-  on_down() { this.sound("alarm"); this.ask(.5, () => this.g.finale(), strength => this.board.beaten(strength)); }
+  on_down() { this.sound("alarm"); this.ask(.5, () => this.g.finale({ sure: this.board.boss.risen }), strength => this.board.beaten(strength)); }
   on_up() { this.g.shout?.(t("Steht wieder auf!"), "#ff8fa8"); this.shake = 1; }
   on_act({ what }) { this.g.shout?.(ACTS[what === "away" && this.k > 12 ? "unplug" : what], "#ff8fa8"); this.sound("growl"); if (what === "chain") this.sound("rattle"); }
   on_born({ peg }) { peg.pop = this.clock; }
   on_spread({ peg }) { peg.pop = this.clock; this.sound("forward"); this.rings.push({ x: peg.x, y: peg.y, age: 0, color: look(peg)[1], wide: 50 }); this.say("spread"); }
   on_caught({ x }) { this.gulp = .4; this.sound("cash"); this.word(x, HIGH - 78, t("Klops zurück!"), { size: 26, fill: GOLD, long: 1.2 }); this.say("caught"); }
   on_again({ x }) { this.sound("beam"); this.trail = []; this.word(x, 150, "> MOVE", { size: 26, fill: GREEN }); }
+  on_out({ x, y, air }) { if (air) { this.sound("plop", 1, 1); this.burst(x, y, CREAM, 14, 160); this.word(x, y - 20, t("Verdaut!"), { size: 26 }); } }   // zu lange unterwegs
   on_loose({ peg }) { this.sound("plop", 1, 1); this.burst(peg.x, peg.y, look(peg)[1], 4); }
   on_fever() {
     if (this.g.noise?.feast?.()) this.g.noise.music(false);   // ohne Ton spielt die Musik lieber weiter
@@ -372,12 +381,13 @@ export class Round {
   }
   /** Fragt den Rahmen (Minispiel, letzter Schlag) und spielt mit der Antwort weiter. So lange hängt der Klops in der Luft */
   async ask(wait, question, answer) {
+    const { waiting } = this.board;
     this.keys.clear();   // losgelassen wird vielleicht erst im Minispiel
     this.asked = true;
     await new Promise(done => setTimeout(done, wait * 1000));
     const strength = this.gone ? 0 : await question();
     this.asked = false;
-    if (this.gone || !this.board.waiting) return;
+    if (this.gone || this.board.waiting !== waiting) return;
     this.board.events = [];   // was vorher war, ist schon gemeldet
     answer(strength ?? 0);
     this.refind = .5;   // kurz langsam, damit man den Klops wiederfindet
@@ -398,7 +408,7 @@ export class Round {
     this.clock += dt;
     this.steer(dt);
     const close = this.thrill();
-    const goal = close || this.refind ? .22 : board.fever && this.glow < 1 ? .45 : board.state === "fly" && board.shot.time > 5 ? 2 : 1.2;   // wer lange unterwegs ist, bekommt Vorspulen
+    const goal = close || this.refind ? .22 : board.fever && this.glow < 1 ? .45 : board.state === "fly" && board.aloft > 5 ? 2 : 1.2;   // wer lange unterwegs ist, bekommt Vorspulen
     this.slow += (goal - this.slow) * Math.min(1, dt * 12);
     this.zoom += ((close && !this.calm ? 1.9 : 1) - this.zoom) * Math.min(1, dt * (close ? 7 : 4));
     this.heard(board.step(dt * this.slow));
@@ -451,7 +461,7 @@ export class Round {
     this.moving = board.pegs.some(one => !one.gone && (one.way || one.blink)) || Boolean(board.boss);
     if (state !== "aim") { this.ending = state === "won" ? .9 : .5; this.mood = state === "won" ? "" : "sad"; return; }
     if (board.left.length === 1 && board.left[0] === 1) this.say("last"); else if (board.balls === 2) this.say("few");
-    this.aimed();
+    if (this.down && this.pointer) this.target(this.pointer); else this.aimed();   // Der Finger liegt schon wieder da
   }
   async over() {
     const { board } = this;
@@ -462,8 +472,8 @@ export class Round {
       if (this.gone) return;
       if (more > 0) { board.more(more); this.mood = ""; this.aimed(); this.canvas.focus({ preventScroll: true }); return; }
     }
-    const won = board.state === "won", score = Math.round(board.score), [two, three] = this.bar;
-    this.finish({ won, score, stars: won ? score >= three || board.spare >= SPARE ? 3 : score >= two ? 2 : 1 : 0, spare: won ? board.spare : 0, found: this.found, ...!won && { why: this.why() } });
+    const won = board.state === "won", score = Math.round(board.score);
+    this.finish({ won, score, stars: board.stars, spare: won ? board.spare : 0, found: this.found, ...!won && { why: this.why() } });
   }
   /** Woran es lag, und was man ändern kann. Das erste, was zutrifft */
   why() {
@@ -473,7 +483,7 @@ export class Round {
     if (triples) return t("Dreier, die noch fehlten: {0}. Ziel dorthin, wo Gleiches dicht beieinanderhängt.", open);
     if (points) return t("Kalorien, die noch fehlten: {0}. Ein Klops mit vielen Treffern bringt mehr als drei mit wenigen.", open);
     if (need) return t("Von der Bestellung fehlten noch {0}. Es helfen nur die gezeigten Sorten.", open);
-    if (board.best < 3) return t("Kein Klops hat mehr als zwei Spams erwischt. Such dir Grüppchen.");
+    if (board.best < 3) return t("Kein Klops hat mehr als zwei Spammails erwischt. Such dir Grüppchen.");
     if (rest.every(one => one.lock)) return t("Übrig sind nur Kettenbriefe. Die brauchen zwei Treffer, fang früher mit ihnen an.");
     return rest.length === 1 ? t("Ein einziger Spam ist noch übrig. Er grinst. Das war knapp, nicht schlecht.") : t("{0} Spam übrig. Oben anfangen: Was oben weg ist, lässt unten mehr durch.", open);
   }
@@ -488,6 +498,9 @@ export class Round {
     this.top = Math.round(more * .35); this.deep = more - this.top;
     canvas.width = Math.max(1, Math.round(this.wide * sharp));
     this.scale = canvas.width / WIDE;
+    this.fluff.least = LEAST * WIDE / Math.max(1, this.wide);
+    for (const one of [this.mail, this.slip]) one.style.setProperty("--u", `${this.wide / WIDE}px`);   // für cannon.css: ein Sechshundertstel der Breite
+    this.slip.classList.toggle("cannon-tiny", this.wide < 300);
     canvas.height = Math.round(high * this.scale);
     this.mail.style.top = `${(this.top + 116) / high * 100}%`;
     this.sprites.clear();
@@ -535,7 +548,7 @@ export class Round {
     }
     this.drawFace();
     for (const ball of board.flying) {
-      if (this.refind) { ctx.globalAlpha = this.refind * 2; ctx.beginPath(); ctx.arc(ball.x, ball.y, 20 + this.refind * 90, 0, 7); ctx.strokeStyle = GOLD; ctx.lineWidth = 6; ctx.stroke(); ctx.globalAlpha = 1; }
+      if (this.refind) { ctx.globalAlpha = this.refind * 2; ctx.beginPath(); ctx.arc(ball.x, ball.y, this.calm ? 26 : 20 + this.refind * 90, 0, 7); ctx.strokeStyle = GOLD; ctx.lineWidth = 6; ctx.stroke(); ctx.globalAlpha = 1; }
       meatball(ctx, ball.x, ball.y, ball.turn, BALL, ball.burn);
     }
     this.fluff.draw(ctx, dt, scale, this.top);
@@ -560,11 +573,12 @@ export class Round {
     ctx.globalAlpha = 1;
   }
   drawPeg(one) {
-    const { ctx, clock, board } = this, since = clock - one.when, fresh = clock - (one.pop ?? -9), few = one.kind === "spam" && !one.lock && board.left[0] <= 3 && !board.boss;
-    let size = one.hit ? 1 + Math.max(0, .35 - since * 1.6) : few ? 1 + Math.sin(clock * 9) * .09 : one.kind === "quit" || one.kind === "spell" ? 1 + Math.sin(clock * 4 + one.id) * .05 : 1;
-    if (fresh < .35) size *= one.kind === "spring" ? 1.35 - fresh : .4 + ease(fresh / .35) * .6;
+    const { ctx, clock, board } = this, since = clock - (one.lit ?? clock), fresh = clock - (one.pop ?? -9), few = one.kind === "spam" && !one.lock && board.left[0] <= 3 && !board.boss, still = this.calm;
+    let size = still ? 1 : one.hit ? 1 + Math.max(0, .35 - since * 1.6) : few ? 1 + Math.sin(clock * 9) * .09 : one.kind === "quit" || one.kind === "spell" ? 1 + Math.sin(clock * 4 + one.id) * .05 : 1;
+    if (fresh < .35 && !still) size *= one.kind === "spring" ? 1.35 - fresh : .4 + ease(fresh / .35) * .6;
     let turn = one.half ? Math.cos(one.turn) < -.01 ? one.turn + Math.PI : one.turn : 0;
-    if (one.mask && (clock * 1.1 + one.id * .7) % 3 < .3) turn += Math.sin(clock * 50) * .22;   // getarnt, aber nervös
+    if (one.mask && !still && (clock * 1.1 + one.id * .7) % 3 < .3) turn += Math.sin(clock * 50) * .22;   // getarnt, aber nervös
+    if (still && (few || one.mask)) { ctx.beginPath(); ctx.arc(one.x, one.y, PEG + 7, 0, 7); ctx.setLineDash(one.mask ? [6, 7] : []); ctx.lineWidth = 3; ctx.strokeStyle = CREAM; ctx.stroke(); ctx.setLineDash([]); }   // ruhig: ein fester Rand statt Zucken
     if (one.hit) { ctx.globalAlpha = .28; ctx.fillStyle = look(one)[1]; ctx.beginPath(); ctx.arc(one.x, one.y, 27 + one.half * .6, 0, 7); ctx.fill(); }
     if (one.off) { ctx.setLineDash([5, 6]); ctx.lineWidth = 2.5; ctx.strokeStyle = look(one)[1]; ctx.globalAlpha = .75; ctx.beginPath(); ctx.arc(one.x, one.y, PEG - 1, 0, 7); ctx.stroke(); ctx.setLineDash([]); }   // gerade nicht da, aber man sieht, wo es gleich wieder ist
     ctx.globalAlpha = one.off ? .22 : 1;
@@ -598,7 +612,7 @@ export class Round {
     const { ctx, clock, board: { boss, shots, plan: { boss: { every } } } } = this, shapes = this.g.foe || foe(FIRST_LEVEL + this.k);
     const big = this.drawn("boss", BODY * 1.42, BODY * 1.42, c => { c.scale(BODY * 2.45 / 100, BODY * 2.45 / 100); c.translate(-50, -50); paint(c, shapes); }), sore = Math.max(0, 1 - (clock - (this.sore ?? -9)) * 4), part = boss.hp / boss.full, shown = this.seen = (this.seen ?? 1) + (part - (this.seen ?? 1)) * .12;
     ctx.globalAlpha = boss.away ? .22 : 1;
-    this.put(big, boss.x + (this.calm ? 0 : Math.sin(clock * 60) * 6 * sore), boss.y, boss.hp ? Math.sin(clock * 1.6) * .05 : .5, 1 + sore * .08);
+    this.put(big, boss.x + (this.calm ? 0 : Math.sin(clock * 60) * 6 * sore), boss.y, !boss.hp ? .5 : this.calm ? 0 : Math.sin(clock * 1.6) * .05, this.calm ? 1 : 1 + sore * .08);
     ctx.globalAlpha = 1;
     const y = boss.y - BODY - 56;
     ctx.fillStyle = INK; ctx.beginPath(); ctx.roundRect(boss.x - 66, y - 8, 132, 16, 8); ctx.fill();
@@ -612,7 +626,7 @@ export class Round {
     if (aiming) meatball(ctx, MOUTH.x + Math.sin(angle) * 14, MOUTH.y - 4 + Math.cos(angle) * 14, angle, 9);
     for (let i = 0; i < Math.min(16, board.balls - (aiming ? 1 : 0)); i++) meatball(ctx, WIDE - 22 - i % 8 * 22, 24 - this.top + Math.floor(i / 8) * 23, i, 7.5);   // der Vorrat
     const { gain } = board;
-    if (gain > 1 && !board.fever) { ctx.font = "22px Shrikhand, Barlow, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.lineWidth = 5; ctx.lineJoin = "round"; ctx.strokeStyle = INK; ctx.fillStyle = GOLD; const text = t("Würze ×{0}", gain); ctx.strokeText(text, WIDE - 14, 76 - this.top); ctx.fillText(text, WIDE - 14, 76 - this.top); }
+    if (gain > 1 && !board.fever) { ctx.font = `${Math.max(22, this.fluff.least)}px Shrikhand, Barlow, sans-serif`; ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.lineWidth = 5; ctx.lineJoin = "round"; ctx.strokeStyle = INK; ctx.fillStyle = GOLD; const text = t("Würze ×{0}", gain); ctx.strokeText(text, WIDE - 14, 76 - this.top); ctx.fillText(text, WIDE - 14, 76 - this.top); }
   }
   /** Unten schwimmt die Fangdose im Brei, im Sülzfieber tauchen fünf Fächer auf */
   catcher() {
@@ -630,12 +644,13 @@ export class Round {
       if (this.gulp > 0) { ctx.beginPath(); ctx.ellipse(board.tin(), high, wide - 2, 5, 0, 0, 7); ctx.fillStyle = GOLD; ctx.fill(); }
     }
     ctx.globalAlpha = .62; slop(HIGH - 13, brew, 2);
-    if (this.deep > 50 && this.k < 3 && !board.shots) { ctx.globalAlpha = .9; ctx.font = "600 27px Barlow, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = CREAM; ctx.fillText(t("Hier ziehen, loslassen spuckt"), WIDE / 2, HIGH + this.deep / 2, WIDE - 40); }
+    if (this.touch && this.k < 3 && !board.shots) { ctx.globalAlpha = .9; ctx.font = "600 27px Barlow, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = CREAM; ctx.fillText(t("Hier ziehen, loslassen spuckt"), WIDE / 2, this.deep > 50 ? HIGH + this.deep / 2 : HIGH - 92, WIDE - 40); }
     ctx.globalAlpha = 1;
     if (glow > 0) SLOTS.forEach((worth, i) => {
-      const w = WIDE / 5, color = [GOLD, "#ff7a3d", "#ff5f86", "#ff7a3d", GOLD][i], slot = this.drawn("slot" + i, w / 2, 40, c => {
+      const w = WIDE / 5, small = this.wide < 420, color = [GOLD, "#ff7a3d", "#ff5f86", "#ff7a3d", GOLD][i], slot = this.drawn("slot" + i, w / 2, 40, c => {
         c.fillStyle = color; c.fillRect(-w / 2 + 3, -32, w - 6, 74); c.strokeStyle = INK; c.lineWidth = 3; c.strokeRect(-w / 2 + 3, -32, w - 6, 74);
-        c.fillStyle = INK; c.textAlign = "center"; c.textBaseline = "middle"; c.font = "23px Shrikhand, Barlow, sans-serif"; c.fillText(number.format(worth), 0, 12); c.font = "600 14px Barlow, sans-serif"; c.fillText([t("Papierkorb"), t("Quarantäne"), t("Nirwana"), t("Quarantäne"), t("Papierkorb")][i], 0, -14, w - 14);
+        c.fillStyle = INK; c.textAlign = "center"; c.textBaseline = "middle"; c.font = `${small ? 34 : 23}px Shrikhand, Barlow, sans-serif`; c.fillText(number.format(worth), 0, small ? 0 : 12); if (small) return;
+        c.font = "600 14px Barlow, sans-serif"; c.fillText([t("Papierkorb"), t("Quarantäne"), t("Nirwana"), t("Quarantäne"), t("Papierkorb")][i], 0, -14, w - 14);
       });
       this.put(slot, (i + .5) * w, HIGH - 30 + (1 - glow) * 80 * (1 + i % 2 * .5));
     });

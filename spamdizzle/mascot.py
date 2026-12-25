@@ -7,6 +7,7 @@ und Einzelteile verdient es sich mit den Medaillen. Welches Teil es mit welcher 
 import base64
 import json
 import random
+import re
 import sqlite3
 import time
 
@@ -67,6 +68,14 @@ def chapters(game):
     done = game.get("level", 1) - 1
     return dict(game, level=min(36, done) + 1, ways=[min(36, done), 0, 0, 0], told=[0] * 5, fails=[game.get("fails", 0), 0, 0, 0], endless=[max(0, done - 36), 0, 0, 0], chapter=0 if done else -1,
                 stars=game.get("stars", "")[:36], best=[[score, min(36, n), day] for score, n, day in game.get("best", ())])
+
+
+def firm(one):
+    """Sieht das aus wie der Betrieb aus dem Finale? Ein flaches Verzeichnis aus Zahlen, Schaltern und kurzen Listen davon, mit der Fassung v und
+    allem Verdienten in sum. Was darin steht, geht nur das Spiel etwas an. demo/saves.js prüft dasselbe."""
+    plain = lambda n: isinstance(n, (bool, int, float)) and 0 <= n <= 1e30   # NaN und unendlich fallen hier durch
+    return one is None or (isinstance(one, dict) and len(one) <= 40 and all(re.fullmatch(r"[a-z]{1,12}", key) for key in one) and all(type(one.get(key)) in (int, float) for key in ("v", "sum"))
+                           and all(plain(n) or isinstance(n, list) and len(n) <= 99 and all(map(plain, n)) for n in one.values()))
 
 
 def belly(store, who, eaten):

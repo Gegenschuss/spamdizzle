@@ -28,29 +28,25 @@ export function dice(seed) {
 const LAST = 36;   // das letzte Level der Geschichte, danach geht es endlos weiter
 /** Was in Level n zu tun ist. Bis zum ersten Endgegner kommt alles einzeln dazu. Danach wechseln sich sechs Sorten ab, die letzte ist
  * immer die schwerste, und nach und nach mischt sich etwas Neues darunter. Jedes zwölfte Level ist ein Endgegner. Ab LAST wird es Runde
- * für Runde schwerer, bis nichts mehr geht. mash: eins der drei Level fürs Püree, alles Bekannte auf einmal.
+ * für Runde schwerer, bis nichts mehr geht.
  * eat: [[Sorte, Anzahl]], spam: Spammails, aspic und locks: Anzahl der Felder, offers: Angebote, die herunterzählen,
  * solid: Unverdauliches, das unten hinaus muss, boss: wie viele Kalorien er aushält,
  * stars: ab wie vielen Kalorien es zwei und drei Sterne gibt */
-export function level(n, mash = false) {
-  const kind = (n - 1) % 6, late = Math.max(0, n - LAST), hard = late ? .2 + late * .05 : Math.max(.1, .4 + (n - 13) * .019), first = (n * 5 + Math.floor((n - 1) / 6)) % KINDS;
-  const grow = (easy, tough) => Math.round(easy + (tough - easy) * hard), eat = (count, many) => Array.from({ length: count }, (_, i) => [(first + i * 2 + (i > 2)) % (n < 3 && !mash ? KINDS - 1 : KINDS), many]);
-  const offers = n >= OFFERS, solid = n >= SOLID, plan = mash ? [
-    { moves: 20, aspic: 15, locks: 8, spam: 10, dear: true },
-    { moves: 19, offers: 3, locks: 8, spam: 8, dear: true },
-    { moves: 24, solid: 2, aspic: 10, offers: 2, spam: 4 },
-  ][n - 1] : n < 12 ? [
-    { moves: 18, eat: eat(2, 12) },
-    { moves: 20, spam: 7 },
-    { moves: 15, eat: eat(2, 15) },
-    { moves: 17, locks: 6, eat: eat(1, 14) },
-    { moves: 15, spam: 10 },
-    { moves: 18, aspic: 12 },
-    { moves: 17, spam: 7, eat: eat(2, 14) },
-    { moves: 17, locks: 8, eat: eat(1, 18) },
-    { moves: 20, aspic: 15 },
-    { moves: 18, locks: 7, spam: 8 },
-    { moves: 21, aspic: 11, locks: 5, spam: 6 },
+export function level(n) {
+  const kind = (n - 1) % 6, late = Math.max(0, n - LAST), hard = late ? .5 + late * .05 : Math.max(.1, .4 + (n - 13) * .019), first = (n * 5 + Math.floor((n - 1) / 6)) % KINDS;
+  const grow = (easy, tough) => Math.round(easy + (tough - easy) * hard), eat = (count, many) => Array.from({ length: count }, (_, i) => [(first + i * 2 + (i > 2)) % (n < 3 ? KINDS - 1 : KINDS), many]);
+  const offers = n >= OFFERS, solid = n >= SOLID, plan = n < 12 ? [
+    { moves: 13, eat: eat(2, 12) },
+    { moves: 14, spam: 7 },
+    { moves: 13, eat: eat(2, 15) },
+    { moves: 13, locks: 6, eat: eat(1, 14) },
+    { moves: 13, spam: 10 },
+    { moves: 14, aspic: 12 },
+    { moves: 14, spam: 7, eat: eat(2, 14) },
+    { moves: 15, locks: 8, eat: eat(1, 18) },
+    { moves: 16, aspic: 15 },
+    { moves: 14, locks: 7, spam: 8 },
+    { moves: 17, aspic: 11, locks: 5, spam: 6 },
   ][n - 1] : [
     offers ? { moves: 19, offers: grow(3, 6), eat: eat(1, grow(12, 17)) } : { moves: 15, eat: eat(2, grow(15, 20)) },
     solid ? { moves: 23, solid: n > SOLID ? 3 : 2, eat: eat(1, grow(8, 15)) } : { moves: 16, spam: grow(9, 19) },
@@ -58,10 +54,12 @@ export function level(n, mash = false) {
     solid ? { moves: 20, locks: grow(5, 8), solid: 2 } : offers ? { moves: 18, locks: grow(5, 8), offers: grow(3, 6) } : { moves: 18, locks: grow(6, 11), eat: eat(1, grow(16, 24)) },
     { moves: 18, spam: grow(7, 13), eat: eat(2, grow(14, 20)) },
     solid ? { moves: 22, aspic: grow(8, 12), offers: 3, solid: 2 } : offers ? { moves: 20, aspic: grow(10, 15), offers: 3, spam: grow(5, 9) } : { moves: 21, aspic: grow(12, 18), locks: grow(5, 8), spam: grow(6, 11) },
-  ][kind], ease = late ? 4 - Math.floor(late / 3) : 0, boss = late || mash || n % 12 ? null : { moves: 21, eat: [], spam: 0, aspic: 0, locks: 0, offers: 0, solid: 0, dear: true, boss: 100 * grow(96, 142), stars: [100 * grow(120, 160), 100 * grow(155, 195)] };
+  ][kind], ease = late ? 2 - Math.floor(late / 3) : 0, boss = late || n % 12 ? null : { moves: 21, eat: [], spam: 0, aspic: 0, locks: 0, offers: 0, solid: 0, dear: true, boss: 100 * grow(96, 142), stars: [100 * grow(122, 170), 100 * grow(180, 240)] };
   plan.moves += Math.max(-8, ease);   // endlos beginnt gemütlich und wird knapp
   for (const [what, most] of [["aspic", 60], ["locks", 20], ["offers", 20]]) if (plan[what] > most) plan[what] = most;   // mehr passt nicht aufs Brett, und das Austeilen fände kein Ende
-  return { number: n, mash, kinds: n < 3 && !mash ? KINDS - 1 : KINDS, eat: [], spam: 0, aspic: 0, locks: 0, offers: 0, solid: 0, boss: 0, dear: n >= DEAR && !plan.solid, stars: [plan.moves * 300, plan.moves * 460], ...plan, ...boss };
+  // Gemessen: Zwei Sterne holen vier von fünf mittelguten Siegen, drei jeder dritte. Sülze bringt je Zug mehr, Unverdauliches weniger.
+  const rate = plan.solid ? plan.aspic ? [410, 620] : [330, 500] : plan.aspic && !plan.locks && !plan.spam && !plan.offers ? [540, 820] : [390, 670];
+  return { number: n, kinds: n < 3 ? KINDS - 1 : KINDS, eat: [], spam: 0, aspic: 0, locks: 0, offers: 0, solid: 0, boss: 0, dear: n >= DEAR && !plan.solid, stars: rate.map(each => plan.moves * each), ...plan, ...boss };
 }
 
 export class Match {
@@ -100,7 +98,7 @@ export class Match {
     // Sülze liegt als Klumpen in der Mitte
     const heart = at => Math.abs(row(at) - 3.5) + Math.abs(col(at) - 3.5) * .8;
     this.aspic = Array(CELLS).fill(0);
-    for (const at of this.mixed().sort((a, b) => heart(a) - heart(b)).slice(0, goal.aspic)) this.aspic[at] = (goal.number > 12 || goal.mash) && this.random() < .3 ? 2 : 1;
+    for (const at of this.mixed().sort((a, b) => heart(a) - heart(b)).slice(0, goal.aspic)) this.aspic[at] = goal.number > 12 && this.random() < .3 ? 2 : 1;
   }
 
   pick(list) { return list[Math.floor(this.random() * list.length)]; }
@@ -216,7 +214,7 @@ export class Match {
 
   /** Dieter merkt sich, was es zu fressen gab, siehe LEARNS */
   learn(steps, lessons) {
-    if (this.goal.number < LEARNS && !this.goal.mash || !lessons.length || this.won) return;
+    if (this.goal.number < LEARNS || !lessons.length || this.won) return;
     for (const kind of lessons) this.taught[kind]++;
     steps.push({ what: "taught", taught: [...this.taught] });
     for (const kind of new Set(lessons)) {
@@ -254,7 +252,7 @@ export class Match {
 
   /** In diesem Zug keine gefressen: Eine Spammail leitet sich selbst weiter und belegt noch ein Feld */
   forward(steps) {
-    if (this.crowded) return;
+    if (this.crowded || this.goal.spam && this.mails >= this.goal.spam) return;   // ist genug davon gefressen, gibt er auf
     for (const from of this.mixed().filter(at => this.cells[at].spam)) {
       const at = this.plain().find(i => near(from, i));
       if (at === undefined) continue;
@@ -468,7 +466,7 @@ export class Match {
   left() {
     return { eat: this.goal.eat.map(([kind, many]) => [kind, Math.max(0, many - this.eaten[kind])]), aspic: this.aspic.reduce((all, one) => all + one, 0),
       locks: this.goal.locks ? this.count("locked") : 0, spam: Math.max(0, this.goal.spam - this.mails),
-      offers: Math.max(0, this.goal.offers - this.caught), solid: this.goal.solid - this.passed, boss: Math.max(0, this.goal.boss - this.hurt) };
+      offers: Math.max(0, this.goal.offers - this.caught), solid: Math.max(0, this.goal.solid - this.passed), boss: Math.max(0, this.goal.boss - this.hurt) };
   }
   get won() {
     const { eat, aspic, locks, spam, offers, solid, boss } = this.left();
