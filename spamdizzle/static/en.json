@@ -510,6 +510,7 @@
 "Übersicht": "Overview"
 },
 "server": {
+"%s  (als auth_server eintragbar)": "%s  (can be entered as auth_server)",
 "%s Stationen unterwegs": "%s stops on the way",
 "%s enthält Passwörter und ist für andere lesbar. Bitte: chmod 600 %s": "%s contains passwords and can be read by others. Please run: chmod 600 %s",
 "%s enthält auch den Posteingang und taugt nicht für ham_folders": "%s also contains the inbox and cannot be used for ham_folders",
@@ -660,6 +661,7 @@
 "Rücksendeadresse passt nicht zum Absender": "Return address does not match the sender",
 "Rücksendeadresse passt zum Absender": "Return address matches the sender",
 "Schrift „%s“": "Font “%s”",
+"Server liefert keine Authentication-Results": "the server provides no Authentication-Results",
 "Server nicht gefunden. Stimmt der Name, und ist das Netz da?": "Server not found. Is the name correct, and is the network up?",
 "Server nimmt gerade keine Anmeldung an: %s": "Server is not accepting logins right now: %s",
 "Server oder Benutzer sind neu. Bitte dazu das Passwort eingeben.": "The server or user is new. Please enter the password as well.",
@@ -714,6 +716,7 @@
 "[web] port muss zwischen 1 und 65535 liegen": "[web] port must be between 1 and 65535",
 "[web] theme muss auto, light oder dark sein": "[web] theme must be auto, light or dark",
 "aus dem Netz %s": "from the network %s",
+"auth_server steht über %d der letzten %d Mails": "auth_server is at the top of %d of the last %d emails",
 "besteht nur aus Bildern": "consists of images only",
 "dein Name kommt im Text nicht vor": "your name does not appear in the text",
 "dein Name kommt im Text vor": "your name appears in the text",
@@ -743,6 +746,7 @@
 "maybe_folder muss ein eigener Ordner sein, %s dient schon einem anderen Zweck": "maybe_folder must be a folder of its own, %s already serves another purpose",
 "nennt sich Antwort, bezieht sich aber auf nichts": "calls itself a reply, but refers to nothing",
 "nennt sich weitergeleitet, bezieht sich aber auf nichts": "calls itself forwarded, but refers to nothing",
+"nicht eindeutig (%s über %d von %d Mails), auth_server besser leer lassen": "inconclusive (%s on %d of %d emails), better leave auth_server empty",
 "nur HTML, kein Text": "HTML only, no text",
 "sehr langes Wort mit %s (ab %s Zeichen)": "very long word with %s (%s or more characters)",
 "spam_folder darf nicht zugleich Posteingang oder ham_folder sein": "spam_folder must not also be the inbox or a ham_folder",

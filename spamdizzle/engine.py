@@ -913,7 +913,7 @@ def auth_advice(names, configured):
     if name and len(names) >= 5 and all(tokenizer.same_server(n, name) for n in names):
         return clean(name), "%s  (als auth_server eintragbar)" % clean(name)
     return "", "nicht eindeutig (%s über %d von %d Mails), auth_server besser leer lassen" % (
-        clean(name) or "keine", count, len(names))
+        clean(name) or "-", count, len(names))
 
 
 def inspect(worker, box):

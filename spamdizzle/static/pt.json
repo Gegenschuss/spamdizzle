@@ -510,6 +510,7 @@
 "Übersicht": "Resumo"
 },
 "server": {
+"%s  (als auth_server eintragbar)": "%s  (pode ser usado como auth_server)",
 "%s Stationen unterwegs": "passou por %s servidores",
 "%s enthält Passwörter und ist für andere lesbar. Bitte: chmod 600 %s": "%s contém senhas e pode ser lido por outros usuários. Execute: chmod 600 %s",
 "%s enthält auch den Posteingang und taugt nicht für ham_folders": "%s também contém a caixa de entrada e não serve para ham_folders",
@@ -660,6 +661,7 @@
 "Rücksendeadresse passt nicht zum Absender": "Endereço de retorno não combina com o remetente",
 "Rücksendeadresse passt zum Absender": "Endereço de retorno combina com o remetente",
 "Schrift „%s“": "Fonte “%s”",
+"Server liefert keine Authentication-Results": "o servidor não fornece Authentication-Results",
 "Server nicht gefunden. Stimmt der Name, und ist das Netz da?": "Servidor não encontrado. O nome está certo, e a rede funciona?",
 "Server nimmt gerade keine Anmeldung an: %s": "O servidor não aceita acessos no momento: %s",
 "Server oder Benutzer sind neu. Bitte dazu das Passwort eingeben.": "O servidor ou o usuário mudou. Digite também a senha.",
@@ -714,6 +716,7 @@
 "[web] port muss zwischen 1 und 65535 liegen": "[web] port precisa ficar entre 1 e 65535",
 "[web] theme muss auto, light oder dark sein": "[web] theme precisa ser auto, light ou dark",
 "aus dem Netz %s": "da rede %s",
+"auth_server steht über %d der letzten %d Mails": "auth_server aparece no topo de %d dos últimos %d e-mails",
 "besteht nur aus Bildern": "só tem imagens",
 "dein Name kommt im Text nicht vor": "seu nome não aparece no texto",
 "dein Name kommt im Text vor": "seu nome aparece no texto",
@@ -743,6 +746,7 @@
 "maybe_folder muss ein eigener Ordner sein, %s dient schon einem anderen Zweck": "maybe_folder precisa ser uma pasta própria, %s já tem outra função",
 "nennt sich Antwort, bezieht sich aber auf nichts": "diz ser resposta, mas não se refere a nada",
 "nennt sich weitergeleitet, bezieht sich aber auf nichts": "diz ser encaminhado, mas não se refere a nada",
+"nicht eindeutig (%s über %d von %d Mails), auth_server besser leer lassen": "não conclusivo (%s em %d de %d e-mails), melhor deixar auth_server vazio",
 "nur HTML, kein Text": "só HTML, sem texto",
 "sehr langes Wort mit %s (ab %s Zeichen)": "palavra muito longa com %s (a partir de %s caracteres)",
 "spam_folder darf nicht zugleich Posteingang oder ham_folder sein": "spam_folder não pode ser ao mesmo tempo caixa de entrada ou ham_folder",

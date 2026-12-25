@@ -510,6 +510,7 @@
 "Übersicht": "Resumen"
 },
 "server": {
+"%s  (als auth_server eintragbar)": "%s  (se puede poner como auth_server)",
 "%s Stationen unterwegs": "pasó por %s servidores",
 "%s enthält Passwörter und ist für andere lesbar. Bitte: chmod 600 %s": "%s contiene contraseñas y otros pueden leerlo. Ejecuta: chmod 600 %s",
 "%s enthält auch den Posteingang und taugt nicht für ham_folders": "%s contiene también la bandeja de entrada y no sirve para ham_folders",
@@ -660,6 +661,7 @@
 "Rücksendeadresse passt nicht zum Absender": "La dirección de retorno no encaja con el remitente",
 "Rücksendeadresse passt zum Absender": "La dirección de retorno encaja con el remitente",
 "Schrift „%s“": "Tipo de letra «%s»",
+"Server liefert keine Authentication-Results": "el servidor no proporciona Authentication-Results",
 "Server nicht gefunden. Stimmt der Name, und ist das Netz da?": "Servidor no encontrado. ¿Es correcto el nombre y hay conexión a la red?",
 "Server nimmt gerade keine Anmeldung an: %s": "El servidor no acepta accesos en este momento: %s",
 "Server oder Benutzer sind neu. Bitte dazu das Passwort eingeben.": "El servidor o el usuario son nuevos. Escribe también la contraseña.",
@@ -714,6 +716,7 @@
 "[web] port muss zwischen 1 und 65535 liegen": "[web] port debe estar entre 1 y 65535",
 "[web] theme muss auto, light oder dark sein": "[web] theme debe ser auto, light o dark",
 "aus dem Netz %s": "desde la red %s",
+"auth_server steht über %d der letzten %d Mails": "auth_server figura al principio de %d de los últimos %d correos",
 "besteht nur aus Bildern": "solo contiene imágenes",
 "dein Name kommt im Text nicht vor": "tu nombre no aparece en el texto",
 "dein Name kommt im Text vor": "tu nombre aparece en el texto",
@@ -743,6 +746,7 @@
 "maybe_folder muss ein eigener Ordner sein, %s dient schon einem anderen Zweck": "maybe_folder debe ser una carpeta propia, %s ya tiene otra función",
 "nennt sich Antwort, bezieht sich aber auf nichts": "se presenta como respuesta, pero no responde a nada",
 "nennt sich weitergeleitet, bezieht sich aber auf nichts": "se presenta como reenviado, pero no remite a nada",
+"nicht eindeutig (%s über %d von %d Mails), auth_server besser leer lassen": "no está claro (%s en %d de %d correos), mejor deja auth_server vacío",
 "nur HTML, kein Text": "solo HTML, sin texto",
 "sehr langes Wort mit %s (ab %s Zeichen)": "palabra muy larga con %s (desde %s caracteres)",
 "spam_folder darf nicht zugleich Posteingang oder ham_folder sein": "spam_folder no puede ser a la vez la bandeja de entrada o un ham_folder",

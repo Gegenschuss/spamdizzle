@@ -510,6 +510,7 @@
 "Übersicht": "Aperçu"
 },
 "server": {
+"%s  (als auth_server eintragbar)": "%s  (utilisable comme auth_server)",
 "%s Stationen unterwegs": "passé par %s serveurs",
 "%s enthält Passwörter und ist für andere lesbar. Bitte: chmod 600 %s": "%s contient des mots de passe et d’autres peuvent le lire. Exécute : chmod 600 %s",
 "%s enthält auch den Posteingang und taugt nicht für ham_folders": "%s contient aussi la boîte de réception et ne convient pas pour ham_folders",
@@ -660,6 +661,7 @@
 "Rücksendeadresse passt nicht zum Absender": "l’adresse de retour ne correspond pas à l’expéditeur",
 "Rücksendeadresse passt zum Absender": "l’adresse de retour correspond à l’expéditeur",
 "Schrift „%s“": "police « %s »",
+"Server liefert keine Authentication-Results": "le serveur ne fournit pas d’Authentication-Results",
 "Server nicht gefunden. Stimmt der Name, und ist das Netz da?": "Serveur introuvable. Le nom est-il correct, et le réseau fonctionne-t-il ?",
 "Server nimmt gerade keine Anmeldung an: %s": "Le serveur n’accepte aucune connexion pour le moment : %s",
 "Server oder Benutzer sind neu. Bitte dazu das Passwort eingeben.": "Le serveur ou l’utilisateur a changé. Saisis aussi le mot de passe.",
@@ -714,6 +716,7 @@
 "[web] port muss zwischen 1 und 65535 liegen": "[web] port doit être compris entre 1 et 65535",
 "[web] theme muss auto, light oder dark sein": "[web] theme doit être auto, light ou dark",
 "aus dem Netz %s": "du réseau %s",
+"auth_server steht über %d der letzten %d Mails": "auth_server figure en tête de %d des %d derniers mails",
 "besteht nur aus Bildern": "composé uniquement d’images",
 "dein Name kommt im Text nicht vor": "ton nom n’apparaît pas dans le texte",
 "dein Name kommt im Text vor": "ton nom apparaît dans le texte",
@@ -743,6 +746,7 @@
 "maybe_folder muss ein eigener Ordner sein, %s dient schon einem anderen Zweck": "maybe_folder doit être un dossier à part, %s sert déjà à autre chose",
 "nennt sich Antwort, bezieht sich aber auf nichts": "se dit réponse, mais ne répond à rien",
 "nennt sich weitergeleitet, bezieht sich aber auf nichts": "se dit transféré, mais ne renvoie à rien",
+"nicht eindeutig (%s über %d von %d Mails), auth_server besser leer lassen": "pas concluant (%s sur %d mails sur %d), mieux vaut laisser auth_server vide",
 "nur HTML, kein Text": "HTML seul, pas de texte",
 "sehr langes Wort mit %s (ab %s Zeichen)": "mot très long avec %s (dès %s caractères)",
 "spam_folder darf nicht zugleich Posteingang oder ham_folder sein": "spam_folder ne peut pas être aussi la boîte de réception ou un ham_folder",

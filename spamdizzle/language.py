@@ -56,6 +56,8 @@ class Catalog:
             with open(path, encoding="utf-8") as f:
                 words = json.load(f)
         self.page_words, self.server_words, self.terminal_words = (words.get(part, {}) for part in ("page", "server", "terminal"))
+        # Meldungen zur Konfiguration zeigt der Browser auch ohne den Abschnitt davor, den sieht man dort ja
+        self.server_words = dict({text[5:]: new[5:] for text, new in self.server_words.items() if text.startswith("[%s] ")}, **self.server_words)
         self._patterns = sorted(((re.compile("(.*?)".join(re.escape(p) for p in _HOLE.split(text)[::2]), re.S), new)
                                  for text, new in self.server_words.items() if _HOLE.search(text)),
                                 key=lambda pair: -len(pair[0].pattern))   # das Genaueste zuerst

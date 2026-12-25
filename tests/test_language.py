@@ -61,7 +61,7 @@ def server_texts():
                 found = [v for k, v in zip(node.keys, node.values) if isinstance(k, ast.Constant) and k.value == "error"]
             elif isinstance(node, ast.Assign) and any(getattr(t, "attr", "") == "problem" for t in node.targets):
                 found = [node.value]
-            elif isinstance(node, ast.FunctionDef) and node.name in ("trouble", "_trouble"):
+            elif isinstance(node, ast.FunctionDef) and node.name in ("trouble", "_trouble", "auth_advice"):
                 found = [n for n in ast.walk(node) if isinstance(n, ast.Constant)][1:]
             for value in found:
                 for part in ast.walk(value):
@@ -104,6 +104,12 @@ def tags(page):
 
 
 class LanguageTest(unittest.TestCase):
+    def test_configuration_errors_without_their_section(self):
+        words = language.catalog("en")
+        self.assertEqual(words.say("url muss mit https:// beginnen, sonst ginge das Passwort offen durchs Netz"),
+                         "url must start with https://, otherwise the password would travel the network unprotected")
+        self.assertEqual(words.say("host fehlt"), words.say("[account:x] host fehlt").partition("] ")[2])
+
     def test_no_sentence_escapes_translation(self):
         """Ein Satz in den Skripten, der an t(), tone() und plural() vorbei angezeigt würde"""
         for path in sorted(glob.glob(os.path.join(STATIC, "*.js"))):
