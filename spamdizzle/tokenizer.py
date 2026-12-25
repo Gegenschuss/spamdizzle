@@ -254,6 +254,49 @@ def base_domain(host):
     return ".".join(labels[-keep:])
 
 
+_ALIKE = str.maketrans("01i53", "ollse", "-")
+_FOREIGN = str.maketrans("аеорсухіѕјԁһӏοανερικτυ", "aeopcyxisjdhloavepiktu")   # kyrillisch und griechisch, sieht aber aus wie das hier
+
+
+def _glance(label):
+    """Wie ein Name auf den ersten Blick aussieht: rnueller und mue11er sind dann dasselbe wie mueller"""
+    if label.startswith("xn--"):
+        try:
+            label = label.encode("ascii").decode("idna")
+        except UnicodeError:
+            pass
+    if not label.isascii():
+        label = "".join(c for c in unicodedata.normalize("NFKD", label) if not unicodedata.combining(c)).lower().translate(_FOREIGN)
+    return label.replace("rn", "m").replace("vv", "w").replace("cl", "d").translate(_ALIKE)
+
+
+def _one_typo(a, b):
+    """Ein Zeichen zu viel, zu wenig oder anders, oder zwei Nachbarn vertauscht"""
+    if abs(len(a) - len(b)) > 1:
+        return False
+    i = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+    return a[i + 1:] == b[i + 1:] or a[i:] == b[i + 1:] or a[i + 1:] == b[i:] or (a[i:i + 2] == b[i:i + 2][::-1] and a[i + 2:] == b[i + 2:])
+
+
+def lookalike(host, known):
+    """Welcher dieser Domains will die fremde zum Verwechseln ähnlich sehen? -> "" für keine
+
+    Dieselbe Firma mit anderer Endung zählt nicht, ebenso wenig ein bekannter Name mit Zusatz: Beides ist bei echter
+    Post üblich. Unter tausend erwünschten Domains fand sich so ein einziges Paar, das nur zufällig ähnlich ist.
+    """
+    domain = base_domain(host)
+    label, front = domain.partition(".")[0], "." + host.lower()[:-len(domain)]
+    if domain in known or len(label) < 4:
+        return ""
+    glance = _glance(label)
+    for other in sorted(known):
+        name = other.partition(".")[0]
+        if name != label and len(name) >= 4 and (_glance(name) == glance or min(len(name), len(label)) >= 6 and _one_typo(name, label)) \
+                or len(other) > 5 and "." + other + "." in front:
+            return other
+    return ""
+
+
 def message_key(msg):
     """Wiedererkennung derselben Mail in anderen Ordnern und auf anderen Maschinen."""
     parts = [header(msg, h) for h in ("message-id", "date", "from", "subject")]

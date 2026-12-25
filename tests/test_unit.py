@@ -1437,6 +1437,40 @@ class CommandTest(TempCase):
 
 
 class ClassifyTest(TempCase):
+    def test_lookalikes(self):
+        known = {"mueller.example", "paypal.com", "strato.de", "gmx.de", "xn--mller-kva.example", "bbc.co.uk"}
+        for host, twin in (("rnueller.example", "mueller.example"), ("post.rnueller.example", "mueller.example"), ("mue11er.example", "mueller.example"), ("muel-ler.net", "mueller.example"),
+                           ("muller.example", "mueller.example"), ("meuller.example", "mueller.example"), ("muellerr.example", "mueller.example"), ("paypa1.com", "paypal.com"),
+                           ("p\u0430ypal.com", "paypal.com"), ("xn--pypal-4ve.com", "paypal.com"), ("\u0440\u0430\u0443\u0440\u0430\u04cf.com", "paypal.com"), ("p\u00e1ypal.com", "paypal.com"), ("paypal.com.konto.example", "paypal.com"), ("sicher.paypal.com", ""), ("mueller.example", ""),
+                           ("mueller.org", ""), ("paypal-konto.example", ""), ("gmy.de", ""), ("abc.co.uk", ""), ("strat0.de", "strato.de"), ("", ""), ("localhost", ""), ("x", ""), ("...", ""), ("xn--\u00e4.de", "")):
+            self.assertEqual(tokenizer.lookalike(host, known), twin, ascii(host))
+        for a, b, same in (("telekom", "telecom", True), ("telekom", "telkom", True), ("telekom", "telekmo", True), ("telekom", "telekomm", True), ("telekom", "telecon", False), ("telekom", "tekelom", False)):
+            self.assertEqual((tokenizer._one_typo(a, b), tokenizer._one_typo(b, a)), (same, same), b)
+
+    def test_lookalike_is_unsure_at_best(self):
+        store = self.store()
+        for n in range(60):
+            for kind in ("spam", "ham"):
+                msg = tokenizer.parse(mail(kind, n))
+                store.learn(tokenizer.message_key(msg), tokenizer.tokenize(msg), kind)
+        store.add_contacts(["chefin@mueller.example"])
+        account = config.Account(name="t", host="h", user="ich@studio.example", password="x")
+        worker = engine.Filter(config.Config(accounts=[account]), account, store)
+        judge = lambda kind, sender, n: worker.classify(tokenizer.parse(mail(kind, n, sender=sender)))
+        for sender, twin in (("chefin@rnueller.example", "mueller.example"), ("ich@studlo.example", "studio.example")):
+            verdict = judge("ham", sender, 700)
+            self.assertEqual((verdict.label, verdict.reason, verdict.stranger, verdict.clues[0]), ("unsure", "Doppelgänger", True, ("+twin:" + twin, 1.0)))
+            self.assertGreaterEqual(verdict.score, .5)
+        self.assertEqual(judge("ham", "wer@anders.example", 701).label, "ham")
+        self.assertEqual(judge("spam", "chefin@rnueller.example", 702).label, "spam")   # besser wird sie dadurch nicht
+        self.assertIn("mueller.example", web.describe("+twin:mueller.example"))
+        store.set("private:anna", 1)   # wessen Kontakt das ist, geht die anderen nichts an
+        self.assertEqual(judge("ham", "chefin@rnueller.example", 700).clues[0], ("+twin:", 1.0))
+        self.assertIn("bekannten Domain", web.describe("+twin:"))
+        msg = tokenizer.parse(mail("ham", 703, sender="chefin@rnueller.example"))   # hat der Nutzer sie behalten, ist Ruhe
+        store.learn(tokenizer.message_key(msg), tokenizer.tokenize(msg), "ham")
+        self.assertEqual(judge("ham", "chefin@rnueller.example", 704).label, "ham")
+
     def test_who_is_trusted(self):
         """Spamtypischer Inhalt bleibt nur liegen, wenn der Absender bekannt und nachweislich echt ist."""
         store = self.store()

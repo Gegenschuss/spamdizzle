@@ -43,6 +43,8 @@
     <li><b>Il arrive.</b> Le serveur mail signale aussitôt les nouveaux messages. Le filtre ne touche qu’aux mails non lus qui datent d’au plus trois jours.</li>
     <li><b>D’abord les cas clairs.</b> Si l’expéditeur est sur ta liste de blocage, ou s’il a déjà envoyé plusieurs spams et jamais rien de légitime, c’est du spam. S’il est sur la liste d’autorisation ou dans le carnet d’adresses, si tu lui as déjà
       écrit ou s’il n’a envoyé que des mails légitimes jusqu’ici, le mail reste. Cela ne vaut pas quand il est prouvé que l’expéditeur est falsifié.</li>
+    <li><b>Les sosies se remarquent.</b> Si un domaine inconnu ressemble à s’y méprendre à un domaine connu ou au tien, par exemple <code>rnueller.example</code> au lieu de <code>mueller.example</code>,
+      le mail est classé incertain, même si tout le reste semble correct. C’est ainsi qu’arrivent les fausses factures.</li>
     <li><b>Le reste est {{goûté|évalué}}.</b> Le filtre décompose le mail en indices : mots, objet, expéditeur, liens, structure, trajet, contrôle d’authenticité.
       Trois méthodes en tirent ensemble un verdict, un score entre 0 et 1.</li>
     <li><b>Le score décide.</b> À partir de 0,9, le mail va dans le dossier spam. Entre 0,5 et 0,9, il reste en place et attend ta décision sous « {{Odeur suspecte|À toi de décider}} ».

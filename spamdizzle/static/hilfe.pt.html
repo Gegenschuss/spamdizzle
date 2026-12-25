@@ -43,6 +43,8 @@
     <li><b>Ele chega.</b> O servidor de e-mail avisa na hora. O filtro só mexe em e-mails não lidos e com no máximo três dias.</li>
     <li><b>Primeiro, os casos claros.</b> Se o remetente está na sua lista de bloqueados, ou se dele já veio spam várias vezes e nunca algo desejado, é spam. Se ele está na lista de permitidos ou na agenda de contatos, se você já
       escreveu para ele ou se dele só vieram e-mails desejados, o e-mail fica. Isso não vale quando o remetente é comprovadamente falso.</li>
+    <li><b>Sósias chamam a atenção.</b> Se um domínio desconhecido é fácil de confundir com um conhecido ou com o seu, por exemplo <code>rnueller.example</code> em vez de <code>mueller.example</code>,
+      o e-mail conta como incerto, mesmo que todo o resto pareça certo. É assim que entram boletos e faturas falsas.</li>
     <li><b>O resto é {{provado|avaliado}}.</b> O filtro divide o e-mail em sinais: palavras, assunto, remetente, links, estrutura, rota de entrega, verificação de autenticidade.
       Três métodos chegam juntos a uma decisão, um valor entre 0 e 1.</li>
     <li><b>O valor decide.</b> A partir de 0,9, ele vai para a pasta de spam. Entre 0,5 e 0,9, fica no lugar e espera pela sua decisão em

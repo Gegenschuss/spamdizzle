@@ -578,7 +578,14 @@ class Filter:
         if address not in self.own and value < cfg.spam_threshold and bayes.notorious(counts, address, value):
             return Verdict("spam", 1.0, "bekannter Spam-Absender")
         label = "spam" if value >= cfg.spam_threshold else "unsure" if value >= cfg.unsure_threshold else "ham"
-        return Verdict(label, value, "gelernt", clues, not counts.get("from:@" + tokenizer.base_domain(tokenizer.domain_of(address)), (0, 0))[1])
+        host = tokenizer.domain_of(address)
+        stranger = not counts.get("from:@" + tokenizer.base_domain(host), (0, 0))[1]
+        twin = "" if label == "spam" or not stranger else tokenizer.lookalike(
+            host, self.store.familiar_domains() | {tokenizer.base_domain(tokenizer.domain_of(a)) for a in self.own if "@" in a})
+        if twin:   # selten, aber teuer: Die Mail sieht aus wie immer, nur die Rechnung kommt von jemand anderem
+            shown = "" if self.store.private() else twin   # die Kontakte gelten für alle Postfächer, gehören aber nicht allen
+            return Verdict("unsure", max(value, cfg.unsure_threshold), "Doppelgänger", [("+twin:" + shown, 1.0)] + clues, True)
+        return Verdict(label, value, "gelernt", clues, stranger)
 
     def untouched(self):
         return ["UNDELETED", "UNSEEN", "UNFLAGGED", "UNANSWERED", "SINCE", imap_date(self.cfg.max_age_days)]
@@ -760,7 +767,7 @@ class Filter:
         for purpose in ("check", "trial") if action == "Probelauf" else ("check",):
             self.store.mark_handled(purpose, self.account.name, box.folder, box.validity, [m.uid for m in mails])
         self.store.mark_handled("again", self.account.name, box.folder, box.validity, [
-            m.uid for m in mails if m.verdict.label != "spam" and m.verdict.reason == "gelernt" and m.verdict.score >= WAVERED])
+            m.uid for m in mails if m.verdict.label != "spam" and m.verdict.reason in ("gelernt", "Doppelgänger") and m.verdict.score >= WAVERED])
         for m in mails:
             self.log.log(logging.INFO if m.verdict.label != "ham" else logging.DEBUG, "%s %.3f (%s) %s: %s | %s",
                          m.verdict.label, m.verdict.score, m.verdict.reason, action,

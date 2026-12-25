@@ -15,7 +15,7 @@ import zlib
 from array import array
 from contextlib import contextmanager
 
-from . import bayes, model
+from . import bayes, model, tokenizer
 
 KEPT, BROKEN, BEFORE = "sicherung.db", "beschaedigt.db", "vorher.db"   # neben dem Bestand; BEFORE: vor einem Umzug
 KEEP_SECONDS, JOURNAL_SECONDS = 86400, 90 * 86400
@@ -113,6 +113,7 @@ class Store:
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
         self.path, self.lock, self.training = path, threading.RLock(), threading.Lock()
         self.head = None   # Kopf des zuletzt gelesenen Modells
+        self.friends = None   # (Zeitpunkt, Domains) für familiar_domains
         self.broken = False   # beim Arbeiten als beschädigt aufgefallen, nur ein Neustart hilft
         self.db = sqlite3.connect(path, timeout=60, isolation_level=None, check_same_thread=False)
         os.chmod(path, 0o600)
@@ -583,6 +584,15 @@ class Store:
     def is_contact(self, address):
         return bool(self._rows("SELECT 1 FROM contacts WHERE address=? UNION ALL "
                                "SELECT 1 FROM book_contacts WHERE address=? LIMIT 1", (address, address)))
+
+    def familiar_domains(self):
+        """Domains, von denen schon mehrfach Erwünschtes kam oder an die schon geschrieben wurde. Gilt zehn Minuten."""
+        if not self.friends or time.monotonic() - self.friends[0] > 600:
+            found = {tokenizer.base_domain(tokenizer.domain_of(a)) for a, in self._rows("SELECT address FROM contacts UNION SELECT address FROM book_contacts")}
+            found.update(token[6:] for token, in self._rows("SELECT token FROM tokens WHERE token > 'from:@' AND token < 'from:A' GROUP BY token "
+                                                            "HAVING sum(ham) > 1 AND sum(ham) > sum(spam)"))
+            self.friends = time.monotonic(), found - {""}
+        return self.friends[1]
 
     def contact_count(self):
         """Aus Gesendetem und Adressbüchern, jeder zählt einmal"""

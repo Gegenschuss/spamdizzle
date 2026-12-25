@@ -43,6 +43,8 @@
     <li><b>Llega.</b> El servidor de correo avisa enseguida del correo nuevo. El filtro solo toca correos sin leer que tengan como mucho tres días.</li>
     <li><b>Primero, los casos claros.</b> Si el remitente está en tu lista de bloqueados, o si ya mandó spam varias veces y nunca nada deseado, es spam. Si está en la lista de permitidos o en la libreta de direcciones, si ya le
       escribiste alguna vez o si hasta ahora solo mandó correo deseado, el correo se queda. Esto no vale cuando está demostrado que el remitente es falso.</li>
+    <li><b>Los dobles llaman la atención.</b> Si un dominio desconocido se confunde fácilmente con uno conocido o con el tuyo, por ejemplo <code>rnueller.example</code> en lugar de <code>mueller.example</code>,
+      el correo se considera dudoso aunque todo lo demás cuadre. Así es como se cuelan las facturas falsas.</li>
     <li><b>El resto se {{prueba a bocados|evalúa}}.</b> El filtro descompone el correo en rasgos: palabras, asunto, remitente, enlaces, estructura, recorrido, comprobación de autenticidad.
       Con ellos, tres métodos forman juntos un veredicto, un valor entre 0 y 1.</li>
     <li><b>El valor decide.</b> A partir de 0,9 va a la carpeta de spam. Entre 0,5 y 0,9 se queda donde está y espera tu decisión en «{{Huele raro|Por decidir}}».

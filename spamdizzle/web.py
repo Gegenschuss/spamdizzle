@@ -96,7 +96,7 @@ class Problem(Exception):
 # --- Merkmale in Worten ---
 
 _FIXED = {
-    "like:spam": "ähnelt gelerntem Spam", "like:ham": "ähnelt gelernten erwünschten Mails",
+    "+twin:": "Absender sieht einer bekannten Domain zum Verwechseln ähnlich", "like:spam": "ähnelt gelerntem Spam", "like:ham": "ähnelt gelernten erwünschten Mails",
     "s:!empty": "Betreff fehlt", "s:!caps": "Betreff in Großbuchstaben", "s:!symbol": "Symbol oder Emoji im Betreff",
     "name:!other-address": "Absendername nennt eine fremde Adresse", "from:missing": "Absender fehlt",
     "replyto:same": "Antworten gehen an dieselbe Domain", "replyto:other": "Antworten gehen an eine andere Domain",
@@ -126,7 +126,7 @@ _FIXED = {
     "+an:start2:": "kein Text am Anfang", "+an:ask0": "keine Fragezeichen", "+an:shout0": "keine Ausrufezeichen", "+an:links1": "keine Links",
 }
 _PATTERNS = [(re.compile(p, re.S), text) for p, text in (
-    (r"\+ho:(.*)>(.*)", "Reihenfolge der Kopfzeilen: %s vor %s"), (r"\+st:class:(.*)", "Baustein „%s“ in der Vorlage"),
+    (r"\+twin:(.*)", "sieht aus wie %s, ist es aber nicht"), (r"\+ho:(.*)>(.*)", "Reihenfolge der Kopfzeilen: %s vor %s"), (r"\+st:class:(.*)", "Baustein „%s“ in der Vorlage"),
     (r"\+st:color:(.*)", "Farbe %s"), (r"\+st:font:(.*)", "Schrift „%s“"), (r"\+li:host:(.*)", "Links auf Server namens „%s“"),
     (r"\+li:path:(.*)", "Bauart der Links: %s"), (r"\+li:first:(.*)", "Links beginnen mit „/%s“"),
     (r"\+li:query:(.*)", "Links tragen die Angabe „%s“"), (r"\+an:start2?:(.*)", "Text beginnt mit „%s“"),
