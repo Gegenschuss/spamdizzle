@@ -134,10 +134,11 @@ oder gegen dich schummelt. Der Laden nimmt kein Geld, er tut nur so. Jedes zwöl
 vergleicht den Highscore mit den anderen Zugängen auf derselben Maschine. Das Spiel läuft nur im Browser: Klemmt es,
 arbeitet der Filter weiter. Wer nur die Dose will, schaltet das Spiel in den Einstellungen ab.
 
-Vor jedem Zauber steht eins von zwanzig Minispielen, drei Sekunden lang, spielbar mit Maus, Finger oder Tastatur. Wie es
-ausgeht, bestimmt die Stärke des Zaubers. Zwischen den Leveln suchen eine Dose, ein Briefkasten und ein Prinz mit
-Geldsorgen den, der den ganzen Spam eigentlich verschickt. Die Antwort steht nach 108 Leveln ganz am Ende, und mit ihr
-rechnet keiner der drei. Danach beginnt New Game+.
+Vor jedem Zauber steht eins von fünfzig Minispielen, drei Sekunden lang, spielbar mit Maus, Finger oder Tastatur. Wie es
+ausgeht, bestimmt die Stärke des Zaubers. Auch jeder Endgegner bekommt den letzten Schlag in einem eigenen Minispiel: Das
+Modem verliert seine Stecker, dem Wikingerchor wird im Takt das Maul gestopft. Zwischen den Leveln suchen eine Dose, ein
+Briefkasten und ein Prinz mit Geldsorgen den, der den ganzen Spam eigentlich verschickt. Die Antwort steht nach 108 Leveln
+ganz am Ende, und mit ihr rechnet keiner der drei. Danach beginnt New Game+.
 
 ![Die erste Weltkarte: Inseln, Leuchtturm, Eisberg und Vulkan im Spam-Meer, dazwischen die Level als Stationen](docs/weltkarte.png)
 

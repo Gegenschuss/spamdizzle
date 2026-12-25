@@ -1,31 +1,38 @@
 // Vor jedem Zauber drei Sekunden Können: Wie gut man abschneidet, entscheidet, wie stark er wird.
 //
-// Zwanzig Spiele, alle mit Maus, Finger oder Tastatur. Die Bühne ist 100 mal 100 groß. Jedes Spiel hat step (was in dt Sekunden geschieht),
-// draw, score (0 bis 1) und, wenn es vor der Zeit entschieden ist, over. test_micro.mjs spielt jedes davon einmal mit jeder Steuerung.
+// Fünfzig Spiele, alle mit Maus, Finger oder Tastatur: zwanzig hier, dreißig in micro-post.js, micro-office.js und micro-belly.js. Dazu
+// der letzte Schlag für jeden Endgegner in micro-boss.js. Die Bühne ist 100 mal 100 groß. Jedes Spiel hat step (was in dt Sekunden
+// geschieht), draw, score (0 bis 1) und, wenn es vor der Zeit entschieden ist, over. test_micro.mjs spielt jedes mit jeder Steuerung.
 
-import { ART, INK, MAIL, paint, sheet } from "./art.js";
+import { ART, INK, MAIL, foe, paint, sheet } from "./art.js";
 import { el, number, t } from "./core.js";
 import { calm } from "./dieter.js";
 import * as noise from "./noise.js";
 
-const RED = "#e0304f", PINK = "#ff8fa8", GOLD = "#ffd21f", GREEN = "#2fb36a", BLUE = "#4b86f5", STEEL = "#dfe8ec", WHITE = "#fff", TURN = Math.PI * 2;
-const MEAT = ART[0], PARCEL = ART[5];
-const TIN = [["M20 20H80V84H20Z", "#fff3dd"], ["M16 12H84V27H16Z", STEEL], ["M16 78H84V92H16Z", STEEL], ["M38 46h.1M62 46h.1", "", WHITE, 18], ["M39 47h.1M61 47h.1", "", INK, 8], ["M35 61H65Q63 74 50 74Q37 74 35 61Z", INK]];
-const OPEN = [["M22 22Q50 -4 78 22Z", PINK], ...TIN], LETTER = [["M9 26H91V80H9Z", WHITE], ["M9 26L50 60L91 26Z", "#d5f0e2"], ["M50 80Q32 67 37 58Q44 51 50 60Q56 51 63 58Q68 67 50 80Z", GREEN, INK, 4]];
-const BUG = [["M32 32L20 20M68 32L80 20M26 50H10M74 50H90M32 68L20 80M68 68L80 80", "", INK, 8], ["M50 24A26 26 0 1 1 49.9 24Z", "#7ed957"], ["M40 44h.1M60 44h.1", "", INK, 10], ["M40 62Q50 53 60 62", "", INK, 6]];
-const STAMP = [["M38 6H62L58 40H42Z", "#c98a5e"], ["M18 38H82V62H18Z", "#7d4452"], ["M22 62H78V74H22Z", RED]], COVER = [["M38 48Q50 26 62 48", "", INK, 7], ["M10 48H90V62H10Z", STEEL]];
+export const RED = "#e0304f", PINK = "#ff8fa8", GOLD = "#ffd21f", GREEN = "#2fb36a", BLUE = "#4b86f5", STEEL = "#dfe8ec", WHITE = "#fff", TURN = Math.PI * 2;
+export const MEAT = ART[0], PARCEL = ART[5];
+export const TIN = [["M20 20H80V84H20Z", "#fff3dd"], ["M16 12H84V27H16Z", STEEL], ["M16 78H84V92H16Z", STEEL], ["M38 46h.1M62 46h.1", "", WHITE, 18], ["M39 47h.1M61 47h.1", "", INK, 8], ["M35 61H65Q63 74 50 74Q37 74 35 61Z", INK]];
+export const OPEN = [["M22 22Q50 -4 78 22Z", PINK], ...TIN], LETTER = [["M9 26H91V80H9Z", WHITE], ["M9 26L50 60L91 26Z", "#d5f0e2"], ["M50 80Q32 67 37 58Q44 51 50 60Q56 51 63 58Q68 67 50 80Z", GREEN, INK, 4]];
+export const BUG = [["M32 32L20 20M68 32L80 20M26 50H10M74 50H90M32 68L20 80M68 68L80 80", "", INK, 8], ["M50 24A26 26 0 1 1 49.9 24Z", "#7ed957"], ["M40 44h.1M60 44h.1", "", INK, 10], ["M40 62Q50 53 60 62", "", INK, 6]];
+export const STAMP = [["M38 6H62L58 40H42Z", "#c98a5e"], ["M18 38H82V62H18Z", "#7d4452"], ["M22 62H78V74H22Z", RED]], COVER = [["M38 48Q50 26 62 48", "", INK, 7], ["M10 48H90V62H10Z", STEEL]];
 const HOOK = [["M56 0V60Q56 80 39 80Q24 80 24 62L34 68", "", INK, 17], ["M56 0V60Q56 80 39 80Q24 80 24 62L34 68", "", GOLD, 8]];
 
-const clamp = (x, low = 0, high = 1) => Math.min(high, Math.max(low, x));
-const WAYS = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] }, ROUND = Object.keys(WAYS);
-const pressed = hand => Boolean(hand.tap || hand.act);
-const held = hand => (hand.keys.has("right") ? 1 : 0) - (hand.keys.has("left") ? 1 : 0);
+export const clamp = (x, low = 0, high = 1) => Math.min(high, Math.max(low, x));
+export const WAYS = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] }, ROUND = Object.keys(WAYS);
+export const pressed = hand => Boolean(hand.tap || hand.act);
+export const held = hand => (hand.keys.has("right") ? 1 : 0) - (hand.keys.has("left") ? 1 : 0);
 /** Hin und her: der Maus nach oder mit den Pfeiltasten */
-const steer = (x, hand, dt, fast = 115) => clamp(hand.mouse ? x + clamp(hand.x - x, -300 * dt, 300 * dt) : x + held(hand) * fast * dt, 9, 91);
+export const steer = (x, hand, dt, fast = 115) => clamp(hand.mouse ? x + clamp(hand.x - x, -300 * dt, 300 * dt) : x + held(hand) * fast * dt, 9, 91);
+/** Dasselbe in beide Richtungen: bewegt game.x und game.y */
+export function roam(game, hand, dt, fast = 115) {
+  const go = (from, to, less, more) => clamp(hand.mouse ? from + clamp(to - from, -400 * dt, 400 * dt) : from + ((hand.keys.has(more) ? 1 : 0) - (hand.keys.has(less) ? 1 : 0)) * fast * dt, 3, 97);
+  game.x = go(game.x, hand.x, "left", "right");
+  game.y = go(game.y, hand.y, "up", "down");
+}
 /** In welche der vier Richtungen es geht: Pfeiltaste, oder wo man von der Mitte aus hintippt */
-const toward = (x, y) => Math.abs(x - 50) > Math.abs(y - 50) ? x > 50 ? "right" : "left" : y > 50 ? "down" : "up";
+export const toward = (x, y) => Math.abs(x - 50) > Math.abs(y - 50) ? x > 50 ? "right" : "left" : y > 50 ? "down" : "up";
 /** Auswählen: antippen, oder mit den Pfeiltasten hin und mit der Leertaste nehmen. Ergibt den genommenen Platz oder -1. */
-function pick(game, hand, wide, high = wide) {
+export function pick(game, hand, wide, high = wide) {
   const { spots } = game;
   if (hand.tap) {
     const { x, y } = hand.tap, near = spots.map((spot, i) => [Math.hypot(spot.x - x, spot.y - y), i]).filter(([, i]) => !spots[i].gone && Math.abs(spots[i].x - x) < wide && Math.abs(spots[i].y - y) < high).sort(([a], [b]) => a - b)[0];
@@ -39,14 +46,14 @@ function pick(game, hand, wide, high = wide) {
   }
   return hand.act && !spots[game.on].gone ? game.on : -1;   // der Rahmen springt nicht von selbst weiter, sonst genügte blindes Drücken
 }
-function mixed(random, list) {
+export function mixed(random, list) {
   const out = [...list];
   for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
   return out;
 }
 
 /** Womit gezeichnet wird, alles in Hundertsteln der Bühne */
-class Pen {
+export class Pen {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
@@ -62,7 +69,8 @@ class Pen {
   }
   art(shapes, x, y, size, { turn = 0, wide = 1, high = 1, see = 1 } = {}) {
     const { ctx, canvas, sheets } = this;
-    if (!sheets.has(shapes)) sheets.set(shapes, sheet(Math.max(16, canvas.width * .3), brush => paint(brush, shapes)));
+    const fine = Math.max(16, Math.ceil(canvas.width * (size > 36 ? .7 : .3)));   // was groß dasteht, soll auch scharf sein
+    if (!(sheets.get(shapes)?.width >= fine)) sheets.set(shapes, sheet(fine, brush => paint(brush, shapes)));
     ctx.save();
     ctx.globalAlpha = see;
     ctx.translate(x, y);
@@ -97,6 +105,17 @@ class Pen {
     ctx.lineWidth = thick;
     ctx.stroke();
   }
+  /** Eine eckige Fläche */
+  shape(points, fill, { thick = 1.5, line = INK } = {}) {
+    const { ctx } = this;
+    ctx.beginPath();
+    for (const [x, y] of points) ctx.lineTo(x, y);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (thick) { ctx.strokeStyle = line; ctx.lineWidth = thick; ctx.stroke(); }
+  }
+  yes(x, y, size, color = GREEN) { const way = [[x - size * .45, y], [x - size * .1, y + size * .35], [x + size * .5, y - size * .4]]; this.line(way, size * .42); this.line(way, size * .22, color); }
+  no(x, y, size, color = RED) { for (const [wide, tint] of [[.42, INK], [.22, color]]) for (const way of [1, -1]) this.line([[x - size * .4, y - size * .4 * way], [x + size * .4, y + size * .4 * way]], size * wide, tint); }
   words(text, x, y, size, { color = INK, most = 90, turn = 0, edge = "", loud = true } = {}) {
     const { ctx } = this, font = big => loud ? `${big}px Shrikhand, Barlow, sans-serif` : `600 ${big}px Barlow, sans-serif`;
     ctx.save();
@@ -136,7 +155,7 @@ class Pen {
   }
 }
 
-/** order: was zu tun ist. how: welche Tasten es braucht, tap und pick heißen Leertaste. start(random, pace): pace ab 1, je höher das Level, desto flotter. */
+/** order: was zu tun ist. how: welche Tasten es braucht, tap, hold und pick heißen Leertaste. start(random, pace): pace ab 1, je höher das Level, desto flotter. */
 export const GAMES = {
   stamp: { order: t("Stempeln!"), wall: "#8ccbf5", how: "tap", start: (random, pace) => ({
     mails: [0, 1, 2].map(i => ({ x: 4 - i * 34 - random() * 8, done: false })), down: 0, missed: 0, belt: 0,
@@ -622,6 +641,18 @@ export const GAMES = {
   }) },
 };
 
+/** Die übrigen dreißig, nach Dateien. Geladen wird eine erst, wenn eins ihrer Spiele an die Reihe kommt; von da an steht es auch in GAMES. */
+export const MORE = [
+  [() => import("./micro-post.js"), "captcha", "caps", "scan", "usb", "cables", "tear", "mixer", "echo", "pong", "bits"],
+  [() => import("./micro-office.js"), "hangup", "queue", "lens", "flap", "tug", "scratch", "rocket", "clock", "jam", "bingo"],
+  [() => import("./micro-belly.js"), "snake", "pills", "pipes", "count", "toss", "half", "tunnel", "pairs", "lander", "ducks"],
+];
+const HERE = Object.keys(GAMES);
+async function load(name) {
+  if (!GAMES[name]) Object.assign(GAMES, (await MORE.find(part => part.includes(name))[0]()).GAMES);
+  return GAMES[name];
+}
+
 export const LONG = 3;
 const INTRO = 1, OUTRO = .8;
 /** 0: schwach, 1: normal, 2: stark */
@@ -633,7 +664,7 @@ const KEYS = { ArrowUp: "up", ArrowRight: "right", ArrowDown: "down", ArrowLeft:
 function hint(pen, how, y) {
   const cap = (x, wide, way) => { pen.box(x, y + 1, wide, 9, "#c9d4da", { round: 2, thick: 1.1 }); pen.box(x, y, wide, 8.5, WHITE, { round: 2, thick: 1.1 }); if (way) pen.arrow(way, x, y, 6); };
   if (!how) return;
-  const [first, more] = how.split(" "), ways = { sides: ["left", "right"], cross: ["left", "up", "down", "right"], tap: [] }[first], space = first === "tap" || more, wide = ways.length * 10 + (space ? 26 : 0) + 13;
+  const [first, more] = how.split(" "), ways = { sides: ["left", "right"], cross: ["left", "up", "down", "right"] }[first] || [], space = !ways.length || more, wide = ways.length * 10 + (space ? 26 : 0) + 13;
   let x = 50 - wide / 2;
   for (const way of ways) { cap(x + 5, 9, way); x += 10; }
   if (space) { cap(x + 12.5, 23); x += 26; }
@@ -658,20 +689,32 @@ function fuse(pen, left) {
   if (left > 0) { pen.dot(end, 96, 1.8 + Math.random() * 1.2, GOLD, { thick: 0 }); pen.dot(end, 96, 1, WHITE, { thick: 0 }); }
 }
 
-let bag = [], stop = null;
-/** Alle zwanzig kommen einmal dran, bevor sich eins wiederholt */
+let bag = [], stop = null, gone = 0;
+/** Alle fünfzig kommen einmal dran, bevor sich eins wiederholt */
 function draw() {
-  const last = bag.at(-1);
-  if (bag.length < 2) bag = [...mixed(Math.random, Object.keys(GAMES).filter(name => name !== last)), ...bag].slice(-20);
+  const last = bag.at(-1), all = [...HERE, ...MORE.flatMap(part => part.slice(1))];
+  if (bag.length < 2) bag = [...mixed(Math.random, all.filter(name => name !== last)), ...bag];
   return bag.pop();
 }
-/** Bricht ab, wenn jemand geht */
-export const quit = () => stop?.(null);
+/** Bricht ab, wenn jemand geht, auch wenn das Spiel noch unterwegs ist */
+export const quit = () => { gone++; stop?.(null); };
 
-/** Spielt eins vor tray. Ergibt, wie gut es war (siehe grade), oder null, wenn jemand geht. say: was ein Vorleseprogramm erfährt. */
-export function duel(tray, { pace = 1, keys = false, say = () => {}, name = draw() } = {}) {
-  const { order, wall, how, start } = GAMES[name], canvas = el("canvas", { id: "micro", "aria-hidden": "true" }), pen = new Pen(canvas), game = start(Math.random, pace);
-  const hand = { x: 50, y: 50, mouse: !keys, tap: null, act: false, keys: new Set(), hits: [] };
+/** Spielt eins vor tray. Ergibt, wie gut es war (siehe grade), oder null, wenn jemand geht. Kommt eine der anderen Dateien nicht an,
+ * gibt es eben eins von hier. */
+export async function duel(tray, { name = draw(), ...more } = {}) {
+  const mine = gone, game = GAMES[name] || await load(name).catch(() => GAMES[HERE[Math.floor(Math.random() * HERE.length)]]);
+  return mine === gone ? play(tray, game, more) : null;
+}
+/** Der letzte Schlag gegen einen Endgegner. sure: Er bleibt auch dann liegen, wenn es misslingt. */
+export async function finale(tray, level, { sure = false, ...more } = {}) {
+  const mine = gone, all = Object.values((await import("./micro-boss.js")).FINALES), game = all[(Math.ceil(level / 12) - 1) % all.length];
+  const effect = [sure ? t("Fällt trotzdem um.") : t("Rappelt sich auf!"), t("Liegt flach!"), t("Knock-out!")];
+  return mine === gone ? play(tray, { ...game, start: (random, pace) => game.start(random, pace, foe(level)) }, { ...more, effect }) : null;
+}
+/** say: was ein Vorleseprogramm erfährt. effect: was es bewirkt, von schwach bis stark */
+function play(tray, { order, wall, how, start }, { pace = 1, keys = false, say = () => {}, effect = EFFECT }) {
+  const canvas = el("canvas", { id: "micro", "aria-hidden": "true" }), pen = new Pen(canvas), game = start(Math.random, pace);
+  const hand = { x: 50, y: 50, mouse: !keys, tap: null, act: false, down: false, keys: new Set(), hits: [] };   // down: Maus, Finger oder Leertaste gerade gedrückt
   let next = 0, clock = -INTRO, before = performance.now(), result = -1, ticked = 0, still = null;
   const fit = () => { const { width } = tray.getBoundingClientRect(); if (width) canvas.width = canvas.height = Math.round(width * Math.min(devicePixelRatio || 1, 2)); pen.sheets.clear(); };
   const point = event => { const box = canvas.getBoundingClientRect(); Object.assign(hand, { x: clamp((event.clientX - box.left) / box.width * 100, 0, 100), y: clamp((event.clientY - box.top) / box.height * 100, 0, 100), mouse: true }); };
@@ -681,20 +724,21 @@ export function duel(tray, { pace = 1, keys = false, say = () => {}, name = draw
     still ??= [event.clientX, event.clientY];
     if (hand.mouse || Math.hypot(event.clientX - still[0], event.clientY - still[1]) > 12) point(event);
   };
-  const press = event => { if (event.button) return; event.preventDefault(); point(event); hand.tap = { x: hand.x, y: hand.y }; canvas.setPointerCapture?.(event.pointerId); };
+  const press = event => { if (event.button) return; event.preventDefault(); point(event); hand.tap = { x: hand.x, y: hand.y }; hand.down = true; canvas.setPointerCapture?.(event.pointerId); };
+  const lift = () => { hand.down = false; };
   const key = event => {
     const one = KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key];
-    if (event.type === "keyup") hand.keys.delete(one);   // losgelassen ist losgelassen, auch mit Strg oder hinter einem Fenster
+    if (event.type === "keyup") { hand.keys.delete(one); if (one === "act") lift(); }   // losgelassen ist losgelassen, auch mit Strg oder hinter einem Fenster
     if (!one || event.ctrlKey || event.metaKey || event.altKey || busy()) return;
     event.preventDefault();
     event.stopPropagation();
     if (event.repeat || event.type === "keyup") return;
     hand.mouse = false;
     still = null;
-    if (one === "act") hand.act = true; else { hand.keys.add(one); hand.hits.push(one); }
+    if (one === "act") hand.act = hand.down = true; else { hand.keys.add(one); hand.hits.push(one); }
   };
-  const blur = () => hand.keys.clear(), busy = () => document.querySelector("dialog[open]");   // solange jemand in der Speisekarte liest, steht die Zeit
-  for (const [type, act] of [["pointerdown", press], ["pointermove", move]]) canvas.addEventListener(type, act);
+  const blur = () => { hand.keys.clear(); lift(); }, busy = () => document.querySelector("dialog[open]");   // solange jemand in der Speisekarte liest, steht die Zeit
+  for (const [type, act] of [["pointerdown", press], ["pointermove", move], ["pointerup", lift], ["pointercancel", lift]]) canvas.addEventListener(type, act);
   for (const type of ["keydown", "keyup"]) addEventListener(type, key, true);
   addEventListener("blur", blur);
   addEventListener("resize", fit);
@@ -725,7 +769,7 @@ export function duel(tray, { pace = 1, keys = false, say = () => {}, name = draw
           clock = LONG;
           [noise.refuse, () => noise.star(1), () => noise.cheer(1)][result]();
           if (result === 2) for (const color of [RED, GOLD, GREEN, BLUE]) pen.burst(50, 45, color, 14);
-          say(`${VERDICT[result]} ${EFFECT[result]}`);
+          say(`${VERDICT[result]} ${effect[result]}`);
         }
       }
       Object.assign(hand, { tap: null, act: false, hits: [] });   // jeder Druck zählt genau ein Bild lang
@@ -744,7 +788,7 @@ export function duel(tray, { pace = 1, keys = false, say = () => {}, name = draw
       if (result >= 0) {
         const z = calm.matches ? 1 : clamp((clock - LONG) / .16);
         pen.words(VERDICT[result], 50, 42, 24 * (2 - z), { edge: INK, color: [WHITE, GOLD, "#a5e3c4"][result], turn: -.07 });
-        pen.words(EFFECT[result], 50, 62, 8, { edge: INK, color: WHITE, loud: false });
+        pen.words(effect[result], 50, 62, 8, { edge: INK, color: WHITE, loud: false });
         if (clock > LONG + OUTRO) end(result);
       }
     };

@@ -137,10 +137,11 @@ whether it is currently cheating for you or against you. The shop takes no money
 is a boss, and if you like, you can compare your high score with the other logins on the same machine. The game runs in the
 browser only: if it gets stuck, the filter keeps working. If you just want the tin, turn the game off in the settings.
 
-Before every spell comes one of twenty mini-games, three seconds long, playable with mouse, finger or keyboard. How it goes
-decides how strong the spell is. Between the levels, a tin, a letterbox and a prince with money troubles go looking for
-whoever is sending all that spam. The answer waits at the very end, after 108 levels, and none of the three sees it coming.
-Then New Game+ begins.
+Before every spell comes one of fifty mini-games, three seconds long, playable with mouse, finger or keyboard. How it goes
+decides how strong the spell is. Every boss gets its final blow in a mini-game of its own, too: the modem loses its plugs,
+and the Viking choir gets its mouths stuffed in time. Between the levels, a tin, a letterbox and a prince with money
+troubles go looking for whoever is sending all that spam. The answer waits at the very end, after 108 levels, and none of
+the three sees it coming. Then New Game+ begins.
 
 ![The first world map: islands, a lighthouse, an iceberg and a volcano in the Spam Sea, with the levels as stops in between](docs/world-map.png)
 

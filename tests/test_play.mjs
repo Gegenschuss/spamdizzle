@@ -1,5 +1,7 @@
 // Dosenrausch als Ganzes, ohne Browser: node tests/test_play.mjs [Fall [Startwert]]. Aus test_unit.py heraus läuft das mit, wenn es node gibt.
 import assert from "node:assert/strict";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { Node, $, byText, card, clock, errors, fireWindow, intervals, load, onward, pointer, run, server, settle, stage, swap, waitingFrames, windowListeners } from "./stage.mjs";
 const { dice } = await import("../spamdizzle/static/match.js");
 
@@ -541,6 +543,7 @@ const tests = {
     await game.enter();
     const match = await start(peek), press = key => { for (const type of ["keydown", "keyup"]) fireWindow(type, { key, stopPropagation() {} }); }, idle = () => spell("IDLE").click(), seen = new Set();
     let score = 0;
+    for (const [load] of micro.MORE) Object.assign(micro.GAMES, (await load()).GAMES);
     for (const one of Object.values(micro.GAMES)) one.start = () => ({ step(dt, hand) { if (hand.act) score = 1; }, draw() { seen.add(one); }, get score() { return score; }, over: false });
     for (const [want, more, wait] of [[0, 2, 0], [.6, 5, 0], [1, 8, 0], [0, 8, 1]]) {
       const { moves } = match;
@@ -575,6 +578,57 @@ const tests = {
     assert.equal($("micro"), null);
     await settle(peek);
     assert.equal(next.moves - moves, 10);
+  },
+  /** Kommt eine der Dateien mit den übrigen Minispielen nicht an, gibt es eins, das schon da ist */
+  async a_missing_file_does_not_cost_the_spell() {
+    const { game, micro, peek } = await load(stand({ spells: { idle: 9 } }));
+    await game.enter();
+    const match = await start(peek), { moves } = match;
+    for (const part of micro.MORE) part[0] = async () => { throw new Error("weg"); };
+    for (let i = 0; i < 6; i++) { spell("IDLE").click(); assert.equal(await settle(peek), "frei"); }
+    assert.ok(match.moves >= moves + 12);
+    game.leave();
+  },
+  /** Ist der Balken eines Endgegners leer, entscheidet ein eigenes Minispiel. Eine Sackgasse ist es nie. */
+  async the_last_blow() {
+    for (const [name, { marks = [], moves = 9, plain = false, leave = false, broken = false }, want] of [
+      ["Treffer", { marks: [1] }, { bonus: 2000, tries: 1 }], ["ganz gut", { marks: [.6] }, { bonus: 1000, tries: 1 }], ["erst daneben", { marks: [0, 1] }, { bonus: 2000, tries: 2 }], ["zweimal daneben", { marks: [0, 0] }, { bonus: 0, tries: 2 }],
+      ["ohne Züge", { marks: [0], moves: 1 }, { bonus: 0, tries: 1 }], ["abgeschaltet", { plain: true }, { bonus: 0, tries: 0 }], ["weggegangen", { leave: true, marks: [0] }, { bonus: 0, tries: 1 }], ["kaputt", { broken: true }, { bonus: 0, tries: 1 }],
+    ]) {
+      const { folder, game, peek } = await load(stand({ level: 12, stars: "3".repeat(11), plain })), { FINALES } = await import(pathToFileURL(join(folder, "micro-boss.js"))), before = windowListeners();
+      let tries = 0;
+      for (const [boss, one] of Object.entries(FINALES)) one.start = (random, pace, art) => { const score = marks[tries++] || 0; assert.ok(boss === "away" && art.length); return { step() { if (broken) throw new Error("Absicht"); }, draw() {}, score, over: false }; };
+      await game.enter();
+      const match = await start(peek), { boss } = match.goal, empty = async () => { match.hurt = boss - 1; match.moves = moves; swap(...match.possible()[0]); while (!match.won) await run(33); };
+      /** Was der letzte Schlag eingebracht hat, bevor der Nachtisch kommt */
+      const reward = async () => { const { score } = match, { terminal } = peek().run; for (let i = 0; i < 400 && match.won && match.score === score && !terminal.textContent.includes("abgemeldet"); i++) { await run(33); if (peek().run.fared === "won") return 0; } return match.score - score; };
+      await empty();
+      if (leave) {
+        while (!$("micro")) await run(33);
+        await run(1500);
+        game.leave();
+        await run(50);
+        assert.deepEqual([windowListeners(), waitingFrames(), $("micro")], [before, 0, null], name);
+      } else {
+        if (marks.length < 2) assert.equal(await reward(), want.bonus, name);
+        assert.equal(await settle(peek), marks.length > 1 ? "frei" : "karte", name);
+        if (marks.length > 1) {   // er rappelt sich auf, mit einem Zehntel und mit den Zügen, die noch da sind
+          const { run: now } = peek();
+          assert.deepEqual([match.left().boss, match.moves, now.started, now.aims.firstChild.dataset.left], [Math.ceil(boss * .1), moves - 1, true, Math.ceil(boss * .1)], name);
+          await empty();
+          assert.equal(await reward(), want.bonus, name);
+          assert.equal(await settle(peek), "karte", name);
+        }
+        assert.equal(peek().run.fared, "won", name);
+        assert.equal(peek().run.score, match.score, name);
+      }
+      assert.equal(server.games[""].level, 13, name);
+      assert.equal(tries, want.tries, name);
+      const { [""]: { best } } = server.games, blow = best.some(([score, n]) => n === 12 && score === match.score);
+      assert.ok(leave || blow, name);
+      if (broken) { assert.equal(errors.length, 1); errors.length = 0; }
+      game.leave();
+    }
   },
   /** Karte: zeigt den Weg, lässt Geschafftes noch einmal spielen und fragt mitten im Level nach */
   async the_map() {

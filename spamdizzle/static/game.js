@@ -862,6 +862,8 @@ async function act(steps) {
   if (!run) return;
   count();
   confess();
+  if (match.won && match.goal.boss) await knockout();
+  if (!run) return;
   if (match.won) return finish().catch(crash);
   if (!match.moves) return lose();
   run.busy = false;
@@ -916,15 +918,54 @@ async function cast(name, at) {
   print(`${mine} OK ${some(answer)}`, "good");
   speak();
 }
-/** Drei Sekunden Können vor jedem Zauber. Klemmt das Minispiel, wirkt der Zauber ganz normal. */
-async function contest(here) {
+/** Drei Sekunden Können vor jedem Zauber. Klemmt das Minispiel, wirkt der Zauber ganz normal. last: der letzte Schlag, siehe knockout */
+async function contest(here, last) {
   if (document.activeElement === here.cli) here.field.focus({ preventScroll: true });   // sonst verdeckt am Handy die Tastatur das Minispiel
   try {
     micro ??= await import("./micro.js");
-    return run === here ? await micro.duel(here.tray, { pace: Math.min(1.45, 1 + (run.number - 1) * .005), keys: run.keyed, say: text => { here.spoken.textContent = text; } }) : null;
+    if (run !== here) return null;
+    const how = { pace: Math.min(1.45, 1 + (run.number - 1) * .005), keys: run.keyed, say: text => { here.spoken.textContent = text; } };
+    return await (last ? micro.finale(here.tray, run.number, { ...how, ...last }) : micro.duel(here.tray, how));
   } catch (error) {
     console.error(error);
-    return 1;
+    return last ? -1 : 1;
+  }
+}
+/** Der letzte Schlag: Ist der Balken eines Endgegners leer, kommt vor der Feier sein eigenes Minispiel (micro-boss.js). Gelingt es, gibt
+ * es Kalorien dazu. Misslingt es, rappelt er sich einmal mit einem Zehntel auf. Beim zweiten Mal, ohne Züge oder wenn etwas klemmt,
+ * bleibt er so oder so liegen. Wer mittendrin geht, hat gewonnen, siehe leave. */
+async function knockout() {
+  if (saved.plain) return;
+  const here = run, { boss } = match.goal, sure = Boolean(match.risen) || !match.moves;
+  here.final = true;
+  shout(t("Letzter Schlag!"), "#ff5d73");
+  noise.growl();
+  await rest(700);
+  const how = run === here ? await contest(here, { sure }) : null;
+  if (run !== here) return;
+  here.final = false;
+  here.field.focus({ preventScroll: true });
+  if (how > 0) {
+    const more = how * 1000, [x, y] = spot(27);
+    match.score += more;
+    gain(more);
+    floating("+" + number.format(more), x, y, here.cell, "#ffd21f", 1100, 80);
+    shout(t("Knock-out!"), "#a5e3c4");
+    say(how > 1 ? t("Das saß! Da steht so schnell nichts wieder auf.") : t("Umgefallen ist umgefallen."));
+    print(`* BYE ${t("Der Gegner hat sich abgemeldet.")}`, "good");
+    noise.boom(1.6);
+    noise.cheer(3);
+    shock(24, 90);
+    if (!calm.matches) here.aims.firstChild.animate([{ transform: "none" }, { transform: "translateY(-60px) rotate(200deg) scale(1.3)" }, { transform: "translateY(0) rotate(360deg)" }], { duration: 900, easing: "ease-in-out" });
+    await rest(900);
+  } else if (!how && !sure) {
+    match.risen = true;
+    match.hurt = boss - Math.ceil(boss * .1);
+    count();
+    shout("GRRR!", "#ff5d73");
+    say(t("Da zuckt noch etwas! Ein Zehntel ist noch übrig."));
+    noise.growl();
+    await rest(500);
   }
 }
 /** NOOP tut nichts. Wer trotzdem dranbleibt, wird belohnt, einmal. */
@@ -1557,6 +1598,7 @@ export function leave() {
   document.documentElement.classList.remove("playing", "plus");   // auch wenn beim Aufbauen etwas schiefging: Die Menüs müssen zurückkommen
   if (!run) return;
   if (run.fared === "lost") giveUp();
+  if (run.final) finish().catch(() => {});   // der Endgegner lag schon, es fehlte nur der letzte Schlag
   keep();
   fair.close();
   micro?.quit();
