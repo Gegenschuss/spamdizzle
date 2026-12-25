@@ -13,6 +13,7 @@ import zipfile
 import zlib
 
 from . import __version__, config
+from .store import BEFORE
 
 LOOKS = ("serious", "theme", "color", "imprint", "language")   # Adresse, Port und Passwort der Weboberfläche gehören zur Maschine
 LEARNED, ABOUT = "gelernt.db", "umzug.json"
@@ -113,7 +114,7 @@ def restore(store, config_path, source, edit=config.edit):
             elif re.match(r"(account|addressbook):.", name) and name not in here:
                 values = {k: v for k, v in values.items() if k != "password_command"}
                 (changes if values.get("password") else missing)[name] = values
-        backup = os.path.join(folder, "vorher.db")
+        backup = os.path.join(folder, BEFORE)
         store.copy_to(backup)
         try:
             store.take(learned)

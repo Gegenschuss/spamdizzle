@@ -41,7 +41,7 @@ from dataclasses import dataclass, field, replace
 from . import addressbook, bayes, language, model, report, tokenizer
 from .config import FULL, ConfigError, disk_full
 from .imapbox import LoginError, Mailbox, MailboxError, imap_date, imap_day, pause
-from .store import CORPUS
+from .store import CORPUS, damaged
 
 LOG = logging.getLogger("spamdizzle")
 SIGNATURE = "%d:%d:%d" % (tokenizer.VERSION, tokenizer.MAX_BYTES, tokenizer.MAX_TEXT)
@@ -91,6 +91,8 @@ def trouble(e):
     """Eine Störung in Worten, mit denen man etwas anfangen kann"""
     if disk_full(e):
         return FULL
+    if damaged(e):
+        return "Die Lerndaten auf der Platte sind beschädigt. Beim nächsten Start holt der Filter sie aus der Sicherung."
     for kind, text in ((socket.gaierror, "Server nicht gefunden. Stimmt der Name, und ist das Netz da?"),
                        (ConnectionRefusedError, "Der Server nimmt auf diesem Port keine Verbindung an."),
                        (socket.timeout, "Der Server antwortet nicht. Stimmen Port und Verschlüsselung?"),
@@ -971,6 +973,7 @@ class Worker(threading.Thread):
                 self.problem = str(e)
                 delay = 1800   # nicht weiter anklopfen, sonst sperrt der Anbieter
             except ERRORS as e:
+                self.store.broken = self.store.broken or damaged(e)
                 if self.healthy:
                     delay = self.RETRY
                 self.filter.log.warning("%s: %s; neuer Versuch in %d s", type(e).__name__, e, delay)

@@ -7,6 +7,7 @@ Ordnern auf dem Server und kommen so zum gleichen Stand.
 import json
 import os
 import re
+import shutil
 import sqlite3
 import threading
 import time
@@ -15,6 +16,9 @@ from array import array
 from contextlib import contextmanager
 
 from . import bayes, model
+
+KEPT, BROKEN, BEFORE = "sicherung.db", "beschaedigt.db", "vorher.db"   # neben dem Bestand; BEFORE: vor einem Umzug
+KEEP_SECONDS, JOURNAL_SECONDS = 86400, 90 * 86400
 
 LIVE = 0     # aus den eigenen Postfächern gelernt
 CORPUS = 1   # importierter Fremdbestand, einzeln ersetz- und löschbar
@@ -61,11 +65,55 @@ def _unpack(blob):
         return []
 
 
+def damaged(e):
+    """Liegt es an der Datei selbst und nicht etwa an einer vollen Platte?"""
+    return isinstance(e, sqlite3.DatabaseError) and bool(re.search("malformed|not a database", str(e)))
+
+
+def _check(db):
+    if db.execute("PRAGMA quick_check(1)").fetchone() != ("ok",):
+        raise sqlite3.DatabaseError("database disk image is malformed")
+
+
+def _sound(path):
+    db = sqlite3.connect(path, timeout=60)
+    try:
+        _check(db)
+        return bool(db.execute("SELECT 1 FROM sqlite_master").fetchone())   # auch eine Datei der Länge null wäre gültig
+    except sqlite3.DatabaseError as e:
+        if not damaged(e):
+            raise
+        return False
+    finally:
+        db.close()
+
+
+def repair(path):
+    """Vor dem Start: Ist der Bestand beschädigt, etwa nach einem Stromausfall, kommt er beiseite, und die letzte Sicherung
+    tritt an seine Stelle. Ohne sie lernt der Filter von vorn. -> None, wenn alles gut war, sonst das Alter der Sicherung
+    als Zeitpunkt oder 0.0"""
+    if not os.path.exists(path) or _sound(path):
+        return None
+    aside, kept = (os.path.join(os.path.dirname(path), name) for name in (BROKEN, KEPT))
+    since = os.path.getmtime(kept) if os.path.exists(kept) and _sound(kept) else 0.0
+    if since:
+        shutil.copyfile(kept, path + ".neu")   # zuerst: Reicht der Platz nicht, bleibt alles, wie es ist
+    for end in ("-wal", "-shm", ""):   # was hiervon übrig bliebe, spielte SQLite in den neuen Bestand ein
+        if os.path.exists(path + end):
+            os.replace(path + end, aside + end)
+        elif os.path.exists(aside + end):
+            os.unlink(aside + end)
+    if since:
+        os.replace(path + ".neu", path)
+    return since
+
+
 class Store:
     def __init__(self, path, signature):
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
         self.path, self.lock, self.training = path, threading.RLock(), threading.Lock()
         self.head = None   # Kopf des zuletzt gelesenen Modells
+        self.broken = False   # beim Arbeiten als beschädigt aufgefallen, nur ein Neustart hilft
         self.db = sqlite3.connect(path, timeout=60, isolation_level=None, check_same_thread=False)
         os.chmod(path, 0o600)
         self.db.execute("PRAGMA journal_mode=WAL")
@@ -101,25 +149,46 @@ class Store:
                     self.db.execute("ROLLBACK")
                 raise
 
-    # --- Umzug ---
+    # --- Sicherung und Umzug ---
 
-    def copy_to(self, path):
+    def due(self):
+        """Ist es wieder Zeit für keep?"""
+        return not 0 <= time.time() - float(self.get("kept", 0)) < KEEP_SECONDS and any(self.totals())
+
+    def keep(self):
+        """Die tägliche Sicherung für repair. Ohne das Protokoll, das soll nicht länger aufbewahrt werden als versprochen,
+        und ohne alles, was sich neu berechnen lässt."""
+        self.set("kept", time.time())   # schon vorher: Misslingt es, dann nicht alle paar Sekunden
+        target = os.path.join(os.path.dirname(self.path), KEPT)
+        self.copy_to(target + ".neu", without=("verdicts", "model", "model_head", "doubts"))
+        os.replace(target + ".neu", target)
+        for name in (BROKEN, BEFORE):   # darin steht noch das Protokoll von damals
+            for end in ("-wal", "-shm", ""):
+                old = os.path.join(os.path.dirname(self.path), name)
+                if os.path.exists(old + end) and time.time() - os.path.getmtime(old) > JOURNAL_SECONDS:
+                    os.unlink(old + end)
+
+    def copy_to(self, path, without=()):
         """Vollständige Kopie, auch im laufenden Betrieb. Ohne das Geheimnis der Weboberfläche: Anmeldungen ziehen nicht mit."""
         if os.path.exists(path):
             os.unlink(path)
         os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
-        copy = sqlite3.connect(path, isolation_level=None)
+        source, copy = sqlite3.connect(self.path, timeout=60), sqlite3.connect(path, isolation_level=None)
         try:
-            with self.lock:
-                self.db.backup(copy)
+            source.backup(copy)   # über eine eigene Verbindung: So wartet niemand darauf
             copy.execute("PRAGMA journal_mode=DELETE")
+            _check(copy)
             copy.execute("DELETE FROM meta WHERE key IN ('web-secret', 'moving')")
+            for table in without:
+                copy.execute("DELETE FROM " + table)
             copy.execute("VACUUM")
         except BaseException:   # eine halbe Kopie nützt niemandem und belegt nur Platz
             copy.close()
             os.unlink(path)
             raise
-        copy.close()
+        finally:
+            source.close()
+            copy.close()
 
     def take(self, path):
         """Ersetzt alles hier Gespeicherte durch eine solche Kopie, ganz oder gar nicht"""
@@ -542,7 +611,7 @@ class Store:
                             + (m.verdict.label, m.verdict.score, m.verdict.reason, action,
                                json.dumps([] if m.verdict.label in hush else m.verdict.clues[:25], ensure_ascii=False),
                                m.key, m.received) for m in mails])
-            db.execute("DELETE FROM verdicts WHERE ts<?", (time.time() - 90 * 86400,))
+            db.execute("DELETE FROM verdicts WHERE ts<?", (time.time() - JOURNAL_SECONDS,))
 
     def hush(self, account, labels):
         """Vergisst Absender, Betreff und Gründe früherer Urteile"""

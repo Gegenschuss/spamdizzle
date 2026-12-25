@@ -43,7 +43,9 @@
     (<code>sf-ham</code>, <code>sf-spam</code> and similar) so that two machines can coordinate.
     If you want, it also puts a weekly report there, which contains a few senders and subjects from the log.</p>
   <p>A transfer file contains what has been learned, the contacts and the log. Treat it as confidentially as the mailbox itself, and delete it after the move. Whatever the new machine had
-    learned before stays there as <code>vorher.db</code>.</p>
+    learned before stays there as <code>vorher.db</code> for 90 days.</p>
+  <p>Once a day the filter puts a backup of what it has learned next to it (<code>sicherung.db</code>), without the log. If the data was damaged, the filter keeps the damaged file as
+    <code>beschaedigt.db</code> for 90 days, in case something can still be saved.</p>
 </section>
 
 <section id="verbindungen">

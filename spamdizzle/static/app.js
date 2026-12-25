@@ -1,6 +1,6 @@
 // Anmeldung, Bereiche und der regelmäßige Abgleich mit dem Filter
 
-import { $, api, ask, chosen, complain, el, isOpen, isWrong, number, state, t, toast, tone } from "./core.js";
+import { $, api, ask, chosen, clock, complain, el, isOpen, isWrong, longDay, number, state, t, toast, tone } from "./core.js";
 import { drawOverview, drawSieve } from "./overview.js";
 import { drawDoubts, drawMails, resetMails } from "./mails.js";
 import { drawMailboxes, openMailboxes, resetMailboxes } from "./mailboxes.js";
@@ -79,15 +79,20 @@ $("account").addEventListener("change", () => {
 });
 
 function drawBar() {
-  const { accounts, active, error } = state.overview, ill = accounts.filter(a => a.problem);
+  const { accounts, active, error, repaired } = state.overview, ill = accounts.filter(a => a.problem);
   $("running").textContent = !accounts.length ? t("kein Postfach") : !ill.length ? t("läuft auf {0}", state.overview.machine) :
     ill.length === accounts.length && ill.length === 1 ? t("Postfach gestört") : t("{0} von {1} Postfächern gestört", ill.length, accounts.length);
   $("running").classList.toggle("off", !accounts.length || ill.length > 0);
   $("mode-dry").setAttribute("aria-pressed", !active);
   $("mode-active").setAttribute("aria-pressed", active);
   $("mode-dry").disabled = $("mode-active").disabled = Boolean(state.overview.who);
-  $("trouble").hidden = !error;
-  $("trouble").textContent = error && t("Die Konfigurationsdatei hat einen Fehler, es gelten die bisherigen Werte. {0}", error);
+  const since = repaired && `${longDay.format(repaired * 1000)}, ${clock.format(repaired * 1000)}`;
+  $("trouble").hidden = !error && repaired === null;
+  $("trouble").textContent = error ? t("Die Konfigurationsdatei hat einen Fehler, es gelten die bisherigen Werte. {0}", error) :
+    repaired ? tone(t("Dieter hatte einen Filmriss: Seine Lerndaten waren beschädigt, etwa nach einem Stromausfall. Er macht mit der Sicherung vom {0} weiter und lernt den Rest von selbst nach.", since),
+      t("Die Lerndaten waren beschädigt, etwa nach einem Stromausfall. Es gilt wieder die Sicherung vom {0}. Was seitdem dazukam, lernt der Filter von selbst nach.", since)) :
+    repaired === 0 ? tone("Dieter hat das Gedächtnis verloren: Seine Lerndaten waren beschädigt, und eine Sicherung gab es noch nicht. Er lernt gerade neu aus deinen Ordnern.",
+      "Die Lerndaten waren beschädigt, und eine Sicherung gab es noch nicht. Der Filter lernt gerade neu aus deinen Ordnern.") : "";
   if (accounts.length !== $("account").length - 1 || accounts.some((a, i) => $("account").options[i + 1].value !== a.name)) {
     $("account").replaceChildren(el("option", { value: "", textContent: t("alle") }),
       ...accounts.map(a => el("option", { value: a.name, textContent: a.name })));

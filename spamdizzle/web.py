@@ -29,7 +29,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import __version__, addressbook, config, corpus, engine, language, palette, tokenizer, transfer
 from .imapbox import Mailbox
-from .store import CORPUS
+from .store import CORPUS, damaged
 
 LOG = logging.getLogger("spamdizzle")
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -327,6 +327,11 @@ class Site:
 
     # --- Auskünfte ---
 
+    def _repaired(self):
+        """Eine Woche lang erfährt es, wer den Filter betreibt: Von wann ist die Sicherung, die seitdem gilt? 0: Es gab keine."""
+        then, since = map(float, (self.store.get("repaired") or "0 0").split())
+        return since if time.time() - then < 7 * 86400 else None
+
     def overview(self, who=""):
         cfg, store = self.cfg, self.store
         spam, ham = store.totals()
@@ -342,7 +347,7 @@ class Site:
         return {
             "who": who, "version": __version__, "machine": socket.gethostname().partition(".")[0], "days": DAYS,
             "active": cfg.active, "spam_from": cfg.spam_threshold, "unsure_from": cfg.unsure_threshold,
-            "need": cfg.min_trained, "need_wanted": cfg.min_trained // 2, "error": "" if who else self.service.watch.error,
+            "need": cfg.min_trained, "need_wanted": cfg.min_trained // 2, "error": "" if who else self.service.watch.error, "repaired": None if who else self._repaired(),
             "learned": {"spam": spam, "ham": ham, "contacts": store.contact_count()}, "accounts": accounts,
             "doubts": 0 if who else len(self._doubts()),
             # Ändert sich dieser Wert, holt der Browser Punkte und Liste neu.
@@ -794,6 +799,8 @@ class Handler(BaseHTTPRequestHandler):
             if config.disk_full(e):
                 LOG.error("Weboberfläche: %s", config.FULL)
                 return self.reply(507, {"error": config.FULL})
+            if damaged(e):
+                self.server.site.store.broken = True
             LOG.exception("Weboberfläche: unerwarteter Fehler")
             self.reply(500, {"error": "Unerwarteter Fehler, Einzelheiten stehen im Protokoll."})
 

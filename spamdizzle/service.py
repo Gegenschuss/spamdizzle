@@ -9,10 +9,12 @@ import errno
 import logging
 import signal
 import socket
+import sqlite3
 import threading
 import time
 
 from . import addressbook, config, engine, web
+from .store import damaged
 
 LOG = logging.getLogger("spamdizzle")
 WATCH_SECONDS = 5     # so oft nachsehen, ob die Konfiguration geändert wurde
@@ -29,6 +31,7 @@ class Service:
         self.server = self.bound = None
         self.trouble = ""       # warum die Weboberfläche nicht startet
         self.syncing = None     # gleicht gerade Adressbücher ab
+        self.keeping = None     # legt gerade die Sicherung an
         self.saved = False      # die Weboberfläche hat gerade gespeichert
         self.again = False      # alle Postfächer neu verbinden, weil sich die Lerndaten geändert haben
 
@@ -66,8 +69,9 @@ class Service:
         healthy = all(w.healthy or (w.patience > time.monotonic() and not w.problem) for w in self.workers)
         self.finish(self.workers)
         self.close_web()
-        if self.syncing:
-            self.syncing.join(STOP_SECONDS)
+        for thread in (self.syncing, self.keeping):
+            if thread:
+                thread.join(STOP_SECONDS)
         LOG.info("beendet")
         return 0 if healthy else 1
 
@@ -103,6 +107,7 @@ class Service:
         while not self.signal.is_set() and time.monotonic() < end:
             self.open_web()
             self.sync_books()
+            self.back_up()
             engine.pause(max(0.0, min(WATCH_SECONDS, end - time.monotonic())), self.signal.fd)
             self.signal.drain()
             if self.signal.is_set():
@@ -110,6 +115,9 @@ class Service:
             if self.saved or self.watch.changed():
                 self.saved = False
                 return True
+            if self.store.broken:
+                LOG.error("die Lerndaten sind beschädigt, beende mich für einen Neustart")
+                break
             if self.store.get("signature") != self.store.signature:
                 LOG.warning("das Programm wurde aktualisiert, dieser ältere Prozess beendet sich")
                 break
@@ -141,6 +149,12 @@ class Service:
             except Exception:
                 LOG.exception("Adressbuch %s: unerwarteter Fehler", book.name)
 
+    def back_up(self):
+        """Einmal am Tag, nebenher"""
+        if not (self.keeping and self.keeping.is_alive()) and self.store.due():
+            self.keeping = threading.Thread(target=keep, args=(self.store,), daemon=True)
+            self.keeping.start()
+
     # --- Weboberfläche ---
 
     def open_web(self):
@@ -170,6 +184,15 @@ class Service:
             self.server.shutdown()
             self.server.server_close()
         self.server = self.bound = None
+
+
+def keep(store):
+    try:
+        store.keep()
+        LOG.info("Sicherung der Lerndaten angelegt")
+    except (OSError, sqlite3.Error) as e:
+        store.broken = store.broken or damaged(e)
+        LOG.warning("Sicherung misslungen: %s", engine.trouble(e))
 
 
 def address(settings):

@@ -25,7 +25,7 @@ import zlib
 from unittest import mock
 
 from spamdizzle import (addressbook, bayes, cli, config, corpus, engine, evaluate, imapbox, language, model, palette, report,
-                         service, tokenizer, transfer, web)
+                         service, store, tokenizer, transfer, web)
 from spamdizzle.store import CORPUS, FORMER, LIVE, Store
 from tests.mails import mail
 
@@ -1262,6 +1262,120 @@ class CorpusTest(TempCase):
         self.assertRaises(corpus.CorpusError, corpus.import_corpus, s, [self.dir + "/x.plist"], [])
 
 
+class RepairTest(TempCase):
+    """Beschädigte Lerndaten: Die tägliche Sicherung springt ein"""
+
+    def setUp(self):
+        super().setUp()
+        self.path, self.kept, self.aside = (os.path.join(self.dir, "state", name) for name in ("a.db", store.KEPT, store.BROKEN))
+        self.one = self.store()
+
+    def learn(self, n=40):
+        for i in range(n):
+            self.one.learn("s%d" % i, {"casino", "bonus", "x%d" % i}, "spam")
+            self.one.learn("h%d" % i, {"drehplan", "termin", "y%d" % i}, "ham")
+        self.one.renew_model()
+        with self.one.transaction() as db:
+            db.execute("INSERT INTO verdicts(ts, account, sender, subject, label) VALUES(1, 't', 'anna@privat.example', 'Befund', 'ham')")
+
+    def damage(self, path, kind):
+        self.one.close()
+        with open(path, "r+b") as f:
+            size = f.seek(0, 2)
+            if kind == "leer":
+                f.truncate(0)
+            elif kind == "halb":
+                f.truncate(size // 2)
+            else:
+                f.seek(0 if kind == "Anfang" else 4096)
+                f.write(os.urandom(size - 4096))
+
+    def test_sound_ones_are_left_alone(self):
+        self.assertIsNone(store.repair(os.path.join(self.dir, "gibt-es-nicht.db")))
+        self.learn()
+        self.assertIsNone(store.repair(self.path))
+        self.one.keep()
+        self.assertIsNone(store.repair(self.path))
+        self.assertEqual(self.one.totals(), (40, 40))
+        self.assertFalse(os.path.exists(self.aside))
+
+    def test_the_copy_steps_in(self):
+        for kind in ("Anfang", "Rest", "halb", "leer"):
+            with self.subTest(kind):
+                self.learn()
+                self.one.keep()
+                self.one.learn("danach", {"neu"}, "spam")
+                self.damage(self.path, kind)
+                self.assertAlmostEqual(store.repair(self.path), os.path.getmtime(self.kept), delta=1)
+                self.assertTrue(os.path.exists(self.aside))
+                self.one = self.store()
+                self.assertEqual((self.one.totals(), self.one.learned_as("danach"), self.one.verdicts()), ((40, 40), None, []))
+                self.one.renew_model()   # das Modell gehört nicht zur Sicherung
+                self.assertEqual(self.one.db.execute("SELECT count(*) FROM model_head").fetchone(), (1,))
+
+    def test_without_a_usable_copy_it_starts_over(self):
+        for copy in (False, True):
+            with self.subTest(copy):
+                self.learn()
+                if copy:
+                    self.one.keep()
+                    self.damage(self.kept, "Rest")
+                self.damage(self.path, "Rest")
+                self.assertEqual(store.repair(self.path), 0.0)
+                self.one = self.store()
+                self.assertEqual(self.one.totals(), (0, 0))
+
+    def test_without_room_everything_stays(self):
+        self.learn()
+        self.one.keep()
+        self.damage(self.path, "Rest")
+        with mock.patch("shutil.copyfile", side_effect=OSError(errno.ENOSPC, "No space left on device")):
+            self.assertRaises(OSError, store.repair, self.path)
+        self.assertFalse(os.path.exists(self.aside))
+        self.assertTrue(store.repair(self.path))
+
+    def test_once_a_day_and_without_the_journal(self):
+        self.assertFalse(self.one.due())   # noch nichts gelernt
+        self.learn()
+        self.assertTrue(self.one.due())
+        self.one.keep()
+        self.assertFalse(self.one.due())
+        self.assertEqual(os.stat(self.kept).st_mode & 0o777, 0o600)
+        with open(self.kept, "rb") as f:
+            self.assertNotIn(b"privat.example", f.read())
+        for later, due in ((store.KEEP_SECONDS - 60, False), (store.KEEP_SECONDS + 60, True), (-3600, True)):   # auch, wenn die Uhr falsch ging
+            with mock.patch("time.time", return_value=time.time() + later):
+                self.assertEqual(self.one.due(), due)
+
+    def test_leftovers_go_with_the_journal(self):
+        self.learn()
+        folder = os.path.dirname(self.path)
+        for age, there in ((89, True), (91, False)):
+            for name in (store.BROKEN, store.BROKEN + "-wal", store.BEFORE):
+                with open(os.path.join(folder, name), "w"):
+                    pass
+                os.utime(os.path.join(folder, name), (time.time() - age * 86400,) * 2)
+            self.one.keep()
+            self.assertEqual({name for name in os.listdir(folder) if name.startswith(("beschaedigt", "vorher"))},
+                             {"beschaedigt.db", "beschaedigt.db-wal", "vorher.db"} if there else set())
+
+    def test_damage_is_never_copied(self):
+        self.learn()
+        self.one.keep()
+        with open(self.kept, "rb") as f:
+            before = f.read()
+        self.damage(self.path, "Rest")
+        self.one = Store.__new__(Store)
+        self.one.path, self.one.broken, self.one.set = self.path, False, lambda *_: None
+        with self.assertLogs("spamdizzle", "WARNING"):
+            service.keep(self.one)
+        self.assertTrue(self.one.broken)
+        with open(self.kept, "rb") as f:
+            self.assertEqual(f.read(), before)
+        self.assertEqual(sorted(n for n in os.listdir(os.path.dirname(self.path)) if "neu" in n), [])
+        self.one = self.store(name="b.db")
+
+
 class TransferTest(TempCase):
     """Umzug: von self.old nach self.new"""
 
@@ -1305,12 +1419,8 @@ class TransferTest(TempCase):
     def test_no_half_copy_is_left(self):
         path = os.path.join(self.dir, "kopie.db")
         self.here.copy_to(path)
-        with self.here.lock:   # nichts, was sich kopieren ließe
-            real, self.here.db = self.here.db, mock.Mock(backup=mock.Mock(side_effect=sqlite3.OperationalError("database or disk is full")))
-            try:
-                self.assertRaises(sqlite3.Error, self.here.copy_to, path)
-            finally:
-                self.here.db = real
+        with mock.patch("spamdizzle.store._check", side_effect=sqlite3.OperationalError("database or disk is full")):
+            self.assertRaises(sqlite3.Error, self.here.copy_to, path)
         self.assertFalse(os.path.exists(path))
 
     def test_passwords_arrive_unchanged(self):

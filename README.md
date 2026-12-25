@@ -256,7 +256,7 @@ spamdizzle restore umzug.zip         # neue Maschine, Filter vorher anhalten
 
 - **Passwörter** sind nicht darin. `export --with-passwords` nimmt sie mit, dann ist die Datei so vertraulich wie die
   Postfächer selbst. Auch ohne sie enthält sie Absender und Betreffzeilen, also nach dem Umzug löschen.
-- **Einspielen ersetzt**, was die neue Maschine schon gelernt hat. Der alte Stand bleibt daneben als `vorher.db` liegen.
+- **Einspielen ersetzt**, was die neue Maschine schon gelernt hat. Der alte Stand bleibt daneben 90 Tage als `vorher.db` liegen.
   Postfächer, die dort schon eingerichtet sind, bleiben unverändert.
 - **Gefiltert wird erst**, wenn du es auf der neuen Maschine einschaltest.
 - Beide Maschinen brauchen eine Version, die Mails gleich auswertet, sonst lehnt `restore` die Datei ab.
@@ -349,6 +349,10 @@ festgelegt ist. Steht nirgends etwas, sprechen sie Deutsch.
 Dateien: Konfiguration in `~/.config/spamdizzle/`, Lerndaten in `~/.local/state/spamdizzle/`.
 Beide sind nur für den eigenen Nutzer lesbar. Die Datenbank enthält die gelernten Wörter und Absender,
 alle Adressen, an die du geschrieben hast, und das Protokoll der letzten 90 Tage mit Betreffzeilen.
+
+Einmal am Tag legt der Filter daneben eine Sicherung an (`sicherung.db`, ohne das Protokoll). Sind die Lerndaten nach
+einem Stromausfall oder Plattenfehler beschädigt, holt er sie beim nächsten Start von dort zurück und sagt in der
+Weboberfläche Bescheid. Der beschädigte Stand bleibt 90 Tage als `beschaedigt.db` liegen.
 
 Tests: `DOVECOT=/usr/sbin/dovecot tests/run.sh` (Dovecot 2.3, wird als normaler Nutzer in `/tmp` gestartet).
 Ohne `DOVECOT` laufen nur die Unit-Tests.

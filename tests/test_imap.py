@@ -1879,6 +1879,13 @@ class ServiceTest(ImapCase):
         self.addCleanup(lambda: one.finish(one.workers))
         return one
 
+    def test_damaged_data_ends_the_process(self):
+        one = self.one()
+        with mock.patch.object(service, "WATCH_SECONDS", 0.1), mock.patch("signal.signal"), self.assertLogs("spamdizzle", "ERROR") as log, \
+                mock.patch.object(engine.Filter, "check", side_effect=sqlite3.DatabaseError("database disk image is malformed")):
+            self.assertEqual(one.run(30), 1)
+        self.assertIn("beende mich für einen Neustart", log.output[-1])
+
     def test_settings_may_change_while_it_calculates(self):
         self.train()
         real, begun = model.train, threading.Event()
@@ -2029,6 +2036,23 @@ class CliTest(ImapCase):
             f.write("[filter]\nactive = %s\nmin_trained = 20\n[account:t]\nhost = localhost\nport = %d\nuser = %s\n"
                     "password = %s\nca_file = %s\n" % (active, self.server.port, self.user, password, self.server.ca))
         os.chmod(self.config, 0o600)
+
+    def test_damaged_data_is_replaced_by_the_copy(self):
+        self.train()
+        self.write_config()
+        self.assertIn("Sicherung der Lerndaten angelegt", self.run_cli("run", "--once")[1])
+        path = os.path.join(self._dir.name, "state", "spamdizzle.db")
+        with open(path, "r+b") as f:
+            size = f.seek(0, 2)
+            f.seek(4096)
+            f.write(os.urandom(size - 4096))
+        spam = self.new("spam")
+        self.assertIn("beschädigt. Beim nächsten Start", self.run_cli("status")[1])   # repariert wird nur, wo nur einer am Werk ist
+        code, out = self.run_cli("run", "--once")
+        self.assertEqual(code, 0)
+        self.assertIn("es gilt wieder die Sicherung vom", out)
+        self.assertIn(spam, self.content("Junk"))
+        self.assertIn("30 Spam", self.run_cli("status")[1])
 
     def test_someone_elses_mail_is_not_shown(self):
         self.train()

@@ -43,7 +43,9 @@
     (<code>sf-ham</code>, <code>sf-spam</code> e parecidas), para que duas máquinas possam se coordenar.
     Se você quiser, ele também deixa lá um relatório semanal com alguns remetentes e assuntos do registro.</p>
   <p>Um arquivo de mudança contém o que foi aprendido, os contatos e o registro. Trate-o com o mesmo sigilo que a conta e apague-o depois da mudança. O que a máquina nova
-    tinha aprendido antes continua lá como <code>vorher.db</code>.</p>
+    tinha aprendido antes continua lá por 90 dias como <code>vorher.db</code>.</p>
+  <p>Uma vez por dia, o filtro guarda ao lado um backup do que aprendeu (<code>sicherung.db</code>), sem o registro. Se os dados estavam danificados, ele os mantém por 90 dias como
+    <code>beschaedigt.db</code>, caso ainda dê para salvar alguma coisa.</p>
 </section>
 
 <section id="verbindungen">

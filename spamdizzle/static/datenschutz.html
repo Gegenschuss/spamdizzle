@@ -43,7 +43,9 @@
     (<code>sf-ham</code>, <code>sf-spam</code> und ähnliche), damit zwei Maschinen sich absprechen können.
     Auf Wunsch legt er dort jede Woche einen Bericht ab, in dem ein paar Absender und Betreffzeilen aus dem Protokoll stehen.</p>
   <p>Eine Umzugsdatei enthält Gelerntes, Kontakte und Protokoll. Behandle sie so vertraulich wie das Postfach und lösch sie nach dem Umzug. Was die neue Maschine vorher
-    gelernt hatte, bleibt dort als <code>vorher.db</code> liegen.</p>
+    gelernt hatte, bleibt dort 90 Tage als <code>vorher.db</code> liegen.</p>
+  <p>Einmal am Tag legt der Filter eine Sicherung des Gelernten daneben (<code>sicherung.db</code>), ohne das Protokoll. War der Bestand beschädigt, hebt er ihn 90 Tage als
+    <code>beschaedigt.db</code> auf, falls noch etwas zu retten ist.</p>
 </section>
 
 <section id="verbindungen">

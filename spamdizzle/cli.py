@@ -13,7 +13,7 @@ import time
 
 from . import __version__, addressbook, config, corpus, engine, evaluate, language, service, tokenizer, transfer
 from .imapbox import Mailbox
-from .store import CORPUS, FORMER, LIVE, Store
+from .store import CORPUS, FORMER, LIVE, Store, damaged, repair
 
 LOG = logging.getLogger("spamdizzle")
 HANDOVER_SECONDS = 60   # so lange wartet run --for darauf, dass der vorige Lauf endet
@@ -34,7 +34,7 @@ def say(text="", *values):
 
 def explain(error):
     """Eine Fehlermeldung oder ein Ergebnis des Filters in der Sprache des Terminals"""
-    return Voice.words.say(config.FULL if config.disk_full(error) else str(error))
+    return Voice.words.say(engine.trouble(error) if config.disk_full(error) or damaged(error) else str(error))
 
 
 def _accounts(cfg, name):
@@ -45,6 +45,10 @@ def _accounts(cfg, name):
     if not chosen:
         raise config.ConfigError("Kein Konto %r. Vorhanden: %s" % (name, ", ".join(a.name for a in cfg.accounts)))
     return chosen
+
+
+def _path(args):
+    return os.path.join(args.state, "spamdizzle.db")
 
 
 def _open(cfg, account, store):
@@ -159,7 +163,8 @@ def cmd_evaluate(args, cfg, store):
     return 1 if failed else 0
 
 
-def cmd_run(args, cfg, store):
+def cmd_run(args, cfg, _):
+    os.makedirs(args.state, mode=0o700, exist_ok=True)
     lock, began = engine.lock(args.state), time.monotonic()
     while not lock and args.seconds and time.monotonic() - began < HANDOVER_SECONDS:
         time.sleep(0.5)   # auf dem NAS löst ein Lauf den vorigen ab
@@ -167,12 +172,31 @@ def cmd_run(args, cfg, store):
     if not lock:
         LOG.info("läuft auf dieser Maschine bereits")
         return 0
+    path = _path(args)
+    since = repair(path)
+    store = Store(path, engine.SIGNATURE)
+    try:
+        if since:
+            LOG.error("die Lerndaten waren beschädigt, es gilt wieder die Sicherung vom %s", time.strftime("%Y-%m-%d %H:%M", time.localtime(since)))
+        elif since is not None:
+            LOG.error("die Lerndaten waren beschädigt, und es gab keine Sicherung: lerne aus den Ordnern neu")
+        if since is not None:
+            store.set("repaired", "%f %f" % (time.time(), since))
+        return _run(args, cfg, store, began)
+    finally:
+        store.close()
+
+
+def _run(args, cfg, store, began):
     if store.outdated:
         LOG.warning("Mails werden mit dieser Version anders ausgewertet: lerne aus den Ordnern neu. Einen Import bitte "
                     "mit --replace wiederholen")
         store.adopt()
     if args.once:
-        return engine.run_once(cfg, store)
+        code = engine.run_once(cfg, store)
+        if store.due():
+            service.keep(store)
+        return code
     return service.Service(args.config, store).run(args.seconds and args.seconds - (time.monotonic() - began))
 
 
@@ -355,7 +379,8 @@ def main(argv=None):
         cfg = config.load(args.config)
         if cfg.web.language != "auto":   # wer die Oberfläche festlegt, meint auch das Terminal
             Voice.words = formatter.words = language.catalog(cfg.web.language)
-        store = Store(os.path.join(args.state, "spamdizzle.db"), engine.SIGNATURE)
+        if args.func is not cmd_run:   # der prüft den Bestand vorher, und das darf nur einer zur Zeit
+            store = Store(_path(args), engine.SIGNATURE)
         code = args.func(args, cfg, store)
         sys.stdout.flush()
         return code

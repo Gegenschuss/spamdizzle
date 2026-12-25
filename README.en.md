@@ -256,8 +256,8 @@ spamdizzle restore move.zip         # new machine, stop the filter first
 
 - **Passwords** are not included. `export --with-passwords` adds them, and the file is then as confidential as the mailboxes
   themselves. Even without them it contains senders and subjects, so delete it after moving.
-- **Loading replaces** what the new machine has learned so far. The old state is kept next to it as `vorher.db`. Mailboxes
-  already set up there remain unchanged.
+- **Loading replaces** what the new machine has learned so far. The old state is kept next to it as `vorher.db` for 90 days.
+  Mailboxes already set up there remain unchanged.
 - **Filtering only starts** when you switch it on on the new machine.
 - Both machines need a version that evaluates emails the same way, otherwise `restore` rejects the file.
 
@@ -345,6 +345,10 @@ set, they speak German.
 Files: configuration in `~/.config/spamdizzle/`, learned data in `~/.local/state/spamdizzle/`. Both are readable only by your
 own user. The database contains the learned words and senders, all addresses you have written to, and the log of the last
 90 days including subjects.
+
+Once a day the filter puts a backup next to it (`sicherung.db`, without the log). If the learned data is damaged after a power
+cut or a disk fault, the filter restores it from there the next time it starts and tells you in the web interface. The damaged
+state is kept as `beschaedigt.db` for 90 days.
 
 Tests: `DOVECOT=/usr/sbin/dovecot tests/run.sh` (Dovecot 2.3, started as a normal user in `/tmp`). Without `DOVECOT`, only the
 unit tests run.

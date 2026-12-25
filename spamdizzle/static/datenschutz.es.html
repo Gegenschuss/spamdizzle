@@ -43,7 +43,9 @@
     (<code>sf-ham</code>, <code>sf-spam</code> y similares) para que dos equipos puedan coordinarse.
     Si quieres, también deja allí un informe semanal con algunos remitentes y asuntos del registro.</p>
   <p>Un archivo de traslado contiene lo aprendido, los contactos y el registro. Trátalo con la misma confidencialidad que el buzón y bórralo después del traslado. Lo que el equipo nuevo había
-    aprendido antes se conserva allí como <code>vorher.db</code>.</p>
+    aprendido antes se conserva allí durante 90 días como <code>vorher.db</code>.</p>
+  <p>Una vez al día, el filtro guarda al lado una copia de seguridad de lo aprendido (<code>sicherung.db</code>), sin el registro. Si los datos estaban dañados, los conserva durante 90 días como
+    <code>beschaedigt.db</code>, por si aún se puede salvar algo.</p>
 </section>
 
 <section id="verbindungen">
