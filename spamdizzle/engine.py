@@ -356,8 +356,8 @@ class Filter:
                 done["ham"] += self.learn_messages(box, rescued, "ham")
                 if writable:
                     if folder == inbox:   # im Ordner für Newsletter hieße sf-ham, der Filter hätte sie hergelegt
-                        learned = self.store.handled("learn", name, folder, box.validity)
-                        self.mark(box, [u for u in rescued if u in learned], add=HAM)
+                        learned, brought = self.store.handled("learn", name, folder, box.validity), box.search("KEYWORD", NEWS, "UNKEYWORD", CLAIM)
+                        self.mark(box, [u for u in rescued if u in learned and u not in brought], add=HAM)
                         self.confirm_back(box)
                     self.release_stuck(box)
             uids = box.search(*criteria)
@@ -477,15 +477,22 @@ class Filter:
             fresh = set(box.search("UNDELETED", "UNKEYWORD", NEWS, "OR", "UNKEYWORD", CLAIM, "KEYWORD", SPAM))
             uids = fresh | set(box.search("UNDELETED", "KEYWORD", NEWS, "UNKEYWORD", HAM, "UNKEYWORD", CLAIM))
         else:
-            uids = box.search("UNDELETED", "KEYWORD", NEWS, "UNKEYWORD", CLAIM, "UNKEYWORD", SPAM)
+            uids = box.search("UNDELETED", "KEYWORD", NEWS, "UNKEYWORD", CLAIM)
         known = self.store.handled("habit", *where)
         for batch, messages in self.load(box, sorted(u for u in uids if u not in known)[-self.cfg.learn_max:], KEY_FIELDS, "habit", step=500):
             self.store.learn_habits(name, {tokenizer.sender(tokenizer.parse(m.raw))[1] for m in messages}, news)
             self.store.mark_handled("habit", *where, batch)
             if writable:
-                self.mark(box, [u for u in batch if not news or u in fresh], add=NEWS if news else "", remove="%s %s" % (HAM, CLAIM))
+                self.brought(box, [u for u in batch if not news or u in fresh], news)
         if news and writable:   # im Probelauf hineingelegt, da durfte noch nichts daran
-            self.mark(box, sorted(fresh & known.keys()), add=NEWS, remove="%s %s" % (HAM, CLAIM))
+            self.brought(box, sorted(fresh & known.keys()), news)
+
+    def brought(self, box, uids, news):
+        """Vom Nutzer bewegt. sf-news kommt zuletzt: Risse die Verbindung vorher ab und sf-ham stünde noch daran, sähe es für
+        die andere Maschine so aus, als hätte der Filter sie hergelegt."""
+        self.mark(box, uids, remove="%s %s" % (HAM, CLAIM))
+        if news and self.marks:
+            self.mark(box, uids, add=NEWS)
 
     def confirm_back(self, box, moved=()):
         """Aus dem Ordner für unsichere Mails wieder im Posteingang angekommen, ohne Zutun des Nutzers"""
@@ -1054,6 +1061,7 @@ class Worker(threading.Thread):
         self.box = None       # die offene Verbindung, vorher ist noch nichts angefasst
         self.problem = ""     # was gerade nicht geht, in Worten für die Weboberfläche
         self.due = False      # gleich lernen, nicht erst beim nächsten Mal
+        self.hurry = False    # gleich neu verbinden, ohne zu warten
         self.patience = 0.0   # bis dahin gilt er nicht als gestört, nur weil er noch nicht verbunden ist
 
     def learn_soon(self):
@@ -1062,7 +1070,7 @@ class Worker(threading.Thread):
 
     def awake(self):
         """Der Rechner hat geschlafen: Die Verbindung ist vermutlich tot, und auf den nächsten Versuch wurde lange genug gewartet."""
-        self.delay = self.RETRY
+        self.delay, self.hurry = self.RETRY, True
         box = self.box
         if box:
             box.cut()
@@ -1088,7 +1096,7 @@ class Worker(threading.Thread):
     def run(self):
         self.delay = self.RETRY
         while not self.stop.is_set():
-            box = None
+            box, self.hurry = None, False
             try:
                 box = Mailbox(self.account)
                 self.box = box
@@ -1116,7 +1124,8 @@ class Worker(threading.Thread):
                 self.box = None
             self.healthy = False
             self.delay = min(delay * 2, self.PATIENCE)
-            pause(delay, self.stop.fd)
+            if not self.hurry:   # das Wecken allein genügt nicht, es kann noch in die letzte Runde gefallen sein
+                pause(delay, self.stop.fd)
             self.stop.drain()
 
     def session(self, box):

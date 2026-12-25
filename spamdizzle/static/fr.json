@@ -1292,7 +1292,7 @@
 "   MOVE / IDLE:     %s / %s": "   MOVE / IDLE :    %s / %s",
 "   Mailadressen:    %5d": "   Adresses mail :  %5d",
 "   Markierungen:    %s": "   Marqueurs :      %s",
-"   Newsletter nach: %s": "   Newsletters vers: %s",
+"   Newsletter nach: %s": "   Newsletters vers : %s",
 "   Nicht genutzt:   %s  (liegt dort nur Erwünschtes: als ham_folders eintragen)": "   Non utilisés :   %s  (s’ils ne contiennent que des mails légitimes : les ajouter à ham_folders)",
 "   Spamordner:      %s": "   Dossier spam :   %s",
 "   Unsicheres nach: %s": "   Incertain vers : %s",

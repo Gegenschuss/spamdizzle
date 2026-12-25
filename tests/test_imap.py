@@ -1511,6 +1511,39 @@ class NewsTest(ImapCase):
             self.rounds()
             self.assertEqual((self.habits(), self.content(target)[first]), ([habit] * 2, ["sf-news"]))
 
+    def test_out_of_junk_there_and_on_to_the_inbox(self):
+        """Auch bei einer Mail, die der Filter zuerst für Spam hielt, zählt der letzte Schritt"""
+        self.me.create(self.NAME)
+        self.rounds()
+        start, who = self.new("spam", sender="blatt@verein.example", headers=self.OFF), "blatt@verein.example"
+        self.a.check(self.box_a)
+        for source, target, habit in (("Junk", self.NAME, True), (self.NAME, "INBOX", False), ("INBOX", self.NAME, True)):
+            self.user_move(start, source, target)
+            self.rounds()
+            self.assertEqual((self.habits(who), self.where(start)), ([habit] * 2, target))
+
+    def test_cut_off_while_marking(self):
+        """Reißt die Verbindung zwischen zwei Markierungen ab, weiß die andere Maschine trotzdem, dass es der Nutzer war"""
+        self.me.create(self.NAME)
+        self.rounds()
+        for cut, who in enumerate(("eins@verein.example", "zwei@verein.example", "drei@verein.example")):
+            start = self.new("ham", sender=who)
+            self.a.check(self.box_a)
+            self.assertEqual(self.content("INBOX")[start], ["sf-ham"])
+            self.user_move(start, "INBOX", self.NAME)
+            real, stores = self.box_a.imap.uid, []
+
+            def uid(command, *args):
+                if command == "STORE":
+                    stores.append(args)
+                    if len(stores) > cut:
+                        raise imaplib.IMAP4.abort("weg")
+                return real(command, *args)
+            with mock.patch.object(self.box_a.imap, "uid", side_effect=uid), contextlib.suppress(imaplib.IMAP4.abort):
+                self.a.learn(self.box_a)
+            self.rounds()
+            self.assertEqual((self.habits(who), self.content(self.NAME)[start]), ([True, True], ["sf-news"]), cut)
+
     def second_look(self):
         """Eine abgelegte Mail, die sich nachträglich als Spam herausstellt"""
         start = self.new("ham", sender="info@neu.example", subject="einladen hallenbau", body=SecondLookTest.WAVE, headers=self.OFF)
@@ -2640,6 +2673,21 @@ class ServiceTest(ImapCase):
             self.wait(lambda: missing.called and not worker.healthy)
         worker.awake()             # auch wer gerade auf den nächsten Versuch wartet
         self.wait(lambda: worker.healthy, worker.RETRY / 2)
+
+    def test_waking_up_in_the_middle_of_a_round(self):
+        """Eben fertig geprüft und noch nicht am Warten: Auch dann wird sofort neu verbunden"""
+        one = self.one()
+        one.adapt(0)
+        worker, boxes = one.worker("t"), []
+
+        def report(box):
+            boxes.append(box)
+            if len(boxes) == 1:
+                worker.awake()
+        with mock.patch.object(worker.filter, "report", side_effect=report):
+            worker.learn_soon()
+            self.wait(lambda: boxes)
+            self.wait(lambda: worker.box not in (None, boxes[0]) and worker.healthy, worker.RETRY / 2)
 
     def test_look_reaches_the_weekly_report_at_once(self):
         one = self.one("report = de\n")
