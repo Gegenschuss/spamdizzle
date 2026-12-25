@@ -80,7 +80,7 @@
   transform: translateX(-50%) rotate(-2deg); animation: arrive .3s cubic-bezier(.2, 1.6, .4, 1); }
 .letter span { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
 .letter span b { font-weight: 500; color: var(--band-ink-2); }
-.letter strong { display: block; font-size: 18px; line-height: 1.2; padding-right: 96px; }
+.letter strong { display: block; font-size: 18px; line-height: 1.2; padding-right: 96px; overflow-wrap: anywhere; }
 .letter em { padding: 0 8px; border-radius: 10px; background: var(--label); font-style: normal; font-weight: 600; white-space: nowrap; }
 .letter i { position: absolute; right: 8px; bottom: 6px; padding: 1px 8px; border: 3px solid #d01440; border-radius: 6px; color: #d01440; font: 400 14px/1.3 var(--display); transform: rotate(-9deg); }
 @keyframes arrive { from { transform: translate(-50%, 60px) rotate(8deg) scale(.6); opacity: 0; } }

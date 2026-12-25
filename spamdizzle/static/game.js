@@ -1,9 +1,9 @@
 // Dosenrausch, das Spiel für zwischendurch. Die Regeln stehen in match.js, der Ton in noise.js, hier ist, was man sieht.
 // Geladen wird es erst, wenn jemand spielt. Mit dem Filter hat es nichts zu tun: Die Befehle im Terminal sind Theater, es
-// geht keiner davon hinaus, und die Spammails sind erfunden. Gemerkt wird nur der Spielstand.
+// geht keiner davon hinaus, und die Spammails sind erfunden, bis auf manchen Absender (siehe caught). Gemerkt wird nur der Spielstand.
 
 import { ART, BOSS, CREAM, INK, MAIL, paint, sheet } from "./art.js";
-import { $, api, complain, el, graft, locale, number, state, svg, t } from "./core.js";
+import { $, api, complain, el, graft, kindOf, locale, number, shortDay, state, svg, t } from "./core.js";
 import { calm, chomp, hop, placeDieter, spit, spitOut, welcome } from "./dieter.js";
 import { CELLS, Match, SIZE, SPELLS, level, near } from "./match.js";
 import * as noise from "./noise.js";
@@ -31,6 +31,7 @@ const MAILS = [
 
 const SAYINGS = {
   inside: [t("Willkommen in meinem Bauch. Frag nicht, wie ich selbst hier hineinpasse."), t("Du schon wieder. Schuhe aus, bitte."), t("Pass auf, wo du hintrittst. Das da war mal ein Gewinnspiel."), t("Hier unten gibt es keinen Empfang. Nur Empfänger.")],
+  real: [t("Die war echt. Das schmeckt man sofort."), t("Den kenne ich. Der schreibt dir wirklich."), t("Frisch aus deinem Postfach. Bio-Qualität.")],
   belly: [t("Kein Erdbeben. Nur Verdauung."), t("Das war mein Magen. Also das hier alles."), t("Da arbeitet noch ein Gewinnspiel von Dienstag.")],
   start: [t("Serviette um. Es geht los."), t("Ich habe extra nicht gefrühstückt."), t("Ziehen, kauen, schlucken. Mehr ist es nicht."), t("Drei gleiche in eine Reihe, den Rest macht mein Magen.")],
   big: [t("Vier auf einmal. Das ist kein Snack, das ist ein Menü."), t("Da ist Druck auf der Dose!"), t("Oh, das Gute hebe ich mir auf.")],
@@ -755,22 +756,28 @@ async function type(text) {
   run.terminal.scrollTop = run.terminal.scrollHeight;
 }
 
+/** Manchmal ist es eine, die wirklich kam: Dann steht da der Absender, den der Filter in den letzten Wochen aussortiert hat. */
+function caught() {
+  const dots = state.dots.filter(dot => dot.from && kindOf(dot) === "spam");
+  return dots.length && Math.random() < .25 ? some(dots) : null;
+}
+
 /** Eine Spammail ist gefressen: Ihr Umschlag geht kurz auf, und eine neue kommt ins Album */
 function eatMail(at, wait) {
-  const missing = [...MAILS.keys()].filter(i => !saved.mails.includes(i)), fresh = missing.length > 0 && Math.random() < .5, which = fresh ? some(missing) : some([...MAILS.keys()]), isNew = !saved.mails.includes(which);
-  const mine = goals().findIndex(({ shapes }) => shapes === MAIL), [from, subject] = MAILS[which];
+  const missing = [...MAILS.keys()].filter(i => !saved.mails.includes(i)), fresh = missing.length > 0 && Math.random() < .5, which = fresh ? some(missing) : some([...MAILS.keys()]), isNew = !saved.mails.includes(which), real = isNew ? null : caught();
+  const mine = goals().findIndex(({ shapes }) => shapes === MAIL), [from, subject] = real ? [t("Kam wirklich, am {0}", shortDay.format(real.ts * 1000)), real.from] : MAILS[which], badge = isNew ? t("Neu im Album") : real ? t("Echt") : "";
   if (isNew) { saved.mails.push(which); dirty = true; }
   fly(run.mail, spot(at), run.aims.children[mine], wait + 60, () => count(mine));
-  print(`* ${at + 1} FETCH (ENVELOPE ("${subject}" "${from}"))`);
+  print(`* ${at + 1} FETCH (ENVELOPE (${real ? `"" "${real.from}"` : `"${subject}" "${from}"`}))`);
   glide(1, () => {}, wait).then(() => {
     if (!run) return;
-    noise.letter(isNew);
-    if (run.letter && !isNew) return;   // eine wird schon gezeigt, neue gehen vor
+    noise.letter(Boolean(badge));
+    if (run.letter && !badge) return;   // eine wird schon gezeigt, neue und echte gehen vor
     run.letter?.remove();
-    const box = run.letter = el("div", { className: "letter" + (isNew ? " new" : ""), "aria-hidden": "true" }, el("span", {}, el("b", { textContent: from }), isNew ? el("em", { textContent: t("Neu im Album") }) : null), el("strong", { textContent: subject }), el("i", { textContent: t("Gefressen") }));
+    const box = run.letter = el("div", { className: "letter" + (badge ? " new" : ""), "aria-hidden": "true" }, el("span", {}, el("b", { textContent: from }), badge ? el("em", { textContent: badge }) : null), el("strong", { textContent: subject }), el("i", { textContent: t("Gefressen") }));
     run.tray.append(box);
-    if (Math.random() < .3) say(some(SAYINGS.mail));
-    setTimeout(() => { box.remove(); if (run?.letter === box) run.letter = null; }, isNew ? 2300 : 1500);
+    if (real) say(some(SAYINGS.real)); else if (Math.random() < .3) say(some(SAYINGS.mail));
+    setTimeout(() => { box.remove(); if (run?.letter === box) run.letter = null; }, badge ? 2300 : 1500);
   });
 }
 

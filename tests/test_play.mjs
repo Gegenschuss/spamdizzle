@@ -181,6 +181,27 @@ const tests = {
     assert.equal(title(), "Level 3");
     offset = -60;
   },
+  /** Im Spiel tauchen echte Spammer auf, aber nur wer Spam geschickt hat und nicht verborgen ist */
+  async real_spam_is_eaten_too() {
+    const { core, game, peek } = await load(stand({ mails: Array.from({ length: 99 }, (_, i) => i) }));
+    await game.enter();
+    await start(peek);
+    const shown = async () => {
+      const seen = new Set();
+      for (let i = 0; i < 40; i++) {
+        peek().eatMail(5, 0);
+        await run(60);
+        seen.add(peek().run.letter.querySelector("strong").textContent);
+        await run(2500, 100);
+      }
+      return seen;
+    };
+    assert.ok(![...await shown()].some(one => one.includes(".example")));
+    core.state.dots = [["gewinn.example", "spam"], ["", "spam"], ["freund.example", "spam", "ham"], ["erwischt.example", "ham", "spam"]].map(([from, label, truth]) => ({ from, label, truth, ts: time / 1000 }));
+    const seen = await shown();
+    assert.deepEqual(["gewinn.example", "erwischt.example", "freund.example", ""].map(one => seen.has(one)), [true, true, false, false]);
+    assert.ok(seen.size > 5);   // die erfundenen gibt es weiter
+  },
   /** Der Eingang ist der Mund: Dunkel wird es nur, bis das Spiel da ist, und auch dann nicht für immer, wenn es nie kommt */
   async swallowed_and_spat_out() {
     const { dieter, game, peek } = await load(stand({ day: 0 })), root = document.documentElement, moves = [];
