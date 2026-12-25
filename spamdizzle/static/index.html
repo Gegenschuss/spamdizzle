@@ -15,7 +15,7 @@
 </head>
 <body>
 
-<form id="login" class="login" hidden>
+<main id="login" hidden><form class="login">
 {{  <div id="door" class="door">
 <!--dieter-->  </div>
 |}}  <h1>spamdizzle</h1>
@@ -26,7 +26,7 @@
   <p id="login-error" class="login-error" role="alert"></p>
   <button class="solid">Anmelden</button>
   <p class="help">Vergessen? „spamdizzle password“ setzt auf dieser Maschine ein neues.</p>
-</form>
+</form></main>
 
 <div id="app" hidden>
   <header class="band">
@@ -71,7 +71,7 @@
     </div>
   </header>
 
-  <label id="account-box" class="wrap account-box" hidden>Postfach <select id="account"></select></label>
+  <section id="account-box" class="wrap account-box" aria-label="Auswahl" hidden><label>Postfach <select id="account"></select></label></section>
 
   <main id="view-uebersicht" class="wrap view board" hidden>
     <div>
@@ -110,6 +110,7 @@
   </main>
 
   <main id="view-mails" class="wrap view desk" hidden>
+    <h1 class="unseen">Mails</h1>
     <section aria-label="Entscheidungen">
       <div class="tools">
         <div id="kinds" class="kinds" role="group" aria-label="Auswahl">
