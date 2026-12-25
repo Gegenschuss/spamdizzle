@@ -625,11 +625,8 @@ class Filter:
             unsure += aside
             # Erst alles, was bleibt, mit einem Befehl markieren: das gilt sofort auch für die andere Maschine.
             self.keep(box, [j for j in judged if j not in aside and (j.verdict.label != "spam" or not self.cfg.active)])
-            for mail in judged:
-                if self.stop.is_set():   # etwa zurück in den Probelauf: ab sofort wandert nichts mehr
-                    break
-                if mail.verdict.label == "spam" and self.cfg.active:
-                    moved.append(self.remove(box, mail, self.spam_folder))
+            if self.cfg.active:
+                moved += self.remove(box, [j for j in judged if j.verdict.label == "spam"], self.spam_folder)
         moved += self.reconsider(box)
         if unsure and not self.stop.is_set():
             self.set_aside(box, unsure)
@@ -667,7 +664,7 @@ class Filter:
         box.select(self.account.inbox, readonly=False)
         if not usable:
             return self.keep(box, mails)
-        places = [self.remove(box, mail, self.maybe_folder) for mail in mails if self.marks and not self.stop.is_set()]
+        places = [place for i in range(0, len(mails), 10) if self.marks for place in self.remove(box, mails[i:i + 10], self.maybe_folder)]
         if any(places) and self.marks:
             box.select(self.maybe_folder, readonly=False)
             self.confirm_maybe(box, [place for place in places if place])
@@ -721,7 +718,7 @@ class Filter:
                     if mail.verdict.reason == "gelernt" and target == self.spam_folder:
                         mail.verdict.reason = "nachträglich"
                     if self.cfg.active:
-                        (moved if target == self.spam_folder else back).append(self.remove(box, mail, target, again=True))
+                        (moved if target == self.spam_folder else back).extend(self.remove(box, [mail], target, again=True))
                     else:
                         self.record(box, [mail], "Probelauf", again=True)
                 self.store.unmark_handled("again", *where, [message.uid])
@@ -788,37 +785,67 @@ class Filter:
             self.do_without_marks(e)
             return True
 
-    def remove(self, box, mail, folder, again=False):
-        """Verschiebt in den Spamordner, in den für unsichere Mails oder von dort zurück. -> (uidvalidity, uid) am Ziel, oder None"""
-        name, uid = self.account.name, mail.uid
-        where = name, box.folder, box.validity
-        if self.marks and not self.claim(box, mail, again):
+    def remove(self, box, mails, folder, again=False):
+        """Verschiebt in den Spamordner, in den für unsichere Mails oder von dort zurück, wenn es geht alle mit einem Befehl.
+        Bei welchen schon einmal die Verbindung abriss, die kommen einzeln und zuletzt. -> [(uidvalidity, uid) am Ziel oder None]"""
+        risky, places = self.store.handled("unmovable", self.account.name, box.folder, box.validity), {}
+        for group in [[m for m in mails if m.uid not in risky]] + [[m] for m in mails if m.uid in risky]:
+            places.update(self.remove_group(box, group, folder, again))
+        return [places.get(mail.uid) for mail in mails]
+
+    def remove_group(self, box, mails, folder, again):
+        name, mine = self.account.name, []
+        for mail in mails:
+            if self.stop.is_set():
+                break
+            if not self.marks or self.claim(box, mail, again):
+                mine.append(mail)
+                continue
             # Nicht als erledigt merken: bleibt die Reservierung stecken, wird später neu beurteilt.
             if again:
                 self.store.forget_verdicts(name, [(mail.key, mail.received)])
             self.store.add_verdicts(name, [mail], "andere Maschine", self.hush)
-            return None
-        target = None
-        try:
-            target = box.move(uid, folder)
-            action = ("war schon weg" if not target else "verschoben" if folder == self.spam_folder else
-                      "zurückgelegt" if folder == self.account.inbox else "beiseitegelegt")
-        except MailboxError as e:   # z. B. Speicherplatz voll: die übrigen Mails trotzdem prüfen
-            self.log.warning("Verschieben abgelehnt: %s", e)
-            action = "nicht verschiebbar"
-            if self.marks:
-                self.mark(box, [uid], remove=CLAIM)
-        except (imaplib.IMAP4.abort, OSError):
-            # Beim nächsten Mal zuletzt versuchen. Reißt die Verbindung wieder bei dieser Mail ab: lassen.
-            twice = uid in self.store.handled("unmovable", *where)
-            self.store.mark_handled("check" if twice else "unmovable", *where, [uid])
-            self.store.mark_handled("suspect", *where, [uid])
-            raise
-        if target and folder == self.spam_folder:
-            self.store.add_junked(name, target[0], [(mail.key, mail.received, target[1])], moved=True)
-        self.record(box, [mail], action, again)
-        return target
+        places, kept = {}, []
+        for group in ([mine] if len(mine) > 1 else []) + [[m] for m in mine]:
+            if self.stop.is_set() and not again:   # etwa zurück in den Probelauf: ab sofort wandert nichts mehr
+                kept = [m.uid for m in mine if m.uid not in places]
+                break
+            if group[0].uid not in places:
+                places.update(self.transfer(box, group, folder, again))
+        if self.marks:
+            self.mark(box, kept, remove=CLAIM)
+        return places
 
+    def transfer(self, box, mails, folder, again):
+        """Ein Befehl zum Verschieben samt Buchführung. -> {uid: Ort am Ziel oder None}. Wer darin fehlt, ist einzeln dran."""
+        name, uids = self.account.name, [m.uid for m in mails]
+        where = name, box.folder, box.validity
+        try:
+            places = box.move_all(uids, folder) if len(uids) > 1 else {uids[0]: box.move(uids[0], folder)}
+        except MailboxError as e:   # z. B. Speicherplatz voll: die übrigen Mails trotzdem prüfen
+            if len(uids) > 1:   # vielleicht stört nur eine von ihnen
+                return {}
+            self.log.warning("Verschieben abgelehnt: %s", e)
+            if self.marks:
+                self.mark(box, uids, remove=CLAIM)
+            self.record(box, mails, "nicht verschiebbar", again)
+            return {uids[0]: None}
+        except (imaplib.IMAP4.abort, OSError):
+            # Beim nächsten Mal zuletzt versuchen, und einzeln. Reißt die Verbindung wieder bei dieser Mail ab: lassen.
+            tried = self.store.handled("unmovable", *where)
+            self.store.mark_handled("check", *where, [u for u in uids if u in tried])
+            self.store.mark_handled("unmovable", *where, [u for u in uids if u not in tried])
+            self.store.mark_handled("suspect", *where, uids)
+            raise
+        there = [m for m in mails if places.get(m.uid)]
+        if folder == self.spam_folder:
+            for validity in {places[m.uid][0] for m in there}:
+                self.store.add_junked(name, validity, [(m.key, m.received, places[m.uid][1]) for m in there
+                                                       if places[m.uid][0] == validity], moved=True)
+        self.record(box, there, "verschoben" if folder == self.spam_folder else
+                    "zurückgelegt" if folder == self.account.inbox else "beiseitegelegt", again)
+        self.record(box, [m for m in mails if m.uid in places and not places[m.uid]], "war schon weg", again)
+        return places
 
     # --- Wochenbericht ---
 

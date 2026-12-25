@@ -120,6 +120,17 @@ def _ranges(uids):
     return ",".join(out)
 
 
+def _numbers(text, most):
+    """b'1:3,7' -> [1, 2, 3, 7], bei mehr als most Nummern leer: So viele waren gar nicht gefragt."""
+    out = []
+    for part in text.split(b","):
+        low, high = sorted((int(n) for n in (part.split(b":") * 2)[:2]))
+        if high - low >= most - len(out):
+            return []
+        out += range(low, high + 1)
+    return out
+
+
 class Mailbox:
     def __init__(self, account):
         self.account = account
@@ -379,6 +390,29 @@ class Mailbox:
         # COPYUID ist nur empfohlen (RFC 4315). Hat der Server dabei etwas entfernt, war die Mail noch da.
         gone = "MOVE" in self.caps and "UIDPLUS" in self.caps and self.imap.response("EXPUNGE")[1] == [None]
         return None if gone else (0, 0)
+
+    def move_all(self, uids, target):
+        """Verschiebt mehrere mit einem Befehl. Manche Server lesen für jeden Befehl den ganzen Ordner neu ein: Bei 60.000 Mails
+        dauerte das einzeln eine Sekunde je Mail, gemeinsam ein Zwanzigstel davon. -> {uid: Ergebnis wie bei move},
+        leer, wenn der Server das nicht sicher kann"""
+        if not {"MOVE", "UIDPLUS"} <= self.caps:
+            return {}
+        self.imap.response("COPYUID")
+        self.imap.response("EXPUNGE")
+        self._ok(self.imap.uid("MOVE", _ranges(uids), _quote(target)), "MOVE")
+        told, places = [line for line in self.imap.response("COPYUID")[1] if line], {}
+        for line in told:
+            copied = re.fullmatch(rb"(\d{1,10}) (\d[\d:,]*) (\d[\d:,]*)", line)
+            try:
+                old, new = (_numbers(copied.group(n), len(uids)) for n in (2, 3)) if copied else ([], [])
+            except ValueError:
+                old = new = []
+            if not old or len(old) != len(new):   # unverständlich: verschoben ist verschoben, nur wohin, ist unbekannt
+                return dict.fromkeys(uids, (0, 0))
+            places.update((o, (int(copied.group(1)), n)) for o, n in zip(old, new))
+        if told or self.imap.response("EXPUNGE")[1] == [None]:
+            return {uid: places.get(uid) for uid in uids}
+        return dict.fromkeys(uids, (0, 0))
 
     def _expunge(self, uid):
         """Ohne UIDPLUS bleibt sie als gelöscht markiert liegen: ein allgemeines EXPUNGE

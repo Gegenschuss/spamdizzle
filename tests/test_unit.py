@@ -1135,6 +1135,31 @@ class ImapHelperTest(unittest.TestCase):
         self.assertEqual(imapbox._ranges([5, 1, 2, 3, 9]), "1:3,5,9")
         self.assertEqual(imapbox._ranges([4]), "4")
 
+    def test_where_moved_mails_ended_up(self):
+        box, answers = imapbox.Mailbox.__new__(imapbox.Mailbox), {}
+        box.caps, box.imap = {"MOVE", "UIDPLUS"}, mock.Mock()
+        box.imap.response = lambda code: (code, answers.pop(code, None) or [None])
+
+        def moved(*copied, expunged=(b"1",)):
+            def uid(*command):
+                self.assertEqual(command, ("MOVE", "3:5,9", '"Junk"'))
+                answers.update(COPYUID=list(copied), EXPUNGE=list(expunged))
+                return "OK", [b""]
+            answers.update(COPYUID=[b"1 3 99"], EXPUNGE=[b"7"])   # Reste von vorher zählen nicht
+            box.imap.uid = uid
+            return box.move_all([3, 4, 5, 9], "Junk")
+        unknown = dict.fromkeys((3, 4, 5, 9), (0, 0))
+        self.assertEqual(moved(b"8 3:5,9 20:23"), {3: (8, 20), 4: (8, 21), 5: (8, 22), 9: (8, 23)})
+        self.assertEqual(moved(b"8 5:3,9 20,31,40:41"), {3: (8, 20), 4: (8, 31), 5: (8, 40), 9: (8, 41)})
+        self.assertEqual(moved(b"8 3 20", b"8 9 21"), {3: (8, 20), 4: None, 5: None, 9: (8, 21)})   # zwei waren schon weg
+        self.assertEqual(moved(), unknown)                                  # verrät nicht, wohin
+        self.assertEqual(moved(expunged=()), dict.fromkeys((3, 4, 5, 9)))   # keine war mehr da
+        for nonsense in (b"8 3:5,9 20:21", b"8 3:5, 20:23", b"8 1:4294967295 1:4294967295", b"quatsch", b"8 3::5 20:22"):
+            self.assertEqual(moved(nonsense), unknown, nonsense)
+        for caps in ({"MOVE"}, {"UIDPLUS"}, set()):   # dann lieber einzeln
+            box.caps = caps
+            self.assertEqual(moved(b"8 3 20"), {})
+
     def test_nonsense_is_an_ordinary_failure(self):
         """Dann verbindet sich der Filter neu, statt eine Viertelstunde zu warten."""
         box = imapbox.Mailbox.__new__(imapbox.Mailbox)

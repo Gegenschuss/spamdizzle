@@ -279,17 +279,24 @@ class FlowTest(ImapCase):
         self.train()
         worker, box = self.machine()
         worker.learn(box)
-        spam = [self.new("spam") for _ in range(6)]
-        remove = worker.remove
+        spam, claim, tries = [self.new("spam") for _ in range(6)], box.claim, []
 
         def slow(*args):
-            try:
-                return remove(*args)
-            finally:
+            tries.append(args)
+            if len(tries) == 3:
                 worker.stop()
-        with mock.patch.object(worker, "remove", slow):
+            return claim(*args)
+        with mock.patch.object(box, "claim", slow):
             worker.check(box)
-        self.assertEqual(sum(s in self.content("Junk") for s in spam), 1)
+        inbox = self.content("INBOX")
+        self.assertEqual({s: inbox.get(s) for s in spam}, dict.fromkeys(spam, []))   # auch nichts mehr reserviert
+        # Der Server nimmt sie nur einzeln, und nach der ersten ist Schluss
+        worker.stop, real = engine.Stop(), box.move
+        with mock.patch.object(box, "move_all", return_value={}), \
+                mock.patch.object(box, "move", side_effect=lambda *args: (real(*args), worker.stop())[0]):
+            worker.check(box)
+        inbox = self.content("INBOX")
+        self.assertEqual([inbox.get(s, "weg") for s in spam], ["weg"] + [[]] * 5)
         worker.stop = engine.Stop()
         worker.check(box)
         self.assertEqual(sum(s in self.content("Junk") for s in spam), 6)
@@ -381,14 +388,9 @@ class FlowTest(ImapCase):
         worker.learn(box)
         spams = [self.new("spam") for _ in range(3)]
         for _ in range(4):
-            move = box.move
             box.select("INBOX", readonly=False)
             bad = box.search("HEADER", "MESSAGE-ID", spams[0])
-            def fake(uid, target):
-                if uid in bad:
-                    raise imapbox.imaplib.IMAP4.abort("weg")
-                return move(uid, target)
-            box.move = fake
+            self.obstruct(box, bad, imapbox.imaplib.IMAP4.abort("weg"))
             try:
                 worker.check(box)
             except engine.ERRORS:
@@ -401,6 +403,7 @@ class FlowTest(ImapCase):
         self.assertLessEqual(set(spams[1:]), set(self.content("Junk")))
         self.assertEqual(worker.check(box), 0)            # aufgegeben, bleibt im Posteingang
         self.assertIn(spams[0], self.content("INBOX"))
+        self.assertFalse(set(spams[1:]) & set(self.content("INBOX")))
 
     def throttled(self, box):
         """Server gibt keine Mailinhalte heraus, wie bei einem Tageslimit. -> (Patch, Zähler)"""
@@ -588,16 +591,57 @@ class FlowTest(ImapCase):
         worker, box = self.machine()
         worker.learn(box)
         spams = [self.new("spam") for _ in range(3)]
-        move = box.move
-        with mock.patch.object(box, "move", side_effect=[imapbox.MailboxError("OVERQUOTA"), True, True]) as fake:
-            fake.side_effect = lambda uid, target, n=itertools.count(): move(uid, target) if next(n) else self.fail_quota()
-            self.assertEqual(worker.check(box), 3)
+        box.select("INBOX", readonly=False)
+        tries = self.obstruct(box, box.search("HEADER", "MESSAGE-ID", spams[0]), ("NO", [b"[OVERQUOTA] voll"]))
+        self.assertEqual(worker.check(box), 3)
+        self.assertEqual([len(uids) for uids in tries], [3, 1, 1, 1])   # erst alle gemeinsam, dann jede für sich
         self.assertEqual(self.content("INBOX")[spams[0]], [])
         self.assertLessEqual(set(spams[1:]), set(self.content("Junk")))
         self.assertEqual(worker.check(box), 0)
 
-    def fail_quota(self):
-        raise imapbox.MailboxError("MOVE: [OVERQUOTA]")
+    def obstruct(self, box, bad, answer=None):
+        """Beim Verschieben dieser Mails kommt answer. -> Liste, was je Befehl verschoben werden sollte"""
+        real, tries = box.imap.uid, []
+
+        def uid(command, *args):
+            if command == "MOVE":
+                tries.append(imapbox._numbers(args[0].encode(), 1000))
+                if set(bad) & set(tries[-1]):
+                    if isinstance(answer, Exception):
+                        raise answer
+                    return answer
+            return real(command, *args)
+        box.imap.uid = uid
+        return tries
+
+    def test_spam_moves_together(self):
+        """Ein Befehl je Schwung: In großen Postfächern lesen manche Server für jeden den ganzen Ordner neu ein."""
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        spams, tries = [self.new("spam") for _ in range(13)], self.obstruct(box, [])
+        self.assertEqual(worker.check(box), 13)
+        self.assertEqual([len(uids) for uids in tries], [10, 3])
+        junk = self.content("Junk")
+        self.assertEqual({tuple(junk[s]) for s in spams}, {("sf-claim", "sf-spam")})
+        self.assertEqual([r[8] for r in worker.store.verdicts(20)], ["verschoben"] * 13)
+        self.assertEqual(worker.learn(box), {"spam": 0, "ham": 0})   # er weiß, dass er sie selbst hingelegt hat
+
+    def test_one_of_them_is_already_gone(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        spams, real = [self.new("spam") for _ in range(3)], box.move_all
+
+        def late(uids, target):
+            self.me.select("INBOX")
+            self.me.uid("STORE", str(uids[1]), "+FLAGS.SILENT", r"(\Deleted)")
+            self.me.expunge()
+            return real(uids, target)
+        with mock.patch.object(box, "move_all", late):
+            self.assertEqual(worker.check(box), 3)
+        self.assertEqual(sorted(r[8] for r in worker.store.verdicts(3)), ["verschoben", "verschoben", "war schon weg"])
+        self.assertEqual(len(set(spams) & set(self.content("Junk"))), 2)
 
     def test_mail_the_server_cannot_read(self):
         self.train()
