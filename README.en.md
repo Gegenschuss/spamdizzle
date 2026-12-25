@@ -206,7 +206,7 @@ runs on the same machine (`http://localhost:...`). For a self-signed certificate
 | --- | --- |
 | `check` | show the connection, folders and capabilities of the server |
 | `learn` | learn from the folders once |
-| `evaluate` | cross-validation: detected spam and false alarms for each threshold |
+| `evaluate` | trial on the more recent half of your own mail: detected spam and false alarms for each threshold |
 | `run` | continuous operation with the web interface: filter and keep learning (`--once` one pass, `--for S` stop after S seconds) |
 | `status` | what has been learned, and the latest decisions |
 | `explain NO` | give the reasons for a decision from `status`, or for an `.eml` file |
@@ -377,7 +377,9 @@ features are any good was tried out on the same mail. So the figures are probabl
 For comparison, the public SpamAssassin corpus (6,046 emails, early 2000s, English, five-fold cross-validation): at 0.90,
 96% are detected and, depending on how the emails are split, 3 to 6 of 4,150 moved by mistake.
 
-`evaluate` measures what applies to your own mailbox.
+`evaluate` measures what applies to your own mailbox: it judges the more recent half of your mail, each email only with what
+the filter would have learned by then. For the mail described above this gives 81 %, slightly less than in operation, where it
+learns every day.
 
 ## Internals
 

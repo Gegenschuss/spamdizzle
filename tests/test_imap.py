@@ -2493,7 +2493,9 @@ class DaemonTest(ImapCase):
             time.sleep(1)   # auch das eigene Verschieben ist jetzt vorbei
             for start, source, target, expected in ((missed, "INBOX", "Junk", (spam + 1, ham)), (wrong, "Junk", "INBOX", (spam + 1, ham + 1))):
                 self.user_move(start, source, target)
-                self.wait(lambda: store.totals() == expected, 15)
+                # Meist in einer Sekunde. Dovecot auf dem Mac meldet aber eine von hundert Änderungen nicht, dann fällt sie
+                # erst bei der regelmäßigen Nachschau auf.
+                self.wait(lambda: store.totals() == expected, 75)
 
     def test_a_move_during_the_work_is_not_missed(self):
         """Beim Lernen ist ein anderer Ordner offen, beim Prüfen wird nicht gewartet: Beides meldet der Server nicht von selbst"""
@@ -2519,7 +2521,7 @@ class DaemonTest(ImapCase):
                         thread.stop.wake()
                     else:
                         self.new("ham")   # weckt ihn
-                    self.wait(lambda: store.totals()[0] == spam + 1, 15)
+                    self.wait(lambda: store.totals()[0] == spam + 1, 75)
                 stop()
                 thread.join(5)
 
@@ -3049,7 +3051,7 @@ class CliTest(ImapCase):
 
     def test_someone_elses_mail_is_not_shown(self):
         self.train()
-        self.put("INBOX", mail("spam", 990, sender="praxis@arzt.example", subject="Gewinn Casino Befund"), r"(\Seen)", OLD)
+        self.put("INBOX", mail("spam", 990, sender="praxis@arzt.example", subject="Gewinn Casino Befund"), r"(\Seen)", '"02-Dec-2025 10:00:00 +0100"')
         self.write_config()
         self.run_cli("learn")
         self.new("ham", sender="freund@privat.example", subject="Treffen heute")
@@ -3135,7 +3137,7 @@ class CliTest(ImapCase):
         self.assertEqual((code, "Konto/Konten, aktiv" in out, "Konto/Konten, Probelauf" in out), (0, True, True), out)
         self.assertIn("Passwort: ", self.run_cli("password")[1])
         for command, text in (("password", "Password: "), ("status", "State:     stopped, trial mode"), ("check", "Spam folder:     Junk"),
-                              ("evaluate", "Every email was judged"), ("learn", "60 spam, 60 wanted")):
+                              ("evaluate", "The more recent half was judged"), ("learn", "60 spam, 60 wanted")):
             out = self.run_cli(command, speak="en_US.UTF-8")[1]
             self.assertIn(text, out)
             self.assertNotRegex(out, "[äöüß]|Ordner|Postfach|nicht", command)

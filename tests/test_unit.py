@@ -4205,18 +4205,38 @@ class WebTest(TempCase):
 
 
 class EvaluateTest(unittest.TestCase):
-    def test_cross_validation(self):
+    def test_rehearsal(self):
         samples = []
         for kind in ("spam", "ham"):
             for n in range(100):
                 msg = tokenizer.parse(mail(kind, n))
-                samples.append((kind, tokenizer.message_key(msg), tokenizer.tokenize(msg), "a", "b"))
-        results = evaluate.cross_validate(samples)
+                samples.append((kind, tokenizer.message_key(msg), tokenizer.tokenize(msg), "a", "b", n))
+        results = evaluate.rehearse(samples)
         hit, spam, wrong, ham = evaluate.rates(results, 0.95)
-        self.assertEqual((spam, wrong, ham), (100, 0, 100))
-        self.assertGreater(hit, 95)
+        self.assertEqual((spam, wrong, ham), (50, 0, 50))
+        self.assertGreater(hit, 47)
         self.assertTrue(all(r[4] for r in results if r[1] == "spam"))
         self.assertFalse(any(r[4] for r in results if r[1] == "ham"))
+
+    def test_nothing_from_the_future(self):
+        """Beurteilt wird die jüngere Hälfte, und nie mit etwas, das erst danach kam."""
+        mails = [(kind, "%s%02d" % (kind, n), ["w%s%d" % (kind, n)], "", "%s %d" % (kind, n), 1000 + n) for kind in ("spam", "ham") for n in range(50)]
+        seen = []
+
+        def train(known):
+            seen.append([(spam, int(re.sub(r"\D", "", tokens[0]))) for spam, tokens in known])
+        with mock.patch.object(evaluate.model, "train", side_effect=train):
+            results = evaluate.rehearse(random.Random(3).sample(mails, 100))
+        self.assertEqual(sorted(int(r[3].split()[1]) for r in results if r[1] == "spam"), list(range(25, 50)))
+        self.assertEqual(sum(r[1] == "ham" for r in results), 25)
+        self.assertEqual(len(seen), evaluate.STEPS)
+        self.assertEqual(seen[0], [(spam, n) for spam in (True, False) for n in range(25)])
+        for known in seen:
+            size = len(known) // 2
+            self.assertEqual(known, [(spam, n) for spam in (True, False) for n in range(size)])
+        self.assertEqual(len(seen[-1]), 2 * 48)
+        few = evaluate.rehearse([mails[0], mails[50]])   # auch mit fast nichts kein Fehler
+        self.assertEqual([r[0] for r in few], [.5, .5])
 
 
 if __name__ == "__main__":
