@@ -138,7 +138,8 @@ Vor jedem Zauber steht eins von fünfzig Minispielen, drei Sekunden lang, spielb
 ausgeht, bestimmt die Stärke des Zaubers. Auch jeder Endgegner bekommt den letzten Schlag in einem eigenen Minispiel: Das
 Modem verliert seine Stecker, dem Wikingerchor wird im Takt das Maul gestopft. Zwischen den Leveln suchen eine Dose, ein
 Briefkasten und ein Prinz mit Geldsorgen den, der den ganzen Spam eigentlich verschickt. Die Antwort steht nach 108 Leveln
-ganz am Ende, und mit ihr rechnet keiner der drei. Danach beginnt New Game+.
+ganz am Ende, und mit ihr rechnet keiner der drei. Danach beginnt New Game+. Jeder Zugang hat drei Spielstände. Sie liegen auf
+dem Server, also geht es auf jedem Gerät dort weiter, wo du aufgehört hast.
 
 ![Die erste Weltkarte: Inseln, Leuchtturm, Eisberg und Vulkan im Spam-Meer, dazwischen die Level als Stationen](docs/weltkarte.png)
 

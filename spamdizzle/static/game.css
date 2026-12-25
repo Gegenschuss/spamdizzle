@@ -173,6 +173,22 @@
 .highscore .mine { background: #ffd21f3d; }
 .join { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0; }
 .join small { display: block; font-size: 14px; color: var(--ink-2); }
+.confirm.pantry { width: min(680px, calc(100vw - 24px)); max-width: none; border: 4px solid var(--deep); border-radius: 26px; background: #fff; color: var(--deep); }
+.pantry p { color: var(--band-ink-2); }
+.pantry h2 { font: 400 30px/1.05 var(--display); }
+.cupboard { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 14px; margin: 0; padding: 0; list-style: none; }
+.cupboard li { display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 6px; text-align: center; }
+.cupboard .grab { display: grid; align-content: start; justify-items: center; width: 100%; padding: 14px 6px 10px; border: 3px solid transparent; border-radius: 18px; background: none; color: inherit; font-size: 16px; line-height: 1.3; }
+.cupboard .grab:hover { background: #ffd21f3d; }
+.cupboard .here .grab { border-color: var(--deep); background: #fff3c4; }
+.cupboard strong { font: 400 21px/1.15 var(--display); }
+.cupboard small { font-size: 14px; color: var(--band-ink-2); }
+.cupboard .plain { font-size: 15px; color: var(--deep); }
+/* Jede Dose steht auf ihrem Brett */
+.tinplate { position: relative; width: min(116px, 100%); margin-bottom: 16px; text-align: center; }
+.tinplate::after { content: ""; position: absolute; left: -8px; right: -8px; bottom: -8px; height: 10px; border: 3px solid var(--deep); border-radius: 4px; background: #b97a48; }
+.tinplate svg { display: block; width: 100%; }
+.tinplate b { position: absolute; inset: 49% 0 auto; font: 400 27px/1 var(--display); color: var(--deep); }
 .album ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
 .confirm.album[open] { display: grid; grid-template: auto minmax(60px, 1fr) auto auto / minmax(0, 1fr); }
 .album .pages { overflow-y: auto; margin: 12px 0; }
@@ -402,6 +418,11 @@
   .atlas .feast { display: none; }
 }
 @media (max-width: 480px) {
+  .cupboard { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .cupboard li { grid-template: auto / minmax(0, 1fr) auto; align-items: center; }
+  .cupboard .grab { grid-template: "tin level" auto "tin stars" auto "tin day" auto / 74px 1fr; gap: 0 16px; justify-items: start; align-content: center; padding: 8px 10px 12px; text-align: left; }
+  .cupboard .tinplate { grid-area: tin; align-self: center; width: 74px; margin: 0 0 8px; }
+  .tinplate b { font-size: 20px; }
   .name { flex-direction: column; align-items: flex-start; gap: 1px; }
   .top h1 { font-size: 21px; }
   .top .level { padding: 0 8px; font-size: 13px; }

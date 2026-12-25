@@ -41,10 +41,19 @@ def save(store, kept, who=""):
     store.set("dieter:" + who, json.dumps(kept, ensure_ascii=False))
 
 
-def game(store, who=""):
-    """Der Spielstand von Dosenrausch, {} heißt: noch nie gespielt. Mit dem Filtern und den Medaillen hat er nichts zu tun."""
+TINS = ("game:", "game2:", "game3:")   # drei Spielstände pro Zugang. Der erste heißt noch wie früher, als es nur einen gab
+
+
+def playing(store, who=""):
+    """In welcher der drei Dosen zuletzt gespielt wurde: 0, 1 oder 2"""
+    tin = store.get("tin:" + who)
+    return int(tin) if tin in ("1", "2") else 0
+
+
+def game(store, who="", tin=None):
+    """Ein Spielstand von Dosenrausch, {} heißt: noch nie gespielt. Mit dem Filtern und den Medaillen hat er nichts zu tun. Ohne tin: der letzte"""
     try:
-        return json.loads(store.get("game:" + who) or "{}")
+        return json.loads(store.get(TINS[playing(store, who) if tin is None else tin] + who) or "{}")
     except sqlite3.Error:
         return {}
 

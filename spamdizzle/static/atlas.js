@@ -86,6 +86,7 @@ export function unroll(g, land, n, pick) {
   }
   /** Ein Level wurde angetippt: Dieter geht hin, dann geht es los. Von ganz weit weg heißt der Finger erst einmal: dorthin. */
   function choose(at, event) {
+    if (!pick) return;   // Dieter ist nur auf dem Weg, da kürzt ein Klick ab, siehe travel in fair.js
     if (event?.detail && unit < .5) { const [x, y] = stops[at - base - 1], box = roll.getBoundingClientRect(); return zoom(near() / unit, x * unit + ground.offsetLeft - roll.scrollLeft, clamp(y * unit + ground.offsetTop - roll.scrollTop, 0, box.height)); }
     noise.open();
     noise.pick();

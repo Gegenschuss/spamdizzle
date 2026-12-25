@@ -1,6 +1,6 @@
 // Der Spielstand im Browser. Geprüft wird er wie auf dem Server (play in web.py), denn er kann aus einer Datei kommen.
 
-const KEY = "dosenrausch";
+const TINS = ["dosenrausch", "dosenrausch2", "dosenrausch3"], LAST = "dosenrausch-dose";   // drei Spielstände, und welcher der letzte war
 const MOST = { level: 999, fails: 99, moves: 99, counted: 1e9, spent: 1e15, day: 1e6, streak: 9999, seen: 999, wins: 999, pig: 99, wheel: 1e6, season: 1e5, meat: 9999 };
 const SWITCHES = ["sound", "music", "open", "plain", "gold"];
 const whole = (n, most) => Number.isInteger(n) && n >= 0 && n <= most;
@@ -19,34 +19,49 @@ export function checked(stand) {
   return known.every(name => RULES[name](stand[name])) ? Object.fromEntries(known.map(name => [name, stand[name]])) : null;
 }
 
-let memory = null;   // falls der Browser nichts speichern darf
+const memory = new Map();   // falls der Browser nichts speichern darf
 export let lasting = true;
 
+function get(key) {
+  if (lasting) try { return localStorage.getItem(key); } catch { /* gesperrt */ }
+  return memory.get(key) ?? null;
+}
+function put(key, text) {
+  memory.set(key, text);
+  try { localStorage.setItem(key, text); lasting = true; } catch { lasting = false; }
+}
+/** Aus welcher der drei Dosen zuletzt gespielt wurde: 0, 1 oder 2 */
+export const playing = () => Math.max(0, ["0", "1", "2"].indexOf(get(LAST)));
 /** -> {rev, ...}, {rev: 0} heißt: noch nie gespielt */
-export function kept() {
-  let stand = memory;
-  if (lasting) try { stand = JSON.parse(localStorage.getItem(KEY)); } catch { /* gesperrt oder beschädigt */ }
+export function kept(tin = playing()) {
+  let stand = null;
+  try { stand = JSON.parse(get(TINS[tin])); } catch { /* beschädigt */ }
   const good = checked(stand);
   return good ? { ...good, rev: whole(stand.rev, 1e9) ? stand.rev : 0 } : { rev: 0 };
 }
-function put(stand) {
-  memory = stand;
-  try { localStorage.setItem(KEY, JSON.stringify(stand)); lasting = true; } catch { lasting = false; }
+const keep = (tin, stand) => put(TINS[tin], JSON.stringify(stand));
+export function replace(stand) { keep(playing(), { ...stand, rev: kept().rev + 1 }); }
+export function wipe(tin = playing()) {
+  memory.delete(TINS[tin]);
+  try { localStorage.removeItem(TINS[tin]); } catch { /* dann stand dort auch nichts */ }
 }
-export function replace(stand) { put({ ...stand, rev: kept().rev + 1 }); }
-export function wipe() {
-  memory = null;
-  try { localStorage.removeItem(KEY); } catch { /* dann stand dort auch nichts */ }
-}
+/** Das Regal: je Dose [Level, Sterne, Tag] oder null */
+export const tins = () => TINS.map((_, tin) => { const { level, stars = "", day = 0 } = kept(tin); return level ? [level, [...stars].reduce((all, n) => all + Number(n), 0), day] : null; });
+const shown = () => ({ ...kept(), who: "", tin: playing(), tins: tins() });
 
 /** Was sonst der Server antwortet. -> [Status, Inhalt] */
 export function answer(path, body) {
   if (path !== "game") return [404, { error: "404" }];
-  const now = kept();
-  if (body === undefined) return [200, { ...now, who: "" }];
-  const sent = JSON.parse(body), stand = checked(sent);
+  if (body === undefined) return [200, shown()];
+  const sent = JSON.parse(body), tin = sent.pick ?? sent.drop ?? sent.tin ?? 0;
+  if (!whole(tin, TINS.length - 1)) return [400, { error: "400" }];
+  if ("drop" in sent) wipe(tin);
+  if ("pick" in sent) put(LAST, String(tin));
+  if ("pick" in sent || "drop" in sent) return [200, shown()];
+  const stand = checked(sent), now = kept(tin);
   if (!stand) return [400, { error: "400" }];
   if (sent.rev !== now.rev) return [409, { error: "409" }];   // ein zweiter Tab: Das Spiel gleicht selbst ab
-  put({ ...stand, rev: now.rev + 1 });
+  if (tin !== playing()) put(LAST, String(tin));
+  keep(tin, { ...stand, rev: now.rev + 1 });
   return [200, { rev: now.rev + 1 }];
 }

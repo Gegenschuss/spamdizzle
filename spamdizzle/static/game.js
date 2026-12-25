@@ -87,10 +87,10 @@ const SHOP = [[t("Hosentasche"), 5, 499, t("Nur heute (jeden Tag)")], [t("Famili
 const CHECKOUT = [t("Karte wird gesucht …"), t("Unterm Sofa nachgesehen …"), t("Bank angerufen. Sie lacht noch …")], money = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
 const FULL = 99, SOLD_OUT = 3;   // mehr Züge passen nicht in den Vorrat, öfter verkauft der Laden in einem Level nichts
 
-let micro = null, story = null, shell = null;   // die Minispiele, geladen beim ersten Zauber, und die Geschichte
+let micro = null, story = null, shell = null, shelf = null, chosen = false;   // die Minispiele, geladen beim ersten Zauber, die Geschichte, das Terminal und das Regal. chosen: Welche Dose es sein soll, ist geklärt
 let saved = null, match = null, run = null, generous = true, bored = 0;   // run: alles, was gerade zu sehen ist
 const spare = { level: 1, stars: "", mails: [], spells: { search: 2, move: 2, expunge: 2, store: 1, idle: 1, sort: 1 }, sound: true, music: true, fails: 0, moves: 0, counted: 0, spent: 0, day: 0, streak: 0, best: [], open: false, plain: false, seen: 0,
-  wins: 0, pig: 0, wheel: 0, season: 0, meat: 0, gold: false, lore: [], who: "", rev: 0 };   // von wins an gehört alles zum Jahrmarkt, siehe fair.js. lore: die Geheimnisse aus shell.js
+  wins: 0, pig: 0, wheel: 0, season: 0, meat: 0, gold: false, lore: [], who: "", rev: 0, tin: 0 };   // von wins an gehört alles zum Jahrmarkt, siehe fair.js. lore: die Geheimnisse aus shell.js
 
 // --- Bilder ---
 //
@@ -1308,7 +1308,8 @@ function invite(n) {
     n === 42 ? el("p", { className: "perk", textContent: t("Die Antwort hat 42 Züge. Die Frage ist noch offen.") }) : null,
     bonus() ? el("p", { className: "perk", textContent: t("Siegesserie: {0}. Der Sprengstoff liegt schon bereit.", number.format(saved.wins)) }) : null,
     button(t("Los geht’s"), start),
-    el("div", { className: "actions" }, button(t("Zur Karte"), () => chart(), "plain"), scene(n) && saved.seen >= n ? button(t("Szene noch mal ansehen"), () => watch(scene(n), n).then(async shown => { if (shown && await credits(n)) invite(n); }).catch(crash), "plain") : null));
+    el("div", { className: "actions" }, button(t("Zur Karte"), () => chart(), "plain"), scene(n) && saved.seen >= n ? button(t("Szene noch mal ansehen"), () => watch(scene(n), n).then(async shown => { if (shown && await credits(n)) invite(n); }).catch(crash), "plain") : null,
+      n === saved.level ? button(t("Spielstände"), () => { rack().catch(crash); }, "plain") : null));
 }
 /** Die Weltkarte. Mitten im Level wird erst gefragt, ob es wirklich weg soll. first: "wheel" öffnet gleich das Glücksrad */
 function chart(first) {
@@ -1467,7 +1468,7 @@ function album() {
 
 // --- Kommen und Gehen ---
 
-const whole = stand => { const all = { ...spare, ...stand, spells: { ...spare.spells, ...stand.spells }, mails: [...stand.mails || []], lore: [...stand.lore || []] }; delete all.table; return all; };   // die Rekorde der anderen gehören nicht dazu
+const whole = stand => { const all = { ...spare, ...stand, spells: { ...spare.spells, ...stand.spells }, mails: [...stand.mails || []], lore: [...stand.lore || []] }; delete all.table; delete all.tins; return all; };   // die Rekorde der anderen und das Regal gehören nicht dazu
 /** Zwei Geräte haben gespielt: Der Fortschritt zählt von beiden, der Rest vom neueren Stand, außer was hier gerade umgestellt wurde.
  * Auch das Glücksrad: Der Trostpreis geht dabei verloren, also darf hier noch einmal gedreht werden. */
 const unite = (newer, mine) => ({
@@ -1485,6 +1486,8 @@ function keep() {
   }
   return saving;
 }
+/** Was der Server von dieser Dose weiß, auch wenn anderswo gerade aus einer anderen gespielt wird */
+const recall = async mine => whole(await api("game", { pick: mine.tin, who: mine.who }));
 /** Der Stand eines anderen Geräts kommt dazu. -> false: Hier hat sich inzwischen jemand anderes angemeldet */
 function adopt(there, mine) {
   if (there.who !== mine.who) { location.reload(); return false; }
@@ -1496,7 +1499,7 @@ function adopt(there, mine) {
 async function catchUp() {
   const mine = saved;
   await saving;
-  const there = dirty ? null : whole(await api("game"));
+  const there = dirty ? null : await recall(mine);
   if (there && run && saved === mine && !dirty && there.rev !== mine.rev) adopt(there, mine);
 }
 async function send() {
@@ -1513,7 +1516,7 @@ async function send() {
       } catch (error) {
         if (error.status !== 409 || tries > 3) throw error;
       }
-      if (!adopt(whole(await api("game")), mine)) return;
+      if (!adopt(await recall(mine), mine)) return;
     }
     again = 0;
   } catch (error) {
@@ -1547,10 +1550,48 @@ function toggle(what, label, icon) {
   return node;
 }
 
+/** Das Regal mit den drei Spielständen. then: was passiert, wenn es bei dieser Dose bleibt */
+async function rack(there, then = () => {}) {
+  const here = run;
+  try {
+    shelf ??= await import("./pantry.js");
+    there ??= await api("game");
+  } catch (error) {
+    complain(error);
+    if (run === here) then();
+    return;
+  }
+  if (run !== here) return;
+  if (there.who !== saved.who) return location.reload();
+  shelf.pantry({ ...there, tin: saved.tin }, { go: n => change(n, "pick"), drop: n => change(n, "drop") }).addEventListener("close", event => { event.target.remove(); if (run === here) then(); });
+}
+/** Eine andere Dose, oder dieselbe ganz von vorn. Ton, Musik und Vergleich gelten für den, der spielt, und wandern mit. */
+async function change(n, how) {
+  const here = run, { who } = saved, habits = ["sound", "music", "open", "plain"].map(what => [what, saved[what]]);
+  try {
+    if (how === "pick") await keep();
+    if (run !== here || how === "pick" && dirty) return;   // Das Speichern hat nicht geklappt und schon Bescheid gesagt: Dann bleibt es bei dieser Dose
+    leave();
+    document.documentElement.classList.add("playing");   // sonst blitzt die Seite dahinter auf
+    await saving;
+    const there = whole(await api("game", { [how]: n, who }));
+    if (there.who !== who) return location.reload();
+    saved = there;
+    dirty = false;
+    decided.clear();
+    for (const [what, value] of habits) if (saved[what] !== value) decide(what, value);
+    chosen = true;
+    await enter();
+  } catch (error) {
+    leave();
+    if (location.hash === "#spiel") location.hash = "uebersicht";
+    complain(error);
+  }
+}
 export async function enter() {
   if (run) return;
   await saving;   // sonst käme der Stand von vor dem letzten Speichern zurück
-  const [there] = await Promise.all([api("game").then(whole), styled()]);
+  const [fresh] = await Promise.all([api("game"), styled()]), there = dirty && saved.who === fresh.who && saved.tin !== fresh.tin ? await recall(saved) : whole(fresh);
   if (location.hash !== "#spiel" || run) return;
   if (!dirty || saved.who !== there.who) { saved = there; dirty = false; }
   else if (saved.rev !== there.rev) saved = unite(there, saved);   // das letzte Speichern ist gescheitert
@@ -1583,11 +1624,15 @@ export async function enter() {
   placeDieter("stand");
   print("* OK [CAPABILITY IMAP4rev1 IDLE MOVE RUELPS] " + t("Dosenserver bereit"));
   fit();
-  const more = harvest(), first = !saved.day;
-  invite(saved.level);
-  keep();
-  say(welcome() || (more && !first ? t("Echter Spam, frisch gefressen! Der Vorrat wächst um {0}.", number.format(more)) : first ? SAYINGS.inside[0] : some(SAYINGS.inside)));
-  run.next = requestAnimationFrame(frame);
+  const serve = () => {
+    const more = harvest(), first = !saved.day;
+    invite(saved.level);
+    keep();
+    say(welcome() || (more && !first ? t("Echter Spam, frisch gefressen! Der Vorrat wächst um {0}.", number.format(more)) : first ? SAYINGS.inside[0] : some(SAYINGS.inside)));
+    run.next = requestAnimationFrame(frame);
+  };
+  if (chosen || fresh.tins.filter(Boolean).length < 2) serve(); else rack(fresh, serve).catch(crash);
+  chosen = true;
   run.nudge = setInterval(nudge, 1000);
   addEventListener("resize", fit);
   addEventListener("scroll", locate, { passive: true });
@@ -1609,7 +1654,7 @@ export function leave() {
   removeEventListener("scroll", locate);
   document.removeEventListener("visibilitychange", hidden);
   noise.close();
-  document.querySelector("dialog.album, dialog.highscore")?.close();
+  document.querySelector("dialog.album, dialog.highscore, dialog.pantry")?.close();
   placeDieter("poke");
   if (["", "#uebersicht"].includes(location.hash)) spitOut(run.fared === "won" ? t("Ahh, viel leichter. Und dich habe ich auch gleich ausgespuckt.") : run.fared === "lost" ? t("Bäh. Da drin ist jetzt mehr Unordnung als vorher.") :
     run.fared ? t("Mitten im Essen aufstehen? Ich halte dir den Platz warm.") : t("Schon wieder draußen? Du hast da drin ja gar nichts angefasst."));

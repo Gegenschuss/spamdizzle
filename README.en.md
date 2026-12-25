@@ -141,7 +141,8 @@ Before every spell comes one of fifty mini-games, three seconds long, playable w
 decides how strong the spell is. Every boss gets its final blow in a mini-game of its own, too: the modem loses its plugs,
 and the Viking choir gets its mouths stuffed in time. Between the levels, a tin, a letterbox and a prince with money
 troubles go looking for whoever is sending all that spam. The answer waits at the very end, after 108 levels, and none of
-the three sees it coming. Then New Game+ begins.
+the three sees it coming. Then New Game+ begins. Every login has three saved games. They live on the server, so you can
+carry on where you left off on any device.
 
 ![The first world map: islands, a lighthouse, an iceberg and a volcano in the Spam Sea, with the levels as stops in between](docs/world-map.png)
 

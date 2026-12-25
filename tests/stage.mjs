@@ -15,7 +15,7 @@ class Events {
   addEventListener(n, f) { (this.handlers[n] ??= []).push(f); }
   removeEventListener(n, f) { this.handlers[n] = (this.handlers[n] || []).filter(x => x !== f); }
   dispatchEvent(e) { for (const f of [...this.handlers[e.type] || []]) f.call(this, e); return true; }
-  fire(type, more = {}) { return this.dispatchEvent({ type, target: this, preventDefault() {}, ...more }); }
+  fire(type, more = {}) { const event = { type, target: this, preventDefault() {}, ...more }; this["on" + type]?.(event); return this.dispatchEvent(event); }
 }
 const strict = image => { if (!image || !(image.width > 0) || !(image.height > 0)) throw new Error("drawImage mit " + (image ? `${image.width}x${image.height}` : image)); };
 const paper = canvas => new Proxy({ canvas }, { get: (o, k) => k in o ? o[k] : k === "drawImage" ? strict : k === "measureText" ? () => ({ width: 300 }) : k === "createRadialGradient" ? () => ({ addColorStop() {} }) : () => {}, set: (o, k, v) => { o[k] = v; return true; } });
@@ -103,10 +103,17 @@ G.fetch = (url, options = {}) => new Promise((done, failed) => {
   if (fail) return fail === "net" ? failed(new TypeError("net")) : done(reply(fail, { error: "Fehler" }));
   const answer = () => {
     if (url !== "/api/game") return done(reply(200, {}));
-    const stand = server.games[who] || {}, rev = stand.rev || 0;
-    if (!post) return done(reply(200, structuredClone({ ...stand, who })));
+    const tins = server.tins ??= {}, last = tins[who] || 0, tin = body?.pick ?? body?.drop ?? body?.tin ?? last, name = n => n ? `${who}#${n + 1}` : who;
+    const shown = () => { const n = tins[who] || 0; return done(reply(200, structuredClone({ ...server.games[name(n)], who, tin: n, tins: [0, 1, 2].map(n => { const one = server.games[name(n)]; return one ? [one.level, [...one.stars].reduce((all, star) => all + Number(star), 0), one.day] : null; }) }))); };
+    if (!post) return shown();
+    if ("pick" in body || "drop" in body) {
+      if (body.who === who) { if ("drop" in body) delete server.games[name(tin)]; else tins[who] = tin; }
+      return shown();
+    }
+    const stand = server.games[name(tin)] || {}, rev = stand.rev || 0;
     if (body.who !== who || body.rev !== rev) return done(reply(409, { error: "Inzwischen wurde anderswo gespielt." }));
-    server.games[who] = { ...body, rev: rev + 1 };
+    tins[who] = tin;
+    server.games[name(tin)] = { ...body, rev: rev + 1 };
     done(reply(200, { rev: rev + 1 }));
   };
   const wait = server.delay[post ? "post" : "get"];
@@ -130,9 +137,11 @@ export async function load(stand, { eaten = 0 } = {}) {
   appendFileSync(join(folder, "game.js"), "\nexport const peek = () => ({ run, match, saved, dishes, dirty, eatMail });\n");
   appendFileSync(join(folder, "noise.js"), "\nexport const peek = () => ({ audio, next, playing, beat, song: Object.keys(SONGS).find(name => SONGS[name] === song) });\n");
   win.handlers = {}; later.all = []; later.live.clear(); frames = []; errors.length = 0; location.hash = "#spiel";
-  Object.assign(server, { who: "", games: stand ? { "": stand } : {}, delay: { get: 0, post: 0 }, fail: 0, reloads: 0, overview: { total: { eaten } } });
+  Object.assign(server, { who: "", games: stand ? { "": stand } : {}, tins: {}, delay: { get: 0, post: 0 }, fail: 0, reloads: 0, overview: { total: { eaten } } });
   G.document = new Doc();
   for (const id of ["view-spiel", "poke", "beware", "say", "door", "toast", "password", "hero", "login", "app"]) { const n = new Node("div"); n.id = id; document.body.append(n); }
+  const asked = new Node("dialog"); asked.id = "confirm"; document.body.append(asked);
+  for (const id of ["confirm-title", "confirm-text", "confirm-yes", "confirm-no"]) { const n = new Node("button"); n.id = id; asked.append(n); }
   document.body.append(new Node("dialog"));   // liegt in index.html, geschlossen
   for (const [id, home] of [["dieter", $("poke")], ["game-style", document.head]]) { const n = new Node("i"); n.id = id; home.append(n); }
   const mouth = new Node("g"); mouth.className = "mouth-happy"; mouth.append(new Node("path")); $("dieter").append(mouth);

@@ -2,7 +2,7 @@
 
 import { $, ask, complain, el, lang, number, plural, state, t, toast } from "./core.js";
 import { dress, hop, placeDieter, surface, wakeDieter } from "./dieter.js";
-import { checked, kept, lasting, replace, wipe } from "./saves.js";
+import { checked, kept, lasting, playing, replace, tins, wipe } from "./saves.js";
 
 const HATS = ["", "pot#a9b4bd", "captain#ffffff", "viking#a9b4bd", "crown#f7c232", "straw#f0cf7a", "party#e23f83", "cap#2f6fde", "propeller#d8342f", "halo#f7c232"];
 const MEAL = 120000, GIFT = 12;   // so oft frisst der Filter, den es hier nicht gibt, und so viel hat er beim ersten Besuch schon gefressen
@@ -53,8 +53,9 @@ addEventListener("hashchange", show);
 // --- Spielstand ---
 
 function describe() {
-  const { level = 0, stars = "" } = kept(), sum = [...stars].reduce((all, n) => all + Number(n), 0);
-  $("kept").textContent = level ? t("Level {0}, {1}", number.format(level), plural(sum, "Stern", "Sterne")) : t("Noch keiner. Die Dose ist leer.");
+  const shelf = tins(), [level, sum] = shelf[playing()] || [0, 0];
+  const text = level ? t("Level {0}, {1}", number.format(level), plural(sum, "Stern", "Sterne")) : t("Noch keiner. Die Dose ist leer.");
+  $("kept").textContent = shelf.some((one, tin) => one && tin !== playing()) ? t("Dose {0}: {1}", number.format(playing() + 1), text) : text;
   for (const id of ["save", "wipe"]) $(id).disabled = !level;
 }
 $("hat").addEventListener("click", () => {

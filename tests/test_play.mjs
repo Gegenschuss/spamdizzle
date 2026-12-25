@@ -998,6 +998,73 @@ const tests = {
     assert.equal(field.width, fine);
     game.leave();
   },
+  async three_tins() {
+    const { game, peek } = await load(stand({ level: 5, stars: "3333", sound: false, open: true, spells: { sort: 7 } }));
+    const rack = () => [...sheet().querySelector(".cupboard").children].map(tin => [...tin.children].map(part => part.textContent)), take = async n => { sheet().querySelector(".cupboard").children[n].querySelector(".grab").click(); await run(200); };
+    const shelf = async () => { byText("Spielstände").click(); for (let i = 0; i < 500 && !sheet(); i++) await run(1, 1); };
+    await game.enter();
+    assert.equal(sheet(), null);   // Es gibt nur einen Spielstand: Da ist nichts zu wählen
+    const before = [windowListeners(), intervals()];
+    await shelf();
+    const date = new Intl.DateTimeFormat("de", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(today() * 24 * HOUR));
+    assert.deepEqual(rack().map(([text]) => text), [`5Dose 1, Level 512 Sternezuletzt am ${date}`, "Dose 2, LeerNeues Spiel", "Dose 3, LeerNeues Spiel"]);
+    await take(0);
+    assert.deepEqual([sheet(), peek().saved.level, server.tins[""]], [null, 5, undefined]);
+    await shelf();
+    await take(2);
+    // Ein neues Spiel, aber Ton und Vergleich bleiben, wie sie waren
+    assert.deepEqual([peek().saved.level, peek().saved.sound, peek().saved.open, peek().saved.spells.sort, server.tins[""], windowListeners(), intervals()], [1, false, true, 1, 2, ...before]);
+    assert.equal(server.games[""].level, 5);
+    await opened();
+    onward(true);
+    await run(400);
+    game.leave();
+    await run(50);
+    assert.deepEqual([server.games["#3"].level, server.games["#3"].sound, server.games[""].spells.sort], [1, false, 7]);
+    await game.enter();
+    assert.equal(sheet(), null);   // eben erst gewählt
+    // Ein anderes Gerät spielt aus der ersten Dose. Hier bleibt es bei der dritten.
+    server.tins[""] = 0;
+    await hide();
+    assert.deepEqual([peek().saved.tin, peek().saved.level, server.tins[""]], [2, 1, 2]);
+    game.leave();
+    await run(50);
+    // Beim nächsten Besuch wird gefragt, und wer nichts wählt, bleibt bei der letzten
+    const again = await load(null);
+    Object.assign(server, { games: { "": stand({ level: 5, stars: "3333" }), "#2": stand({ level: 40, stars: "2".repeat(39), rev: 8 }) }, tins: { "": 1 } });
+    await again.game.enter();
+    for (let i = 0; i < 500 && !sheet(); i++) await run(1, 1);
+    assert.deepEqual([rack().map(([text]) => text.slice(0, 8)), again.peek().match, waitingFrames()], [["5Dose 1,", "40Dose 2", "Dose 3, "], null, 0]);
+    sheet().close();
+    await run(100);
+    assert.deepEqual([again.peek().match.level ?? again.peek().run.number, waitingFrames()], [40, 1]);
+    // Wegwerfen: erst fragen, dann ist sie leer. Auch die, aus der gerade gespielt wird.
+    await shelf();
+    const drop = async (n, answer) => { sheet().querySelector(".cupboard").children[n].children[1].click(); await run(20); $(answer).click(); await run(200); };
+    await drop(0, "confirm-no");
+    assert.equal(server.games[""].level, 5);
+    await drop(0, "confirm-yes");
+    assert.deepEqual([server.games[""], rack()[0]], [undefined, ["Dose 1, LeerNeues Spiel"]]);
+    await drop(1, "confirm-yes");
+    assert.deepEqual([sheet(), again.peek().saved.level, again.peek().saved.tin, again.peek().saved.sound], [null, 1, 1, true]);
+    // Nicht gespeichert: Dann bleibt es bei der alten Dose, und nichts geht verloren
+    await opened();
+    onward(true);
+    await run(400);
+    [...$("view-spiel").all()].find(node => node.attrs["aria-label"] === "Musik").click();
+    await shelf();
+    server.fail = 500;
+    await take(0);
+    server.fail = 0;
+    assert.deepEqual([sheet(), again.peek().saved.tin, again.peek().dirty], [null, 1, true]);
+    assert.ok(again.peek().run);
+    await shelf();
+    await take(0);
+    assert.deepEqual([again.peek().saved.tin, again.peek().saved.music, server.games["#2"].music], [0, false, false]);
+    again.game.leave();
+    await run(50);
+    assert.deepEqual([waitingFrames(), intervals(), location.hash], [0, 0, "#spiel"]);
+  },
   async random_player() {
     const random = dice(Number(process.argv[3]) || 7), any = list => list[Math.floor(random() * list.length)];
     const { game, peek } = await load(stand({ level: 11, stars: "3".repeat(10), seen: 0, spells: { search: 60, move: 60, expunge: 60, store: 60, idle: 60, sort: 60 } }));
@@ -1006,7 +1073,8 @@ const tests = {
     let compared = 0;
     for (let i = 0; i < 260; i++) {
       const { run: now, match } = peek();
-      if (sheet()) { any([...sheet().all()].filter(n => n.tag === "button" && !n.disabled))?.click(); await run(any([33, 100, 1500])); continue; }
+      if (!now) { await run(33); continue; }   // gerade kommt eine andere Dose aus dem Regal
+      if (sheet()) { any([...sheet().all()].filter(n => n.tag === "button" && !n.disabled && n.textContent !== "Wegwerfen"))?.click(); await run(any([33, 100, 1500])); continue; }
       if (stage()) { onward(random() < .2); await run(any([33, 200])); continue; }
       if (!now.card.hidden) {
         any([...now.card.all()].filter(n => n.tag === "button" && !n.disabled))?.click();

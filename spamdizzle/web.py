@@ -612,21 +612,37 @@ class Site:
         return mascot.medals(self.store, who, self.cfg.min_trained)
 
     def game(self, who=""):
-        """Der eigene Spielstand. Wer seinen Rekord zeigt, sieht auch die der anderen, die das tun: [[Name, Kalorien, Level, Sterne, ist es der eigene?]]"""
-        stand = dict(mascot.game(self.store, who), who=who)
+        """Der eigene Spielstand, und zwar der letzte von dreien. tin: welcher das ist, tins: je Spielstand [Level, Sterne, Tag] oder None.
+        Wer seinen Rekord zeigt, sieht auch die der anderen, die das tun: [[Name, Kalorien, Level, Sterne, ist es der eigene?]]"""
+        far = lambda game: (game["level"], sum(map(int, game["stars"])))
+        shelf = lambda one: [mascot.game(self.store, one, tin) for tin in range(len(mascot.TINS))]
+        tins, tin = shelf(who), mascot.playing(self.store, who)
+        stand = dict(tins[tin], who=who, tin=tin, tins=[(*far(game), game["day"]) if game else None for game in tins])
         if not stand.get("open"):
             return stand
-        others = {one: mascot.game(self.store, one) for _, one in self._keys()}
-        rows = [[mascot.load(self.store, one)["name"], max([row[0] for row in game["best"]] or [0]), game["level"], sum(map(int, game["stars"])), one == who] for one, game in others.items() if game.get("open")]
+        rows = []
+        for one in {one for _, one in self._keys()}:
+            if mascot.game(self.store, one).get("open"):   # was in der letzten Dose gilt, gilt für alle drei
+                games = [game for game in shelf(one) if game]
+                rows.append([mascot.load(self.store, one)["name"], max([row[0] for game in games for row in game["best"]] or [0]), *max(map(far, games)), one == who])
         return dict(stand, table=sorted(rows, key=lambda row: -row[1]))
 
     def play(self, data, who=""):
-        """Merkt sich, wie weit jemand im Spiel ist. Geprüft wird die Form, nicht ob es stimmt: Zu gewinnen gibt es nichts."""
-        kept = mascot.game(self.store, who)
+        """Merkt sich, wie weit jemand im Spiel ist. Geprüft wird die Form, nicht ob es stimmt: Zu gewinnen gibt es nichts.
+        {"pick": n, "who": …}: ab jetzt wird in dieser Dose gespielt. {"drop": n, "who": …}: wegwerfen. Beides -> wie game()"""
+        whole = lambda n, most: isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= most
+        tin = data.get("pick", data.get("drop", data.get("tin", 0)))   # eine Seite von vor der Aktualisierung kennt nur die erste Dose
+        if not whole(tin, len(mascot.TINS) - 1):
+            raise Problem(400, "Das ist kein Spielstand.")
+        if "pick" in data or "drop" in data:
+            with self.playing:
+                if data.get("who") == who:   # sonst ist inzwischen jemand anderes angemeldet, und das merkt die Seite an der Antwort
+                    self.store.set(*((mascot.TINS[tin] + who, "") if "drop" in data else ("tin:" + who, tin)))
+            return self.game(who)
+        kept = mascot.game(self.store, who, tin)
         late = {"plain": False, "seen": 0, "wins": 0, "pig": 0, "wheel": 0, "season": 0, "meat": 0, "gold": False, "lore": []}
         data = {**{key: kept.get(key, start) for key, start in late.items()}, **data}   # nach einer Aktualisierung kennt eine offene Seite die neuesten Felder noch nicht
         level, stars, mails, spells, best = (data.get(key) for key in ("level", "stars", "mails", "spells", "best"))
-        whole = lambda n, most: isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= most
         if not (whole(level, 999) and level and isinstance(stars, str) and re.fullmatch(r"[0-3]{0,999}", stars)
                 and all(isinstance(some, list) and len(some) < 100 and all(whole(n, 99) for n in some) for some in (mails, data["lore"]))
                 and isinstance(spells, dict) and len(spells) < 20 and all(re.fullmatch(r"[a-z]{1,10}", name) and whole(n, 99) for name, n in spells.items())
@@ -635,10 +651,12 @@ class Site:
                 and all(isinstance(data.get(key), bool) for key in ("sound", "music", "open", "plain", "gold"))):
             raise Problem(400, "Das ist kein Spielstand.")
         with self.playing:
-            rev = mascot.game(self.store, who).get("rev", 0)
+            rev = mascot.game(self.store, who, tin).get("rev", 0)
             if (data.get("who"), data.get("rev")) != (who, rev):   # ein alter Tab, ein zweites Gerät, oder inzwischen ist jemand anderes angemeldet
                 raise Problem(409, "Inzwischen wurde anderswo gespielt.")
-            self.store.set("game:" + who, json.dumps(dict({key: data[key] for key in ("sound", "music", "fails", "moves", "counted", "spent", "day", "streak", "best", "open", *late)}, level=level, stars=stars, mails=sorted(set(mails)), spells=spells, rev=rev + 1)))
+            if tin != mascot.playing(self.store, who):
+                self.store.set("tin:" + who, tin)
+            self.store.set(mascot.TINS[tin] + who, json.dumps(dict({key: data[key] for key in ("sound", "music", "fails", "moves", "counted", "spent", "day", "streak", "best", "open", *late)}, level=level, stars=stars, mails=sorted(set(mails)), spells=spells, rev=rev + 1)))
         return {"rev": rev + 1}
 
     def dress(self, data, who=""):
