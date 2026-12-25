@@ -380,7 +380,7 @@
 .tale .hurry { position: absolute; z-index: 1; top: max(14px, env(safe-area-inset-top)); right: 14px; }
 
 @media (max-width: 1040px) {
-  .table { --board: min(100vw - 40px, max(300px, 100vh - 380px), 640px); --board: min(100vw - 40px, max(300px, 100dvh - 380px), 640px); gap: 10px; align-content: start; padding: 8px 8px 14px;
+  .table { --board: min(100vw - 40px, max(300px, 100vh - 394px), 640px); --board: min(100vw - 40px, max(300px, 100dvh - 394px), 640px); gap: 10px; align-content: start; padding: 8px 8px 14px;
     grid-template: "guest" auto "meters" auto "tray" auto "spells" auto "shell" auto / minmax(0, calc(100vw - 16px)); justify-items: center; }
   .top { gap: 6px; padding: 8px max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); }
   .guest-box { width: min(100%, 640px); grid-template-columns: 62px 1fr; gap: 16px; align-items: center; }
@@ -393,7 +393,9 @@
   .canlid span { font-size: 12px; }
   .canlid span { margin-bottom: 7px; }
   .canlid em { right: -7px; bottom: -11px; width: 28px; height: 28px; font-size: 20px; line-height: 21px; }
-  .cheat { display: none; }
+  .cheat { grid-column: 1 / -1; grid-template-columns: auto minmax(0, 1fr) auto; margin: 9px 6px 0; font-size: 12px; line-height: 1; white-space: nowrap; }
+  .cheat div { height: 6px; }
+  .cheat i { top: -4px; height: 14px; }
   .goal { padding: 6px 10px 8px; }
   .aims { gap: 2px 10px; }
   .goal .aims svg { width: 28px; height: 28px; }

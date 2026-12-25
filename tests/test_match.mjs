@@ -104,6 +104,9 @@ const tests = {
     assert.ok(at(10, 2) > .5 && at(10, 13) < -.5 && Math.abs(at(10, 7)) < .15, "Kurve");
     assert.ok(at(2, 0) < at(6, 0) && at(6, 0) < at(12, 0), "wächst");
     assert.ok(at(5, 4, 3) - at(5, 4) > .4, "Geduld");
+    assert.equal(at(5, 4, 4), at(5, 4, 40));   // mehr als vier Niederlagen helfen nicht noch mehr
+    const earned = patience => new Match(goal, dice(1), patience).earn(1400);
+    assert.deepEqual([0, 1, 4, 9].map(earned), [1400, 1270, 1000, 1000]);   // und umsonst ist die Hilfe nicht
     assert.deepEqual([at(19, 1), at(18, 13), at(2, 15)], [1, 1, -.8]);   // hoffnungslos zurück, fast geschafft, uneinholbar vorn
     for (let n = 1; n < 40; n++) assert.ok(Math.abs(new Match(level(n), dice(n)).luck) < 1e-9, `Level ${n} fängt neutral an`);
     const promise = luck => {

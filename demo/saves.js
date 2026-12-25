@@ -21,6 +21,8 @@ export function checked(stand) {
 
 const memory = new Map();   // falls der Browser nichts speichern darf
 export let lasting = true;
+try { localStorage.setItem("dosenrausch-probe", "1"); localStorage.removeItem("dosenrausch-probe"); } catch { lasting = false; }
+export const news = new EventTarget();   // meldet "kept", sobald sich ein Spielstand geändert hat
 
 function get(key) {
   if (lasting) try { return localStorage.getItem(key); } catch { /* gesperrt */ }
@@ -29,6 +31,7 @@ function get(key) {
 function put(key, text) {
   memory.set(key, text);
   try { localStorage.setItem(key, text); lasting = true; } catch { lasting = false; }
+  news.dispatchEvent(new Event("kept"));
 }
 /** Aus welcher der drei Dosen zuletzt gespielt wurde: 0, 1 oder 2 */
 export const playing = () => Math.max(0, ["0", "1", "2"].indexOf(get(LAST)));

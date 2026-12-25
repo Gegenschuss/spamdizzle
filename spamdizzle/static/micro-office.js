@@ -97,13 +97,19 @@ export const GAMES = {
     y = 13 + Math.round((y - 13) / 5) * 5;
     const rows = Array.from({ length: 16 }, () => { const out = []; for (let at = 14; at < 82;) { const long = 3 + random() * 9; out.push([at, Math.min(86, at + long)]); at += long + 1.8; } return out; });
     return {
-      x: 50, y: 50, spot: { x, y }, rows, found: false, wrong: 0, sore: 0, clock: 0,
+      x: 50, y: 50, spot: { x, y }, rows, found: false, wrong: 0, sore: 0, clock: 0, from: null, far: 0, stay: 0,
       step(dt, hand, pen) {
         this.clock += dt;
         this.sore = Math.max(0, this.sore - dt * 4);
         roam(this, hand, dt, 100);
-        if (!pressed(hand)) return;
-        if (Math.hypot(this.x - x, this.y - y) < 12) { this.found = true; noise.star(2); pen.burst(x, y, RED, 30); } else { this.wrong++; this.sore = 1; noise.refuse(); }
+        // Mit dem Finger sucht man, indem man die Lupe herumzieht. Falsch ist nur, wer danebentippt, nicht wer beim Suchen loslässt.
+        if (hand.tap) { this.from = hand.tap; this.far = this.stay = 0; this.x = clamp(hand.tap.x, 3, 97); this.y = clamp(hand.tap.y, 3, 97); }
+        const here = Math.hypot(this.x - x, this.y - y) < 12;
+        if (this.from) { this.far = Math.max(this.far, Math.hypot(hand.x - this.from.x, hand.y - this.from.y)); this.stay = here ? this.stay + dt : 0; }
+        if (!hand.act && !(this.from && (!hand.down || this.stay > .3))) return;
+        const { from } = this;
+        this.from = null;
+        if (here) { this.found = true; noise.star(2); pen.burst(x, y, RED, 30); } else if (hand.act || from && this.far < 6) { this.wrong++; this.sore = 1; noise.refuse(); }
       },
       get over() { return this.found; },
       get score() { return this.found ? clamp(1 - this.wrong * .3) : 0; },

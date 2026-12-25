@@ -2534,9 +2534,22 @@ class DaemonTest(ImapCase):
             time.sleep(1)   # auch das eigene Verschieben ist jetzt vorbei
             for start, source, target, expected in ((missed, "INBOX", "Junk", (spam + 1, ham)), (wrong, "Junk", "INBOX", (spam + 1, ham + 1))):
                 self.user_move(start, source, target)
-                # Meist in einer Sekunde. Dovecot auf dem Mac meldet aber eine von hundert Änderungen nicht, dann fällt sie
-                # erst bei der regelmäßigen Nachschau auf.
+                # Meist in einer Sekunde. Dovecot auf dem Mac meldet aber manche Änderung nicht, dann fällt sie erst nach AFTERLOOK auf.
                 self.wait(lambda: store.totals() == expected, 75)
+
+    def test_a_change_the_server_keeps_to_itself(self):
+        """Meldet der Server eine Änderung nicht, fällt sie bald nach der letzten Bewegung auf. Danach kehrt wieder Ruhe ein."""
+        self.train()
+        waits = []
+
+        def deaf(_, seconds, wake_fd):
+            waits.append(seconds)
+            engine.pause(seconds, wake_fd)
+        with mock.patch.object(imapbox.Mailbox, "idle", deaf), mock.patch.object(engine.Worker, "AFTERLOOK", 2):
+            self.start()
+            spam = self.new("spam")
+            self.wait(lambda: spam in self.content("Junk"), 20)
+            self.wait(lambda: waits[-1] > 60, 20)
 
     def test_a_move_during_the_work_is_not_missed(self):
         """Beim Lernen ist ein anderer Ordner offen, beim Prüfen wird nicht gewartet: Beides meldet der Server nicht von selbst"""

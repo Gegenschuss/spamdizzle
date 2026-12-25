@@ -1143,6 +1143,7 @@ class Worker(threading.Thread):
             self.join(0.2)
         return not self.is_alive()
 
+    AFTERLOOK = 30
     SETTLE, PAUSE = 5, 60   # so lange nach einem Handgriff im Posteingang wird gelernt, aber höchstens einmal je Minute
     RETRY, PATIENCE = 10, 300   # Sekunden bis zum ersten neuen Versuch, danach jeweils doppelt so lang, höchstens aber so lang
 
@@ -1186,6 +1187,7 @@ class Worker(threading.Thread):
         worker.prepare(box)
         next_learn = learned = 0.0
         again = hasty = 0
+        quiet = False
         inbox = self.account.inbox
 
         def soon():
@@ -1217,13 +1219,16 @@ class Worker(threading.Thread):
             if busy and again < 5:
                 continue
             again = 0
-            wait = max(1.0, min(5 if busy else cfg.check_interval, next_learn - time.monotonic()))
+            # Was genau in dem Augenblick geschieht, in dem das Warten beginnt, meldet mancher Server nicht (Dovecot auf dem Mac etwa jedes
+            # vierzigste Mal). Deshalb kommt nach jeder Bewegung eine Nachschau schon nach AFTERLOOK Sekunden, erst dann wird lange gewartet.
+            wait = max(1.0, min(5 if busy else cfg.check_interval, cfg.check_interval if quiet and not found else self.AFTERLOOK, next_learn - time.monotonic()))
+            told = "IDLE" in box.caps and box.folder == inbox and hasty < 5   # meldet der Server von sich aus, wenn sich etwas tut?
+            if not told:
+                wait = min(wait, 60 if hasty < 5 else 10)
             started = time.monotonic()
-            if "IDLE" in box.caps and box.folder == inbox and hasty < 5:
-                box.idle(wait, self.stop.fd)
-            else:
-                pause(min(wait, 60 if hasty < 5 else 10), self.stop.fd)
+            (box.idle if told else pause)(wait, self.stop.fd)
             hasty = hasty + 1 if not found and time.monotonic() - started < 1 else 0
+            quiet = time.monotonic() - started > max(wait, self.AFTERLOOK) - 1
 
 
 def run_once(cfg, store):

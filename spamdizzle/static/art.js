@@ -34,7 +34,7 @@ const FLAME = [["M50 95Q12 92 14 58Q16 40 30 32Q28 46 38 48Q34 20 58 4Q56 22 68 
 const GAS = [["M24 82Q5 82 7 64Q9 50 22 50Q16 30 34 26Q42 8 60 14Q78 16 78 34Q95 38 93 58Q94 80 74 82Q62 94 50 86Q36 94 24 82Z", "#b9d65c"], ["M26 40Q34 30 44 32M70 28Q76 32 76 38", "", "#e4f59a", 6], ["M24 47L41 52M76 47L59 52", "", INK, 6], ["M34 58h.1M66 58h.1", "", INK, 9], ["M24 68h.1M76 68h.1", "", "#8fb11e", 12], ["M50 64A7 8 0 1 1 49.900 64Z", INK], ["M88 82q6 4 2 9M12 84q-6 4-2 9", "", INK, 4]];
 const REAR = [["M10 80q-9 1-8 9q8 6 16 0ZM90 80q9 1 8 9q-8 6-16 0Z", "#b9d65c"], ["M50 5A45 45 0 1 1 49.900 5Z", "#c9d4da"], ["M50 14A36 36 0 1 1 49.900 14Z", "#e6edf0", "#8fa3ad", 3], ["M50 7V31", "", INK, 6], ["M36 22h.1M36 27h.1M31 24h.1M64 22h.1M64 27h.1M69 24h.1", "", "#4b86f5", 4], ["M25 38L44 47M75 38L56 47", "", INK, 7], ["M35 54h.1M65 54h.1", "", "#e0304f", 11], ["M34 68Q50 60 66 68Q66 83 50 83Q34 83 34 68Z", INK], ["M42 78Q50 73 58 78", "", "#ff8fa8", 5]];
 /** Die meisten Endgegner sind Umschläge mit Hörnern. Unterwegs stehen fünf andere im Weg, und ganz am Ende einer, mit dem niemand rechnet. */
-const FOES = { 48: [MODEM, t("Das Modem")], 60: [MAINFRAME, t("Großrechner")], 72: [VIKING, t("Wikingerchor")], 84: [FLAME, t("Sodbrennen")], 96: [GAS, t("Die Blähung")], 108: [REAR, t("Der Hintern")] };
+const FOES = { 12: [BOSS, t("Abwesenheitsnotiz")], 24: [BOSS, t("Datenschutz")], 36: [BOSS, t("Noreply")], 48: [MODEM, t("Das Modem")], 60: [MAINFRAME, t("Großrechner")], 72: [VIKING, t("Wikingerchor")], 84: [FLAME, t("Sodbrennen")], 96: [GAS, t("Die Blähung")], 108: [REAR, t("Der Hintern")] };
 export const foe = level => FOES[level]?.[0] || BOSS, foeName = level => FOES[level]?.[1];
 
 export function paint(ctx, shapes, sticker = true) {

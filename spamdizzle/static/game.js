@@ -941,7 +941,7 @@ function gift(at, name = some(known(saved.level))) {
 
 // --- Spielen ---
 
-const target = (spell, at) => spell === "search" ? match.cells.flatMap(({ kind }, i) => kind === match.cells[at].kind ? [i] : []) : spell === "move" ? Array.from({ length: SIZE }, (_, i) => rows(at) * SIZE + i) : match.around(at, 2, true);
+const target = (spell, at) => spell === "search" ? match.cells.flatMap(({ kind }, i) => kind >= 0 && kind === match.cells[at].kind ? [i] : []) : spell === "move" ? Array.from({ length: SIZE }, (_, i) => rows(at) * SIZE + i) : match.around(at, 2, true);
 
 /** Spielt Schritte ab und sieht danach nach, ob es vorbei ist. Solange ist das Feld gesperrt. */
 async function act(steps) {
@@ -991,6 +991,7 @@ async function cast(name, at) {
   drawSpells();
   const strength = saved.plain ? 1 : await contest(here);
   if (run !== here || strength === null) return;
+  weak = strength ? 0 : weak + 1;
   run.field.focus({ preventScroll: true });
   if (run.free === name) run.free = "";
   else saved.spells[name] = Math.max(0, saved.spells[name] - 1);   // vielleicht hat ihn derweil ein anderes Gerät verbraucht
@@ -1007,8 +1008,10 @@ async function cast(name, at) {
   if (!run) return;
   run.casting = false;
   print(`${mine} OK ${some(answer)}`, "good");
+  if (weak === 3) say(t("Minispiele liegen dir nicht? In der Speisekarte gibt es einen Schalter: Zaubern ohne Minispiel."));
   speak();
 }
+let weak = 0;   // so oft ging das Minispiel gerade hintereinander daneben
 /** Drei Sekunden Können vor jedem Zauber. Klemmt das Minispiel, wirkt der Zauber ganz normal. last: der letzte Schlag, siehe knockout */
 async function contest(here, last) {
   if (document.activeElement === here.cli) here.field.focus({ preventScroll: true });   // sonst verdeckt am Handy die Tastatur das Minispiel
@@ -1023,7 +1026,7 @@ async function contest(here, last) {
   }
 }
 /** Der letzte Schlag: Ist der Balken eines Endgegners leer, kommt vor der Feier sein eigenes Minispiel (micro-boss.js). Gelingt es, gibt
- * es Kalorien dazu. Misslingt es, rappelt er sich einmal mit einem Zehntel auf. Beim zweiten Mal, ohne Züge oder wenn etwas klemmt,
+ * es Kalorien dazu. Misslingt es, rappelt er sich einmal mit einem kleinen Rest auf. Beim zweiten Mal, ohne Züge oder wenn etwas klemmt,
  * bleibt er so oder so liegen. Wer mittendrin geht, hat gewonnen, siehe leave. */
 async function knockout() {
   if (saved.plain) return;
@@ -1037,8 +1040,7 @@ async function knockout() {
   here.final = false;
   here.field.focus({ preventScroll: true });
   if (how > 0) {
-    const more = how * 1000, [x, y] = spot(27);
-    match.score += more;
+    const more = match.earn(how * 1000), [x, y] = spot(27);
     gain(more);
     floating("+" + number.format(more), x, y, here.cell, "#ffd21f", 1100, 80);
     shout(t("Knock-out!"), "#a5e3c4");
@@ -1049,12 +1051,12 @@ async function knockout() {
     shock(24, 90);
     if (!calm.matches) here.aims.firstChild.animate([{ transform: "none" }, { transform: "translateY(-60px) rotate(200deg) scale(1.3)" }, { transform: "translateY(0) rotate(360deg)" }], { duration: 900, easing: "ease-in-out" });
     await rest(900);
-  } else if (!how && !sure) {
+  } else if (!how && !sure && !here.booked) {
     match.risen = true;
-    match.hurt = boss - Math.ceil(boss * .1);
+    match.hurt = boss - Math.ceil(boss * .05);
     count();
     shout("GRRR!", "#ff5d73");
-    say(t("Da zuckt noch etwas! Ein Zehntel ist noch übrig."));
+    say(t("Da zuckt noch etwas! Ein kleiner Rest ist noch übrig."));
     noise.growl();
     await rest(500);
   }
@@ -1072,12 +1074,13 @@ async function nothing() {
   if (++run.idle === NOTHING.length && generous) { generous = false; noise.win(); rain(true); for (const name of known(saved.level)) gift(undefined, name); }
   act([]);
 }
-/** Gezielt und getroffen, außer SEARCH soll etwas fressen, das sich nicht fressen lässt */
+/** Gezielt und getroffen, außer SEARCH soll etwas suchen, das zu keiner Sorte gehört */
 function shoot(at) {
   if (run.busy) return;
-  if (run.aim !== "search" || !match.cells[at].solid) { cast(run.aim, at); return; }
+  const { kind, solid } = match.cells[at];
+  if (run.aim !== "search" || kind >= 0) { cast(run.aim, at); return; }
   noise.refuse();
-  say(SAYINGS.tough[0]);
+  say(solid ? SAYINGS.tough[0] : t("SEARCH braucht eine Sorte. Zeig auf ein ganz normales Teil."));
 }
 function choose(name) {
   if (name === "noop") return nothing();
@@ -1163,7 +1166,7 @@ function speak() {
 /** Wer lange überlegt, bekommt einen Wink */
 function nudge() {
   if (again && performance.now() > again) keep();
-  if (run?.started && !run.busy) harvest();
+  if (run?.started ? !run.busy : run?.renew) { if (harvest() && !run.started) { run.renew(); say(t("Der Filter hat gerade echten Spam gefressen! Das gibt Züge.")); } }
   if (!run?.started || run.busy || run.picked || document.hidden || ++bored < 7) return;
   bored = 0;
   const [best] = match.hints();
@@ -1281,7 +1284,7 @@ function begin(n) {
   run.board = match.cells.map(({ id }) => id);
   run.aspic = [...match.aspic];
   run.glides = [];
-  Object.assign(run, { score: 0, started: false, going: false, renew: null, busy: true, picked: 0, from: -1, cursor: 27, over: -1, aim: "", wish: null, casting: false, speed: 1, feast: false, hurry: false, idle: 0, spare: 0, number: n, bought: 0, failed: false, rigged: "", free: known(saved.level).includes(perk()) ? perk() : "", tied: false, watched: false });
+  Object.assign(run, { score: 0, started: false, going: false, renew: null, busy: true, picked: 0, from: -1, cursor: 27, over: -1, aim: "", wish: null, booked: null, casting: false, speed: 1, feast: false, hurry: false, idle: 0, spare: 0, number: n, bought: 0, failed: false, rigged: "", free: known(saved.level).includes(perk()) ? perk() : "", tied: false, watched: false });
   run.tray.dataset.feast = fair.feast();
   run.needle.style.left = "50%";
   run.aims.replaceChildren(...chips(goals()));
@@ -1323,7 +1326,7 @@ function ration(n) {
   Object.assign(saved, { day: today, streak: day === today - 1 ? Math.min(9999, streak + 1) : 1 });
   dirty = true;
   if (!day && reached === 1) return false;   // wer noch nie gespielt hat, will erst einmal spielen
-  const all = saved.streak % 7 === 0, holiday = fair.feast(), magic = known(reached), more = magic.length ? 0 : holiday ? 6 : 3, gifts = magic.length ? Array.from({ length: holiday ? 2 : 1 }, () => all ? magic : some(magic)).flat() : [];
+  const all = saved.streak % 7 === 0, magic = known(reached), holiday = all && magic.length ? "" : fair.feast(), more = magic.length ? 0 : holiday ? 6 : 3, gifts = magic.length ? Array.from({ length: holiday ? 2 : 1 }, () => all ? magic : some(magic)).flat() : [];
   saved.moves = Math.min(FULL, saved.moves + more);   // wer noch nicht zaubern kann, bekommt Züge
   give(gifts);
   card(el("h2", { textContent: t("Tagesration") }), el("p", {}, el("strong", { textContent: t("Tag {0} in Folge", number.format(saved.streak)) })), el("p", { className: "gifts" }, ...more ? [el("code", { textContent: t("{0} Züge", more) })] : gifts.map(name => el("code", { textContent: name.toUpperCase() }))),
@@ -1360,7 +1363,7 @@ function plot(n) {
     saved.seen = Math.max(before, first ? 1 : n);
     dirty = true;
     if (first || before >= n || n % ROUND !== 1 || n < ROUND) return invite(n);
-    const here = run, over = n % LAST === 1, { name } = await world(n);
+    const here = run, over = n % LAST === 1, { name } = await world(n).catch(() => ({ name: t("Neue Karte!") }));
     if (run !== here) return;
     give(SPELLS);
     noise.win();
@@ -1407,6 +1410,7 @@ function invite(n) {
   card(el("div", { className: "pager" }, turn(-1, t("Voriges Level")), el("h2", { textContent: t("Level {0}", number.format(n)) }), turn(1, t("Nächstes Level"))), stars(n) ? rating(stars(n)) : null,
     el("p", { className: "subject" }, el("span", { textContent: t("Von: {0}", from) }), el("strong", { textContent: subject })), el("ul", { className: "aims" }, ...chips(goals())), el("p", { textContent: how }),
     el("p", { textContent: t("Dafür hast du {0} Züge.", number.format(goal.moves)) }), run.free ? el("p", { className: "perk", textContent: t("Der Hut hilft mit: Ein {0} ist gratis.", run.free.toUpperCase()) }) : perk() || !known(saved.level).length ? null : !bonus() ? el("p", { className: "help" }, t("Mit Hut gäbe es hier einen Zauber gratis."), " ", el("a", { href: "#umkleide", textContent: t("Zur Umkleide") })) : null,
+    match.patience ? el("p", { className: "help", textContent: t("Hier ging es schon schief, also wird jetzt für dich geschummelt. Dafür zählen die Kalorien nur zu {0} %.", number.format(Math.round(100 / (1 + match.patience * .1)))) }) : null,
     fresh ? el("p", { className: "perk", textContent: t("Neu: {0}", fresh.toUpperCase()) + ". " + MAGIC[fresh].does + "." }) : null,
     n === 42 ? el("p", { className: "perk", textContent: t("Die Antwort hat 42 Züge. Die Frage ist noch offen.") }) : null,
     bonus() ? el("p", { className: "perk", textContent: t("Siegesserie: {0}. Der Sprengstoff liegt schon bereit.", number.format(saved.wins)) }) : null,
@@ -1425,11 +1429,16 @@ function chart(first) {
     const open = run.started ? null : [...run.card.children], { renew } = run;   // eine Karte mitten im Level, vielleicht mit gekauften Zügen darauf
     run.started = false;
     card(el("h2", { textContent: t("Mitten im Essen aufstehen?") }), el("p", { textContent: t("Dieses Level fängt dann von vorn an, und eine Siegesserie wäre auch weg.") }), button(t("Weiterspielen"), () => { if (open) { card(...open); run.renew = renew; } else resume(); }), button(t("Trotzdem gehen"), () => { giveUp(); invite(n); }, "plain"));
-  }, first).catch(crash);
+  }, first).catch(stuck);
+}
+/** Kommt die Karte nicht an, geht es ohne sie weiter */
+function stuck(error) {
+  console.error(error);
+  if (run) say(t("Die Karte klemmt gerade. Versuch es gleich noch einmal."));
 }
 /** Nach dem Sieg. Handyspiele zeigen jetzt alles auf einmal, hier kommt höchstens eine Nummer, und die nur alle paar Level. */
 function onwards(n, first) {
-  const next = Math.min(n + 1, saved.level), here = run, walk = () => fair.travel(g, n, next).then(() => { if (run === here) invite(next); }).catch(crash);
+  const next = Math.min(n + 1, saved.level), here = run, walk = () => fair.travel(g, n, next).catch(stuck).then(() => { if (run === here) invite(next); }).catch(crash);
   if (!first) return invite(next);
   if (SPELLS.some(name => SINCE[name] === next)) return unseal(SPELLS.find(name => SINCE[name] === next), walk);
   if (Object.values(fair.SINCE).includes(next)) return fair.opening(g, next, walk);
@@ -1466,15 +1475,9 @@ async function start() {
   run.field.focus({ preventScroll: true });
 }
 
-async function finish() {
-  run.started = false;
-  run.fared = "won";
-  run.going = false;
+/** Trägt den Sieg ein. Das kommt vor der Feier: Wer beim Nachtisch geht oder mitten im letzten Schlag das Fenster schließt, hat trotzdem gewonnen. */
+function book() {
   run.spare = match.moves;
-  noise.rushed(false);
-  shout(match.moves ? t("Nachtisch!") : t("Aufgegessen!"));
-  noise.cheer(2);
-  // Erst eintragen, dann feiern: Wer beim Nachtisch geht, hat trotzdem gewonnen
   const steps = match.dessert(), n = run.number, now = run.bought ? 1 : match.stars, first = n === saved.level;
   if (now > stars(n)) saved.stars = saved.stars.padEnd(n, "0").slice(0, n - 1) + now + saved.stars.slice(n);
   if (first) { saved.level = Math.min(999, n + 1); saved.fails = 0; }
@@ -1491,6 +1494,18 @@ async function finish() {
   const rank = run.bought ? 0 : saved.best.indexOf(mine) + 1;
   dirty = true;
   keep();
+  return { steps, now, first, gifts, hidden, rank, old };
+}
+const closing = () => { if (run?.final) run.booked ||= book(); };
+
+async function finish() {
+  run.started = false;
+  run.fared = "won";
+  run.going = false;
+  noise.rushed(false);
+  shout(match.moves ? t("Nachtisch!") : t("Aufgegessen!"));
+  noise.cheer(2);
+  const n = run.number, { boss } = match.goal, { steps, now, first, gifts, hidden, rank, old } = run.booked ||= book();
   await rest(800);
   if (!run) return;
   run.speed = 1.5;
@@ -1755,6 +1770,7 @@ export async function enter() {
   addEventListener("resize", fit);
   addEventListener("scroll", locate, { passive: true });
   document.addEventListener("visibilitychange", hidden);
+  addEventListener("pagehide", closing);
 }
 
 export function leave() {
@@ -1771,6 +1787,7 @@ export function leave() {
   removeEventListener("resize", fit);
   removeEventListener("scroll", locate);
   document.removeEventListener("visibilitychange", hidden);
+  removeEventListener("pagehide", closing);
   noise.close();
   document.querySelector("dialog.album, dialog.highscore, dialog.pantry")?.close();
   placeDieter("poke");

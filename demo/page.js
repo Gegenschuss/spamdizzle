@@ -2,7 +2,7 @@
 
 import { $, ask, complain, el, lang, number, plural, state, t, toast } from "./core.js";
 import { dress, hop, placeDieter, surface, wakeDieter } from "./dieter.js";
-import { checked, kept, lasting, playing, replace, tins, wipe } from "./saves.js";
+import { checked, kept, lasting, news, playing, replace, tins, wipe } from "./saves.js";
 
 const HATS = ["", "pot#a9b4bd", "captain#ffffff", "viking#a9b4bd", "crown#f7c232", "straw#f0cf7a", "party#e23f83", "cap#2f6fde", "propeller#d8342f", "halo#f7c232"];
 const MEAL = 120000, GIFT = 12;   // so oft frisst der Filter, den es hier nicht gibt, und so viel hat er beim ersten Besuch schon gefressen
@@ -49,6 +49,7 @@ async function show() {
   }
 }
 addEventListener("hashchange", show);
+news.addEventListener("kept", () => { if (location.hash !== "#spiel") describe(); });   // wer mitten im letzten Schlag geht, bekommt den Sieg erst kurz danach
 
 // --- Spielstand ---
 

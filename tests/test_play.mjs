@@ -632,9 +632,9 @@ const tests = {
       } else {
         if (marks.length < 2) assert.equal(await reward(), want.bonus, name);
         assert.equal(await settle(peek), marks.length > 1 ? "frei" : "karte", name);
-        if (marks.length > 1) {   // er rappelt sich auf, mit einem Zehntel und mit den Zügen, die noch da sind
+        if (marks.length > 1) {   // er rappelt sich auf, mit einem kleinen Rest und mit den Zügen, die noch da sind
           const { run: now } = peek();
-          assert.deepEqual([match.left().boss, match.moves, now.started, now.aims.firstChild.dataset.left], [Math.ceil(boss * .1), moves - 1, true, Math.ceil(boss * .1)], name);
+          assert.deepEqual([match.left().boss, match.moves, now.started, now.aims.firstChild.dataset.left], [Math.ceil(boss * .05), moves - 1, true, Math.ceil(boss * .05)], name);
           await empty();
           assert.equal(await reward(), want.bonus, name);
           assert.equal(await settle(peek), "karte", name);
@@ -649,6 +649,24 @@ const tests = {
       if (broken) { assert.equal(errors.length, 1); errors.length = 0; }
       game.leave();
     }
+  },
+  /** Wer mitten im letzten Schlag das Fenster schließt, hat gewonnen, und zwar genau einmal */
+  async closing_the_window_in_the_last_blow() {
+    const { game, peek } = await load(stand({ level: 12, stars: "3".repeat(11) }));
+    await game.enter();
+    const match = await start(peek);
+    match.hurt = match.goal.boss - 1;
+    match.moves = 9;
+    swap(...match.possible()[0]);
+    while (!$("micro")) await run(33);
+    await run(500);
+    fireWindow("pagehide");
+    await run(50);
+    const { level, wins, best } = server.games[""];
+    assert.deepEqual([level, wins, best.length], [13, 1, 2]);
+    assert.equal(await settle(peek), "karte");   // das Fenster ist doch noch da: Dann geht die Feier weiter, eingetragen wird nicht noch einmal
+    assert.deepEqual([peek().run.fared, server.games[""].level, server.games[""].wins, server.games[""].best.length], ["won", 13, 1, 2]);
+    game.leave();
   },
   /** Karte: zeigt den Weg, lässt Geschafftes noch einmal spielen und fragt mitten im Level nach */
   async the_map() {

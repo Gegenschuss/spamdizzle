@@ -654,7 +654,8 @@ async function load(name) {
 }
 
 export const LONG = 3;
-const INTRO = 1, OUTRO = .8;
+const INTRO = 1, OUTRO = .8, SHORT = .6;   // SHORT: für die Ansage und das Urteil, wenn jemand das Spiel schon zweimal hatte
+const met = new Map();
 /** 0: schwach, 1: normal, 2: stark */
 export const grade = score => score > .99 ? 2 : score >= .5 ? 1 : 0;
 const VERDICT = [t("Na ja."), t("Gut!"), t("Perfekt!")], EFFECT = [t("Schwacher Zauber"), t("Voller Zauber"), t("Starker Zauber")];
@@ -703,7 +704,9 @@ export const quit = () => { gone++; stop?.(null); };
  * gibt es eben eins von hier. */
 export async function duel(tray, { name = draw(), ...more } = {}) {
   const mine = gone, game = GAMES[name] || await load(name).catch(() => GAMES[HERE[Math.floor(Math.random() * HERE.length)]]);
-  return mine === gone ? play(tray, game, more) : null;
+  if (mine !== gone) return null;
+  met.set(game, (met.get(game) || 0) + 1);
+  return play(tray, game, { quick: met.get(game) > 2, ...more });
 }
 /** Der letzte Schlag gegen einen Endgegner. sure: Er bleibt auch dann liegen, wenn es misslingt. */
 export async function finale(tray, level, { sure = false, ...more } = {}) {
@@ -712,10 +715,11 @@ export async function finale(tray, level, { sure = false, ...more } = {}) {
   return mine === gone ? play(tray, { ...game, start: (random, pace) => game.start(random, pace, foe(level)) }, { ...more, effect }) : null;
 }
 /** say: was ein Vorleseprogramm erfährt. effect: was es bewirkt, von schwach bis stark */
-function play(tray, { order, wall, how, start }, { pace = 1, keys = false, say = () => {}, effect = EFFECT }) {
+function play(tray, { order, wall, how, start }, { pace = 1, keys = false, say = () => {}, effect = EFFECT, quick = false }) {
+  const intro = quick ? SHORT : INTRO, outro = quick ? SHORT : OUTRO;
   const canvas = el("canvas", { id: "micro", "aria-hidden": "true" }), pen = new Pen(canvas), game = start(Math.random, pace);
   const hand = { x: 50, y: 50, mouse: !keys, tap: null, act: false, down: false, keys: new Set(), hits: [] };   // down: Maus, Finger oder Leertaste gerade gedrückt
-  let next = 0, clock = -INTRO, before = performance.now(), result = -1, ticked = 0, still = null;
+  let next = 0, clock = -intro, before = performance.now(), result = -1, ticked = 0, still = null;
   const fit = () => { const { width } = tray.getBoundingClientRect(); if (width) canvas.width = canvas.height = Math.round(width * Math.min(devicePixelRatio || 1, 2)); pen.sheets.clear(); };
   const point = event => { const box = canvas.getBoundingClientRect(); Object.assign(hand, { x: clamp((event.clientX - box.left) / box.width * 100, 0, 100), y: clamp((event.clientY - box.top) / box.height * 100, 0, 100), mouse: true }); };
   // Wer mit den Tasten spielt, streift die Maus manchmal nur. Sie übernimmt erst, wenn sie sich wirklich bewegt.
@@ -778,7 +782,7 @@ function play(tray, { order, wall, how, start }, { pace = 1, keys = false, say =
       pen.spray(dt);
       fuse(pen, result < 0 ? clamp(1 - clock / LONG) : 0);
       if (clock < .25) {   // die Ansage knallt herein und verschwindet, sobald es losgeht
-        const z = clamp((clock + INTRO) / .18), away = clamp(clock / .25), size = calm.matches ? 17 : 17 * (3 - 2 * z) * (1 + away);
+        const z = clamp((clock + intro) / .18), away = clamp(clock / .25), size = calm.matches ? 17 : 17 * (3 - 2 * z) * (1 + away);
         pen.ctx.globalAlpha = 1 - away;
         pen.box(50, 45, 130, 46, WHITE, { thick: 2, turn: -.05 });
         pen.words(order, 50, 38, size, { most: 90 * Math.max(1, size / 17), turn: -.05, color: RED });
@@ -789,7 +793,7 @@ function play(tray, { order, wall, how, start }, { pace = 1, keys = false, say =
         const z = calm.matches ? 1 : clamp((clock - LONG) / .16);
         pen.words(VERDICT[result], 50, 42, 24 * (2 - z), { edge: INK, color: [WHITE, GOLD, "#a5e3c4"][result], turn: -.07 });
         pen.words(effect[result], 50, 62, 8, { edge: INK, color: WHITE, loud: false });
-        if (clock > LONG + OUTRO) end(result);
+        if (clock > LONG + outro) end(result);
       }
     };
     const frame = now => { next = requestAnimationFrame(frame); try { show(now); } catch (error) { end(null, error); } };

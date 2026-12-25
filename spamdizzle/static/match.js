@@ -55,11 +55,12 @@ export function level(n) {
 }
 
 export class Match {
-  /** patience: wie oft dieses Level schon danebenging. Mit jedem Mal hilft das Spiel mehr. */
+  /** patience: wie oft dieses Level schon danebenging. Mit jedem Mal hilft das Spiel mehr, höchstens viermal. Damit sich Verlieren nicht
+   * lohnt, zählen die Kalorien dann entsprechend weniger, siehe earn(). */
   constructor(goal, random = Math.random, patience = 0) {
     this.goal = goal;
     this.random = random;
-    this.patience = patience;
+    this.patience = Math.min(4, patience);
     this.turns = 0;
     this.luck = 0;   // wie sehr der Nachschub gerade hilft (bis 1) oder stört (bis -1), siehe steer()
     this.ids = 0;
@@ -305,9 +306,8 @@ export class Match {
       this.cells[at] = { ...this.fresh(), kind: power === "all" ? -1 : kind, power };
       made.push({ at, id: this.cells[at].id, kind: this.cells[at].kind, power, from: cells });
     }
-    const points = (gone.length * 20 + (opened.length + aspic.length) * 40 + made.length * 60 + shots.length * 40 + gone.filter(({ timer }) => timer).length * 60) * chain;
-    this.score += points;
-    const hurt = this.goal.boss ? points + 150 * gone.filter(({ spam }) => spam).length : 0;   // die eigenen Spammails bekommen ihm am schlechtesten
+    const full = (gone.length * 20 + (opened.length + aspic.length) * 40 + made.length * 60 + shots.length * 40 + gone.filter(({ timer }) => timer).length * 60) * chain, points = this.earn(full);
+    const hurt = this.goal.boss ? full + 150 * gone.filter(({ spam }) => spam).length : 0;   // die eigenen Spammails bekommen ihm am schlechtesten
     this.hurt += hurt;
     return { what: "clear", chain, gone, opened, aspic, shots, made, points, hurt, groups: groups.map(({ cells }) => cells) };
   }
@@ -356,11 +356,10 @@ export class Match {
 
   /** Unverdauliches, das ganz unten liegt, geht durch den Ausgang. -> ob eins dabei war */
   release(steps) {
-    const gone = this.cells.flatMap((cell, at) => cell.solid && row(at) === SIZE - 1 ? [{ at, id: cell.id }] : []), points = gone.length * 500;
+    const gone = this.cells.flatMap((cell, at) => cell.solid && row(at) === SIZE - 1 ? [{ at, id: cell.id }] : []), points = this.earn(gone.length * 500);
     if (!gone.length) return false;
     for (const { at } of gone) this.cells[at] = null;
     this.passed += gone.length;
-    this.score += points;
     steps.push({ what: "exit", gone, points });
     return true;
   }
@@ -434,6 +433,12 @@ export class Match {
     const { eat, aspic, locks, spam, offers, solid, boss } = this.left();
     return !aspic && !locks && !spam && !offers && !solid && !boss && eat.every(([, many]) => !many);
   }
+  /** Schreibt Kalorien gut. -> wie viele davon zählen */
+  earn(points) {
+    const counts = Math.round(points / (1 + this.patience * .1) / 10) * 10;
+    this.score += counts;
+    return counts;
+  }
   get stars() { return this.won ? 1 + this.goal.stars.filter(least => this.score >= least).length : 0; }
 
   /** Gewonnen: Aus übrigen Zügen werden Sprengsätze, dann fliegt alles in die Luft, was noch zünden kann. */
@@ -444,8 +449,7 @@ export class Match {
       for (const at of made) this.cells[at].power = this.pick(["row", "col", "bomb"]);
       this.moves -= made.length;
       if (made.length) {
-        this.score += made.length * 200;
-        steps.push({ what: "made", from: -1, made: made.map(at => ({ at, power: this.cells[at].power })), spent: made.length, points: made.length * 200 });
+        steps.push({ what: "made", from: -1, made: made.map(at => ({ at, power: this.cells[at].power })), spent: made.length, points: this.earn(made.length * 200) });
       }
       const ready = [...this.cells.keys()].filter(at => this.cells[at].power);
       if (!ready.length) break;

@@ -79,7 +79,7 @@ export async function map(g, n, pick, first = "") {
     const { saved } = g, last = Math.ceil(saved.level / ROUND), round = Math.ceil(turned / ROUND), today = feast();
     const leaf = (by, label) => el("button", { type: "button", className: "turn", "aria-label": label, title: label, textContent: by < 0 ? "‹" : "›", disabled: round + by < 1 || round + by > last, on: { click: () => {
       turned = Math.min(saved.level, by < 0 ? (round - 1) * ROUND : round * ROUND + 1);
-      world(turned).then(next => { if (!box.open) return; land = next; plan(); }).catch(g.crash);
+      world(turned).then(next => { if (!box.open) return; land = next; plan(); }).catch(error => { turned = n; console.error(error); });
     } } });
     chart = unroll(g, land, turned, at => { box.close(); pick(at); });
     heading.textContent = land.name;
