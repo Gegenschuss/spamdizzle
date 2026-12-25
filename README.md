@@ -62,6 +62,11 @@ lässt und weder Rechnung, Termin, Code noch Antwort ist und nicht von einem Kon
 in den richtigen Ordner: Das gilt ab dann für diesen Absender, auf beiden Maschinen. Gelernt wird aus dem Ordner wie aus dem
 Posteingang, also erst, wenn etwas gelesen ist.
 
+Schreiben binnen einer Stunde 25 oder mehr verschiedene Fremde, ist das wohl eine Mailbombe: Betrüger melden eine Adresse bei
+Hunderten Verteilern an, damit eine einzelne Mail untergeht. Der Filter warnt dann in der Übersicht und auf Wunsch per
+Nachricht, und solange es anhält, gilt Post von Fremden als unsicher. Mails, deren Betreff von Geld, Bestellungen oder
+Passwörtern handelt, lässt er dabei liegen. In drei Jahren echter Post schrieben nie mehr als fünf Fremde in einer Stunde.
+
 Schwankte der Filter bei einer Mail und lernt er danach Ähnliches als Spam, urteilt er noch einmal, solange sie ungelesen
 ist. Die Hürde liegt dann höher, bei 0,95 statt 0,9. So erwischt er auch die ersten Mails einer Welle.
 Im Zwischenordner gilt das in beide Richtungen: Erscheint ihm eine Mail inzwischen unverdächtig, legt er sie zurück in den

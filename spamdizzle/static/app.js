@@ -93,6 +93,21 @@ $("account").addEventListener("change", () => {
   draw(true);
 });
 
+const calm = new Set();   // Warnungen, die in diesem Fenster schon gelesen sind
+
+/** Eine Mailbombe: Wer sie bekommt, soll nach der einen Mail suchen, die darin untergehen soll. */
+function drawFlood(hit) {
+  // Gerundet, sonst läse ein Vorleseprogramm die Warnung bei jeder neuen Mail wieder vor.
+  const text = hit.map(({ name, flood }) => [name, `${longDay.format(flood.from * 1000)}, ${clock.format(flood.from * 1000)}`,
+    number.format([10000, 5000, 2500, 1000, 500, 250, 100, 50].find(n => flood.mails >= n) || 25)]).map(a =>
+    tone(t("Jemand will Dieter mästen: Seit {1} kamen in „{0}“ über {2} Mails von lauter Fremden.", ...a), t("Mailflut in „{0}“: Seit {1} kamen über {2} Mails von unbekannten Absendern.", ...a))).join(" ");
+  if ($("flood").dataset.text === text) return;
+  $("flood").dataset.text = text;
+  $("flood").hidden = !hit.length;
+  $("flood").replaceChildren(...hit.length ? [text, " ", t("Betrüger verstecken so gern eine einzelne Mail. Such nach einer von Bank, Shop oder Anbieter, die etwas bestätigt, das du nicht veranlasst hast."), " ",
+    el("button", { type: "button", className: "plain", textContent: t("Verstanden"), on: { click: () => { for (const a of hit) calm.add(a.name + a.flood.from); drawFlood([]); } } })] : []);
+}
+
 function drawBar() {
   const { accounts, active, error, repaired } = state.overview, ill = accounts.filter(a => a.problem);
   $("running").textContent = !accounts.length ? t("kein Postfach") : !ill.length ? t("läuft auf {0}", state.overview.machine) :
@@ -108,6 +123,7 @@ function drawBar() {
       t("Die Lerndaten waren beschädigt, etwa nach einem Stromausfall. Es gilt wieder die Sicherung vom {0}. Was seitdem dazukam, lernt der Filter von selbst nach.", since)) :
     repaired === 0 ? tone("Dieter hat das Gedächtnis verloren: Die Lerndaten waren beschädigt, und eine Sicherung gab es noch nicht. Gerade wird neu aus deinen Ordnern gelernt.",
       "Die Lerndaten waren beschädigt, und eine Sicherung gab es noch nicht. Der Filter lernt gerade neu aus deinen Ordnern.") : "";
+  drawFlood(accounts.filter(a => a.flood && !calm.has(a.name + a.flood.from)));
   if (accounts.length !== $("account").length - 1 || accounts.some((a, i) => $("account").options[i + 1].value !== a.name)) {
     $("account").replaceChildren(el("option", { value: "", textContent: t("alle") }),
       ...accounts.map(a => el("option", { value: a.name, textContent: a.name })));

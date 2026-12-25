@@ -166,12 +166,12 @@ class Service:
                 LOG.exception("Adressbuch %s: unerwarteter Fehler", book.name)
 
     def sound(self):
-        """Ein Postfach geht seit Stunden nicht mehr, oder jetzt wieder: Bescheid sagen, wenn das gewünscht ist"""
+        """Ein Postfach geht seit Stunden nicht mehr oder jetzt wieder, oder es wird geflutet: Bescheid sagen, wenn das gewünscht ist"""
         if not self.cfg.alert or self.telling and self.telling.is_alive():
             return
-        down, up = self.alarm.look(self.workers)
-        if down or up:
-            self.telling = threading.Thread(target=self.alarm.tell, args=(self.cfg, list(self.workers), down, up), name="Nachricht", daemon=True)
+        news = self.alarm.look(self.workers)
+        if any(news.values()):
+            self.telling = threading.Thread(target=self.alarm.tell, args=(self.cfg, list(self.workers), news), name="Nachricht", daemon=True)
             self.telling.start()
 
     def back_up(self):

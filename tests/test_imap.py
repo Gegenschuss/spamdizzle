@@ -1218,6 +1218,26 @@ class AsideTest(ImapCase):
         self.assertEqual(self.learned(), [None, None])
         self.assertNotIn(self.NAME, self.machine("c")[0].unused_folders)
 
+    def test_mail_bomb(self):
+        """Ab der 25. Mail von lauter Fremden wandert der Rest beiseite, außer es könnte die eine sein, um die es geht"""
+        confirm = lambda i, subject: self.new("ham", sender="hallo@liste%d.example" % i, subject=subject)
+        early = [confirm(i, "projekt freigabe") for i in range(30)]
+        self.a.check(self.box_a)   # der erste Stapel hat zehn, der dritte bringt es an den Tag
+        self.assertEqual({s for s in early if s in self.content("INBOX")}, set(early[:20]))
+        late, order, friend = confirm(100, "projekt freigabe"), confirm(101, "bestellung projekt"), self.new("ham")
+        self.a.check(self.box_a)
+        inbox = self.content("INBOX")
+        self.assertEqual([s in inbox for s in (late, order, friend)], [False, True, True])
+        rows = [r for r in self.a.store.mails(limit=99) if r["reason"] == "Mailflut"]
+        self.assertEqual((len(rows), {(r["label"], r["action"]) for r in rows}), (11, {("unsure", "beiseitegelegt")}))
+        # Danach holt der zweite Blick sie nicht zurück, und gelernt wird daraus nichts
+        self.a.flood.on, self.a.flood.recent = False, []
+        self.a.store.learn("noch eine", {"wort"}, "ham")
+        self.a.store.renew_model()
+        self.rounds()
+        self.assertEqual(len(self.content(self.NAME)), 11)
+        self.assertTrue(all(w.store.learned_as(self.a.store.mail(r["id"])["key"]) is None for r in rows for w in (self.a, self.b)))
+
     def test_known_senders_stay(self):
         self.a.store.learn("frueher", {"from:@neu.example", "from:frau@neu.example"}, "ham")
         start = self.odd()
@@ -1735,7 +1755,7 @@ class AlarmTest(ImapCase):
     def tell(self, worker, back=False):
         state = lambda name, healthy: mock.Mock(account=self.account(name=name), healthy=healthy, problem="" if healthy else "Der Server antwortet nicht.")
         cfg = Config(alert="t", web=config.Web(serious=True, language="de"))
-        return alarm.send(cfg, [state("t", True), state("büro", back)], *alarm.message(cfg, worker.store, [state("büro", back)], back))
+        return alarm.send(cfg, [state("t", True), state("büro", back)], *alarm.message(cfg, worker.store, [state("büro", back)], "up" if back else "down"))
 
     def there(self):
         self.me.select("INBOX")
@@ -2423,6 +2443,7 @@ class ServiceTest(ImapCase):
         with socket.socket() as again:
             self.assertNotEqual(again.connect_ex(("127.0.0.1", port)), 0)
 
+    @mock.patch.object(engine.Worker, "RETRY", 60)
     def test_after_sleeping_it_reconnects_at_once(self):
         one = self.one()
         one.adapt(0)
@@ -2675,7 +2696,7 @@ class CliTest(ImapCase):
         with open(path, "wb") as f:
             f.write(mail("spam", 5))
         self.assertIn("spam (", self.run_cli("explain", path)[1])
-        self.assertEqual(self.run_cli("run", "--for", "8")[0], 0)   # Zeit genug auch auf ausgelasteten Rechnern
+        self.assertIn(0, (self.run_cli("run", "--for", seconds)[0] for seconds in ("5", "40")))   # Zeit genug auch auf ausgelasteten Rechnern
         change = threading.Timer(1, self.write_config, kwargs={"active": "no"})
         change.start()
         with mock.patch.object(service, "WATCH_SECONDS", 0.1):

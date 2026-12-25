@@ -124,7 +124,7 @@ function drawAlert(g) {
   address.addEventListener("input", update);
   update();
   return el("section", { className: "group" }, el("h2", { tabIndex: -1, textContent: tone("Wenn der Magen streikt", "Störungen") }),
-    el("p", { className: "help", textContent: t("Ein Passwort ist abgelaufen, ein Server antwortet nicht: Geht ein Postfach länger als drei Stunden nicht, gibt es eine kurze Nachricht mit seinem Namen und dem Grund. Und eine, wenn es wieder läuft.") }),
+    el("p", { className: "help", textContent: t("Ein Passwort ist abgelaufen, ein Server antwortet nicht: Geht ein Postfach länger als drei Stunden nicht, gibt es eine kurze Nachricht mit seinem Namen und dem Grund. Und eine, wenn es wieder läuft. Eine Mailbombe wird genauso gemeldet.") }),
     el("label", { className: "line" }, el("span", { textContent: t("Nachricht an") }), where), field, result, el("div", { className: "actions" }, proof));
 }
 

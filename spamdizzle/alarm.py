@@ -1,4 +1,4 @@
-"""Sagt Bescheid, wenn ein Postfach seit Stunden nicht geht, je Störung einmal, und wenn es wieder läuft.
+"""Sagt Bescheid, wenn ein Postfach seit Stunden nicht geht, je Störung einmal, und wenn es wieder läuft. Und bei einer Mailbombe.
 
 Entweder als Mail, die der Filter selbst in ein anderes Postfach legt: Davon erfährt niemand außer dem eigenen Mailserver.
 Oder als kurze Nachricht an eine Adresse, wie sie ntfy versteht, dann klingelt das Telefon.
@@ -22,7 +22,7 @@ import ssl
 import time
 from urllib.parse import quote, urlsplit
 
-from . import language, mascot
+from . import flood, language, mascot
 from .imapbox import Mailbox, MailboxError
 
 LOG = logging.getLogger("spamdizzle")
@@ -46,7 +46,8 @@ class Watch:
             self.told = set()
 
     def look(self, workers):
-        """-> (seit Stunden gestört und noch nicht gemeldet, gemeldet und inzwischen wieder in Ordnung)"""
+        """-> {"down": seit Stunden gestört und noch nicht gemeldet, "up": gemeldet und inzwischen wieder in Ordnung,
+        "flood": in einer Mailflut, von der noch niemand weiß}"""
         now, down, up = time.monotonic(), [], []
         names = {w.account.name for w in workers}
         self.told &= names   # entfernt: Kommt ein Postfach unter diesem Namen wieder, fängt es von vorn an
@@ -59,10 +60,17 @@ class Watch:
                     up.append(worker)
             elif worker.problem and now - self.since.setdefault(name, now) >= AFTER and name not in self.told:
                 down.append(worker)
-        return down, up
+        return {"up": up, "down": down, "flood": [w for w in workers if self.untold(w.account.name)]}
 
-    def tell(self, cfg, workers, down, up):
-        for some, back in ((up, True), (down, False)):
+    def untold(self, name):
+        try:
+            now = flood.last(self.store, name)
+        except sqlite3.Error:   # darum kümmert sich schon der Dienst
+            return None
+        return now if now and not now["told"] and time.time() - now["until"] < flood.SAME else None
+
+    def tell(self, cfg, workers, news):
+        for kind, some in news.items():
             if not some:
                 continue
             names = [w.account.name for w in some]
@@ -71,15 +79,18 @@ class Watch:
             for name in names:
                 self.since.pop(name, None)
             try:
-                to = send(cfg, workers, *message(cfg, self.store, some, back))
+                to = send(cfg, workers, *message(cfg, self.store, some, kind))
             except (AlarmError, OSError, MailboxError, imaplib.IMAP4.error) as e:
                 LOG.warning("Nachricht über %s kam nicht an: %s", ", ".join(names), e)
-                if not back:
+                if kind == "down":
                     continue
             else:
                 LOG.info("Nachricht über %s geschickt: %s", ", ".join(names), to)
-            self.told = self.told - set(names) if back else self.told | set(names)
+            if kind != "flood":
+                self.told = self.told - set(names) if kind == "up" else self.told | set(names)
             try:
+                for name in names if kind == "flood" else ():   # auch wenn sie nicht ankam: Die Warnung steht ohnehin in der Weboberfläche
+                    self.store.set("flood:" + name, json.dumps(dict(self.untold(name) or {}, told=True)))
                 self.store.set("alarm", json.dumps(sorted(self.told)))
             except sqlite3.Error:   # etwa weil genau das die Störung ist: Platte voll
                 pass
@@ -91,7 +102,7 @@ def _words(cfg):
     return language.catalog(wanted or language.of_terminal())
 
 
-def message(cfg, store, some, back=False):
+def message(cfg, store, some, kind="down"):
     """-> (Titel, Text, Kennung)"""
     words, name = _words(cfg), mascot.load(store)["name"]
 
@@ -101,7 +112,14 @@ def message(cfg, store, some, back=False):
         title = tell("Dieter übt Alarm", "Probe von spamdizzle")
         text = [tell("Nur eine Probe. Klemmt ein Postfach länger als drei Stunden, klingt es genauso.",
                      "Das ist eine Probe. So meldet sich der Filter, wenn ein Postfach länger als drei Stunden nicht erreichbar ist.")]
-    elif back:
+    elif kind == "flood":
+        names = ", ".join(w.account.name for w in some)
+        title = tell("Jemand will Dieter mästen: %s", "Mailflut: %s", names)
+        text = [tell("Hier kommen gerade massenhaft Mails von Fremden an. So wollen Betrüger eine einzelne Mail verstecken.",
+                     "Hier kommen gerade ungewöhnlich viele Mails von unbekannten Absendern an. Betrüger verstecken so oft eine einzelne Mail."),
+                tell("Such nach einer Mail von Bank, Shop oder Anbieter, die etwas bestätigt, das du nicht veranlasst hast.",
+                     "Such nach einer Mail von Bank, Shop oder Anbieter, die etwas bestätigt, das du nicht veranlasst hast.")]
+    elif kind == "up":
         names = ", ".join(w.account.name for w in some)
         title = tell("Dieter frisst wieder: %s", "Wieder erreichbar: %s", names)
         text = [tell("Alles wieder im Lot, neue Mails werden wieder geprüft.", "Neue Mails werden dort wieder geprüft.")]
@@ -115,7 +133,7 @@ def message(cfg, store, some, back=False):
                      "Solange wird dort kein Spam aussortiert. Ändern lässt sich das in der Weboberfläche unter „Postfächer“.")]
     text.append(tell("Gemeldet von %s", "Gemeldet von %s", socket.gethostname()))
     # Zwei Maschinen bemerken dieselbe Störung: Daran erkennt die zweite, dass schon eine Mail da ist.
-    what = " ".join(sorted(w.account.owner() for w in some)) + str(back) if some else secrets.token_hex(8)
+    what = " ".join(sorted(w.account.owner() for w in some)) + kind if some else secrets.token_hex(8)
     return title, "\n\n".join(text), "<alarm.%s.%s@spamdizzle.invalid>" % (datetime.date.today().strftime("%Y%m%d"), hashlib.sha256(what.encode()).hexdigest()[:12])
 
 

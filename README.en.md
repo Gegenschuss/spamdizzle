@@ -64,6 +64,11 @@ and is not an invoice, appointment, code or reply and does not come from a conta
 to the right folder: from then on, this applies to that sender, on both machines. The filter learns from the folder as it does
 from the inbox, that is, only once an email has been read.
 
+If 25 or more different strangers write within an hour, it is probably a mail bomb: fraudsters sign an address up for hundreds
+of mailing lists so that a single email gets lost. The filter then warns you in the overview and, if you like, with a message.
+While it lasts, mail from strangers counts as unsure, except when the subject is about money, orders or passwords. In three
+years of real mail, never more than five strangers wrote within an hour.
+
 If the filter was undecided about an email and learns something similar as spam later on, it judges the email again as long as
 it is unread. The bar is higher then, 0.95 instead of 0.9. That is how it also catches the first emails of a wave.
 For the extra folder this works both ways: if an email no longer looks suspicious, it goes back to the inbox. After three days

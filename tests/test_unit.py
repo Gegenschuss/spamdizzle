@@ -33,7 +33,7 @@ import zlib
 from unittest import mock
 from xml.etree import ElementTree
 
-from spamdizzle import (addressbook, alarm, bayes, cli, config, corpus, engine, evaluate, imapbox, language, mascot, model, palette,
+from spamdizzle import (addressbook, alarm, bayes, cli, config, corpus, engine, evaluate, flood, imapbox, language, mascot, model, palette,
                         report, service, store, tokenizer, transfer, web)
 from spamdizzle.store import CORPUS, FORMER, LIVE, Store
 from tests import merkmale
@@ -2149,6 +2149,65 @@ class FakeDav(http.server.BaseHTTPRequestHandler):
     do_PROPFIND = do_REPORT = handle_dav
 
 
+class FloodTest(TempCase):
+    """Eine Mailbombe: auf einmal schreiben lauter Fremde"""
+
+    def setUp(self):
+        super().setUp()
+        self.db, self.now = self.store(), time.time() - 40 * 86400
+        self.watch = flood.Watch(self.db, "t")
+
+    def mails(self, n, seconds, start="x"):
+        """n Mails von n fremden Domains, gleichmäßig verteilt -> Zustand nach jeder"""
+        out = []
+        for i in range(n):
+            self.now += seconds / n
+            out.append(self.watch.see([(self.now, "%s%d.example" % (start, i))]))
+        return out
+
+    def test_normal_days_are_none(self):
+        for day in range(5):
+            self.assertFalse(any(self.mails(60, 86400, "tag%d" % day)))
+        self.assertFalse(any(self.watch.see([(self.now, "eine.example")]) for _ in range(200)))   # viele von einem sind keine Flut
+        self.assertIsNone(flood.last(self.db, "t"))
+
+    def test_begins_and_ends(self):
+        states = self.mails(100, 1200)
+        self.assertEqual(states.index(True), 24)
+        self.assertTrue(all(states[24:]))
+        found = flood.last(self.db, "t")
+        self.assertEqual((found["mails"], found["told"]), (100, False))
+        self.db.set("flood:t", json.dumps(dict(found, told=True)))
+        self.now += 7200
+        self.assertFalse(self.watch.see([(self.now, "spaet.example")]))
+        again = flood.Watch(self.db, "t")   # neu gestartet, und es geht noch einmal los
+        self.assertTrue(again.see([(self.now + i, "n%d.example" % i) for i in range(40)]))
+        self.assertEqual((flood.last(self.db, "t")["from"], flood.last(self.db, "t")["told"], flood.last(self.db, "t")["mails"]), (found["from"], True, 140))
+        self.now += 3 * 86400
+        self.assertTrue(again.see([(self.now + i, "m%d.example" % i) for i in range(40)]))
+        self.assertEqual((flood.last(self.db, "t")["told"], flood.last(self.db, "t")["mails"]), (False, 40))
+
+    def test_a_busy_mailbox_needs_more(self):
+        for day in range(20):
+            with mock.patch.object(flood.datetime, "date", mock.Mock(today=mock.Mock(return_value=datetime.date(2026, 12, 1 + day)))):
+                self.assertFalse(any(self.mails(18, 3000, "tag%d" % day)))
+            self.now += 80000
+        self.assertEqual((len(json.loads(self.db.get("strangers:t"))), self.watch.usual()), (flood.DAYS, 18))
+        self.assertFalse(any(self.mails(60, 3000, "a")))
+        self.assertTrue(any(self.mails(90, 3000, "b")))
+
+    def test_backlog_counts_by_arrival(self):
+        self.assertFalse(self.watch.see([(self.now - i * 1800, "alt%d.example" % i) for i in range(140)]))   # drei Tage ungelesene Post auf einmal
+        self.assertFalse(self.watch.see([]))
+        self.assertFalse(self.watch.see([(time.time() + 9e6, "zukunft.example")]))
+
+    def test_what_stays_in_the_inbox(self):
+        for subject in ("Ihre Bestellung 12", "Überweisung ausgeführt", "Your order has shipped", "Security alert", "Neues Passwort", "Su pedido", "Votre commande", "Seu pagamento"):
+            self.assertTrue(flood.precious(subject), subject)
+        for subject in ("Willkommen!", "Confirm your subscription", "Bitte bestätige deine Anmeldung", "Welcome to our newsletter", "Bordeaux im Angebot"):
+            self.assertFalse(flood.precious(subject), subject)
+
+
 class FakeWorker:
     def __init__(self, name, problem="", healthy=None, **options):
         self.account = config.Account(name=name, host="imap.example.de", user=name + "@example.de", **options)
@@ -2195,10 +2254,10 @@ class AlarmTest(TempCase):
             sent.append(title)
             if fails:
                 raise fails
-        down, up = watch.look(workers)
-        if down or up:
+        news = watch.look(workers)
+        if any(news.values()):
             with mock.patch.object(alarm, "send", send), self.assertLogs("spamdizzle"):
-                watch.tell(self.config(serious=True, language="de"), workers, down, up)
+                watch.tell(self.config(serious=True, language="de"), workers, news)
         return sent
 
     def test_once_per_outage(self):
@@ -2244,6 +2303,17 @@ class AlarmTest(TempCase):
         self.assertEqual(len(self.round(watch, [a], 0, OSError("kein Netz"))), 1)
         self.assertEqual(self.round(watch, [a], 0), [])   # eine Entwarnung wird nicht nachgereicht
 
+    def test_a_flood_is_told_once(self):
+        a, b, watch = FakeWorker("a"), FakeWorker("b"), alarm.Watch(self.db)
+        now = time.time()
+        self.db.set("flood:a", json.dumps({"from": now - 900, "until": now, "mails": 80, "told": False}))
+        self.assertEqual([self.round(watch, [a, b]) for _ in range(2)], [["Mailflut: a"], []])
+        self.assertEqual(flood.last(self.db, "a")["mails"], 80)
+        self.db.set("flood:b", json.dumps({"from": 5, "until": now - 2 * flood.SAME, "mails": 80, "told": False}))   # längst vorbei
+        self.assertEqual(self.round(watch, [a, b]), [])
+        self.db.set("flood:b", json.dumps({"from": now, "until": now, "mails": 80, "told": False}))
+        self.assertEqual([len(self.round(watch, [a, b], 0, OSError("kein Netz"))) for _ in range(2)], [1, 0])
+
     def test_a_broken_store_is_no_obstacle(self):
         with mock.patch.object(Store, "get", side_effect=sqlite3.DatabaseError("malformed")), mock.patch.object(Store, "set", side_effect=sqlite3.OperationalError("full")):
             a, watch = FakeWorker("a", "Weg"), alarm.Watch(self.db)
@@ -2255,17 +2325,17 @@ class AlarmTest(TempCase):
         for code in language.LANGUAGES:
             for serious in (False, True):
                 cfg, keys = self.config(serious=serious, language=code), set()
-                for some, back in (([], False), (workers[:1], False), (workers, False), (workers[:1], True)):
-                    title, text, key = alarm.message(cfg, self.db, some, back)
+                for some, kind in (([], "down"), (workers[:1], "down"), (workers, "down"), (workers[:1], "up"), (workers[:1], "flood")):
+                    title, text, key = alarm.message(cfg, self.db, some, kind)
                     keys.add(key)
                     self.assertRegex(key, report._ID)
                     self.assertEqual("Helga" in title, not serious, title)
                     self.assertNotRegex(title + text, "Dieter|chef@|AUTHENTICATION|%d|\ue000")
                     self.assertNotIn("\n", title)
-                    self.assertEqual("Anmeldung abgelehnt" in text, code == "de" and bool(some) and not back)
+                    self.assertEqual("Anmeldung abgelehnt" in text, code == "de" and bool(some) and kind == "down")
                     self.assertEqual("Büro" in title + text, bool(some))
                     self.assertIn(alarm.socket.gethostname(), text)
-                self.assertEqual(len(keys), 4)
+                self.assertEqual(len(keys), 5)
         cfg = self.config(language="auto")
         cfg.accounts = [FakeWorker("x", report="fr").account]
         self.assertIn("Signalé par", alarm.message(cfg, self.db, workers)[1])

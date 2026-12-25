@@ -291,9 +291,11 @@ const BRIEF = {
   "Sperrliste": t("Sperrliste"), "Freigabeliste": t("Freigabeliste"), "bekannter Kontakt": t("bekannter Kontakt"), "bekannter Absender": t("bekannter Absender"),
   "bekannter Spam-Absender": t("bekannter Spam-Absender"), "zurückgeholt": t("zurückgeholt"), "nachträglich": t("nachträglich erkannt"),
   "Doppelgänger": t("Doppelgänger"),
+  "Mailflut": t("Mailflut"),
 };
 const REASONS = {
   "Doppelgänger": t("Vorsicht: Diese Domain sieht einer bekannten zum Verwechseln ähnlich, von ihr kam aber noch nie etwas. Prüf die Adresse Buchstabe für Buchstabe, bevor du antwortest, etwas öffnest oder überweist."),
+  "Mailflut": t("Sie kam mitten in einer Flut von Mails unbekannter Absender. So lange gilt alles als unsicher, was von Fremden kommt."),
   "nachträglich": t("Nachträglich erkannt: Zuerst schien diese Mail unverdächtig, dann lernte der Filter Ähnliches als Spam."),
   "Sperrliste": t("Dieser Absender steht auf deiner Sperrliste."),
   "Freigabeliste": t("Dieser Absender steht auf deiner Freigabeliste."),

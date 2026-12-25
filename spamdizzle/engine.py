@@ -38,7 +38,7 @@ import threading
 import time
 from dataclasses import dataclass, field, replace
 
-from . import addressbook, bayes, language, mascot, model, report, tokenizer
+from . import addressbook, bayes, flood, language, mascot, model, report, tokenizer
 from .config import FULL, ConfigError, disk_full
 from .imapbox import LoginError, Mailbox, MailboxError, imap_date, imap_day, pause
 from .store import CORPUS, damaged
@@ -179,6 +179,7 @@ class Filter:
         self.trash = None
         self.maybe_folder = self.maybe_name = None   # der Ordner für unsichere Mails, und wie er heißen soll
         self.news_folder = self.news_name = None     # und der für Newsletter
+        self.flood = flood.Watch(store, account.name)
         self.looked = {}         # Stand des Gelernten beim letzten Blick dort hinein
 
     # --- Vorbereitung ---
@@ -662,6 +663,7 @@ class Filter:
             if decided:   # was der Nutzer während des Probelaufs selbst entschieden hat, bleibt, wo es ist
                 self.store.mark_handled("check", *where, [j.uid for j in decided])
                 judged = [j for j in judged if j not in decided]
+            self.watch_flood(judged)
             aside = [j for j in judged if self.wants_aside(j)]
             unsure += aside
             news += [j for j in judged if j.news]
@@ -678,6 +680,20 @@ class Filter:
             box.select(self.spam_folder, readonly=False)
             self.confirm_moves(box, moved)
         return len(uids)
+
+    def watch_flood(self, mails):
+        """In einer Mailbombe gilt alles von Fremden als unsicher, außer es könnte die eine Mail sein, um die es dabei geht."""
+        strangers = [m for m in mails if m.verdict.stranger and m.verdict.label != "spam"]
+        if self.flood.see([(self.arrived(m), tokenizer.base_domain(tokenizer.domain_of(m.address))) for m in strangers]):
+            for m in strangers:
+                if m.verdict.reason == "gelernt" and not flood.precious(m.title):
+                    m.verdict = replace(m.verdict, label="unsure", score=max(m.verdict.score, self.cfg.unsure_threshold), reason="Mailflut")
+                    m.news = False
+
+    @staticmethod
+    def arrived(mail):
+        when = imaplib.Internaldate2tuple(b'INTERNALDATE "%s"' % mail.received.encode("ascii", "replace"))
+        return time.mktime(when) if when else time.time()
 
     def wants_aside(self, mail):
         return bool(self.maybe_name and self.cfg.active and self.marks and mail.verdict.label == "unsure" and mail.verdict.stranger)
@@ -723,7 +739,8 @@ class Filter:
             (self.confirm_maybe if kind == "maybe" else self.confirm_news)(box, [place for place in places if place])
             arrived = {place[1]: mail for place, mail in zip(places, mails) if place and place[1] and place[0] == box.validity}
             self.store.mark_handled("check", self.account.name, folder, box.validity, arrived)
-            self.store.mark_handled("again", self.account.name, folder, box.validity, [u for u, mail in arrived.items() if mail.verdict.score >= WAVERED])
+            self.store.mark_handled("again", self.account.name, folder, box.validity, [
+                u for u, mail in arrived.items() if mail.verdict.score >= WAVERED and mail.verdict.reason != "Mailflut"])   # die gälte danach als erwünscht
 
     def reconsider_aside(self, box):
         """Der zweite Blick auch auf das Beiseitegelegte. Was inzwischen unverdächtig ist, kommt in den Posteingang. Nach drei

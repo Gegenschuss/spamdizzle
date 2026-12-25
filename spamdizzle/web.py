@@ -30,7 +30,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, addressbook, alarm, config, corpus, engine, language, mascot, palette, tokenizer, transfer
+from . import __version__, addressbook, alarm, config, corpus, engine, flood, language, mascot, palette, tokenizer, transfer
 from .imapbox import Mailbox
 from .store import CORPUS, damaged
 
@@ -369,6 +369,10 @@ class Site:
 
     # --- Auskünfte ---
 
+    def _flood(self, name):
+        found = flood.last(self.store, name)
+        return {key: found[key] for key in ("from", "mails")} if found and time.time() - found["until"] < flood.SHOWN else None
+
     def _repaired(self):
         """Eine Woche lang erfährt es, wer den Filter betreibt: Von wann ist die Sicherung, die seitdem gilt? 0: Es gab keine."""
         then, since = map(float, (self.store.get("repaired") or "0 0").split())
@@ -383,7 +387,7 @@ class Site:
                 continue
             last, worker = store.get("ok:" + account.name), self.service.worker(account.name)
             accounts.append({"name": account.name, "user": account.user, "active": account.active, "private": account.private,
-                             "ok": float(last) if last else None, "wanted": store.wanted(account.name),
+                             "flood": self._flood(account.name), "ok": float(last) if last else None, "wanted": store.wanted(account.name),
                              "problem": worker.problem if worker else "", "healthy": bool(worker and worker.healthy)})
         return {
             "who": who, "version": __version__, "build": self.build, "machine": socket.gethostname().partition(".")[0], "days": DAYS,
