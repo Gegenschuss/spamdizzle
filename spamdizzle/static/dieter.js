@@ -57,15 +57,16 @@ export function say(text, mood) {
 /** Nach jedem Abgleich. Er spricht nur, wenn sich etwas geändert hat. */
 export function wakeDieter() {
   if (!dieter) return;
-  const [mood, facts] = condition(), key = mood + facts.join();
+  const [mood, facts] = condition(), key = mood + facts.join(), well = mood === "happy" || mood === "sniff";
   treat();
   $("beware").classList.toggle("urgent", state.overview.belly > 0);
-  if (mood === "happy" || mood === "sniff") tempt();
-  if (key === before) return;
+  if (well) tempt();
+  // Nach dem Spiel ändert sich gleich, was ihm quer liegt. Das soll den Abschied nicht übertönen, eine Störung schon.
+  if (key === before || well && performance.now() < parted) return;
   before = key;
   const jokes = [...JOKES.slice(start), ...JOKES.slice(0, start)];
-  lines = mood === "happy" || mood === "sniff" ? facts.flatMap((fact, i) => [fact, jokes[i]]).concat(jokes.slice(facts.length)) : facts;
-  if (parting) { lines = [parting, ...lines]; play("spit", 700); iris(); }
+  lines = well ? facts.flatMap((fact, i) => [fact, jokes[i]]).concat(jokes.slice(facts.length)) : facts;
+  if (parting) { lines = [parting, ...lines]; parted = performance.now() + 8000; play("spit", 700); iris(); }
   parting = "";
   at = 0;
   say(lines[0], mood);
@@ -157,7 +158,7 @@ function treat() {
 
 // --- Verschluckt: So geht es ins Spiel hinein und wieder heraus ---
 
-let gulping = false, dark = null, rescue = 0, greeting = "", parting = "";
+let gulping = false, dark = null, rescue = 0, greeting = "", parting = "", parted = 0;
 
 /** Der Mund geht auf, das Bild fliegt hinein. Dunkel bleibt es, bis das Spiel so weit ist. words: was er drinnen als Erstes sagt */
 export async function swallow(words = "") {
@@ -274,7 +275,7 @@ export function placeDieter(where) {
   if (!dieter) return "";
   const { id } = dieter.parentNode;
   $(where).append(dieter);
-  if (where !== "poke") { dieter.dataset.mood = "happy"; parting = ""; shoo(); }
+  if (where !== "poke") { dieter.dataset.mood = "happy"; parting = ""; parted = 0; shoo(); }
   if (where === "poke") starve(9000 + Math.random() * 6000); else clearTimeout(hunger);
   before = "";
   festoon();

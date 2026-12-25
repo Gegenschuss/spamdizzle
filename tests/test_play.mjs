@@ -267,6 +267,25 @@ const tests = {
     await game.enter();
     assert.equal(peek().run.banter.textContent, "Nanu");
   },
+  /** Kurz nach dem Spiel liest die Übersicht neu, was ihm quer liegt. Sein Abschied bleibt trotzdem stehen. */
+  async the_farewell_is_not_talked_over() {
+    const { core, dieter } = await load(stand()), says = () => { dieter.wakeDieter(); return $("say").textContent; };
+    $("app").animate = () => ({ finished: Promise.resolve(), cancel() {} });
+    core.state.overview = { ...server.overview, accounts: [{}], learned: { spam: 500, ham: 500 }, need: 100, medals: [], active: true, belly: 7 };
+    core.state.dots = [];
+    assert.ok(says().startsWith("7 Spammails"));
+    dieter.placeDieter("poke");   // er kommt aus dem Spiel zurück
+    dieter.spitOut("Tschüs");
+    assert.equal(says(), "Tschüs");
+    core.state.overview.belly = 0;
+    await run(3000);
+    assert.equal(says(), "Tschüs");
+    core.state.overview.accounts[0].problem = "weg";   // das ist wichtiger
+    assert.ok(says().startsWith("Mir ist schlecht"));
+    core.state.overview.accounts[0].problem = "";
+    await run(6000);
+    assert.ok(!/schlecht|Tschüs/.test(says()));
+  },
   async music_plays_again_on_the_second_visit() {
     const node = () => new Proxy({ connect: x => x }, { get: (o, key) => key in o ? o[key] : ["gain", "frequency", "Q", "threshold", "ratio"].includes(key) ? { setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} } : () => {}, set: () => true });
     globalThis.AudioContext = class {
