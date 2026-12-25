@@ -53,12 +53,13 @@ def playing(store, who=""):
 def game(store, who="", tin=None):
     """Ein Spielstand von Dosenrausch, {} heißt: noch nie gespielt. Mit dem Filtern und den Medaillen hat er nichts zu tun. Ohne tin: der letzte"""
     try:
-        return _chapters(json.loads(store.get(TINS[playing(store, who) if tin is None else tin] + who) or "{}"))
-    except sqlite3.Error:
+        found = json.loads(store.get(TINS[playing(store, who) if tin is None else tin] + who) or "{}")
+        return chapters(found) if isinstance(found, dict) else {}
+    except (sqlite3.Error, ValueError, TypeError, AttributeError):   # nicht zu lesen, oder darin steht Unsinn: Das darf nur das Spiel etwas kosten
         return {}
 
 
-def _chapters(game):
+def chapters(game):
     """Anfangs gab es nur ein Spiel mit einer einzigen Reihe von Leveln. Das ist heute das erste Kapitel mit seinen 36, der Rest zählt als Endlosrunden.
     demo/saves.js macht dasselbe."""
     if not game or "ways" in game:

@@ -8,19 +8,21 @@ const few = some => Array.isArray(some) && some.length < 100 && some.every(n => 
 const row = most => some => Array.isArray(some) && some.length === most.length && some.every((n, i) => whole(n, most[i]));   // je Kapitel eine Zahl
 const RULES = {
   ...Object.fromEntries(Object.entries(MOST).map(([name, most]) => [name, n => whole(n, most)])), ...Object.fromEntries(SWITCHES.map(name => [name, on => typeof on === "boolean"])),
-  level: n => whole(n, MOST.level) && n > 0, stars: text => typeof text === "string" && /^[0-3]{0,999}$/.test(text), mails: few, lore: few, poems: few,
+  level: n => whole(n, MOST.level) && n > 0, stars: text => typeof text === "string" && /^[0-3]{0,120}$/.test(text), mails: few, lore: few, poems: few,
   spells: some => some && typeof some === "object" && !Array.isArray(some) && Object.keys(some).length < 20 && Object.entries(some).every(([name, n]) => /^[a-z]{1,10}$/.test(name) && whole(n, 99)),
   chapter: n => [-1, 0, 1, 2, 3].includes(n), ways: row([36, 36, 36, 12]), told: row(Array(5).fill(999)), endless: row(Array(4).fill(999)), fails: row(Array(4).fill(99)),
-  best: rows => Array.isArray(rows) && rows.length <= 10 && rows.every(row => Array.isArray(row) && row.length === 3 && row.every((n, i) => whole(n, [1e7, 999, 1e6][i]))),
+  best: rows => Array.isArray(rows) && rows.length <= 10 && rows.every(row => Array.isArray(row) && row.length === 3 && row.every((n, i) => whole(n, [1e7, 120, 1e6][i])) && row[1] > 0),
 };
 
 /** -> nur, was in einen Spielstand gehört, oder null, wenn es keiner ist */
 export function checked(stand) {
   if (!stand || typeof stand !== "object" || !("level" in stand)) return null;
   const known = Object.keys(RULES).filter(name => name in stand);
-  return known.every(name => RULES[name](stand[name])) ? Object.fromEntries(known.map(name => [name, stand[name]])) : null;
+  const { level, ways, chapter = 0, endless = [] } = stand;
+  if (!known.every(name => RULES[name](stand[name])) || ways && (level !== ways.reduce((sum, n) => sum + n, 1) || chapter === 3 && ways.slice(0, 3).some(n => n < 36) || endless.some((n, c) => n && ways[c] < [36, 36, 36, 12][c]))) return null;
+  return Object.fromEntries(known.map(name => [name, stand[name]]));
 }
-/** Anfangs gab es nur ein Spiel mit einer einzigen Reihe von Leveln. Das ist heute das erste Kapitel. Dasselbe macht _chapters in mascot.py. */
+/** Anfangs gab es nur ein Spiel mit einer einzigen Reihe von Leveln. Das ist heute das erste Kapitel. Dasselbe macht chapters in mascot.py. */
 export function chapters(stand) {
   if (!stand || typeof stand !== "object" || stand.ways) return stand;
   const { level, stars = "", fails = 0, best = [] } = stand, done = level - 1;

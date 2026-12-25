@@ -16,13 +16,14 @@ const saves = await import(pathToFileURL(join(process.argv[2], "saves.js")));
 const stands = JSON.parse(readFileSync(0, "utf8")), [good] = stands;
 const ask = body => saves.answer("game", body && JSON.stringify(body));
 
+const at = level => ({ ...good, level, ways: [level - 1, 0, 0, 0] });
 const bare = { who: "", tin: 0, tins: [null, null, null] }, row = [good.level, [...good.stars].reduce((all, n) => all + Number(n), 0), good.day, [...good.stars].filter(n => n === "3").length, good.lore.length, good.mails.length, good.best[0][0], good.ways, good.endless];
 assert.deepEqual(ask(), [200, { ...bare, rev: 0 }]);
 assert.deepEqual(ask({ ...good, rev: 0, fremd: "x" }), [200, { rev: 1 }]);
 assert.deepEqual(ask(), [200, { ...good, ...bare, rev: 1, tins: [row, null, null] }]);
 assert.equal(ask({ ...good, rev: 0 })[0], 409);        // ein zweiter Tab war schneller
 assert.equal(ask({ ...good, moves: 100, rev: 1 })[0], 400);
-assert.deepEqual(ask({ ...good, level: 8, rev: 1 }), [200, { rev: 2 }]);
+assert.deepEqual(ask({ ...at(8), rev: 1 }), [200, { rev: 2 }]);
 saves.replace(good);                                  // aus einer Datei
 assert.deepEqual([saves.kept().level, saves.kept().rev], [good.level, 3]);
 for (const broken of ["kein JSON", "null", "[]", '"level"', '{"level":0}']) {
@@ -32,8 +33,8 @@ for (const broken of ["kein JSON", "null", "[]", '"level"', '{"level":0}']) {
 }
 assert.deepEqual(ask({ ...good, rev: 0 }), [200, { rev: 1 }]);
 locked = true;                                        // der Browser speichert nichts: Dann gilt es bis zum Schließen
-assert.deepEqual([ask({ ...good, level: 8, rev: 1 })[0], saves.lasting, saves.kept().level], [200, false, 8]);
-assert.deepEqual(ask({ ...good, level: 9, rev: 2 }), [200, { rev: 3 }]);
+assert.deepEqual([ask({ ...at(8), rev: 1 })[0], saves.lasting, saves.kept().level], [200, false, 8]);
+assert.deepEqual(ask({ ...at(9), rev: 2 }), [200, { rev: 3 }]);
 assert.equal(saves.kept().level, 9);
 locked = false;
 assert.deepEqual([ask({ ...good, rev: 3 }), saves.lasting, saves.kept().rev], [[200, { rev: 4 }], true, 4]);
@@ -49,7 +50,7 @@ assert.equal(saves.answer("mails")[0], 404);
 // Drei Dosen, jede für sich
 assert.deepEqual(ask({ ...good, rev: 0 }), [200, { rev: 1 }]);
 assert.deepEqual(ask({ pick: 2, who: "" }), [200, { ...bare, rev: 0, tin: 2, tins: [row, null, null] }]);
-assert.deepEqual([ask({ ...good, level: 3, tin: 1, rev: 0 }), saves.playing(), saves.kept().level], [[200, { rev: 1 }], 1, 3]);
+assert.deepEqual([ask({ ...at(3), tin: 1, rev: 0 }), saves.playing(), saves.kept().level], [[200, { rev: 1 }], 1, 3]);
 assert.equal(ask({ ...good, rev: 1 })[0], 200);        // ohne tin ist die erste gemeint
 assert.deepEqual([saves.playing(), saves.kept().level], [0, good.level]);
 for (const wrong of [3, -1, "1", true, 1.5]) assert.deepEqual([ask({ pick: wrong })[0], ask({ drop: wrong })[0], ask({ ...good, tin: wrong })[0]], [400, 400, 400]);

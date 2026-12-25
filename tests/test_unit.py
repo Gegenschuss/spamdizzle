@@ -3430,17 +3430,17 @@ class WebTest(TempCase):
         self.assertEqual((self.ask("/api/game", dict(stand, fremd="x" * 1000))[1], self.ask("/api/game")[1]), ({"rev": 1}, kept))
         for late in (stand, dict(stand, rev=2), dict(stand, rev="1"), dict(stand, rev=1, who="t"), dict(stand, rev=1, who=None)):   # von einem anderen Gerät überholt oder für einen anderen Zugang
             self.assertEqual(self.ask("/api/game", late)[0].status, 409, late)
-        for key, values in {"level": (0, 1000, "7", True, None, 1.5), "stars": ("4", "3" * 1000, "3\n", 3, None), "mails": ([100], [-1], ["1"], [True], {"0": 1}, [0] * 100, None), "sound": (1, None), "music": ("",),
+        for key, values in {"level": (0, 6, 8, 1000, "7", True, None, 1.5), "stars": ("4", "3" * 121, "3\n", 3, None), "mails": ([100], [-1], ["1"], [True], {"0": 1}, [0] * 100, None), "sound": (1, None), "music": ("",),
                             "spells": ({"SEARCH": 1}, {"a" * 11: 1}, {"idle": 100}, {"idle": -1}, {"idle": True}, {"idle": [1]}, {"<b>": 1}, {chr(97 + i): 1 for i in range(20)}, [], None),
                             **{key: (None, 2, [0] * 3, [0] * 6, [-1, 0, 0, 0, 0][:size], [1000, 0, 0, 0, 0][:size], [True, 0, 0, 0, 0][:size]) for key, size in (("ways", 4), ("told", 5), ("fails", 4), ("endless", 4))},
-                            "chapter": (4, -2, None, "1", True, 1.5), "moves": (100, "5"), "counted": (-1, 10 ** 10), "spent": (10 ** 16, .5), "day": (-1, 10 ** 7, "2026-12-25"), "streak": (10 ** 4, None), "seen": (1000, -1, None), "plain": (0, None), "wins": (1000, None), "pig": (-1, 100), "wheel": ("", 10 ** 7), "season": (-1, 10 ** 6), "meat": (10 ** 4, 1.5), "gold": (1, None), "lore": ([100], [-1], ["1"], [0] * 100, None), "poems": ([100], [True], None),
-                            "best": (None, {}, [[1, 1, 1]] * 11, [[1, 1]], [[10 ** 8, 1, 1]], [[1, 1000, 1]], [["1", 1, 1]], [None], [[1, True, 1]], [[1, 1, 1, 1]])}.items():
+                            "chapter": (3, 4, -2, None, "1", True, 1.5), "moves": (100, "5"), "counted": (-1, 10 ** 10), "spent": (10 ** 16, .5), "day": (-1, 10 ** 7, "2026-12-25"), "streak": (10 ** 4, None), "seen": (1000, -1, None), "plain": (0, None), "wins": (1000, None), "pig": (-1, 100), "wheel": ("", 10 ** 7), "season": (-1, 10 ** 6), "meat": (10 ** 4, 1.5), "gold": (1, None), "lore": ([100], [-1], ["1"], [0] * 100, None), "poems": ([100], [True], None),
+                            "best": (None, {}, [[1, 1, 1]] * 11, [[1, 1]], [[10 ** 8, 1, 1]], [[1, 1000, 1]], [[1, 121, 1]], [[1, 0, 1]], [["1", 1, 1]], [None], [[1, True, 1]], [[1, 1, 1, 1]])}.items():
             for value in values:
                 self.assertEqual(self.ask("/api/game", dict(stand, **{key: value}))[0].status, 400, (key, value))
         self.assertEqual(self.ask("/api/game", [])[0].status, 400)
-        self.assertEqual((self.ask("/api/game")[1], self.site.play(dict(stand, level=2, who="t"), "t"), mascot.game(self.db, "t")["level"], mascot.game(self.db, "büro")), (kept, {"rev": 1}, 2, {}))
+        self.assertEqual((self.ask("/api/game")[1], self.site.play(dict(stand, level=2, ways=[1, 0, 0, 0], who="t"), "t"), mascot.game(self.db, "t")["level"], mascot.game(self.db, "büro")), (kept, {"rev": 1}, 2, {}))
         old = {key: one for key, one in stand.items() if key not in ("plain", "seen", "wins", "pig", "wheel", "season", "meat", "gold", "lore", "poems")}   # eine Seite von vor der Aktualisierung löscht nichts, was sie nicht kennt
-        self.assertEqual((self.site.play(dict(old, level=2, who="t", rev=1), "t"), *(mascot.game(self.db, "t")[key] for key in ("seen", "plain", "pig", "gold", "lore"))), ({"rev": 2}, 6, True, 30, True, [0, 5]))
+        self.assertEqual((self.site.play(dict(old, level=2, ways=[1, 0, 0, 0], who="t", rev=1), "t"), *(mascot.game(self.db, "t")[key] for key in ("seen", "plain", "pig", "gold", "lore"))), ({"rev": 2}, 6, True, 30, True, [0, 5]))
         self.site.play({"open": True, "who": "t"}, "t")   # vergleichen kann sich nur, wer selbst mitmacht, und nur, wer einen Zugang hat
         self.assertNotIn("table", self.ask("/api/game")[1])
         self.ask("/api/game", dict(stand, open=True, best=[], rev=1))
@@ -3468,15 +3468,30 @@ class WebTest(TempCase):
             self.db.set("game:", json.dumps(before))
             self.assertEqual(mascot.game(self.db), dict(before, **after))
         self.assertEqual(self.site.game()["tins"][0], (1, 0, 20812, 0, 0, 0, 0, [0] * 4, [0] * 4))
+        # Beim Umzug steht noch eine Seite offen und speichert, wie sie es kennt
+        page = dict(old, spells={}, sound=True, music=False, moves=9, counted=5, spent=0, streak=1, open=False, who="", rev=0)
+        self.assertEqual((self.site.play(page), mascot.game(self.db)["ways"], mascot.game(self.db)["moves"]), ({"rev": 1}, [36, 0, 0, 0], 9))
+        for wrong in ({"level": "x"}, {"best": 7}, {"best": [[1]]}, {"stars": None}, {"fails": []}):
+            with self.assertRaises(web.Problem, msg=wrong) as problem:
+                self.site.play(dict(page, rev=1, **wrong))
+            self.assertEqual(problem.exception.status, 400)
+
+    def test_a_broken_save_harms_only_the_game(self):
+        """Steht in der Datenbank Unsinn, ist die Dose leer. Übersicht und Spiel gehen trotzdem auf."""
+        self.login()
+        for broken in ("kaputt", '"x"', "7", "[]", "null", '{"level": "x"}', '{"best": 7}', '{"stars": 5}'):
+            for tin in mascot.TINS:
+                self.db.set(tin, broken)
+            self.assertEqual([self.ask("/api/overview")[0].status, self.ask("/api/game")[1]["tins"]], [200, [None] * 3], broken)
 
     def test_three_saved_games(self):
         """Drei Dosen pro Zugang, jede für sich. Verglichen wird das Beste aus allen dreien"""
         stand = lambda **more: dict(dict(level=7, stars="321303", mails=[], spells={}, sound=True, music=False, ways=[6, 0, 0, 0], told=[0] * 5, fails=[0] * 4, endless=[0] * 4, chapter=0, moves=9, counted=5, spent=0, day=20812, streak=1, best=[[700, 7, 20812]], open=False, who="", rev=0), **more)
         self.login()
-        self.assertEqual([self.ask("/api/game", stand())[1], self.ask("/api/game", stand(tin=1, level=2, stars="3", best=[[9000, 1, 20812]], counted=9))[1]], [{"rev": 1}, {"rev": 1}])   # jede zählt für sich
+        self.assertEqual([self.ask("/api/game", stand())[1], self.ask("/api/game", stand(tin=1, level=2, ways=[1, 0, 0, 0], stars="3", best=[[9000, 1, 20812]], counted=9))[1]], [{"rev": 1}, {"rev": 1}])   # jede zählt für sich
         shown = self.ask("/api/game")[1]
-        self.assertEqual((shown["tin"], shown["level"], shown["tins"], mascot.belly(self.db, "", 12)), (1, 2, [[7, 12, 20812, 3, 0, 0, 700, [6, 0, 0, 0], [0] * 4], [2, 3, 20812, 1, 0, 0, 9000, [6, 0, 0, 0], [0] * 4], None], 3))
-        self.assertEqual(self.ask("/api/game", {"pick": 0, "who": ""})[1], dict(shown, tin=0, level=7, stars="321303", best=[[700, 7, 20812]], counted=5))
+        self.assertEqual((shown["tin"], shown["level"], shown["tins"], mascot.belly(self.db, "", 12)), (1, 2, [[7, 12, 20812, 3, 0, 0, 700, [6, 0, 0, 0], [0] * 4], [2, 3, 20812, 1, 0, 0, 9000, [1, 0, 0, 0], [0] * 4], None], 3))
+        self.assertEqual(self.ask("/api/game", {"pick": 0, "who": ""})[1], dict(shown, tin=0, level=7, ways=[6, 0, 0, 0], stars="321303", best=[[700, 7, 20812]], counted=5))
         self.assertEqual(self.ask("/api/game", {"pick": 1, "who": "t"})[1]["tin"], 0)   # für jemand anderen gemeint
         self.assertEqual(self.ask("/api/game", {"drop": 0, "who": "t"})[1]["tins"][0], [7, 12, 20812, 3, 0, 0, 700, [6, 0, 0, 0], [0] * 4])
         self.assertEqual(self.ask("/api/game", {"pick": 2, "who": ""})[1], {"who": "", "open": False, "tin": 2, "tins": shown["tins"]})
@@ -3487,7 +3502,7 @@ class WebTest(TempCase):
         self.ask("/api/game", {"open": True, "who": ""})
         self.assertEqual(self.ask("/api/game")[1]["table"], [["Dieter", 9000, 7, 12, True]])
         shown = self.ask("/api/game", {"drop": 0, "who": ""})[1]
-        self.assertEqual(shown, {"who": "", "open": True, "tin": 0, "tins": [None, [2, 3, 20812, 1, 0, 0, 9000, [6, 0, 0, 0], [0] * 4], None], "table": [["Dieter", 9000, 2, 3, True]]})
+        self.assertEqual(shown, {"who": "", "open": True, "tin": 0, "tins": [None, [2, 3, 20812, 1, 0, 0, 9000, [1, 0, 0, 0], [0] * 4], None], "table": [["Dieter", 9000, 2, 3, True]]})
         for n in range(3):   # wer alles wegwirft, steht nicht mehr in der Tabelle
             self.ask("/api/game", {"drop": n, "who": ""})
         self.assertEqual(self.ask("/api/game")[1]["table"], [])

@@ -1,7 +1,7 @@
 // Klopskanone: Bild, Eingabe und Ablauf. Die Regeln stehen in cannon.js, den Rahmen (Karte, Sterne, Gala) liefert game.js.
 // Jeder getroffene Spam wirft ein Stück Betreff ab. So schreibt jeder Schuss seine eigene Spammail.
 
-import { ART, CREAM, INK, LETTER, foe, paint, picture as drawing } from "./art.js";
+import { ART, CREAM, INK, LETTER, foe, foeName, paint, picture as drawing } from "./art.js";
 import { BALL, BODY, Board, CLASSICS, FIRST, HIGH, MOUTH, PEG, SLOTS, THICK, WIDE, bars, dice, plan } from "./cannon.js";
 import { el, locale, number, t } from "./core.js";
 
@@ -28,7 +28,7 @@ const EFFECTS = {
   MOVE: [t("Einmal zurück nach oben"), t("Einmal zurück nach oben"), t("Zweimal zurück nach oben")], FETCH: [t("Zieht ein bisschen"), t("Zieht ordentlich"), t("Zieht wie ein Staubsauger")],
 };
 const SAYINGS = {
-  start: [t("Ich spucke. Du zielst. Schuld ist der Absender."), t("Der Posteingang ist voll. Feuer frei."), t("Drei Gleiche mit einem Klops, dann knallt’s.")],
+  start: [t("Elfriede lädt. Du zielst. Schuld ist der Absender."), t("Hier liegt ja noch alles herum. Feuer frei."), t("Drei Gleiche mit einem Klops, dann knallt’s.")],
   many: [t("Das nenne ich Massenversand!"), t("So viele Empfänger. Alle in Kopie."), t("Das war kein Klops, das war ein Newsletter.")],
   none: [t("Knapp daneben ist auch zugestellt."), t("Der war für den Papierkorb."), t("Filter sagt: unauffällig.")],
   back: [t("Unzustellbar. Zurück an den Absender!"), t("Empfänger unbekannt. Klops kommt zurück.")],
@@ -42,7 +42,7 @@ const SAYINGS = {
   alarm: [t("Falscher Alarm! Das war Omas Brief."), t("Oh. Oma schreibt so was von Hand.")],
   spread: [t("Kein Spam erwischt, also leitet sich einer weiter."), t("Schon wieder ein Newsletter. Den hat niemand bestellt.")],
   burnt: [t("Gut durch. Etwas zu gut."), t("Die Firewall hat ihn als Grillgut eingestuft.")],
-  lost: [t("Klopse alle. Der Spam lacht.")], won: [t("Posteingang leer! Ich glänze!")],
+  lost: [t("Klopse alle. Der Spam lacht.")], won: [t("Alles verdaut! Ich glänze von innen!")],
 };
 /** Was in einem Brett zum ersten Mal vorkommt */
 const FRESH = {
@@ -55,13 +55,13 @@ const FRESH = {
   28: t("Neu: dicke Luft. Wo ein Klops fliegt, reißt sie kurz auf."), 29: t("Neu: Rohrpost. Hier hinein, dort wieder hinaus."), 30: t("Neu: die Firewall. Direkt hineingeschossen verkohlt der Klops, abgeprallt wird er nur heiß."),
 };
 const GUARD = { 12: t("Endgegner! Jede Kalorie tut ihm weh. Nach jedem dritten Klops flackert er kurz weg, dann fliegt alles durch ihn hindurch."), 24: t("Endgegner! Jede Kalorie tut ihm weh. Nach jedem dritten Klops versteckt er sich hinter Beipackzetteln."),
-  36: t("Endgegner! Er kettet Spam an, versteckt sich hinter Beipackzetteln und zieht dann kurz den Stecker.") };
-const ACTS = { away: t("Weggeflackert!"), unplug: t("Stecker gezogen!"), shield: t("Beipackzettel!"), chain: t("Kettenbriefe!") };
+  36: t("Endgegner! Sie kettet Spam an, versteckt sich hinter Beipackzetteln und stellt sich dann kurz tot.") };
+const ACTS = { away: t("Weggeflackert!"), unplug: t("Stellt sich tot!"), shield: t("Beipackzettel!"), chain: t("Kettenbriefe!") };
 /** Drei Stifte als Zeichen für ein Ziel: bunt gemischt steht für jeden Spam, einfarbig für einen Dreier */
 const trio = (...colors) => ["M50 8A21 21 0 1 1 49.9 8Z", "M27 50A21 21 0 1 1 26.9 50Z", "M73 50A21 21 0 1 1 72.9 50Z"].map((path, i) => [path, colors[i]]);
 const ANY = trio("#9cc0ff", GOLD, "#ffb27a"), TRIO = trio("#9cc0ff", "#9cc0ff", "#9cc0ff");
 
-const aimsOf = ({ need, triples, points, boss, spam, k }) => boss ? [[t("Endgegner"), foe(FIRST_LEVEL + k), boss.hp]] : need ? Object.entries(need).map(([sort, n]) => [NAMES[sort], SIGN[sort], n]) :
+const aimsOf = ({ need, triples, points, boss, spam, k }) => boss ? [[foeName(FIRST_LEVEL + k) || t("Endgegner"), foe(FIRST_LEVEL + k), boss.hp]] : need ? Object.entries(need).map(([sort, n]) => [NAMES[sort], SIGN[sort], n]) :
   triples ? [[t("Dreier"), TRIO, triples]] : points ? [[t("Kalorien"), ART[0], points]] : [[t("Spammails"), ANY, spam]];
 /** Die gesuchte Betreffzeile als Liste von Sorten: Wer sie mit einem Klops zusammenbekommt, bekommt einen Klops und den Eintrag ins Album */
 const wishOf = ({ wish }) => Object.entries(CLASSICS[wish] || {}).flatMap(([sort, n]) => Array(n).fill(+sort));
@@ -354,7 +354,8 @@ export class Round {
   on_again({ x }) { this.sound("beam"); this.trail = []; this.word(x, 150, "> MOVE", { size: 26, fill: GREEN }); }
   on_loose({ peg }) { this.sound("plop", 1, 1); this.burst(peg.x, peg.y, look(peg)[1], 4); }
   on_fever() {
-    this.g.noise?.music?.(false); this.sound("feast"); this.say("won");
+    if (this.g.noise?.feast?.()) this.g.noise.music(false);   // ohne Ton spielt die Musik lieber weiter
+    this.say("won");
     this.shake = .8; this.mood = "";
     this.word(WIDE / 2, 330, t("Sülzfieber!"), { size: 84, fill: GOLD, long: 3.2, rise: 20, flat: true });
     this.fire_works = this.calm ? 0 : 9;
@@ -371,6 +372,7 @@ export class Round {
   }
   /** Fragt den Rahmen (Minispiel, letzter Schlag) und spielt mit der Antwort weiter. So lange hängt der Klops in der Luft */
   async ask(wait, question, answer) {
+    this.keys.clear();   // losgelassen wird vielleicht erst im Minispiel
     this.asked = true;
     await new Promise(done => setTimeout(done, wait * 1000));
     const strength = this.gone ? 0 : await question();

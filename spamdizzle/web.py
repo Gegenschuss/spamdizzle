@@ -671,14 +671,19 @@ class Site:
         kept = mascot.game(self.store, who, tin)
         late = {"plain": False, "seen": 0, "wins": 0, "pig": 0, "wheel": 0, "season": 0, "meat": 0, "gold": False, "lore": [], "poems": []}
         data = {**{key: kept.get(key, start) for key, start in late.items()}, **data}   # nach einer Aktualisierung kennt eine offene Seite die neuesten Felder noch nicht
+        try:
+            data = mascot.chapters(data)   # und eine von vor den Kapiteln weiß auch davon nichts
+        except (TypeError, ValueError, AttributeError):
+            raise Problem(400, "Das ist kein Spielstand.") from None
         level, stars, mails, spells, best = (data.get(key) for key in ("level", "stars", "mails", "spells", "best"))
         row = lambda key, *most: isinstance(data.get(key), list) and len(data[key]) == len(most) and all(map(whole, data[key], most))   # je Kapitel eine Zahl
-        if not (whole(level, 999) and level and isinstance(stars, str) and re.fullmatch(r"[0-3]{0,999}", stars)
+        if not (whole(level, 999) and level and isinstance(stars, str) and re.fullmatch(r"[0-3]{0,120}", stars)
                 and all(isinstance(some, list) and len(some) < 100 and all(whole(n, 99) for n in some) for some in (mails, data["lore"], data["poems"]))
                 and isinstance(spells, dict) and len(spells) < 20 and all(re.fullmatch(r"[a-z]{1,10}", name) and whole(n, 99) for name, n in spells.items())
                 and all(whole(data.get(key), most) for key, most in (("moves", 99), ("counted", 10 ** 9), ("spent", 10 ** 15), ("day", 10 ** 6), ("streak", 9999), ("seen", 999), ("wins", 999), ("pig", 99), ("wheel", 10 ** 6), ("season", 10 ** 5), ("meat", 9999)))
                 and row("ways", 36, 36, 36, 12) and row("told", *[999] * 5) and row("fails", *[99] * 4) and row("endless", *[999] * 4) and data.get("chapter") in (-1, 0, 1, 2, 3) and type(data["chapter"]) is int
-                and isinstance(best, list) and len(best) <= 10 and all(isinstance(row, list) and len(row) == 3 and all(map(whole, row, (10 ** 7, 999, 10 ** 6))) for row in best)
+                and level == sum(data["ways"]) + 1 and (data["chapter"] < 3 or data["ways"][:3] == [36] * 3) and all(ways == most or not rounds for ways, most, rounds in zip(data["ways"], (36, 36, 36, 12), data["endless"]))
+                and isinstance(best, list) and len(best) <= 10 and all(isinstance(row, list) and len(row) == 3 and all(map(whole, row, (10 ** 7, 120, 10 ** 6))) and row[1] for row in best)
                 and all(isinstance(data.get(key), bool) for key in ("sound", "music", "plain", "gold"))):
             raise Problem(400, "Das ist kein Spielstand.")
         with self.playing:

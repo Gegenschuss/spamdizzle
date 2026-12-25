@@ -99,15 +99,17 @@ class DemoTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "node fehlt")
     def test_the_save_game_fits_the_program(self):
         """Der Browser nimmt genau das an, was auch der Server annimmt"""
-        odd = {"level": (0, 1, 999, 1000, "7", True, None, 1.5), "stars": ("4", "3" * 1000, "3\n", "", 3, None), "mails": ([100], [-1], ["1"], [True], {"0": 1}, [0] * 100, [], None), "lore": ([100], [99], "x"),
+        odd = {"level": (0, 1, 7, 8, 1000, "7", True, None, 1.5), "stars": ("4", "3" * 120, "3" * 121, "3\n", "", 3, None), "mails": ([100], [-1], ["1"], [True], {"0": 1}, [0] * 100, [], None), "lore": ([100], [99], "x"),
                "spells": ({"SEARCH": 1}, {"a" * 11: 1}, {"idle": 100}, {"idle": -1}, {"idle": True}, {"idle": [1]}, {"<b>": 1}, {chr(97 + i): 1 for i in range(20)}, {}, [], None),
-               "best": (None, {}, [], [[1, 1, 1]] * 11, [[1, 1]], [[10 ** 8, 1, 1]], [[10 ** 7, 999, 10 ** 6]], [[1, 1000, 1]], [["1", 1, 1]], [None], [[1, True, 1]], [[1, 1, 1, 1]])}
+               "best": (None, {}, [], [[1, 1, 1]] * 11, [[1, 1]], [[10 ** 8, 1, 1]], [[10 ** 7, 120, 10 ** 6]], [[1, 121, 1]], [[1, 0, 1]], [["1", 1, 1]], [None], [[1, True, 1]], [[1, 1, 1, 1]])}
         odd.update({key: (1, 0, None, "", True, False) for key in ("sound", "music", "plain", "gold")})
         odd.update({key: [0, -1, .5, None, "5", True] + [10 ** n + d for n in range(1, 17) for d in (-1, 0, 1)]
                     for key in ("moves", "counted", "spent", "day", "streak", "seen", "wins", "pig", "wheel", "season", "meat")})
         odd.update({key: [None, 0, [], [0] * 3, [0] * 4, [0] * 5, [36, 36, 36, 12], [36, 36, 36, 13], [37, 0, 0, 0], [0, 0, 0, -1], [99] * 4, [100] * 4, [999] * 5, [999] * 4, [1000, 0, 0, 0], [1.5, 0, 0, 0], ["1", 0, 0, 0], [True, 0, 0, 0], {"0": 0}]
                     for key in ("ways", "told", "fails", "endless")}, chapter=[-2, -1, 0, 3, 4, None, "1", True, .5])
         stands = [STAND] + [dict(STAND, **{key: value}) for key, values in odd.items() for value in values]
+        full = dict(STAND, ways=[36, 36, 36, 0], level=109, chapter=3)   # was nur zusammen stimmt
+        stands += [full, dict(full, level=108), dict(full, ways=[36, 36, 35, 1]), dict(full, endless=[5, 0, 0, 0]), dict(full, endless=[0, 0, 0, 1]), dict(STAND, ways=[7, 0, 0, 0]), dict(STAND, ways=[0, 6, 0, 0]), dict(STAND, endless=[1, 0, 0, 0])]
         shutil.copy(os.path.join(ROOT, "package.json"), self.dir)
         done = subprocess.run(["node", os.path.join(HERE, "test_demo.mjs"), self.dir], input=json.dumps(stands), capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual((done.returncode, done.stderr), (0, ""))

@@ -16,8 +16,8 @@ const fits = (chord, tone) => chord.tones.some(one => (key(one) - key(tone)) % 1
 /** Eine Tonausgabe, die nur mitschreibt, wer wann klingt */
 function recorder() {
   const heard = [], node = kind => {
-    const param = () => ({ value: 0, events: [], setValueAtTime(...a) { this.events.push(a); }, linearRampToValueAtTime(...a) { this.events.push(a); }, exponentialRampToValueAtTime(...a) { this.events.push(a); } });
-    const one = { kind, gain: param(), frequency: param(), Q: param(), threshold: param(), ratio: param(), connect(to) { one.to = to; return to; }, start(at, off, long) { one.from = at; if (long) { one.until = at + long; heard.push(one); } }, stop(at) { one.until = at; heard.push(one); } };
+    const param = () => ({ value: 0, events: [], setTargetAtTime(...a) { this.events.push(a); }, setValueAtTime(...a) { this.events.push(a); }, linearRampToValueAtTime(...a) { this.events.push(a); }, exponentialRampToValueAtTime(...a) { this.events.push(a); } });
+    const one = { kind, gain: param(), frequency: param(), Q: param(), threshold: param(), knee: param(), ratio: param(), connect(to) { one.to = to; return to; }, start(at, off, long) { one.from = at; if (long) { one.until = at + long; heard.push(one); } }, stop(at) { one.until = at; heard.push(one); } };
     return one;
   };
   const audio = { heard, state: "running", sampleRate: 100, currentTime: 0, createBuffer: () => ({ getChannelData: () => new Float32Array(100) }), close: async () => {} };
@@ -93,7 +93,7 @@ const tests = {
       const keys = line(steps).map(({ from }) => key(from));
       return keys.concat(keys).some((_, i, all) => /^[34],0,7,[89],5,2,0$/.test(all.slice(i, i + 7).map(one => (one - all[i + 6] + 120) % 12).join()));
     }))).map(([name]) => name);
-    assert.deepEqual(Object.keys(PIECES).filter(name => !found.includes(name)), ["polka", "waltz", "cha", "tango", "vikings"]);
+    assert.deepEqual(Object.keys(PIECES).filter(name => !found.includes(name)), ["waltz", "cha", "tango", "vikings"]);
   },
   few_voices_at_once() {
     for (const name of Object.keys(SONGS)) for (const way of WAYS(name)) for (const hurried of [false, true]) {
@@ -153,6 +153,37 @@ const tests = {
     assert.equal(noise.peek().song, SONGS.shanty);
     noise.close();
     noise.win();   // ohne Tonausgabe bleibt es still
+  },
+  /** Bestellt, bevor jemand geklickt hat: Sie fängt an, sobald es darf */
+  ordered_before_the_first_click() {
+    const audio = recorder(), start = globalThis.setInterval;
+    let ticks = 0;
+    globalThis.AudioContext = function () { return audio; };
+    globalThis.setInterval = tick => { ticks++; tick(); return 0; };
+    try {
+      noise.music(true, "map");
+      assert.equal(ticks, 0);
+      noise.open();
+      assert.ok(ticks === 1 && noise.peek().song === SONGS.map && audio.heard.length);
+      noise.close();
+      noise.music(false);
+      noise.open();
+      assert.equal(ticks, 1);   // abbestellt ist abbestellt
+    } finally { globalThis.setInterval = start; delete globalThis.AudioContext; }
+  },
+  /** Ton aus bricht ab, was schon bestellt war, und eine Fanfare lässt die andere ausreden */
+  sounds_make_room() {
+    const audio = recorder();
+    noise.open(audio);
+    noise.music(true, "polka");
+    assert.equal(noise.feast(), true);
+    const over = Math.max(...audio.heard.map(({ until }) => until)), many = audio.heard.length;
+    noise.win();
+    assert.ok(Math.min(...audio.heard.slice(many).map(({ from }) => from)) > over - 1.2);
+    noise.mute(true);
+    assert.equal(noise.feast(), false);
+    noise.mute(false);
+    for (const odd of [0, -3, .25, undefined]) noise.ping(odd);   // daneben gegriffen ist kein Absturz
   },
   jingles_are_short() {
     for (const [name, least, most] of [["win", 2, 4], ["lose", 2, 4], ["gala", 6, 9]]) {

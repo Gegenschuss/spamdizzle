@@ -21,8 +21,8 @@ export const chapter = n => endless(n) ? Math.floor(n / 1000) - 1 : Math.min(MAS
 export const first = c => c * SIZE + 1;
 /** Welches Level das im Kapitel ist. Endlos: die wievielte Runde */
 export const place = n => endless(n) ? n % 1000 : n - chapter(n) * SIZE;
-/** Welches Spiel in Level n drankommt. Im Püree wechseln sie sich ab. */
-export const game = n => chapter(n) === MASH ? GAMES[(place(n) - 1) % COURSE] : CHAPTERS[chapter(n)].game;
+/** Welches Spiel in Level n drankommt. Im Püree wechseln sie sich ab, und endlos ist dort immer Dosenwall. */
+export const game = n => chapter(n) === MASH && !endless(n) ? GAMES[(place(n) - 1) % COURSE] : CHAPTERS[chapter(n)].game;
 export const playing = n => CHAPTERS.find(one => one.game === game(n)).play;
 /** Das wievielte Level dieses Spiels das ist: Endlos geht es nach dem letzten weiter, im Püree gibt es drei je Spiel */
 export const step = n => endless(n) ? (chapter(n) === MASH ? 3 : SIZE) + place(n) : chapter(n) === MASH ? Math.ceil(place(n) / COURSE) : place(n);

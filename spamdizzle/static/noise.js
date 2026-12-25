@@ -12,7 +12,8 @@ export function open(context) {
     return;
   }
   desk = audio.createDynamicsCompressor();
-  desk.threshold.value = -20;
+  desk.threshold.value = -12;
+  desk.knee.value = 6;   // sonst fängt er zu früh an und hört zu früh auf: Zwei Rumse auf einmal wären übersteuert
   desk.ratio.value = 14;
   desk.connect(audio.destination);
   sounds = audio.createGain();
@@ -22,19 +23,27 @@ export function open(context) {
   rush = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
   const data = rush.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  if (context) return;
+  audio.resume?.()?.catch(() => {});   // manche Browser fangen im Schlaf an
+  if (wished) music(true);   // bestellt war sie schon, bevor jemand geklickt hat
 }
 export function close() {
   music(false);
   audio?.close?.().catch(() => {});
   audio = desk = sounds = band = rush = null;
-  next = 0;   // die nächste Uhr fängt wieder bei null an
+  next = busy = 0;   // die nächste Uhr fängt wieder bei null an
 }
 export const pause = still => { woken = still ? -Infinity : performance.now(); (still ? audio?.suspend?.() : audio?.resume?.())?.catch(() => {}); };   // wird sie dabei geschlossen, ist es eh egal
 
-let muted = false, chips = false;
+let muted = false, chips = false, wished = false, busy = 0;   // busy: bis dahin läuft noch eine Fanfare
 /** Alles auf Rechteck: So klang es, als Spiele noch aus Pixeln waren */
 export const chip = on => { chips = on; };
-export const mute = still => { muted = still; };
+export function mute(still) {
+  muted = still;
+  if (!audio) return;
+  if (still) { fade(tray); tray = null; busy = 0; }
+  sounds.gain.setTargetAtTime(still ? 0 : .85, audio.currentTime, .02);   // auch was schon bestellt war, ist sofort still
+}
 /** Solange die Tonausgabe schläft, etwa in einem anderen Tab, steht ihre Uhr. Alles bis dahin Bestellte ginge beim Aufwachen auf
  * einen Schlag los. Gleich nach dem Wecken braucht sie nur einen Augenblick. */
 const silent = into => !audio || muted && into === sounds || audio.state !== "running" && performance.now() - woken > 1000;
@@ -73,12 +82,12 @@ function hiss(from, to, { wait = 0, long = .15, loud = .3, kind = "bandpass", sh
   source.start(start, Math.random() * .5, long + .02);
 }
 
-const SCALE = [0, 2, 4, 7, 9], pitch = step => 392 * 2 ** ((SCALE[step % 5] + 12 * Math.floor(step / 5)) / 12);
+const SCALE = [0, 2, 4, 7, 9], pitch = step => { step = Math.max(0, Math.round(step) || 0); return 392 * 2 ** ((SCALE[step % 5] + 12 * Math.floor(step / 5)) / 12); };
 /** Ein Schlag auf leere Dosen: ein kurzer Ton mit hellem Oberton */
 function clang(frequency, wait = 0, loud = .3) {
   note(frequency, { wait, long: .32, loud });
   note(frequency * 2.76, { wait, long: .09, loud: loud * .5 });
-  note(frequency * 5.4, { wait, long: .04, loud: loud * .25 });
+  if (frequency < 3000) note(frequency * 5.4, { wait, long: .04, loud: loud * .25 });   // darüber hört es nicht einmal mehr der Hund
 }
 
 export const pick = () => clang(880, 0, .12);
@@ -98,7 +107,7 @@ export const boom = (big = 1) => { note(130, { to: 32, long: .5 * big, loud: .75
 export const zap = wait => { note(700 + Math.random() * 500, { to: 2600, wait, long: .07, wave: "square", loud: .07 }); hiss(4200, 7600, { wait, long: .05, loud: .14, sharp: 4 }); };
 /** Eine Silbe Gebrabbel, jeder in seiner Tonlage */
 export const voice = pitch => { const from = pitch * (.85 + Math.random() * .4); note(from, { to: from * (.8 + Math.random() * .5), long: .07, wave: "triangle", loud: .16 }); };
-export const key = () => { hiss(2300 + Math.random() * 1400, 1500, { long: .022, loud: .32, sharp: 3 }); };
+export const key = () => { hiss(2300 + Math.random() * 1400, 1500, { long: .03, loud: .5, sharp: 3 }); };
 export const magic = () => { for (let i = 0; i < 12; i++) note(pitch(3 + i), { wait: i * .028, long: .3, wave: "triangle", loud: .1 }); hiss(900, 9000, { long: .5, loud: .12, sharp: 3 }); };
 export const letter = isNew => { clang(1319, 0, .16); clang(isNew ? 1976 : 1047, .1, .16); if (isNew) clang(2637, .2, .14); };
 export const forward = () => { hiss(300, 3000, { long: .25, loud: .2 }); [233, 220, 165].forEach((one, i) => note(one, { wait: .08 + i * .1, long: .16, wave: "square", loud: .08 })); };
@@ -127,6 +136,8 @@ export const feast = () => {
     wait += long;
   }
   for (let i = 0; i < 24; i++) clang(pitch(5 + i % 15), wait - .7 + i * .06, .08);
+  if (!silent(sounds)) busy = audio.currentTime + wait;
+  return !silent(sounds);
 };
 
 export function burp(long = .5, wait = 0) {
@@ -164,8 +175,8 @@ export const growl = () => { burp(.7); note(70, { to: 48, long: .6, wave: "sawto
  * In fast allen steckt Dieters Motiv, die Stufen 3 1 5 6 4 2 1: „Ich bin Die-ter, ich bin leer.“ */
 const SONGS = {
   // Speiseröhre: die Dosenpolka
-  polka: { steps: 4, long: .235, waves: ["square"], chords: "C C G G G G C C F F C C G G C C", bass: "1.1.1.5.", chop: ".x.x", kick: "x...", hat: ".x.x",
-    tune: "e5 g5 e5 c5 e5 _ g5 _ d5 f5 d5 b4 d5 _ g4 _ d5 e5 f5 d5 b4 _ d5 _ e5 d5 c5 e5 g5 _ _ _ a5 c6 a5 f5 a5 _ f5 _ g5 a5 g5 e5 c5 _ e5 _ d5 g5 f5 d5 b4 d5 g4 b4 c5 e5 g5 e5 c5 _ c5 _" },
+  polka: { steps: 4, long: .235, waves: ["square"], chords: "C G7/C G G G G C C F F C C G G C C", bass: "1.1.1.5.", chop: ".x.x", kick: "x...", hat: ".x.x",
+    tune: "e5 c5 g5 a5 f5 d5 c5 _ d5 f5 d5 b4 d5 _ g4 _ d5 e5 f5 d5 b4 _ d5 _ e5 d5 c5 e5 g5 _ _ _ a5 c6 a5 f5 a5 _ f5 _ g5 a5 g5 e5 c5 _ e5 _ d5 g5 f5 d5 b4 d5 g4 b4 c5 e5 g5 e5 c5 _ c5 _" },
   // Magen: der Magensaft-Walzer, auf dem Leierkasten
   waltz: { steps: 6, long: .172, waves: ["square", "triangle"], chords: "F F C7 C7 C7 C7 F F F F7 Bb Bb Gm C7 F F", bass: "1.....", chop: "..x.x.", kick: "x.....", hat: "..x.x.",
     tune: "c5 _ f5 _ a5 _ a5 - - - f5 _ g5 _ e5 _ c5 _ bb5 - - - g5 _ c5 _ e5 _ g5 _ bb5 _ a5 _ g5 _ a5 _ c6 _ a5 _ f5 - - - _ _ " +
@@ -180,7 +191,7 @@ const SONGS = {
       "bb5 _ g5 _ d5 _ g5 bb5 a5 _ f5 _ d5 _ f5 a5 g5 _ e5 _ c#5 _ e5 g5 f5 - _ e5 d5 _ _ _ d6 _ bb5 _ f5 _ bb5 d6 bb5 _ g5 _ d5 _ _ _ a5 g5 f5 e5 d5 c#5 b4 c#5 d5 _ d5 _ d5 - _ _" },
   // Der Wikingerchor, in Quinten, und jeder ein bisschen zu tief
   vikings: { steps: 4, long: .2, waves: ["choir"], chords: "G G C G Am D G D G G C G Am D G G", bass: "1.5.", chop: "....", kick: "x.xx", hat: "....",
-    tune: "d5 - b4 - d5 - b4 - e5 - c5 - d5 - b4 - c5 c5 c5 a4 d5 - a4 - b4 - - _ a4 - - _ d5 - b4 - g5 - d5 - e5 - g5 - d5 - b4 - c5 c5 e5 c5 d5 c5 a4 f#4 g4 - - _ g4 _ d5 _" },
+    tune: "b4 - g4 - d5 - - _ e5 - c5 - d5 - b4 - c5 c5 a4 _ a4 - d5 - g4 - - _ a4 - d5 _ b4 - g4 - d5 - g5 - e5 - g5 - d5 - b4 - c5 c5 e5 c5 d5 c5 a4 f#4 g4 - - _ g4 _ d5 _" },
   // Bucht mit Briefkasten: das Klops-Shanty, auf der Quetschkommode
   shanty: { steps: 6, long: .168, loud: .95, soft: 3600, waves: ["reed"], alto: ["reed"], bass: "1..5..", chop: "..x..x", kick: "x.....", snap: "...x..", fill: "x..xrr", form: "abac",
     a: { chords: "G/C G C/G D G/C G/Em C/D7 G", tune: "b4 g4 d5 e5 c5 a4 | g4 - - _ _ b4 | c5 - e5 d5 - b4 | a4 - - _ _ a4 | b4 g4 d5 e5 c5 a4 | g4 - b4 e5 - d5 | c5 - b4 a4 - f#4 | g4 - - _ _ _",
@@ -232,7 +243,7 @@ const SONGS = {
       alt: "bb4 - - g4 g4 - g4 - | bb4 - - bb4 f4 - f4 - | g4 - - g4 eb4 - eb4 - | f#4 - - - f#4 - d4 - | eb5 _ eb5 _ g5 _ eb5 _ | d5 _ d5 _ f5 _ d5 _ | c5 _ g4 _ eb5 _ c5 _ | f#4 _ _ _ f#4 _ _ _" } },
   // Endgegner Modem und Großrechner: wählt sich ein, pfeift, und dann ist besetzt
   modem: { steps: 8, long: .18, soft: 3800, fast: 1.4, climb: 2, waves: ["blip"], alto: ["ghost"], low: "synth", bass: "1.1.1.15", chop: "x.x.x.xx", kick: "x.x.x.x.", snap: "......xx", fill: "x.x.xrrr", form: "aab",
-    a: { chords: "Em/B* Em Em/B* Em Am Em C/B7 Em", tune: "g5 e5 b5 c6 a5 f#5 e5 _ | e5/e5 e5 _ _ b4/b4 b4 _ _ | g5 e5 b5 c6 a5 f#5 e5 _ | e5/e5 e5 _ _ g5/g5 g5 _ _ | c6 a5 e5 c5 e5 _ a5 _ | b5 g5 e5 b4 e5 _ g5 _ | g5 e5 c5 _ d#5 f#5 b5 _ | e5 _ e5 _ e5 _ _ _",
+    a: { chords: "Em/Am Em Em/Am Em Am Em C/B7 Em", tune: "g5 e5 b5 c6 a5 f#5 e5 _ | e5/e5 e5 _ _ b4/b4 b4 _ _ | g5 e5 b5 c6 a5 f#5 e5 _ | e5/e5 e5 _ _ g5/g5 g5 _ _ | c6 a5 e5 c5 e5 _ a5 _ | b5 g5 e5 b4 e5 _ g5 _ | g5 e5 c5 _ d#5 f#5 b5 _ | e5 _ e5 _ e5 _ _ _",
       alt: "_ _ _ _ _ _ _ _ | _ _ b5>e5 - _ _ _ _ | _ _ _ _ _ _ _ _ | _ _ b5>g5 - _ _ _ _ | _ _ _ _ _ _ _ _ | _ _ _ _ _ _ _ _ | _ _ _ _ _ _ _ _ | _ _ _ _ _ e4>e5 - _" },
     b: { chords: "C C G G Am Am B7 B7", tune: "_ _ _ _ _ _ _ _ | c5/e5 g5/c6 g5/e5 c5 g4 _ _ _ | _ _ _ _ _ _ _ _ | g5/b5 d6/b5 g5/d5 b4 d5 _ _ _ | _ _ _ _ _ _ _ _ | a4/c5 e5/a5 e5/c5 a4 e5 _ _ _ | f#5 _ d#5 _ b4 _ d#5 _ | f#5 a5 f#5 d#5 b4 _ _ _",
       alt: "e5>g5 - - - g5>e5 - - - | _ _ _ _ _ _ _ _ | d5>g5 - - - b5>g5 - - - | _ _ _ _ _ _ _ _ | c5>e5 - - - a5>e5 - - - | _ _ _ _ _ _ _ _ | _ _ _ _ _ _ _ _ | _ _ _ _ _ _ _ _" } },
@@ -245,10 +256,10 @@ const SONGS = {
       alt: "_ _ e4/e4 e4 _ _ _ _ | _ _ g#4/g#4 g#4 _ _ g#4/g#4 g#4 | _ _ a4/a4 a4 _ _ _ _ | _ _ g4/g4 g4 _ _ g4/g4 c5 | _ _ a4/a4 a4 _ _ _ _ | _ _ c5/c5 c5 _ _ _ _ | f#4 -/a4 d5 - f#5 -/d5 a4 - | b4 - d5 - b4 - g4 -" } },
   // Der allerletzte Gegner: das Püree. Dieters Motiv in Moll, dann Shanty, Kurkonzert und Polka, dann alles in einem Topf
   mash: { steps: 8, long: .17, soft: 4600, waves: ["brass"], alto: ["square"], bass: "1.1.1.15", chop: "x.x.x.xx", kick: "x.x.x.x.", snap: "..x...x.", fill: "..x.xrrr", form: "aaskpcc",
-    a: { chords: "Cm G* Cm G7 Cm/G* Fm G* Cm", waves: ["brass", "choir"], tune: "eb5 _ c5 _ g5 - - _ | ab5 _ f5 _ d5 - - _ | c5 _ c5 d5 eb5 _ g5 _ | f5 _ d5 _ b4 _ g4 _ | eb5 c5 g5 ab5 f5 d5 c5 _ | ab5 f5 c6 ab5 f5 _ c5 _ | b5 g5 d5 b4 d5 _ f5 _ | c5 _ _ c5 c5 _ _ _" },
+    a: { chords: "Cm G* Cm G7 Cm/Fm Fm G* Cm", waves: ["brass", "choir"], tune: "eb5 _ c5 _ g5 - - _ | ab5 _ f5 _ d5 - - _ | c5 _ c5 d5 eb5 _ g5 _ | f5 _ d5 _ b4 _ g4 _ | eb5 c5 g5 ab5 f5 d5 c5 _ | ab5 f5 c6 ab5 f5 _ c5 _ | b5 g5 d5 b4 d5 _ f5 _ | c5 _ _ c5 c5 _ _ _" },
     s: { chords: "F C", waves: ["reed"], alto: ["reed"], bass: "1..5..5.", chop: "..x..x..", kick: "x..x..x.", snap: "", tune: "a5 - a5 a5 - g5 _ _ | g5 - e5 c5 - e5 _ _", alt: "f5 - f5 f5 - e5 _ _ | e5 - c5 g4 - c5 _ _" },
     k: { chords: "C G7", waves: ["flute"], alto: ["pluck"], bass: "1...5...", chop: "..x...x.", kick: "", snap: "", tune: "c5 e5 g5 c6 g5 _ e5 _ | d5 f5 b5 d6 b5 _ g5 _", alt: "_ _ _ _ e5 _ c5 _ | _ _ _ _ g5 _ d5 _" },
-    p: { chords: "C G7", waves: ["square"], chop: ".x.x.x.x", bass: "1.1.1.5.", tune: "e5 g5 e5 c5 e5 _ g5 _ | d5 f5 d5 b4 d5 _ g4 _" },
+    p: { chords: "C/G7 G7", waves: ["square"], chop: ".x.x.x.x", bass: "1.1.1.5.", tune: "e5 c5 g5 a5 f5 d5 c5 _ | d5 f5 d5 b4 d5 _ g4 _" },
     c: { chords: "C F G7 C Am Dm G7 C", hat: "o...x...", tune: "e5 - c5 - g5 - - - | a5 - f5 - - - _ _ | d5 - - - - - _ _ | c5 - - - - - g5 - | c6 - a5 - e5 - - - | f5 - d5 - a5 - - - | b5 - g5 - d5 - f5 - | c6 - g5 - c5 - _ _",
       alt: "e4 g4 e4 c4 e4 _ g4 _ | a4 c5 a4 f4 a4 _ f4 _ | d4 f4 d4 b3 d4 _ g3 _ | c4 e4 g4 e4 c4 _ e4 _ | a4 c5 a4 e4 a4 _ c5 _ | f4 a4 f4 d4 f4 _ a4 _ | d4 f4 g4 b4 g4 _ d4 _ | e4 g4 e4 c4 e4 _ _ _" } },
   // Landkarte: eine Spieluhr
@@ -337,18 +348,18 @@ function sing(name, tone, { to = tone, long, loud = 1, ...more }) {
   const { tones, attack = .01, hold, ring = 0, shake } = VOICES[name];
   for (const [times, share, wave, most = 99] of tones) note(tone * times, { to: to * times, long: Math.min(most, Math.max(ring, long)), wave, loud: loud * share, attack, hold, shake, ...more });
 }
-/** Der wievielte Schritt eines Stücks, und wie lange er dauert. Stücke ohne Abschnitte: In jedem dritten Durchgang spielt die Melodie, was ihr zu den Akkorden gerade einfällt. */
+/** Der wievielte Schritt eines Stücks, und wie lange er dauert. Stücke ohne Abschnitte: In jedem dritten Durchgang spielt die Melodie, was ihr zu den Akkorden gerade einfällt, und in jedem sechsten macht sie Pause. */
 function step(piece, count, at, into) {
   const { plan, steps, fast, build, mad } = piece, [part, place] = plan[count % plan.length], round = Math.floor(count / plan.length), beat = place % steps, eager = hurry && into === band;
   if (!beat) level = wanted;
-  if (!place) piece.key = 2 ** (Math.floor(wild * (piece.climb || 0) + .01) / 12);
+  if (!place) piece.key = 2 ** (Math.round(wild * (piece.climb || 0)) / 12);
   const now = { ...piece, ...part, ...build?.[fast ? Math.floor(wild * (build.length - .01)) : level - 1] }, long = now.long * (eager ? .81 : 1) / (1 + wild * (fast - 1 || 0));
   const sign = name => now[name]?.[place % now[name].length], bar = part.chords[Math.floor(place / steps) % part.chords.length], chord = bar[Math.floor(beat / steps * bar.length)];
-  const free = !piece.form && round % 3 === 2, last = now.fill && place >= part.tune.length - steps, crazy = mad ? wild : 0, base = { at: at + (beat % 2 ? long * (now.swing || 0) : 0), into };
+  const free = !piece.form && round % 3 === 2, tacet = !piece.form && round % 6 === 4 && into === band, last = now.fill && place >= part.tune.length - steps, crazy = mad ? wild : 0, base = { at: at + (beat % 2 ? long * (now.swing || 0) : 0), into };
   if (sign("bass") > 0) sing(now.low || "tuba", chord.bass[sign("bass")] * piece.key, { ...base, long: long * 1.5 });
   if (sign("chop") === "x") for (const one of chord.chop) sing(now.comp || "chop", one / 2 * piece.key, { ...base, long: long * .55 });
   const some = () => chord.tones[Math.floor(Math.random() * chord.tones.length)] * (Math.random() < .3 ? 2 : 1), voices = now.turns && round % 2 ? [now.alto, now.waves] : [now.waves, now.alto];
-  for (const [line, names, loud] of [[part.tune, voices[0], 1], [part.alt, voices[1], .7]]) for (const [off, from, held, to] of names && line?.[place] || []) {
+  for (const [line, names, loud] of [[part.tune, voices[0], 1], [part.alt, voices[1], .7]]) for (const [off, from, held, to] of names && !tacet && line?.[place] || []) {
     const tone = (free && line === part.tune ? Math.random() < .75 && some() : from) * (from < 700 && Math.random() < crazy * .25 ? 2 : 1);   // verrückt: verschluckt sich nach oben und eiert
     if (tone) for (const name of free && line === part.tune ? ["solo"] : names) sing(name, tone * piece.key, { ...base, at: base.at + off * long, to: tone * (free ? 1 : to / from) * piece.key * (1 - crazy ** 2 * .07 * Math.random()), long: long * held, loud });
   }
@@ -377,12 +388,13 @@ function seat() {
 export function perform(until) {
   while (next < until) next += step(song, beat++, next, band);
 }
-/** name: was gespielt wird, siehe SONGS. Ohne Namen geht es weiter, wo es aufgehört hat. Ein Tusch, der noch läuft, bricht ab. */
-export function music(on, name) {
+/** name: was gespielt wird, siehe SONGS. Ohne Namen geht es weiter, wo es aufgehört hat. Ein Tusch, der noch läuft, bricht ab. from: mit dem wievielten Abschnitt es anfängt */
+export function music(on, name, from = 0) {
   const piece = SONGS[name] || song, other = piece !== song;
+  wished = Boolean(on);
   clearInterval(playing);
   playing = 0;
-  if (other) [song, beat] = [piece, 0];
+  if (other) [song, beat] = [piece, piece.form ? [...piece.form.slice(0, from % piece.form.length)].reduce((sum, one) => sum + piece[one].tune.length, 0) : 0];
   if (audio && (other || !on)) seat();
   if (audio) fade(tray);
   tray = null;
@@ -404,8 +416,11 @@ function once(piece) {
   tray = audio.createGain();
   tray.gain.value = piece.loud;
   tray.connect(sounds);
-  let at = audio.currentTime + .02;
+  const full = .27 * (song.loud || 1), from = Math.max(audio.currentTime + .02, busy);
+  let at = from;
   for (let i = 0; i < piece.plan.length; i++) at += step(piece, i, at, tray);
+  band.gain.setTargetAtTime(full * .2, from, .03);   // die Kapelle spielt so lange leise, meist ist sie in einer anderen Tonart
+  band.gain.setTargetAtTime(full, at, .25);
 }
 export const win = () => once(JINGLES.win);
 export const lose = () => once(JINGLES.lose);

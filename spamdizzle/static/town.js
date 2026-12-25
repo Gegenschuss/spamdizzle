@@ -40,7 +40,7 @@ export const WORLD = {
     [t("Apotheke Ohne-Rezept"), t("Die blauen sind Pfefferminz. Die roten auch."), 906, 650, 74],
     [t("Original-Kopien"), t("Luxusuhren für 49 €. Gehen zweimal am Tag ganz genau."), 1086, 640, 66],
     [t("Vorher, nachher"), t("Links die Dose, rechts dieselbe Dose mit Perücke. Dazwischen liegen 89 €."), 1254, 640, 70],
-    [t("Gewonnen, ohne Los"), t("Du hast nie gespielt. Genau das macht es so besonders."), 1440, 640, 62],
+    [t("Gewonnen, ohne Los"), t("Du hast nie gespielt. Trotzdem der Hauptpreis: eine Greencard. Verlost wird seit 1994."), 1440, 640, 62],
     [t("Reiche Onkel"), t("Hier ruhen Verwandte, von denen du nie gehört hast. Erben melden sich bitte mit Kontonummer."), 100, 900, 64],
     [t("Kettenbriefbaum"), t("Trägt zehnfach. Wer keinen Ableger pflanzt, hat sieben Jahre lang Laub."), 300, 896, 60],
     [t("Doktor in 5 Minuten"), t("Ohne Prüfung, ohne Anwesenheit. Das Mensaessen ist trotzdem schlecht."), 520, 906, 62],

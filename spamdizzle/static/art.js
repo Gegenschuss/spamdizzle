@@ -42,7 +42,7 @@ const CALENDAR = [["M12 18H88V94H12Z", "#fff"], ["M12 18H88V40H12Z", "#e0304f"],
 const ENGINE = [["M27 5H73V38H27Z", "#fff"], ["M35 14H65M35 23H57", "", INK, 4], ["M8 32H92V66H8Z", "#aab5c0"], ["M3 38h.1M97 38h.1", "", "#5c6675", 11], ["M4 66H96L90 95H10Z", "#5c6675"], ["M33 40A10 10 0 1 1 32.900 40ZM67 40A10 10 0 1 1 66.900 40Z", "#fff"], ["M33 51h.1M67 51h.1", "", "#e0304f", 9],
   ["M20 37L43 45M80 37L57 45", "", INK, 6], ["M22 76h.1M36 76h.1M50 76h.1M64 76h.1M78 76h.1M29 86h.1M43 86h.1M57 86h.1M71 86h.1", "", CREAM, 8]];
 /** Die meisten Endgegner sind Umschläge mit Hörnern. Unterwegs stehen einige andere im Weg, und ganz am Ende einer, mit dem niemand rechnet. */
-const FOES = { 12: [BOSS, t("Abwesenheitsnotiz")], 24: [BOSS, t("Datenschutz")], 36: [BOSS, t("Noreply")], 48: [MODEM, t("Das Modem")], 60: [MAINFRAME, t("Großrechner")], 72: [VIKING, t("Wikingerchor")], 84: [FLAME, t("Sodbrennen")], 96: [GAS, t("Die Blähung")], 108: [ENGINE, t("Die Maschine")],
+const FOES = { 12: [BOSS, t("Noreply")], 24: [BOSS, t("Datenschutz")], 36: [BOSS, t("Noreply")], 48: [MODEM, t("Das Modem")], 60: [MAINFRAME, t("Großrechner")], 72: [VIKING, t("Wikingerchor")], 84: [FLAME, t("Sodbrennen")], 96: [GAS, t("Die Blähung")], 108: [ENGINE, t("Die Maschine")],
   112: [BOUNCE, t("Unzustellbar")], 116: [CALENDAR, t("Terminkalender")], 120: [REAR, t("Der Hintern")] };
 export const foe = level => FOES[level]?.[0] || BOSS, foeName = level => FOES[level]?.[1];
 

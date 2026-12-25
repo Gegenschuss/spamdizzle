@@ -34,7 +34,7 @@ export const WORLD = {
     [t("Zottenwald"), t("Hier wird alles Brauchbare herausgesucht. Bisher: nichts."), 1000, 330, 58],
     [t("Nieren"), t("Zwei Stück. Eine ist die Sicherheitskopie."), 1226, 256, 62],
     [t("Vitaminstand"), t("Kein einziger Kunde seit der Eröffnung."), 1418, 330, 56],
-    [t("Blinddarm"), t("Sackgasse. Hier wartet noch eine Mail von 2009 auf Antwort."), 1530, 740, 60],
+    [t("Blinddarm"), t("Sackgasse. Hier wartet noch ein Brief von 1978 auf Antwort."), 1530, 740, 60],
     [t("Bakterienstadt"), t("38 Billionen Einwohner, und keiner räumt auf."), 1264, 850, 110],
     [t("Linie 2"), t("Verkehrt nur in eine Richtung. Rückfahrten sind unüblich."), 872, 760, 50],
     [t("Ausgang"), t("Mündet im Spamordner. Bitte alles mitnehmen, was ihr hereingebracht habt."), 60, 850, 76],
@@ -78,7 +78,7 @@ export const WORLD = {
     // Dickdarm
     bumps.map(([x, y]) => C(x, y, 55, "none", 12)).join(""), bumps.map(([x, y]) => C(x, y, 52, "#f27a93", 0)).join(""), P(line(E), "none", 62, "#ffb8c6"),
     // Blinddarm
-    P("M1546 640Q1572 700 1540 742", "none", 40), P("M1546 640Q1572 700 1540 742", "none", 29, "#f27a93", 'stroke-linecap="round"'), G(1500, 800, 1, R(-64, -28, 128, 52, "#fff", 5, 6), T(0, -8, t("Sackgasse"), 17, RED, { ...print, fit: 116 }), T(0, 12, t("seit 2009"), 15, INK, { ...print, fit: 116 })), letter(1545, 726, .3, 12),
+    P("M1546 640Q1572 700 1540 742", "none", 40), P("M1546 640Q1572 700 1540 742", "none", 29, "#f27a93", 'stroke-linecap="round"'), G(1500, 800, 1, R(-64, -28, 128, 52, "#fff", 5, 6), T(0, -8, t("Sackgasse"), 17, RED, { ...print, fit: 116 }), T(0, 12, t("seit 1978"), 15, INK, { ...print, fit: 116 })), letter(1545, 726, .3, 12),
     // Bakterienstadt
     G(1270, 860, 1, times(5, i => G(-150 + i * 72, 0, 1, R(-28, -[70, 96, 60, 110, 74][i], 56, [70, 96, 60, 110, 74][i] + 44, [VIOLET, BLUE, ORANGE, GREEN, GOLD][i], 5, 26), times(3, k => R(-15 + k % 2 * 18, -[48, 72, 38, 84, 50][i] + Math.floor(k / 2) * 24, 12, 14, "#fff3c4", 3, 3)))), P("M-196 46H186", "none", 7)),
 
