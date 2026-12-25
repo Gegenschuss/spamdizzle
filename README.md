@@ -211,9 +211,11 @@ Für die Pause gibt es **Dosenrausch**: drei Spiele im Bauch einer Dose, gebaut 
 eigenes Spiel, eine eigene gezeichnete Weltkarte zum Ziehen und Zoomen und 36 Level. Du kannst mit jedem anfangen:
 
 - **Das Spam-Meer: Dreierlei.** Drei Gleiche in eine Reihe, und weg damit. Dazwischen kleben Spammails, Kettenbriefe und Sülze.
+  Du sagst Dieter, welche Sorte Spam ist, und nach ein paar Reihen frisst Dieter sie von allein. Manchmal samt Omas Brief.
 - **Bad Klischee: Fleischbeschau.** Hier bist du der Filter. Die Post kommt auf dem Fließband: Spam wird gefressen, Omas Brief
   darf durch. Dienstanweisungen gibt es auch, und sie ändern sich ständig.
 - **Verdauung: Klopskanone.** Zielen, schießen, abräumen. Was ein Klops alles trifft, reimt sich von allein zu einer Betreffzeile.
+  Fällt er daneben, hilft ein Rülpser im richtigen Augenblick.
 
 ![Die erste Weltkarte: Inseln, Leuchtturm, Eisberg und Vulkan im Spam-Meer, dazwischen die Level als Stationen](docs/weltkarte.png)
 

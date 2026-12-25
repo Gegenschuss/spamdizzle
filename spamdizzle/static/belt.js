@@ -320,4 +320,9 @@ export class Shift {
 }
 /** Punktgrenzen für zwei und drei Sterne, geeicht mit den Bots aus test_belt.mjs: Ein starker holt in knapp der Hälfte seiner Siege den dritten */
 const STARS = [4100, 5500, 5900, 7900, 7600, 10500, 8900, 8800, 9400, 9700, 9700, 11500, 13100, 13100, 13400, 12200, 11200, 10100, 10400, 10800, 8800, 13600, 13500, 12500, 12500, 10000, 13700, 11600, 9100, 11500, 11400, 12700, 9300, 11200, 12300, 15800];
+/** Fürs Arbeitszeugnis: [wie sorgfältig, wie schnell]. 0 fehlerlos, 1 fast, 2 hat vor allem echte Post gefressen, 3 hat vor allem Spam durchgelassen. Tempo: 0 sehr, 1 ordentlich, 2 stets bemüht */
+export function grade({ missed, complaints, best }) {
+  const slips = missed + complaints;
+  return [!slips ? 0 : slips < 3 ? 1 : complaints > missed ? 2 : 3, best >= STEPS[3] ? 0 : best >= STEPS[1] ? 1 : 2];
+}
 export function bars(k) { const one = plan(k), full = STARS[LEVELS.findIndex(([name]) => name === one.name)] * (one.round ? .9 : 1); return [Math.round(full * .62 / 100) * 100, Math.round(full / 100) * 100]; }

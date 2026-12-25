@@ -2,7 +2,7 @@
 // Alles hängt an der Uhr der Regeln: Wo eine Karte gerade liegt, folgt aus shift.wait, shift.pause und shift.age.
 
 import { foe, paint, picture as drawing } from "./art.js";
-import { CHARGE, EAT, HOLD, NEWS, NOTES, PASS, SPAM, Shift, bars, plan } from "./belt.js";
+import { CHARGE, EAT, HOLD, NEWS, NOTES, PASS, SPAM, Shift, bars, grade, plan } from "./belt.js";
 import { COAL, CREAM, DOOR, EATS, FACE, GOLD, GREEN, GREY, INK, MARKS, MOTIF, PINK, RED, SPOT, STEEL, TAIL, WEAR, WHITE, because, describe, dress, note, target } from "./belt-mails.js";
 import { el, graft, number, svg, t } from "./core.js";
 import { WORLD } from "./town.js";
@@ -460,7 +460,7 @@ export class Round {
       if (more > 0 && shift.more(more)) { this.sick = 0; this.keys.clear(); this.canvas.focus({ preventScroll: true }); return; }
     }
     const won = shift.state === "won", score = shift.score + (won ? shift.rest : 0), [two, three] = this.bar;
-    this.finish({ won, score, stars: won ? score >= three ? 3 : score >= two ? 2 : 1 : 0, spare: won ? Math.min(9, Math.floor(shift.time / 3)) : 0, ...!won && { why: this.why() } });
+    this.finish({ won, score, stars: won ? score >= three ? 3 : score >= two ? 2 : 1 : 0, spare: won ? Math.min(9, Math.floor(shift.time / 3)) : 0, ...won ? { paper: paper(shift) } : { why: this.why() } });
   }
   /** Woran es lag, und was man ändern kann */
   why() {
@@ -738,6 +738,21 @@ export class Round {
     c.fillStyle = INK; c.beginPath(); c.roundRect(206, 2, 188, 20, 10); c.fill(); if (shown > .02) { c.fillStyle = part < .3 ? RED : PINK; c.beginPath(); c.roundRect(210, 6, 180 * shown, 12, 6); c.fill(); }
   }
 }
+
+/** Das Arbeitszeugnis: was darin steht und was es heißt, erst nach Sorgfalt, dann nach Tempo, siehe grade(), zum Schluss irgendetwas Freundliches */
+const CARE = [
+  [[t("Die Post wurde stets zu unserer vollsten Zufriedenheit geprüft."), t("Kein einziger Fehler. Wir haben nachgezählt, weil wir es nicht glauben wollten.")], [t("Die Sorgfalt war jederzeit vorbildlich."), t("Null Fehler. Das macht uns nervös.")]],
+  [[t("Die Post wurde zu unserer vollen Zufriedenheit geprüft."), t("Fast fehlerfrei. Das „fast“ liegt jetzt beim Chef auf dem Tisch.")], [t("Mit Rückschlägen wurde souverän umgegangen."), t("Hat danebengegriffen und so getan, als gehöre das so.")]],
+  [[t("Für die Belange der Kundschaft bestand stets großer Appetit."), t("Hat Post gefressen, die keine Beute war.")], [t("Persönliche Briefe wurden mit besonderer Hingabe behandelt."), t("Oma hat angerufen. Zweimal.")]],
+  [[t("Neuen Kontakten gegenüber herrschte stets Aufgeschlossenheit."), t("Hat Spam durchgelassen. Der Spam lässt grüßen.")], [t("Vielen Absendern wurde eine Chance gegeben."), t("Zu vielen. Einer davon leitet jetzt unsere Buchhaltung.")]],
+], PACE = [
+  [[t("Das Arbeitstempo lag deutlich über dem Durchschnitt."), t("Das Band hat um eine Pause gebeten.")], [t("Auch unter Druck blieb der Überblick erhalten."), t("Der Chef hat mitgezählt und dabei gekündigt.")]],
+  [[t("Die Einarbeitung gelang zügig."), t("Hat die Dienstanweisung gelesen. Hinterher.")], [t("Hervorzuheben ist die Pünktlichkeit."), t("War schon da, als das Band losfuhr.")]],
+  [[t("Die Bemühungen waren stets erkennbar."), t("Mehr dürfen wir dazu nicht sagen.")], [t("Alle Aufgaben wurden im Rahmen der Möglichkeiten erledigt."), t("Der Rahmen war klein. Und hing schief.")]],
+], WISHES = [[t("Für den weiteren Weg wünschen wir alles Gute."), t("Die nächste Schicht beginnt sofort.")], [t("Wir bedauern das Ausscheiden sehr."), t("Hier scheidet niemand aus. Die Tür ist Deko.")],
+  [t("Die Geselligkeit im Kollegium wurde sehr geschätzt."), t("Hat mit Dieter die Kantine leer gefressen.")], [t("Dieses Zeugnis wurde maschinell erstellt und ist ohne Unterschrift gültig."), t("Norbert war in der Mittagspause.")]];
+/** -> [[was darin steht, was es heißt], …] */
+export const paper = shift => { const [care, pace] = grade(shift), odd = Math.round(shift.score / 10); return [CARE[care][odd % 2], PACE[pace][(odd >> 1) % 2], WISHES[(odd >> 2) % 4]]; };
 
 /** Eine Schicht -> { won, score, stars, spare }, bei einer Niederlage dazu why */
 export async function play(stage, k, g) {

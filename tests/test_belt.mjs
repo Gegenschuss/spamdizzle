@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 globalThis.document = { documentElement: { lang: "de", dataset: {}, classList: { contains: () => false } } };   // belt-view.js braucht beim Laden nur die Sprache
-const { BOOKS, CHARGE, EAT, GOLD, HOLD, HOUSE, LAST, NEWS, NOTES, NUGGETS, PASS, SEATS, SICK, SPAM, STEPS, Shift, bars, judge, plan, read } = await import("../spamdizzle/static/belt.js");
+const { BOOKS, CHARGE, EAT, GOLD, HOLD, HOUSE, LAST, NEWS, NOTES, NUGGETS, PASS, SEATS, SICK, SPAM, STEPS, Shift, bars, grade, judge, plan, read } = await import("../spamdizzle/static/belt.js");
 const { FACE, MOTIF, SPOT, TAIL, WEAR, because, describe, dress, note, target } = await import("../spamdizzle/static/belt-mails.js");
-const { brief } = await import("../spamdizzle/static/belt-view.js");
+const { brief, paper } = await import("../spamdizzle/static/belt-view.js");
 const { dice } = await import("../spamdizzle/static/match.js");
 
 const ALL = Array.from({ length: LAST }, (_, i) => i + 1), BOSSES = [12, 24, 36], ENDLESS = Array.from({ length: 24 }, (_, i) => LAST + 1 + i), named = k => `Level ${k}`;
@@ -48,6 +48,18 @@ function game(k, bot, seed, more) {
 const wins = (k, bot, games, more) => { let won = 0; for (let seed = 1; seed <= games; seed++) won += game(k, bot, seed, more).state === "won"; return won / games; };
 
 const tests = {
+  /** Das Arbeitszeugnis passt zu dem, was war, und jede Stufe hat mehr als einen Satz */
+  reference() {
+    const at = (missed, complaints, best) => grade({ missed, complaints, best });
+    assert.deepEqual([at(0, 0, 40), at(1, 1, 8), at(1, 3, 7), at(3, 1, 19), at(2, 2, 0)], [[0, 0], [1, 1], [2, 2], [3, 0], [3, 2]]);
+    const said = new Set();
+    for (const [missed, complaints] of [[0, 0], [1, 0], [0, 4], [4, 0]]) for (const best of [0, 9, 30]) for (let score = 0; score < 320; score += 10) {
+      const lines = paper({ missed, complaints, best, score });
+      assert.ok(lines.length === 3 && lines.flat().every(one => typeof one === "string" && one.endsWith(".")));
+      for (const [one] of lines) said.add(one);
+    }
+    assert.equal(said.size, 8 + 6 + 4);
+  },
   every_level() {
     for (const k of [...ALL, ...ENDLESS]) {
       const { notes, news, plain, lure, held, spam, many, goal, boss, time, seats, holds, letters } = plan(k), name = named(k), [two, three] = bars(k);

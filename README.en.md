@@ -210,9 +210,11 @@ play button, just a sign on the tin saying "Keep hands out of mouth!". Every cha
 of its own that you can drag and zoom, and 36 levels. Start with whichever you like:
 
 - **The Spam Sea: Triple Treat.** Line up three of a kind and away they go. Spam emails, chain letters and aspic get in the way.
+  You tell Dieter which kind is spam, and after a few rows Dieter eats it without being asked. Sometimes Grandma's letter goes too.
 - **Cliché Springs: Meat Inspection.** Here you are the filter. The mail arrives on a conveyor belt: spam gets eaten, Grandma's
   letter goes through. There are standing orders too, and they keep changing.
 - **Digestion: Meatball Cannon.** Aim, fire, clear the board. Whatever one meatball hits turns into a subject line all by itself.
+  If it is about to miss, a well-timed burp helps.
 
 ![The first world map: islands, a lighthouse, an iceberg and a volcano in the Spam Sea, with the levels as stops in between](docs/world-map.png)
 

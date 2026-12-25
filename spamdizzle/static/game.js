@@ -1248,6 +1248,7 @@ function press(event) {
 }
 function letGo(event) { if (run && event.pointerId === run.finger) run.from = -1; }
 function drag(event) {
+  if (!run) return;
   if (run.aim) { run.over = under(event); return; }
   if (run.from < 0 || event.pointerId !== run.finger) return;   // ein zweiter Finger zählt nicht mit
   const [x, y] = spot(run.from), dx = event.clientX - x, dy = event.clientY - y;
@@ -1930,6 +1931,7 @@ async function finish() {
   card(el("h2", { textContent: title }), lights, el("p", { className: "score" }, el("strong", { textContent: t("{0} Kalorien", number.format(score)) })),
     run.bought ? el("p", { className: "help", textContent: t("Gekauft ist gekauft: ein Stern, kein Highscore, kaum Würde.") }) : null,
     rank ? el("p", { className: record ? "best-ever" : "", textContent: record ? t("Neuer Highscore! Bisher: {0}", number.format(old)) : t("Platz {0} in deiner Bestenliste", number.format(rank)) }) : null,
+    run.result?.paper ? el("details", { className: "paper" }, ...run.result.paper.flatMap(([said, meant], i) => [i ? el("p", { textContent: said }) : el("summary", {}, el("strong", { textContent: t("Arbeitszeugnis") }), el("span", { textContent: said })), el("p", { className: "meant", textContent: t("Im Klartext: {0}", meant) })])) : null,
     gifts.length ? el("p", { className: "gifts" }, el("span", { textContent: t("Dazu gibt es:") }), ...fair.codes(gifts)) : null,
     ...honours().map(badge), hidden.length ? fair.tin(hidden) : null, run.bought ? null : fair.takings(g),
     el("div", { className: "actions" }, button(course.place(n) === course.CHAPTERS[course.chapter(n)].size ? t("Weiter") : t("Nächstes Level"), () => onwards(n, first)), button(t("Noch mal"), () => invite(n), "plain")));
