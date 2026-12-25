@@ -3760,6 +3760,44 @@ class WebTest(TempCase):
             running.back_up()
             keep.assert_not_called()
 
+    def test_word_goes_out_when_wanted(self):
+        """Ob jemand Bescheid haben will, wird bei jeder Runde neu gefragt, und es ist nur eine Nachricht zugleich unterwegs"""
+        running, go = service.Service(self.config, self.db), threading.Event()
+        running.workers = [mock.Mock()]
+        news = {"t": "gestört"}
+        with mock.patch.object(running.alarm, "look", return_value=news) as look, mock.patch.object(running.alarm, "tell", side_effect=lambda *args: go.wait(20)) as tell:
+            running.alarm.since["t"] = 5
+            running.sound()   # niemand will es wissen
+            self.assertEqual((look.call_count, tell.call_count, running.telling, dict(running.alarm.since)), (0, 0, None, {}))
+            running.watch.cfg = dataclasses.replace(running.cfg, alert="t")
+            running.alarm.since["t"] = 5
+            running.sound()
+            first = running.telling
+            running.sound()
+            self.assertEqual((look.call_count, dict(running.alarm.since), running.telling is first), (1, {"t": 5}, True))
+            go.set()
+            first.join()
+            tell.assert_called_once_with(running.cfg, running.workers, news)
+            look.return_value = {"t": ""}
+            running.sound()   # nichts Neues
+            self.assertEqual((look.call_count, tell.call_count), (2, 1))
+
+    def test_closed_means_closed(self):
+        running = service.Service(self.config, self.db)
+        with socket.socket() as one:
+            one.bind(("127.0.0.1", 0))
+            port = one.getsockname()[1]
+        running.edit({"web": {"listen": "127.0.0.1", "port": str(port)}})
+        before = set(threading.enumerate())
+        running.open_web()
+        socket.create_connection(("127.0.0.1", port), 5).close()
+        there = set(threading.enumerate()) - before
+        running.close_web()
+        for thread in there:
+            thread.join(5)
+        self.assertEqual((running.server, running.bound, [t for t in there if t.is_alive()]), (None, None, []))
+        self.assertRaises(ConnectionRefusedError, socket.create_connection, ("127.0.0.1", port), 5)
+
     def test_damage_seen_while_saving(self):
         for error, broken in ((sqlite3.DatabaseError("database disk image is malformed"), True), (sqlite3.OperationalError("database or disk is full"), False), (OSError(28, "x"), False)):
             self.db.broken = False

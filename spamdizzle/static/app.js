@@ -55,6 +55,7 @@ function show() {
   $("hero").hidden = name !== "uebersicht";
   if (name !== "einstellungen") undress();
   if (!serious) {
+    $("party")?.close();   // zurück im Browser
     visitWardrobe(name === "umkleide" && Boolean(state.overview));
     if (name !== "medaillen") medals?.clearMedals();
   }
