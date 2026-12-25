@@ -100,6 +100,13 @@ def imap_date(days_ago):
     return imap_day(datetime.date.today() - datetime.timedelta(days=days_ago))
 
 
+def _number(raw):
+    """Eine Zahl des Servers, nach RFC 3501 höchstens 32 Bit lang"""
+    if not re.fullmatch(rb"[0-9]{1,10}", raw):
+        raise MailboxError("Der Server antwortet Unverständliches: %s" % raw[:40].decode("ascii", "replace"))
+    return int(raw)
+
+
 def _ranges(uids):
     """[1,2,3,7] -> '1:3,7' (kurze Befehle, auch bei vielen Nachrichten)"""
     out, uids = [], sorted(uids)
@@ -243,16 +250,16 @@ class Mailbox:
         data = self._ok(self.imap.select(_quote(folder), readonly), "Ordner %s" % folder)
         self.folder, self.readonly = folder, readonly
         validity = self.imap.untagged_responses.get("UIDVALIDITY") or [b"0"]
-        self.validity = int(validity[-1])
+        self.validity = _number(validity[-1] or b"0")
         permanent = b" ".join(x for x in self.imap.untagged_responses.get("PERMANENTFLAGS", []) if x)
         self.can_mark = rb"\*" in permanent
-        return int(data[0] or 0)
+        return _number(data[0] or b"0") if data else 0
 
     # --- Nachrichten ---
 
     def search(self, *criteria):
         data = self._ok(self.imap.uid("SEARCH", *criteria), "SEARCH")
-        return sorted({int(x) for part in data for x in part.split()})
+        return sorted({_number(x) for part in data for x in part.split()})
 
     def fetch(self, uids, item, size=0):
         """Liefert Messages. item z. B. 'BODY.PEEK[]' (setzt kein Gelesen-Flag)."""
@@ -366,7 +373,7 @@ class Mailbox:
             self._ok(self.imap.uid("COPY", str(uid), _quote(target)), "COPY")
             self._ok(self.imap.uid("STORE", str(uid), "+FLAGS.SILENT", r"(\Deleted)"), "STORE")
             self._expunge(uid)
-        copied = re.fullmatch(rb"(\d+) \d+ (\d+)", self.imap.response("COPYUID")[1][-1] or b"")
+        copied = re.fullmatch(rb"(\d{1,10}) \d+ (\d{1,10})", self.imap.response("COPYUID")[1][-1] or b"")
         if copied:
             return int(copied.group(1)), int(copied.group(2))
         # COPYUID ist nur empfohlen (RFC 4315). Hat der Server dabei etwas entfernt, war die Mail noch da.

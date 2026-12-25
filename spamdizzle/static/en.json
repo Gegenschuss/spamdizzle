@@ -577,6 +577,7 @@
 "Das lässt sich nicht automatisch eintragen, bitte in der Datei selbst ändern: %s": "This cannot be entered automatically, please change it in the file itself: %s",
 "Das neue Passwort muss mindestens 8 Zeichen haben.": "The new password must have at least 8 characters.",
 "Datum fehlt": "Date missing",
+"Der Server antwortet Unverständliches: %s": "The server’s answer makes no sense: %s",
 "Der Server antwortet nicht. Stimmen Port und Verschlüsselung?": "The server is not responding. Are the port and encryption correct?",
 "Der Server gibt gerade keine Mails heraus": "The server is not handing out any emails right now",
 "Der Server leitet an eine fremde oder unverschlüsselte Adresse weiter: %s": "The server redirects to a different server or an unencrypted address: %s",

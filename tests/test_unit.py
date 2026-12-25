@@ -1052,6 +1052,19 @@ class ImapHelperTest(unittest.TestCase):
         self.assertEqual(imapbox._ranges([5, 1, 2, 3, 9]), "1:3,5,9")
         self.assertEqual(imapbox._ranges([4]), "4")
 
+    def test_nonsense_is_an_ordinary_failure(self):
+        """Dann verbindet sich der Filter neu, statt eine Viertelstunde zu warten."""
+        box = imapbox.Mailbox.__new__(imapbox.Mailbox)
+        box.imap = mock.Mock(untagged_responses={"UIDVALIDITY": [b"7"]})
+        for answer in (b"a b", b"1 -2", b"99999999999999999999", b"3\x11"):
+            box.imap.uid.return_value = box.imap.select.return_value = "OK", [answer]
+            for ask in (lambda: box.search("ALL"), lambda: box.select("INBOX")):
+                self.assertRaisesRegex(imapbox.MailboxError, "Unverständliches", ask)
+        box.imap.select.return_value = "OK", []
+        self.assertEqual((box.select("INBOX"), box.validity), (0, 7))
+        box.imap.untagged_responses["UIDVALIDITY"] = [b"x"]
+        self.assertRaises(imapbox.MailboxError, box.select, "INBOX")
+
     def test_answers_without_a_length(self):
         """Leeres und Kurzes darf der Server als NIL oder in Anführungszeichen schicken (RFC 3501, nstring)."""
         box = imapbox.Mailbox.__new__(imapbox.Mailbox)
