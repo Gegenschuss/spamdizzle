@@ -358,7 +358,7 @@ cut or a disk fault, the filter restores it from there the next time it starts a
 state is kept as `beschaedigt.db` for 90 days.
 
 Tests: `DOVECOT=/usr/sbin/dovecot tests/run.sh` (Dovecot 2.3, started as a normal user in `/tmp`). Without `DOVECOT`, only the
-unit tests run.
+unit tests run. `tests/lint.sh` checks the source with ruff, eslint and shellcheck, if they are installed.
 
 ## License
 

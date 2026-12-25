@@ -14,7 +14,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from spamdizzle import config, engine, language, web  # noqa: E402
+from spamdizzle import config, language, web
 
 STATIC = os.path.join(ROOT, "spamdizzle", "static")
 TEXT = r'"(?:[^"\\]|\\.)*"'

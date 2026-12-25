@@ -1,5 +1,6 @@
 import argparse
 import base64
+import collections
 import contextlib
 import dataclasses
 import datetime
@@ -24,6 +25,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import traceback
 import unicodedata
 import unittest
 import zipfile
@@ -135,6 +137,23 @@ class TokenizerTest(unittest.TestCase):
                               "x-spam-status:yes", "hdr:x-campaign", "hdr:x-spam-report", "mime:multipart/mixed",
                               "mime:form:-=_a9", "from:tld:uk", "from:local:info#", "from:labels:4"} - t)
         self.assertFalse([x for x in t if x.startswith(("x-spam-report", "x-ms-", "ip:10", "hdr:received"))])
+
+    def test_small_print(self):
+        """Grenzen und Kleinigkeiten, die sonst kein Test bemerkt"""
+        known = tokenizer.tokenize(tokenizer.parse(b"Received: from mail.example.net (mail.example.net [203.0.113.9]) by mx.de; x\r\n\r\n"))
+        self.assertIn("relay:example.net", known)
+        self.assertNotIn("relay:unknown", known)
+        for subject, loud in (("ABCDEFGH", False), ("ABCDEFGHI", True), ("ABCDEFGHIjklmnop", False)):
+            self.assertEqual("s:!caps" in tokens(mail("ham", 1, subject=subject)), loud, subject)
+        for count, odd in ((5, False), (6, True)):
+            self.assertEqual("text:zero-width" in tokenizer.tokenize(tokenizer.parse(("Content-Type: text/plain; charset=utf-8\r\n\r\n" + "a\u200b" * count).encode())), odd)
+        for page, wrong in (("www.bank.example<p>Klick", True), ("www.bank.exam<b>ple</b>", True), ("www.shop.example<p>Klick", False), ("Klick", False)):
+            self.assertEqual("html:link-mismatch" in tokenizer.html_to_text('<a href="https://shop.example/x">%s</a>' % page)[1], wrong, page)
+        broken = tokenizer.tokenize(tokenizer.parse(b"Content-Type: text/plain; charset=utf-7\r\n\r\nHallo a+2AA-b Welt"))
+        "".join(broken).encode("utf-8")   # halbe Zeichen kann SQLite nicht speichern
+        self.assertTrue({"hallo", "welt"} <= {t.lower() for t in broken}, broken)
+        many = {"+%s:%d" % (kind, i) for kind in ("an", "ho") for i in range(600)} | {"+st:%s:%d" % (kind, i) for kind in ("class", "font") for i in range(600)}
+        self.assertEqual(sorted(collections.Counter(t.rpartition(":")[0] for t in tokenizer._bounded(many)).values()), [tokenizer.MAX_KIND] * 4)
 
     def test_forged_proof_is_rejected(self):
         """Befunde aus dem Audit: Wege, sich als bekannter Kontakt auszugeben."""
@@ -951,6 +970,37 @@ class ConfigTest(TempCase):
         self.assertEqual(cfg.accounts[0].own_addresses(), {"u@x.de"})
         self.assertFalse(self.load(self.GOOD.replace("active = yes", "")).active)
 
+    def test_exact_limits(self):
+        web_, account = "[web]\npassword = %s\n", "[account:x]\nhost = h\nuser = u@x.de\npassword = p\nmaybe_folder = %s\n"
+        self.assertEqual(self.load(web_ % ("x" * 8)).web.password, "x" * 8)
+        self.assertEqual(self.load(account % ("x" * 100)).accounts[0].maybe_folder, "x" * 100)
+        for bad in (web_ % ("x" * 7), account % ("x" * 101), "[account:]\nhost = h\nuser = u\n", "[account: ]\nhost = h\nuser = u\n", "[sonstwas-und-mehr]\nhost = h\nuser = u\n",
+                    "[addressbook:b]\nurl = ftp://dav.example/\nuser = u\npassword = p\n"):
+            self.assertRaises(config.ConfigError, self.load, bad)
+
+    def test_no_password_in_the_details(self):
+        """Der ursprüngliche Fehler enthält die Zeile. Ins Protokoll gerät er auch dann nicht, wenn jemand die ganze Spur ausgibt."""
+        for text in ("[account:x]\nhost = h\npassword GEHEIM\n", "[account:x]\npassword = a\npassword = GEHEIM\n", "GEHEIM\n"):
+            with self.assertRaises(config.ConfigError) as caught:
+                self.load(text)
+            self.assertNotIn("GEHEIM", "".join(traceback.format_exception(type(caught.exception), caught.exception, None)))
+
+    def test_edges_stay_out_of_the_file(self):
+        path = os.path.join(self.dir, "c.ini")
+        self.load(self.GOOD)
+        for bad in (" x", "x ", "a\nb", "a\x07b"):
+            self.assertRaises(config.ConfigError, config.edit, path, {"filter": {"block": bad}})
+
+    def test_full_disk_is_recognised(self):
+        for error, full in ((OSError(errno.ENOSPC, "x"), True), (OSError(errno.EDQUOT, "x"), True), (sqlite3.OperationalError("database or disk is full"), True),
+                            (sqlite3.OperationalError("database is locked"), False), (OSError(errno.EACCES, "x"), False), (ValueError("is full"), False)):
+            self.assertEqual(config.disk_full(error), full, error)
+
+    def test_silent_password_command(self):
+        cfg = self.load("[account:x]\nhost=h\nuser=u\npassword_command = echo x\n")
+        with mock.patch("subprocess.run", side_effect=subprocess.TimeoutExpired("echo x", 30)), self.assertRaisesRegex(config.ConfigError, "keine Antwort"):
+            cfg.accounts[0].secret()
+
     def test_password_command(self):
         cfg = self.load("[account:x]\nhost=h\nuser=u\npassword_command = printf 'a b'\n", 0o644)
         self.assertEqual(cfg.accounts[0].secret(), "a b")
@@ -1257,7 +1307,7 @@ class ImapHelperTest(unittest.TestCase):
             self.assertIn("+re:unsubscribe-text", tokens(raw.encode()), text)
 
     def test_folders_without_a_purpose_are_known_by_name(self):
-        find = lambda kind, *names: imapbox.Mailbox.find_special(None, kind, [([], n) for n in ("INBOX",) + names])  # noqa: E731
+        find = lambda kind, *names: imapbox.Mailbox.find_special(None, kind, [([], n) for n in ("INBOX",) + names])
         for junk, sent, trash in (("Spamverdacht", "Gesendet", "Gelöscht"), ("Correo no deseado", "Elementos enviados", "Papelera"),
                                   ("INBOX.Indésirables", "INBOX.Envoyés", "INBOX.Corbeille"), ("Lixo Eletrônico", "Itens Enviados", "Lixeira"),
                                   ("Bulk", "Sent", "Trash"), (unicodedata.normalize("NFD", "Courrier indésirable"), "Éléments envoyés", "Éléments supprimés")):
@@ -1266,7 +1316,7 @@ class ImapHelperTest(unittest.TestCase):
         self.assertIsNone(find("junk", "Spamrezepte", "Vielleicht Spam", "Lixo"))
 
     def test_find_special(self):
-        find = lambda kind, folders: imapbox.Mailbox.find_special(None, kind, folders)  # noqa: E731
+        find = lambda kind, folders: imapbox.Mailbox.find_special(None, kind, folders)
         self.assertEqual(find("junk", [([], "Spam"), ([rb"\junk"], "Müll")]), "Müll")
         self.assertEqual(find("junk", [([], "INBOX.Spam")]), "INBOX.Spam")
         self.assertEqual(find("junk", [([rb"\noselect"], "Junk"), ([], "x/Unerwünscht")]), "x/Unerwünscht")
@@ -1865,6 +1915,25 @@ class ReportTest(TempCase):
         self.assertEqual(at(2027, 1, 4, 12), datetime.date(2026, 12, 28))
         start, end = report.span(datetime.date(2026, 10, 19))   # in Deutschland endet darin die Sommerzeit
         self.assertEqual([datetime.datetime.fromtimestamp(t).isoformat() for t in (start, end)], ["2026-10-19T00:00:00", "2026-10-26T00:00:00"])
+
+    def test_right_picture_and_words(self):
+        def picture(month):
+            day = datetime.date(2026, month, 24)
+            with mock.patch.object(report.datetime, "date", mock.Mock(today=lambda: day)):
+                return next(p for p in self.write()[1].walk() if p.get_content_type() == "image/png").get_content()
+        for month, name in ((11, "dieter.png"), (12, "dieter-dezember.png")):
+            with open(os.path.join(language.FOLDER, name), "rb") as f:
+                self.assertEqual(picture(month), f.read(), month)
+        for serious in (False, True):
+            page = self.write(serious=serious)[1].get_body(("html",)).get_content()
+            self.assertEqual("cid:dieter" in page, not serious)
+            self.assertEqual("#3b0a18" in page, not serious)
+            self.assertEqual(page.count("border-bottom"), 6)   # unter jeder Zeile außer der letzten
+        clear = lambda score, *names: self.write(rows=[("spam", "verschoben", None, score) + names])[1].get_body(("plain",)).get_content()
+        self.assertIn("Hallo", clear(report.CLEAR - .001, "a@x.example", "Hallo"))
+        self.assertNotIn("Hallo", clear(report.CLEAR, "a@x.example", "Hallo"))
+        self.assertNotIn("verrate ich nicht", clear(.999, "a@x.example", "Hallo"))
+        self.assertIn("verrate ich nicht", clear(.999, "", ""))
 
     def test_what_it_says(self):
         for code in language.LANGUAGES:
@@ -2986,6 +3055,85 @@ class WebTest(TempCase):
             running.adapt(0)
         self.assertIsNot(running.worker("t"), first)
         self.assertIn("ich@neu.example", running.worker("t").filter.own)
+
+    def test_new_port_frees_the_old_one(self):
+        def taken(port):
+            with socket.socket() as probe:
+                return probe.connect_ex(("127.0.0.1", port)) == 0
+        ports = []
+        for _ in range(2):
+            with socket.socket() as free:
+                free.bind(("127.0.0.1", 0))
+                ports.append(free.getsockname()[1])
+        running = service.Service(self.config, self.db)
+        self.addCleanup(running.close_web)
+        for port, shown in ((ports[0], [True, False]), (ports[1], [False, True])):
+            running.edit({"web": {"listen": "127.0.0.1", "port": str(port)}})
+            running.open_web()
+            self.assertEqual([taken(p) for p in ports], shown)
+        server = running.server
+        running.open_web()
+        self.assertIs(running.server, server)   # nichts geändert, also derselbe
+        running.edit({"web": {"password": None}})
+        running.open_web()
+        self.assertEqual(([taken(p) for p in ports], running.server), ([False, False], None))
+
+    def test_waiting_costs_nothing_and_ends_at_once(self):
+        """Sonst liefe entweder ein Kern heiß, oder eine Änderung im Browser wartete auf die nächste Runde."""
+        running = service.Service(self.config, self.db)
+        with mock.patch.object(running, "open_web"), mock.patch.object(running, "sync_books") as rounds, mock.patch.object(service, "WATCH_SECONDS", .1):
+            running.signal.wake()   # ein alter Weckruf zählt nur einmal
+            self.assertFalse(running.wait(time.monotonic() + .5))
+            self.assertLess(rounds.call_count, 9)
+        for change in (lambda: running.edit({"filter": {"spam_threshold": "0.95"}}), running.renew):
+            with mock.patch.object(running, "open_web"), mock.patch.object(service, "WATCH_SECONDS", 20):
+                timer = threading.Timer(.2, change)
+                timer.start()
+                start = time.monotonic()
+                self.assertTrue(running.wait(start + 20))
+                self.assertLess(time.monotonic() - start, 5)
+                timer.join()
+
+    def test_one_backup_at_a_time(self):
+        running, go = service.Service(self.config, self.db), threading.Event()
+        with mock.patch.object(self.db, "due", return_value=True), mock.patch.object(service, "keep", lambda store: go.wait(20)):
+            running.back_up()
+            first = running.keeping
+            running.back_up()
+            self.assertIs(running.keeping, first)
+            go.set()
+            first.join()
+            running.back_up()
+            self.assertIsNot(running.keeping, first)
+            running.keeping.join()
+        with mock.patch.object(self.db, "due", return_value=False), mock.patch.object(service, "keep") as keep:
+            running.back_up()
+            keep.assert_not_called()
+
+    def test_damage_seen_while_saving(self):
+        for error, broken in ((sqlite3.DatabaseError("database disk image is malformed"), True), (sqlite3.OperationalError("database or disk is full"), False), (OSError(28, "x"), False)):
+            self.db.broken = False
+            with mock.patch.object(self.db, "keep", side_effect=error), self.assertLogs("spamdizzle", "WARNING"):
+                service.keep(self.db)
+            self.assertEqual(self.db.broken, broken, error)
+        self.db.broken = False
+
+    def test_exit_code(self):
+        """Nur gestörte Postfächer zählen. Eines, das gerade erst verbindet, ist noch keines."""
+        soon, late = time.monotonic() + 60, time.monotonic() - 1
+        for healthy, patience, problem, code in ((True, late, "", 0), (False, soon, "", 0), (False, soon, "Passwort falsch", 1), (False, late, "", 1)):
+            running = service.Service(self.config, self.db)
+            running.workers = [mock.Mock(healthy=healthy, patience=patience, problem=problem)]
+            with mock.patch.object(running, "adapt"), mock.patch.object(running, "wait", return_value=False), mock.patch("signal.signal"):
+                self.assertEqual(running.run(0), code, (healthy, patience == soon, problem))
+
+    def test_new_mailbox_is_registered_first(self):
+        """Sonst stünden bei einem fremden Postfach Absender und Betreff da, bis der Filter neu startet."""
+        running = service.Service(self.config, self.db)
+        with mock.patch.object(engine.Worker, "start"):
+            running.edit({"account:anna": {"host": "h", "user": "anna@x.example", "password": "p", "private": "yes"}})
+            running.adapt(0)
+        self.assertEqual(self.db.private(), {"anna"})
 
     def test_nothing_to_do(self):
         config.edit(self.config, {"web": None, "account:t": None})

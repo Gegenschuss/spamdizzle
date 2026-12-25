@@ -497,7 +497,7 @@ class Site:
                 result = engine.Filter(self.cfg, account, self.store).prepare(box).correct(box, key, received, spam)
         except engine.ERRORS as e:
             LOG.warning("Weboberfläche: [%s] Mail nicht umsortiert: %s", account.name, e)
-            raise Problem(502, "Nicht umsortiert. %s" % engine.trouble(e))
+            raise Problem(502, "Nicht umsortiert. %s" % engine.trouble(e)) from None
         finally:
             if box:
                 box.close()
@@ -512,7 +512,7 @@ class Site:
         try:
             self.service.edit(changes)
         except config.ConfigError as e:
-            raise Problem(400, str(e))
+            raise Problem(400, str(e)) from None
 
     def save_general(self, data):
         unknown = set(data) - set(GENERAL) - set(transfer.LOOKS)
@@ -641,7 +641,7 @@ class Site:
                 return {"folders": folders, "problem": str(e)}
             return dict(engine.inspect(worker, box), problem="")
         except engine.ERRORS as e:
-            raise Problem(502, engine.trouble(e))
+            raise Problem(502, engine.trouble(e)) from None
         finally:
             if box:
                 box.close()
@@ -707,7 +707,7 @@ class Site:
         try:
             config.check_book(book)
         except config.ConfigError as e:
-            raise Problem(400, str(e).partition("] ")[2])
+            raise Problem(400, str(e).partition("] ")[2]) from None
         if any(b.source() == book.source() for b in self.cfg.books):
             raise Problem(400, "Dieses Adressbuch ist schon abonniert.")
         found = self.fetch(book)   # kann dauern, darf solange nichts aufhalten
@@ -727,7 +727,7 @@ class Site:
         try:
             return addressbook.fetch(book)
         except addressbook.ERRORS as e:
-            raise Problem(502, engine.trouble(e))
+            raise Problem(502, engine.trouble(e)) from None
 
     def _book(self, data):
         book = next((b for b in self.cfg.books if b.name == data.get("name")), None)
@@ -771,7 +771,7 @@ class Site:
             with self.saving:
                 report = transfer.restore(self.store, self.service.path, path, lambda _, changes: self.save(changes))
         except transfer.TransferError as e:
-            raise Problem(400, str(e))
+            raise Problem(400, str(e)) from None
         self.service.renew()
         LOG.info("Weboberfläche: Umzugsdatei eingespielt")
         return dict(report, learned=dict(zip(("spam", "ham"), self.store.totals())), settings=self.settings())

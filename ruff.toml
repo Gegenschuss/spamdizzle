@@ -1,0 +1,16 @@
+# Nur Regeln, hinter denen echte Fehler stecken. Über Stil entscheidet hier niemand.
+target-version = "py38"
+
+[lint]
+select = ["F", "E7", "E9", "B", "PLE", "PLW", "RUF100", "S1", "S3", "S5", "S6"]
+ignore = [
+    "E731", "E741", "PLW2901", "B007", "B008",   # Stil
+    "S101", "S104", "S105", "S106", "S107",      # hält Vorlagen und leere Vorgaben für Passwörter
+    "S110", "S112",                              # Aufräumen darf still misslingen
+    "S311", "S324",                              # Zufall und SHA-1 dienen hier keinem Schutz
+    "S314",                                      # addressbook lehnt DOCTYPE und ENTITY vorher ab
+    "S603", "S607", "S608",                      # von Hand geprüft: nur feste Tabellen- und Spaltennamen, nie Eingaben
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["B006", "B023", "E402", "PLW0108", "PLW1508", "PLW1510", "S1"]

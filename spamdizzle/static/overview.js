@@ -6,8 +6,6 @@ import { wakeDieter } from "./dieter.js";
 
 const spam = lang === "de" ? t("Spam") : t("Spam").toLowerCase();   // neben „erwünscht“ und „unsicher“
 
-const DAY = 86400;
-
 export function drawOverview() {
   const { overview: o } = state, all = chosen(), counted = all.filter(d => d.dry !== o.active);   // nicht vermischen, was wäre und was war
   const spam = counted.filter(d => d.label === "spam").length, open = all.filter(isOpen).length, wrong = all.filter(isWrong).length;

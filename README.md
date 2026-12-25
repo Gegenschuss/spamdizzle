@@ -362,7 +362,7 @@ einem Stromausfall oder Plattenfehler beschädigt, holt er sie beim nächsten St
 Weboberfläche Bescheid. Der beschädigte Stand bleibt 90 Tage als `beschaedigt.db` liegen.
 
 Tests: `DOVECOT=/usr/sbin/dovecot tests/run.sh` (Dovecot 2.3, wird als normaler Nutzer in `/tmp` gestartet).
-Ohne `DOVECOT` laufen nur die Unit-Tests.
+Ohne `DOVECOT` laufen nur die Unit-Tests. `tests/lint.sh` prüft den Quelltext mit ruff, eslint und shellcheck, soweit sie da sind.
 
 ## Lizenz
 

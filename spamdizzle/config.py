@@ -172,7 +172,7 @@ def _fill(section, cls, skip=()):
             else:
                 out[key] = section[key].strip()
         except ValueError:
-            raise ConfigError("[%s] %s: ungültiger Wert %r" % (section.name, key, section[key]))
+            raise ConfigError("[%s] %s: ungültiger Wert %r" % (section.name, key, section[key])) from None
     return out
 
 
@@ -282,9 +282,9 @@ def load(path):
             parser.read_file(f)
             mode = os.fstat(f.fileno()).st_mode
     except FileNotFoundError:
-        raise ConfigError("Keine Konfiguration unter %s (Vorlage: config.example.ini)" % path)
+        raise ConfigError("Keine Konfiguration unter %s (Vorlage: config.example.ini)" % path) from None
     except (OSError, UnicodeDecodeError, configparser.Error) as e:
-        raise ConfigError("Konfiguration nicht lesbar: %s" % _trouble(e))
+        raise ConfigError("Konfiguration nicht lesbar: %s" % _trouble(e)) from None
 
     cfg = Config(**_fill(parser["filter"], Config, skip=("accounts", "books", "web"))) if parser.has_section("filter") else Config()
     if parser.has_section("web"):
@@ -445,4 +445,4 @@ def edit(path, changes):
             raise
         return cfg
     except (OSError, UnicodeError, configparser.Error) as e:
-        raise ConfigError("Konfiguration nicht änderbar: %s" % _trouble(e))
+        raise ConfigError("Konfiguration nicht änderbar: %s" % _trouble(e)) from None

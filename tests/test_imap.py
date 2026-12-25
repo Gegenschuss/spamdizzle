@@ -960,7 +960,7 @@ class TwoMachinesTest(ImapCase):
         worker, box = self.machine()
         worker.learn(box)
         uid = box.imap.uid
-        refuse = lambda command, *args: ("NO", [b"Too many user flags in mailbox"]) if command == "STORE" and "sf-" in args[-1] else uid(command, *args)  # noqa: E731
+        refuse = lambda command, *args: ("NO", [b"Too many user flags in mailbox"]) if command == "STORE" and "sf-" in args[-1] else uid(command, *args)
         spam = self.new("spam")
         with mock.patch.object(box.imap, "uid", refuse), mock.patch.object(engine, "pause"):
             self.assertEqual(worker.check(box), 1)

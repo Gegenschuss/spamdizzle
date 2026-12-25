@@ -63,7 +63,7 @@ def read_senders(path):
         with open(path, encoding="utf-8-sig") as f:
             lines = [line.split("#")[0].strip() for line in f]
     except (OSError, UnicodeDecodeError) as e:
-        raise CorpusError("%s: nicht lesbar (%s)" % (path, e))
+        raise CorpusError("%s: nicht lesbar (%s)" % (path, e)) from None
     for line in lines:
         if line and tokenizer.addresses(line) != [line.lower()]:
             raise CorpusError("%s: keine E-Mail-Adresse: %s" % (path, line[:80]))

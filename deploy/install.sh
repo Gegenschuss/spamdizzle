@@ -39,7 +39,7 @@ rm -rf "$app/neu"
 mkdir "$app/neu"
 cp -R "$here/spamdizzle" "$here/bin" "$here"/config.example*.ini "$here/LICENSE" "$app/neu/"
 for part in "$app/neu"/*; do
-  rm -rf "$app/${part##*/}"
+  rm -rf "${app:?}/${part##*/}"
   mv "$part" "$app/"
 done
 rmdir "$app/neu"

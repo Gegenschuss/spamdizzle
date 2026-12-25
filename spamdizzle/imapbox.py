@@ -170,8 +170,8 @@ class Mailbox:
             text = e.args[0] if e.args else ""   # imaplib reicht die Antwort des Servers als bytes durch
             text = text.decode("utf-8", "replace") if isinstance(text, bytes) else str(text)
             if re.search(r"UNAVAILABLE|INUSE|LIMIT|SERVERBUG|too many|try again|BYE", text, re.I):
-                raise MailboxError("Server nimmt gerade keine Anmeldung an: %s" % text)
-            raise LoginError("Anmeldung abgelehnt: %s" % text)
+                raise MailboxError("Server nimmt gerade keine Anmeldung an: %s" % text) from None
+            raise LoginError("Anmeldung abgelehnt: %s" % text) from None
 
     def cut(self):
         """Von einem anderen Thread aus: beendet jedes Warten auf den Server. Der Rest räumt sich dort selbst auf."""

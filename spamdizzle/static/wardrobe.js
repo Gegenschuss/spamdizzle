@@ -161,7 +161,7 @@ export function enter() {
           tool('<path d="M4 8.500 12 4l8 4.500v7L12 20l-8-4.500z"/><path d="M4 8.500 12 13l8-4.500M12 13v7"/><path d="M12 8.500h.01M8 14h.01M16 14h.01" class="pips"/>', t("Würfeln"), () => { wear(surprise(), "dice"); }),
           tool('<path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3"/>', t("Zurück"), () => step(past, future), { id: "undo" }),
           tool('<path d="M15 5l5 5-5 5M20 10H10a5 5 0 0 0 0 10h3"/>', t("Vor"), () => step(future, past), { id: "redo" }),
-          tool('<path d="M7 3v7a2 2 0 0 0 4 0V3M9 3v18M17 3c-3 2-3 8 0 10v8"/>', t("Füttern"), async event => { const line = await feed(); if (line && $("remark")) $("remark").textContent = line; }),
+          tool('<path d="M7 3v7a2 2 0 0 0 4 0V3M9 3v18M17 3c-3 2-3 8 0 10v8"/>', t("Füttern"), async () => { const line = await feed(); if (line && $("remark")) $("remark").textContent = line; }),
           tool('<path d="M12 8a2 2 0 1 1 2-2c0 1.500-2 1.500-2 3.500L21 16c1 1 0 2-1 2H4c-1 0-2-1-1-2l9-6.500"/>', t("Ausziehen"), () => wear({}, "bare")))),
       el("div", { className: "racks" },
         el("div", { className: "tabs", role: "tablist", "aria-label": t("Regale"), on: { keydown: browse } }, ...TABS.map(([id, label]) =>
