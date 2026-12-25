@@ -683,12 +683,11 @@ class Store:
                 found.update({"eaten": 1, "night": then.tm_hour < 5, "today": then[:3] == today})
         return found
 
-    @staticmethod
-    def _count_up(db, account, found, by=1):
+    def _count_up(self, db, account, found, by=1):
         """days: an wie vielen Tagen er gearbeitet hat, feast: das meiste an einem Tag"""
         day = int(time.strftime("%Y%m%d", time.localtime(time.time())))
         for who in (account, ""):
-            have = collections.Counter(dict(db.execute("SELECT what, n FROM tally WHERE account=?", (who,))))
+            have = collections.Counter(self.tally(who))
             if by > 0 and have["day"] != day and (found["kept"] or found["eaten"]):
                 have.update({"days": 1, "day": day - have["day"], "today": -have["today"]})
             for what, n in found.items():
@@ -698,7 +697,7 @@ class Store:
 
     def tally(self, account):
         """{was: Anzahl}"""
-        return dict(self._rows("SELECT what, n FROM tally WHERE account=?", (account,)))
+        return dict(self._rows("SELECT what, CAST(n AS INT) FROM tally WHERE account=?", (account,)))
 
     def note_tally(self, account, whats, n):
         with self.transaction() as db:

@@ -1041,10 +1041,12 @@ class TallyTest(TempCase):
         self.judge("ham", "behalten", key="a")
         self.judge("spam", "andere Maschine", key="b")
         self.db.forget_verdicts("t", [("a", ""), ("b", ""), ("fehlt", "")])
-        self.assertEqual(self.have(), {"feast": 1, "days": 1})
+        self.assertEqual((self.have(), self.db.verdicts()), ({"feast": 1, "days": 1}, []))
+        self.judge("spam", "Probelauf", key="a")
         self.judge("spam", "verschoben", key="a")
         self.judge("spam", "verschoben", key="b")
         self.assertEqual((self.have(), self.have("")), ({"eaten": 2, "today": 2, "feast": 2, "days": 1},) * 2)
+        self.assertEqual([row[8] for row in self.db.verdicts()], ["verschoben"] * 2)   # der Probelauf steht nicht mehr da
         self.now += 100 * 86400
         self.db.expire()   # das Protokoll ist weg, die Zahlen bleiben
         self.assertEqual((self.db.verdicts(), self.have()["eaten"]), ([], 2))
@@ -1056,6 +1058,14 @@ class TallyTest(TempCase):
         self.judge("spam", "verschoben", clues=[("auth:fail", .4), ("rechnung", .9)])
         self.judge("ham", "behalten", clues=[("auth:fail", .97)])
         self.assertEqual(self.have()["fakes"], 3)
+
+    def test_spoilt_number(self):
+        """Ein verdorbener Wert hält den Filter nicht auf"""
+        self.judge("spam", "verschoben", count=3)
+        with self.db.transaction() as db:
+            db.execute("UPDATE tally SET n='kaputt' WHERE what='eaten'")
+        self.judge("spam", "verschoben")
+        self.assertEqual(self.have()["eaten"], 1)
 
     def test_last_word(self):
         """Gemeinsam geklärt ist, was unsicher oder falsch beurteilt war und dann gelernt wurde"""
