@@ -1052,6 +1052,14 @@ class ImapHelperTest(unittest.TestCase):
         self.assertEqual(imapbox._ranges([5, 1, 2, 3, 9]), "1:3,5,9")
         self.assertEqual(imapbox._ranges([4]), "4")
 
+    def test_replies_and_unsubscribing_in_other_languages(self):
+        for title, token in (("RES: Orçamento", "+re:fake-reply"), ("ENC: Fatura", "+re:fake-forward"), ("RV: Factura", "+re:fake-forward"),
+                             ("TR: Devis", "+re:fake-forward"), ("Resultado: 3", None), ("Encomenda: enviada", None)):
+            self.assertEqual({t for t in tokens(("From: a@x.example\r\nSubject: %s\r\n\r\nx" % title).encode()) if t.startswith("+re:fake")}, {token} - {None}, title)
+        for text in ("Para darse de baja haga clic", "Pour se désabonner, cliquez", "Clique para cancelar a inscrição", "Hier abmelden"):
+            raw = "From: a@x.example\r\nSubject: x\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n%s" % text
+            self.assertIn("+re:unsubscribe-text", tokens(raw.encode()), text)
+
     def test_folders_without_a_purpose_are_known_by_name(self):
         find = lambda kind, *names: imapbox.Mailbox.find_special(None, kind, [([], n) for n in ("INBOX",) + names])  # noqa: E731
         for junk, sent, trash in (("Spamverdacht", "Gesendet", "Gelöscht"), ("Correo no deseado", "Elementos enviados", "Papelera"),

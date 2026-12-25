@@ -1952,7 +1952,7 @@ class ServiceTest(ImapCase):
 
         def user():
             try:
-                self.wait(lambda: running.worker("t") and running.worker("t").healthy)
+                self.wait(lambda: getattr(running.worker("t"), "healthy", False))
                 first = running.worker("t")
                 gate.frozen = True
                 running.edit({"filter": {"active": "yes"}})
@@ -1962,7 +1962,7 @@ class ServiceTest(ImapCase):
                 running.edit({"filter": {"active": "no"}})
                 self.wait(lambda: running.worker("t") is not second)
                 gate.frozen = False
-                self.wait(lambda: running.worker("t").healthy, 25)
+                self.wait(lambda: getattr(running.worker("t"), "healthy", False), 25)
             except BaseException as e:
                 failed.append(e)
             finally:

@@ -21,7 +21,7 @@ from email.parser import BytesParser
 from email.policy import compat32
 
 # Erhöhen, sobald sich die erzeugten Tokens ändern: der Speicher lernt dann neu.
-VERSION = 10
+VERSION = 11
 MAX_BYTES = 200_000   # so viel wird pro Mail geladen, große Anhänge bleiben auf dem Server
 MAX_TEXT = 40_000     # so viele Zeichen Text werden ausgewertet
 MAX_SOURCE = 150_000  # so viel HTML-Quelltext wird auf seine Machart angesehen
@@ -791,8 +791,9 @@ _COLOR = re.compile(r"#[0-9a-fA-F]{6}\b")
 _FONT = re.compile(r"font-family\s*:\s*([^;\"'}]{2,40})", re.I)
 _HREF = re.compile(r"""(?:href|src)\s*=\s*["']?https?://([^/"'\s>?#]+)([^"'\s>?#]*)(?:\?([^"'\s>#]*))?""", re.I)
 _PHONE = re.compile(r"\+?[0-9][0-9 /()-]{8,}[0-9]")
-_REPLY = re.compile(r"\s*(?:(re|aw|antw|sv|odp)|(fwd?|wg|tr|rv)) ?(?:\[[0-9]{1,4}\])? ?:")
-_LEAVE = re.compile(r"\b(?:unsubscribe|abmelden|abbestellen|austragen|opt.?out)\b")
+_REPLY = re.compile(r"\s*(?:(re|aw|antw|sv|odp|res)|(fwd?|wg|tr|rv|enc)) ?(?:\[[0-9]{1,4}\])? ?:")
+_LEAVE = re.compile(r"\b(?:unsubscribe|abmelden|abbestellen|austragen|opt.?out|dar[ms]e de baja|cancelar (?:la |tu |su )?suscripción|"
+                    r"se désabonner|se désinscrire|désinscription|désabonnement|descadastrar|descadastre-se|cancelar (?:a |sua )?inscrição)\b")
 _ROLES = frozenset("info mail kontakt contact office hello hallo team admin post service sales support".split())
 
 
