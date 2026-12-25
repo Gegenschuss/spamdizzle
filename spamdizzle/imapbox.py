@@ -155,6 +155,8 @@ def reach(account):
 
 
 class Mailbox:
+    stirred = False   # hat jemand anderes etwas aus einem offenen Ordner genommen?
+
     def __init__(self, account):
         _known(account.host)
         self.account = account
@@ -282,6 +284,7 @@ class Mailbox:
         return None
 
     def select(self, folder, readonly=True):
+        self._notice()
         data = self._ok(self.imap.select(_quote(folder), readonly), "Ordner %s" % folder)
         self.folder, self.readonly = folder, readonly
         validity = self.imap.untagged_responses.get("UIDVALIDITY") or [b"0"]
@@ -289,6 +292,11 @@ class Mailbox:
         permanent = b" ".join(x for x in self.imap.untagged_responses.get("PERMANENTFLAGS", []) if x)
         self.can_mark = rb"\*" in permanent
         return _number(data[0] or b"0") if data else 0
+
+    def glance(self, folder, readonly):
+        """Öffnet den Ordner. -> woran man später erkennt, ob dort etwas dazukam oder verschwand"""
+        count = self.select(folder, readonly)
+        return count, self.validity, self.imap.untagged_responses.get("UIDNEXT")
 
     # --- Nachrichten ---
 
@@ -399,7 +407,7 @@ class Mailbox:
         """Verschiebt. -> (uidvalidity, uid) am Ziel, (0, 0) wenn der Server das nicht verrät, oder
         None, wenn die Mail schon weg war (z. B. war die andere Maschine schneller)."""
         self.imap.response("COPYUID")
-        self.imap.response("EXPUNGE")
+        self._notice()
         if "MOVE" in self.caps:
             self._ok(self.imap.uid("MOVE", str(uid), _quote(target)), "MOVE")
         else:
@@ -408,11 +416,12 @@ class Mailbox:
             self._ok(self.imap.uid("COPY", str(uid), _quote(target)), "COPY")
             self._ok(self.imap.uid("STORE", str(uid), "+FLAGS.SILENT", r"(\Deleted)"), "STORE")
             self._expunge(uid)
+        removed = self._vanished()
         copied = re.fullmatch(rb"(\d{1,10}) \d+ (\d{1,10})", self.imap.response("COPYUID")[1][-1] or b"")
         if copied:
             return int(copied.group(1)), int(copied.group(2))
         # COPYUID ist nur empfohlen (RFC 4315). Hat der Server dabei etwas entfernt, war die Mail noch da.
-        gone = "MOVE" in self.caps and "UIDPLUS" in self.caps and self.imap.response("EXPUNGE")[1] == [None]
+        gone = "MOVE" in self.caps and "UIDPLUS" in self.caps and not removed
         return None if gone else (0, 0)
 
     def move_all(self, uids, target):
@@ -422,8 +431,9 @@ class Mailbox:
         if not {"MOVE", "UIDPLUS"} <= self.caps:
             return {}
         self.imap.response("COPYUID")
-        self.imap.response("EXPUNGE")
+        self._notice()
         self._ok(self.imap.uid("MOVE", _ranges(uids), _quote(target)), "MOVE")
+        removed = self._vanished()
         told, places = [line for line in self.imap.response("COPYUID")[1] if line], {}
         for line in told:
             copied = re.fullmatch(rb"(\d{1,10}) (\d[\d:,]*) (\d[\d:,]*)", line)
@@ -434,7 +444,7 @@ class Mailbox:
             if not old or len(old) != len(new):   # unverständlich: verschoben ist verschoben, nur wohin, ist unbekannt
                 return dict.fromkeys(uids, (0, 0))
             places.update((o, (int(copied.group(1)), n)) for o, n in zip(old, new))
-        if told or self.imap.response("EXPUNGE")[1] == [None]:
+        if told or not removed:
             return {uid: places.get(uid) for uid in uids}
         return dict.fromkeys(uids, (0, 0))
 
@@ -450,8 +460,24 @@ class Mailbox:
 
     def drop(self, uid):
         """Löscht eine Mail endgültig, nur für selbst geschriebene"""
+        self._notice()
         self._ok(self.imap.uid("STORE", str(uid), "+FLAGS.SILENT", r"(\Deleted)"), "STORE")
         self._expunge(uid)
+        self._vanished()
+
+    def _vanished(self):
+        """Meldete der Server seit der letzten Frage, dass etwas aus dem offenen Ordner verschwand?"""
+        return self.imap.response("EXPUNGE")[1] != [None]
+
+    def _notice(self):
+        """Vor allem, was selbst etwas entfernt: Bis hierher war es jemand anderes"""
+        self.stirred = self._vanished() or self.stirred
+
+    def disturbed(self):
+        """Hat seit der letzten Frage jemand anderes etwas verschoben, während hier gearbeitet und nicht gewartet wurde?"""
+        self._notice()
+        before, self.stirred = self.stirred, False
+        return before
 
     # --- Warten auf neue Post ---
 

@@ -2468,6 +2468,34 @@ class DaemonTest(ImapCase):
                 self.user_move(start, source, target)
                 self.wait(lambda: store.totals() == expected, 15)
 
+    def test_a_move_during_the_work_is_not_missed(self):
+        """Beim Lernen ist ein anderer Ordner offen, beim Prüfen wird nicht gewartet: Beides meldet der Server nicht von selbst"""
+        self.train()
+        for step in ("learn", "check"):
+            with self.subTest(step), mock.patch.multiple(engine.Worker, SETTLE=.2, PAUSE=.5):
+                thread, stop = self.start()
+                store, missed = thread.store, self.new("ham")
+                self.wait(lambda: len(store.mails("all")) >= 1)
+                time.sleep(1)
+                spam, work = store.totals()[0], getattr(thread.filter, step)
+
+                def meanwhile(box, once=[missed]):
+                    if once and step == "check":   # noch vor der ersten Frage: Die Antwort darauf bringt die Meldung mit
+                        self.user_move(once.pop(), "INBOX", "Junk")
+                    out = work(box)
+                    if once:   # zu spät für diesen Lernlauf
+                        self.user_move(once.pop(), "INBOX", "Junk")
+                    return out
+                with mock.patch.object(thread.filter, step, meanwhile):
+                    if step == "learn":
+                        thread.due = True
+                        thread.stop.wake()
+                    else:
+                        self.new("ham")   # weckt ihn
+                    self.wait(lambda: store.totals()[0] == spam + 1, 15)
+                stop()
+                thread.join(5)
+
     def test_mail_whose_move_was_cut_off_is_looked_at_again_soon(self):
         """Reservieren ging noch, beim Verschieben riss die Leitung ab: nicht bis zum nächsten Lernen (15 min) liegen lassen"""
         self.train()

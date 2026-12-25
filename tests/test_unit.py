@@ -1434,7 +1434,7 @@ class ImapHelperTest(unittest.TestCase):
     def test_nonsense_is_an_ordinary_failure(self):
         """Dann verbindet sich der Filter neu, statt eine Viertelstunde zu warten."""
         box = imapbox.Mailbox.__new__(imapbox.Mailbox)
-        box.imap = mock.Mock(untagged_responses={"UIDVALIDITY": [b"7"]})
+        box.imap = mock.Mock(untagged_responses={"UIDVALIDITY": [b"7"]}, **{"response.return_value": ("EXPUNGE", [None])})
         for answer in (b"a b", b"1 -2", b"99999999999999999999", b"3\x11"):
             box.imap.uid.return_value = box.imap.select.return_value = "OK", [answer]
             for ask in (lambda: box.search("ALL"), lambda: box.select("INBOX")):

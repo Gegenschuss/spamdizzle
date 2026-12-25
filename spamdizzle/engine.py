@@ -1134,7 +1134,7 @@ class Worker(threading.Thread):
         worker.prepare(box)
         next_learn = learned = 0.0
         again = hasty = 0
-        told = set()
+        told, inbox = set(), self.account.inbox
 
         def soon():
             """Jemand hat Mails verschoben, vielleicht in den Spamordner oder zurück: bald daraus lernen, nicht erst in einer Viertelstunde"""
@@ -1142,13 +1142,16 @@ class Worker(threading.Thread):
         while not self.stop.is_set():
             if self.due or time.monotonic() >= next_learn:
                 self.due = False
+                before = box.glance(inbox, not cfg.active)
                 worker.learn(box)
                 learned = time.monotonic()
                 # Riss vorhin beim Verschieben die Verbindung ab, soll die Mail nicht bis zum nächsten Lernen liegen bleiben
                 next_learn = time.monotonic() + (min(cfg.learn_interval, STUCK_SECONDS + 1) if worker.waiting else cfg.learn_interval)
+                if box.glance(inbox, not cfg.active) != before:   # währenddessen war ein anderer Ordner offen, da meldet der Server nichts
+                    told.add("EXPUNGE")
             box.reset_news()
             found = worker.check(box)
-            if "EXPUNGE" in told or "EXISTS" in told and not found:   # etwas kam dazu, war aber nicht neu
+            if box.disturbed() or "EXPUNGE" in told or "EXISTS" in told and not found:   # etwas kam dazu, war aber nicht neu
                 next_learn = soon()
             told = set()
             self.healthy = not worker.refused
@@ -1162,12 +1165,12 @@ class Worker(threading.Thread):
             self.stop.drain()
             if self.due:
                 continue
-            if (box.has_news() or box.folder != self.account.inbox) and again < 5:
+            if (box.has_news() or box.folder != inbox) and again < 5:
                 continue
             again = 0
             wait = max(1.0, min(cfg.check_interval, next_learn - time.monotonic()))
             started = time.monotonic()
-            if "IDLE" in box.caps and box.folder == self.account.inbox and hasty < 5:
+            if "IDLE" in box.caps and box.folder == inbox and hasty < 5:
                 told = box.idle(wait, self.stop.fd)
             else:
                 pause(min(wait, 60 if hasty < 5 else 10), self.stop.fd)
