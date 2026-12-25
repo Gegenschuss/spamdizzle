@@ -682,6 +682,66 @@ class StoreTest(TempCase):
             store.fix(1, "ham")
             store.close()
 
+    def on_disk(self, word):
+        """Wie oft steht das noch in den Dateien der Datenbank?"""
+        folder, count = os.path.join(self.dir, "state"), 0
+        for name in os.listdir(folder):
+            with open(os.path.join(folder, name), "rb") as f:
+                count += f.read().count(word)
+        return count
+
+    def note(self, s, account, count=1, label="ham"):
+        for n in range(count):
+            clues = [("wort%d" % i, .5) for i in range(n % 40)]
+            s.add_verdicts(account, [engine.Judged(1, "k%d" % n, "", (), "a@x.example", "Geheimnis " + "x" * (n % 90),
+                                                   engine.Verdict(label, .1, "gelernt", clues))], "behalten")
+
+    def test_what_is_forgotten_is_gone_from_the_disk(self):
+        s = self.store()
+        self.note(s, "t", 300), self.note(s, "u"), self.note(s, "t", 1, "spam")
+        self.assertGreater(self.on_disk(b"Geheimnis"), 300)
+        s.admit(config.Account(name="t", private=True, web_password="x" * 9, user="a", host="h"))
+        self.assertEqual({(m["account"], m["label"], m["subject"][:9]) for m in s.mails(limit=500)},
+                         {("t", "ham", ""), ("t", "spam", "Geheimnis"), ("u", "ham", "Geheimnis")})
+        self.assertLess(self.on_disk(b"Geheimnis"), 6)
+        s.settle("t", "jemand anderes")
+        s.settle("u", "a"), s.settle("u", "b")
+        self.assertEqual((s.mails(), self.on_disk(b"Geheimnis")), ([], 0))
+
+    def test_the_log_ends_after_ninety_days(self):
+        s, now = self.store(), time.time()
+        s.learn("k", {"a"}, "ham")
+        with mock.patch("spamdizzle.store.time.time", return_value=now - 91 * 86400):
+            self.note(s, "t")
+        self.note(s, "u")
+        self.assertEqual([m["account"] for m in s.mails()], ["u"])       # bei jedem neuen Urteil
+        with mock.patch("spamdizzle.store.time.time", return_value=now + 91 * 86400):
+            s.keep()                                                     # und täglich, auch ohne neue Post
+        self.assertEqual((s.mails(), self.on_disk(b"Geheimnis")), ([], 0))
+
+    def test_old_stays_in_the_spam_folder_are_forgotten(self):
+        s, now = self.store(), time.time()
+        with mock.patch("spamdizzle.store.time.time", return_value=now - 181 * 86400):
+            s.add_junked("t", 1, [("alt", "r", 5)])
+        s.add_junked("t", 1, [("neu", "r", 6)])
+        self.assertEqual(s.rested("t", 1, now + 9), {6})
+
+    def test_handled_mails_of_an_earlier_state_of_the_folder(self):
+        s = self.store()
+        s.mark_handled("check", "t", "INBOX", 1, [3]), s.mark_handled("check", "t", "INBOX", 2, [4, 5, 9])
+        s.mark_handled("check", "t", "Junk", 1, [3])
+        s.forget_handled("t", "INBOX", 2, [5, 7])
+        self.assertEqual([sorted(s.handled("check", "t", *where)) for where in (("INBOX", 1), ("INBOX", 2), ("Junk", 1))], [[], [5, 9], [3]])
+
+    def test_starting_over_reads_the_mailbox_again(self):
+        s = self.store()
+        s.learn("k", {"a"}, "spam"), s.learn("c", {"b"}, "ham", CORPUS)
+        for layer, left in ((CORPUS, [3]), (LIVE, [])):
+            s.mark_handled("learn", "t", "Junk", 1, [3]), s.set("boot:t:Junk:1", 1)
+            s.reset(layer)
+            self.assertEqual((sorted(s.handled("learn", "t", "Junk", 1)), s.get("boot:t:Junk:1")), (left, "1" if left else None))
+        self.assertEqual(s.totals(), (0, 0))
+
     def test_same_name_for_another_mailbox(self):
         s = self.store()
 
@@ -1882,6 +1942,12 @@ class WebTest(TempCase):
         self.assertEqual(self.ask(path, raw, "text/plain")[0].status, 415)   # das könnte eine fremde Seite schicken
         self.assertEqual(self.ask("/api/mails/1", raw, kind)[0].status, 415)
 
+    def test_logout_clears_the_cookie(self):
+        self.login()
+        self.assertRegex(self.ask("/api/password", {"old": self.PASSWORD, "new": self.PASSWORD})[0].getheader("Set-Cookie"), r"Max-Age=[1-9]")
+        cookie = self.ask("/api/logout", {})[0].getheader("Set-Cookie")
+        self.assertTrue(cookie.startswith("spamdizzle=; Max-Age=0;"), cookie)
+
     def test_nothing_without_password(self):
         paths = ("/api/overview", "/api/dots", "/api/mails", "/api/mails/1", "/api/settings", "/api/gibt-es-nicht")
         posts = (("/api/settings", {"active": True}), ("/api/mails/1", {"spam": True}), ("/api/mails/1/sender", {"list": "allow"}),
@@ -2051,8 +2117,11 @@ class WebTest(TempCase):
             self.assertEqual(self.ask("/api/books", bad)[0].status, 400, bad)
         answer, body = self.ask("/api/books", dict(entry, password="falsch"))
         self.assertEqual((answer.status, config.load(self.config).books), (502, []))
+        self.db.set("moving", json.dumps({"addressbook:mitgebracht": {"url": entry["url"], "user": "anna"},
+                                          "addressbook:anderes": {"url": entry["url"], "user": "otto"}}))
         answer, body = self.ask("/api/books", entry)
         self.assertEqual((answer.status, body["books"][0]["count"], body["books"][0]["problem"]), (200, 1, ""))
+        self.assertEqual(list(json.loads(self.db.get("moving"))), ["addressbook:anderes"])   # das mitgebrachte ist damit erledigt
         self.assertNotIn("schlüssel", json.dumps(body, ensure_ascii=False))
         self.assertTrue(self.db.is_contact("anna@kunde.example"))
         saved = config.load(self.config).books
@@ -2465,6 +2534,11 @@ class WebTest(TempCase):
         self.assertEqual(self.ask("/api/overview")[1]["doubts"], 3)
         for data in ({"key": "x", "spam": True}, {"key": "a" * 40}, {"key": "a" * 40, "spam": 1}, {"key": ["a"], "spam": True}):
             self.assertEqual(self.ask("/api/doubts", data)[0].status, 404, data)
+        id_ = self.judge("spam", .97, "x@y.example", "Betreff", "d" * 40)   # steht auch im Protokoll: dort ebenso berichtigt
+        learn("d" * 40, "ham", "spam", CORPUS)
+        with mock.patch.object(web.Site, "_move", return_value="moved"):
+            self.assertEqual(self.ask("/api/doubts", {"key": "d" * 40, "spam": False})[0].status, 200)
+        self.assertEqual(self.db.mail(id_)["truth"], "ham")
         self.write(extra="", password=self.PASSWORD)
         with open(self.config, "a", encoding="utf-8") as f:
             f.write("private = yes\nweb_password = nur-fuer-t\n")

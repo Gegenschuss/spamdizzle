@@ -118,6 +118,7 @@ class Store:
         os.chmod(path, 0o600)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=NORMAL")
+        self.db.execute("PRAGMA secure_delete=ON")   # was gelöscht ist, soll auch in der Datei nicht mehr stehen, siehe wipe
         self.db.executescript(_SCHEMA)
         self._complete("verdicts", "key", "received", "fixed")
         self._complete("settled", "label")
@@ -150,6 +151,11 @@ class Store:
                     self.db.execute("ROLLBACK")
                 raise
 
+    def wipe(self):
+        """Gelöschtes steht noch im Schreibprotokoll der Datenbank (x.db-wal). Hier wird es geleert."""
+        with self.lock:
+            self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+
     # --- Sicherung und Umzug ---
 
     def due(self):
@@ -168,6 +174,8 @@ class Store:
                 old = os.path.join(os.path.dirname(self.path), name)
                 if os.path.exists(old + end) and time.time() - os.path.getmtime(old) > JOURNAL_SECONDS:
                     os.unlink(old + end)
+        self.expire()   # auch wenn gerade keine Post kommt
+        self.wipe()
 
     def copy_to(self, path, without=()):
         """Vollständige Kopie, auch im laufenden Betrieb. Ohne das Geheimnis der Weboberfläche: Anmeldungen ziehen nicht mit."""
@@ -236,7 +244,6 @@ class Store:
             return
         with self.transaction() as db:
             if before is not None:
-                db.execute("PRAGMA secure_delete=ON")
                 for table in ("wanted", "handled", "junked", "verdicts"):
                     db.execute("DELETE FROM %s WHERE account=?" % table, (account,))
                 boot = "boot:%s:" % account
@@ -244,6 +251,8 @@ class Store:
                            ("ok:" + account, "nomarks:" + account, len(boot), boot))
                 db.execute("INSERT OR REPLACE INTO meta SELECT 'private:', '1' FROM meta WHERE key=? AND value='1'", ("private:" + account,))
             db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", ("owner:" + account, owner))
+        if before is not None:
+            self.wipe()
 
     def admit(self, account):
         """Vor der Arbeit an einem Postfach: Wem gehört es, und was darf davon aufgeschrieben werden?"""
@@ -615,14 +624,20 @@ class Store:
                             + (m.verdict.label, m.verdict.score, m.verdict.reason, action,
                                json.dumps([] if m.verdict.label in hush else m.verdict.clues[:25], ensure_ascii=False),
                                m.key, m.received) for m in mails])
+        self.expire()
+
+    def expire(self):
+        """Das Protokoll wird nicht länger aufbewahrt als versprochen"""
+        with self.transaction() as db:
             db.execute("DELETE FROM verdicts WHERE ts<?", (time.time() - JOURNAL_SECONDS,))
 
     def hush(self, account, labels):
         """Vergisst Absender, Betreff und Gründe früherer Urteile"""
         with self.transaction() as db:
-            db.execute("PRAGMA secure_delete=ON")
-            db.executemany("UPDATE verdicts SET sender='', subject='', clues='[]' WHERE account=? AND label=? AND (sender<>'' OR subject<>'')",
-                           [(account, label) for label in labels])
+            changed = db.executemany("UPDATE verdicts SET sender='', subject='', clues='[]' WHERE account=? AND label=? "
+                                     "AND (sender<>'' OR subject<>'')", [(account, label) for label in labels]).rowcount
+        if changed > 0:
+            self.wipe()
 
     def verdict_label(self, account, key, received):
         """Das letzte Urteil über diese Zustellung, oder None"""
