@@ -2547,11 +2547,12 @@ class WebTest(TempCase):
             self.assertIn("schon belegt", log.output[0])
 
     def test_odd_address_does_not_stop_the_filter(self):
-        for listen in ("0.0.0.0  # auch von anderen Geräten aus erreichbar, etwa vom Telefon im Heimnetz aus", "a..b", "x" * 80):
+        for listen in ("0.0.0.0  # auch von anderen Geräten aus erreichbar, etwa vom Telefon im Heimnetz aus", "a..b", "x" * 80, "127.0.0.1:8377", "[::1]:8377"):
             config.edit(self.config, {"web": {"listen": listen}, "account:t": None})
             running = service.Service(self.config, self.db)
-            with self.assertLogs("spamdizzle", "ERROR"), mock.patch.object(service, "WATCH_SECONDS", .05):
+            with self.assertLogs("spamdizzle", "ERROR") as log, mock.patch.object(service, "WATCH_SECONDS", .05):
                 self.assertEqual(running.run(.2), 0, listen)
+            self.assertEqual(("in die Zeile port" in log.output[0], len(log.output)), ("8377" in listen, 1))
             self.write()
 
     def test_new_own_address_restarts_the_others(self):

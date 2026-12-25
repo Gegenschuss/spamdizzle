@@ -18,7 +18,7 @@ from spamdizzle import config, engine, language, web  # noqa: E402
 
 STATIC = os.path.join(ROOT, "spamdizzle", "static")
 TEXT = r'"(?:[^"\\]|\\.)*"'
-RAISED = ("Problem", "ConfigError", "TransferError", "BookError", "MailboxError", "LoginError", "CorpusError", "refuse")
+RAISED = ("Problem", "ConfigError", "TransferError", "BookError", "MailboxError", "LoginError", "CorpusError", "refuse", "abort")
 # Was der Filter einträgt und das Terminal zeigt: Gründe, Folgen, Ergebnisse eines Imports
 NOTED = {"gelernt", "Sperrliste", "Freigabeliste", "bekannter Kontakt", "bekannter Absender", "bekannter Spam-Absender", "zurückgeholt", "nachträglich",
          "verschoben", "behalten", "beiseitegelegt", "zurückgelegt", "andere Maschine", "war schon weg", "nicht verschiebbar", "Probelauf", "diskret",
@@ -61,7 +61,7 @@ def server_texts():
                 found = [v for k, v in zip(node.keys, node.values) if isinstance(k, ast.Constant) and k.value == "error"]
             elif isinstance(node, ast.Assign) and any(getattr(t, "attr", "") == "problem" for t in node.targets):
                 found = [node.value]
-            elif isinstance(node, ast.FunctionDef) and node.name == "trouble":
+            elif isinstance(node, ast.FunctionDef) and node.name in ("trouble", "_trouble"):
                 found = [n for n in ast.walk(node) if isinstance(n, ast.Constant)][1:]
             for value in found:
                 for part in ast.walk(value):

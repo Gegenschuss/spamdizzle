@@ -7,6 +7,7 @@ gilt nach wenigen Sekunden, ohne dass der Prozess endet: Betroffene Worker höre
 import dataclasses
 import errno
 import logging
+import re
 import signal
 import socket
 import sqlite3
@@ -169,11 +170,16 @@ class Service:
         try:
             self.server = web.Server(web.Site(self), *wanted)
         except Exception as e:   # was auch immer in listen steht: gefiltert wird trotzdem
-            taken = getattr(e, "errno", None) == errno.EADDRINUSE
-            trouble = "Port %d ist schon belegt" % settings.port if taken else "listen = %s: %s" % (settings.listen, e)
-            if trouble != self.trouble:
-                LOG.error("Weboberfläche startet nicht: %s", trouble)
+            trouble, port = "%s %s" % (wanted, e), re.fullmatch(r"(?:[^:]*|\[.*\]):([0-9]+)", settings.listen)
+            if trouble == self.trouble:
+                return
             self.trouble = trouble
+            if getattr(e, "errno", None) == errno.EADDRINUSE:
+                LOG.error("Weboberfläche startet nicht: Port %d ist schon belegt", settings.port)
+            elif port:
+                LOG.error("Weboberfläche startet nicht: Unter listen steht nur die Adresse, die %s gehört in die Zeile port", port.group(1))
+            else:
+                LOG.error("Weboberfläche startet nicht: listen = %s: %s", settings.listen, e)
             return
         self.bound, self.trouble = wanted, ""
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
