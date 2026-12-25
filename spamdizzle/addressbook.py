@@ -196,7 +196,7 @@ def sync(store, book, describe=str):
     except ERRORS as e:
         problem = describe(e)
         if problem != (store.books().get(book.name) or {}).get("problem"):
-            LOG.warning("Adressbuch %s: %s", book.name, problem)
+            LOG.warning("Adressbuch %s: %s", book.name, BookError(problem))
         store.set_book(book.name, book.source(), None, problem)
         return problem
     store.set_book(book.name, book.source(), found, "")

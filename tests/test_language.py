@@ -3,6 +3,7 @@
 import ast
 import glob
 import json
+import logging
 import os
 import re
 import sys
@@ -17,7 +18,11 @@ from spamdizzle import engine, language, web  # noqa: E402
 
 STATIC = os.path.join(ROOT, "spamdizzle", "static")
 TEXT = r'"(?:[^"\\]|\\.)*"'
-RAISED = ("Problem", "ConfigError", "TransferError", "BookError", "MailboxError", "LoginError")
+RAISED = ("Problem", "ConfigError", "TransferError", "BookError", "MailboxError", "LoginError", "CorpusError")
+# Was der Filter einträgt und das Terminal zeigt: Gründe, Folgen, Ergebnisse eines Imports
+NOTED = {"gelernt", "Sperrliste", "Freigabeliste", "bekannter Kontakt", "bekannter Absender", "bekannter Spam-Absender", "zurückgeholt", "nachträglich",
+         "verschoben", "behalten", "beiseitegelegt", "zurückgelegt", "andere Maschine", "war schon weg", "nicht verschiebbar", "Probelauf", "diskret",
+         "doppelt", "widersprüchlich", "unbrauchbar", "schon bekannt", "Absender"}
 FOREIGN = [code for code in language.LANGUAGES if code != "de"]
 
 
@@ -45,7 +50,7 @@ def page_texts():
 def server_texts():
     """Alles, was der Filter melden kann und der Browser anzeigt"""
     out = {web.NO_IMPRINT} | set(web._FIXED.values()) | {text for _, text in web._PATTERNS}
-    for name in ("web", "config", "transfer", "addressbook", "imapbox", "engine", "service", "report"):
+    for name in ("web", "config", "transfer", "addressbook", "imapbox", "engine", "service", "report", "corpus"):
         with open(os.path.join(ROOT, "spamdizzle", name + ".py"), encoding="utf-8") as f:
             tree = ast.parse(f.read())
         for node in ast.walk(tree):
@@ -67,6 +72,32 @@ def server_texts():
     return out - {"] "}
 
 
+def terminal_texts():
+    """Alles, was die Befehle ausgeben und im Protokoll steht"""
+    out = set(NOTED)
+    for path in glob.glob(os.path.join(ROOT, "spamdizzle", "*.py")):
+        with open(path, encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        for node in ast.walk(tree):
+            name = isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", ""))
+            owner = getattr(getattr(node, "func", None), "value", None)
+            found = []
+            if name in ("say", "word") and path.endswith("cli.py") and node.args:
+                found = node.args[:1]
+            elif name == "command" and len(node.args) == 3:
+                found = node.args[2:]
+            elif name == "map" and getattr(node.args[0], "id", "") == "word":
+                found = node.args[1:]
+            elif name in ("info", "warning", "error", "exception") and getattr(owner, "attr", getattr(owner, "id", "")) in ("LOG", "log"):
+                found = node.args
+            for value in found:
+                for part in [value.body, value.orelse] if isinstance(value, ast.IfExp) else value.elts if isinstance(value, ast.Tuple) else [value]:
+                    if isinstance(part, ast.Constant) and isinstance(part.value, str) and (
+                            "%H:%M" in part.value or re.search(r"[^\W\d_]{2}", re.sub(r"%[-\d.]*[sdrf]", "", part.value))):
+                        out.add(part.value)
+    return out
+
+
 def tags(page):
     """Der Aufbau einer Seite, ohne das, was übersetzt gehört"""
     return [re.sub(r' aria-label="[^"]*"', "", tag) for tag in re.findall(r"<[^>]*>", page)]
@@ -84,7 +115,7 @@ class LanguageTest(unittest.TestCase):
                     self.assertIn(text[1:-1] if text[0] == "`" else json.loads(text), known, os.path.basename(path))
 
     def test_everything_is_translated(self):
-        wanted = {"page": page_texts(), "server": server_texts()}
+        wanted = {"page": page_texts(), "server": server_texts(), "terminal": terminal_texts()}
         for code in FOREIGN:
             have = json.loads(read(code + ".json"))
             for part, texts in wanted.items():
@@ -94,11 +125,12 @@ class LanguageTest(unittest.TestCase):
         """Gleiche Platzhalter, gleiche Verweise, und in der schlichten Fassung bleibt Dieter draußen"""
         for code in FOREIGN:
             have = json.loads(read(code + ".json"))
-            for part, hole in (("page", r"\{\d\}"), ("server", r"%[sdr]")):
+            for part, hole in (("page", r"\{\d\}"), ("server", r"%[sdr]"), ("terminal", r"%\(\w+\)s|%[-\d.]*[sdrf]|%%")):
                 for text, new in have[part].items():
                     order = sorted if part == "page" else list
                     self.assertTrue(new.strip(), (code, text))
-                    self.assertEqual(order(re.findall(hole, text)), order(re.findall(hole, new)), (code, text))
+                    if "%H:%M" not in text:   # das Datum steht in jeder Sprache anders herum
+                        self.assertEqual(order(re.findall(hole, text)), order(re.findall(hole, new)), (code, text))
                     self.assertEqual(re.findall(r"<[^>]*>", text), re.findall(r"<[^>]*>", new), (code, text))
                     if "Dieter" not in text:
                         self.assertNotIn("Dieter", new, (code, text))
@@ -118,6 +150,23 @@ class LanguageTest(unittest.TestCase):
         for header, code in (("", "de"), ("de-DE,de;q=0.9,en;q=0.8", "de"), ("en-US,en;q=0.9", "en"), ("fr", "fr"), ("pt-BR", "pt"), ("en;q=0.3, es-MX;q=0.8", "es"),
                              ("it-IT,it;q=0.9,fr;q=0.5", "fr"), ("ja,zh;q=0.8", "en"), ("de;q=0,en", "en"), ("*", "en"), (";;;,,", "de"), ("en;q=abc", "en")):
             self.assertEqual(language.preferred(header), code, header)
+
+    def test_language_of_a_terminal(self):
+        for env, code in (({}, "de"), ({"LANG": "C.UTF-8"}, "de"), ({"LANG": "POSIX"}, "de"), ({"LANG": "de_AT.UTF-8"}, "de"), ({"LANG": "en_GB"}, "en"),
+                          ({"LANG": "fr"}, "fr"), ({"LANG": "nl_NL.UTF-8"}, "en"), ({"LANG": "de_DE", "LC_MESSAGES": "es_ES@euro"}, "es"),
+                          ({"LANG": "de_DE", "LC_ALL": "pt_BR.UTF-8"}, "pt"), ({"LANG": "fr_FR", "LC_ALL": ""}, "fr"), ({"LANG": ";;"}, "de")):
+            self.assertEqual(language.of_terminal(env), code, env)
+
+    def test_log(self):
+        def line(code, text, *args):
+            return language.Formatter(language.catalog(code), "%(levelname)s %(message)s").format(logging.LogRecord("x", logging.INFO, "", 0, text, args, None))
+        self.assertEqual(line("de", "[büro] Ordner %s angelegt", "gelernt"), "INFO [büro] Ordner gelernt angelegt")
+        self.assertEqual(line("en", "[büro] Ordner %s angelegt", "x"), "INFO [büro] folder x created")
+        self.assertEqual(line("en", "[a] %s %.3f (%s) %s: %s | %s", "spam", 0.98, "gelernt", "verschoben", "a@b.example", "Hallo [x] 100%"),
+                         "INFO [a] spam 0.980 (learned) moved: a@b.example | Hallo [x] 100%")
+        self.assertEqual(line("en", "[a] %s: %s; neuer Versuch in %d s", "MailboxError", ValueError("der Server speichert dort keine Markierungen"), 5),
+                         "INFO [a] MailboxError: the server does not store marks there; trying again in 5 s")
+        self.assertEqual(line("en", "etwas ganz anderes 100%"), "INFO etwas ganz anderes 100%")
 
     def test_messages(self):
         self.assertEqual(language.Catalog().say("leer"), "leer")
@@ -140,5 +189,5 @@ class LanguageTest(unittest.TestCase):
 
 if __name__ == "__main__":   # welche Texte es gibt und welche einer Sprache noch fehlen: test_language.py [en]
     have = json.loads(read(sys.argv[1] + ".json")) if len(sys.argv) > 1 else {}
-    print(json.dumps({"page": sorted(page_texts() - set(have.get("page", {}))), "server": sorted(server_texts() - set(have.get("server", {})))},
-                     ensure_ascii=False, indent=1))
+    print(json.dumps({part: sorted(texts() - set(have.get(part, {}))) for part, texts in (
+        ("page", page_texts), ("server", server_texts), ("terminal", terminal_texts))}, ensure_ascii=False, indent=1))

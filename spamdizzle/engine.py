@@ -638,7 +638,7 @@ class Filter:
             box.select(self.maybe_folder, readonly=False)
             if box.can_mark:   # sonst wüsste später niemand, wer eine Mail von dort weggelegt hat
                 return True
-            why = "der Server speichert dort keine Markierungen"
+            why = MailboxError("der Server speichert dort keine Markierungen")
         except imaplib.IMAP4.abort:
             raise
         except (MailboxError, imaplib.IMAP4.error) as e:

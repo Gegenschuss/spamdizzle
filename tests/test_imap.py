@@ -1986,10 +1986,11 @@ class ServiceTest(ImapCase):
 
 
 class CliTest(ImapCase):
-    def run_cli(self, *args):
+    def run_cli(self, *args, speak="de_DE.UTF-8"):
         out = io.StringIO()
         logging.getLogger().handlers.clear()   # sonst schreibt das Protokoll noch in den vorigen Aufruf
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out), mock.patch.dict(os.environ, LC_ALL=speak), \
+                mock.patch.object(cli.Voice, "words", cli.Voice.words):
             code = cli.main(["--config", self.config, "--state", os.path.join(self._dir.name, "state")] + list(args))
         return code, out.getvalue()
 
@@ -2082,6 +2083,11 @@ class CliTest(ImapCase):
             code, out = self.run_cli("run", "--for", "5")
         self.assertEqual((code, "Konto/Konten, aktiv" in out, "Konto/Konten, Probelauf" in out), (0, True, True), out)
         self.assertIn("Passwort: ", self.run_cli("password")[1])
+        for command, text in (("password", "Password: "), ("status", "State:     stopped, trial run"), ("check", "Spam folder:     Junk"),
+                              ("evaluate", "Every email was judged"), ("learn", "60 spam, 60 wanted")):
+            out = self.run_cli(command, speak="en_US.UTF-8")[1]
+            self.assertIn(text, out)
+            self.assertNotRegex(out, "[äöüß]|Ordner|Postfach|nicht", command)
         self.assertGreaterEqual(len(config.load(self.config).web.password), 12)
         for what in ("²", "9" * 30, "999"):
             self.assertEqual(self.run_cli("explain", what)[0], 1)

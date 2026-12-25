@@ -27,7 +27,7 @@ Both looks do the same, you switch in the settings. The emails in the pictures a
   emails. Dragging one email from that sender into the spam folder ends this, merely deleting it does not.
 - **Stays private:** no data leaves the machine, except to your own IMAP server. A subscribed address book is only read.
 
-The web interface speaks five languages. The command line, the log and the comments in the code are in German.
+The web interface, the commands and the log speak five languages. The comments in the code are in German.
 
 Contents: [Setup](#setup) · [Web interface](#web-interface) · [Address book](#address-book) · [Commands](#commands) ·
 [What it learns from](#what-it-learns-from) · [Importing mail](#importing-mail-to-start-with) ·
@@ -336,9 +336,11 @@ sender. Anyone can rewrite a text in seconds these days, but hardly anyone chang
 One process per machine (`spamdizzle/service.py`) runs the mailboxes and the web interface (`spamdizzle/web.py`,
 `spamdizzle/static/`).
 
-The interface is written in German, and every German text is the key to its translation in `spamdizzle/static/en.json` and so
+Everything is written in German, and every German text is the key to its translation in `spamdizzle/static/en.json` and so
 on. Another language needs such a file, the three long pages and an entry in `spamdizzle/language.py`.
 `python3 tests/test_language.py en` names what a language is still missing.
+Commands and log follow the language of the terminal (`LANG`), or `language` in the configuration if it is set. If neither is
+set, they speak German.
 
 Files: configuration in `~/.config/spamdizzle/`, learned data in `~/.local/state/spamdizzle/`. Both are readable only by your
 own user. The database contains the learned words and senders, all addresses you have written to, and the log of the last

@@ -1,15 +1,18 @@
 """Andere Sprachen.
 
 Geschrieben ist alles auf Deutsch, und jeder deutsche Text ist zugleich der Schlüssel für seine Übersetzung. Sie stehen
-in static/en.json usw.: unter "page", was der Browser anzeigt, unter "server" die Meldungen des Filters. Die langen Seiten
-sind eigene Dateien, hilfe.en.html neben hilfe.html. Was nicht übersetzt ist, bleibt deutsch.
+in static/en.json usw.: unter "page", was der Browser anzeigt, unter "server" die Meldungen des Filters, unter "terminal"
+Befehlszeile und Protokoll. Die langen Seiten sind eigene Dateien, hilfe.en.html neben hilfe.html. Was nicht übersetzt
+ist, bleibt deutsch.
 
-Das Protokoll und die Befehlszeile sprechen Deutsch. Übersetzt wird erst, was der Browser bekommt: So stehen in der
-Datenbank und im Protokoll überall dieselben Texte, auch wenn zwei Leute dieselbe Seite in zwei Sprachen lesen.
+Übersetzt wird erst beim Anzeigen: In der Datenbank stehen überall dieselben Texte, auch wenn zwei Leute dieselbe Seite in
+zwei Sprachen lesen.
 """
 
+import copy
 import html
 import json
+import logging
 import os
 import re
 
@@ -37,6 +40,13 @@ def preferred(header):
     return "en" if wanted else "de"
 
 
+def of_terminal(environ=os.environ):
+    """Die Sprache des Terminals. Ist keine gesetzt, etwa im Aufgabenplaner, bleibt es bei Deutsch."""
+    name = environ.get("LC_ALL") or environ.get("LC_MESSAGES") or environ.get("LANG") or ""
+    code = re.split(r"[._@-]", name)[0].lower()
+    return "de" if code in ("", "c", "posix") else preferred(code)
+
+
 class Catalog:
     """Eine Sprache. Ohne Datei bleibt alles deutsch."""
 
@@ -45,7 +55,7 @@ class Catalog:
         if path and os.path.exists(path):
             with open(path, encoding="utf-8") as f:
                 words = json.load(f)
-        self.page_words, self.server_words = words.get("page", {}), words.get("server", {})
+        self.page_words, self.server_words, self.terminal_words = (words.get(part, {}) for part in ("page", "server", "terminal"))
         self._patterns = sorted(((re.compile("(.*?)".join(re.escape(p) for p in _HOLE.split(text)[::2]), re.S), new)
                                  for text, new in self.server_words.items() if _HOLE.search(text)),
                                 key=lambda pair: -len(pair[0].pattern))   # das Genaueste zuerst
@@ -66,6 +76,11 @@ class Catalog:
         values = iter(values)
         return _HOLE.sub(lambda _: str(next(values)), self.server_words.get(text, text)).replace("%%", "%")
 
+    def tell(self, text, *values):
+        """Eine Zeile fürs Terminal oder Protokoll, mit denselben Platzhaltern in derselben Reihenfolge"""
+        text = self.terminal_words.get(text, text)
+        return text % values if values else text
+
     def page(self, source, code):
         """Eine Seite, deren Texte und Beschriftungen im Katalog stehen"""
         source = source.replace('<html lang="de"', '<html lang="%s"' % code, 1)
@@ -82,6 +97,25 @@ class Catalog:
                     part = part[:at] + html.escape(self.page_words[text], quote=False) + part[len(part.rstrip()):]
             out.append(part)
         return "".join(out)
+
+
+class Formatter(logging.Formatter):
+    """Übersetzt auch das Protokoll. Davor kann in eckigen Klammern stehen, um welches Postfach es geht."""
+
+    def __init__(self, words, form):
+        super().__init__(form)
+        self.words = words
+
+    def format(self, record):
+        if self.words.terminal_words and isinstance(record.msg, str):
+            record = copy.copy(record)
+            about, text = re.fullmatch(r"(\[.*?\] )?(.*)", record.msg, re.S).groups()
+            record.msg = (about or "") + self.words.terminal_words.get(text, text)
+            if isinstance(record.args, tuple):
+                record.args = tuple(self.words.say(str(a)) if isinstance(a, Exception) else
+                                    self.words.terminal_words.get(a, self.words.server_words.get(a, a)) if isinstance(a, str) else a
+                                    for a in record.args)
+        return super().format(record)
 
 
 def load(folder=FOLDER):

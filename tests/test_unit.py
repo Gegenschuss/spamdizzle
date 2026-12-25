@@ -827,6 +827,7 @@ class StoreTest(TempCase):
 
 
 class ConfigTest(TempCase):
+    EXAMPLES = [os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), name) for name in ("config.example.ini", "config.example.en.ini")]
     GOOD = "[filter]\nactive = yes\nallow = a.de, b@c.de\n[account:x]\nhost = h\nuser = u@x.de\npassword = p%#;\"1\n"
 
     def load(self, text, mode=0o600):
@@ -880,12 +881,12 @@ class ConfigTest(TempCase):
         self.assertEqual(self.load("\ufeff" + self.GOOD).accounts[0].host, "h")
 
     def test_every_commented_example_works(self):
-        path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "config.example.ini")
-        with open(path, encoding="utf-8") as f:
-            text = re.sub(r"(?m)^#(\[|\w+ = )", r"\1", f.read())
-        account = self.load(text).accounts[0]
-        self.assertEqual((account.auth_server, account.addresses, account.port), ("mx.example.de", ["alias@example.de"], 993))
-        self.assertEqual((account.ham_folders, account.maybe_folder), (["auto", "Kunden/Projekte"], "Vielleicht Spam"))
+        for name, end, ham, maybe in ((self.EXAMPLES[0], "de", "Kunden/Projekte", "Vielleicht Spam"), (self.EXAMPLES[1], "com", "Clients/Projects", "Maybe spam")):
+            with open(name, encoding="utf-8") as f:
+                text = re.sub(r"(?m)^#(\[|\w+ = )", r"\1", f.read())
+            account = self.load(text).accounts[0]
+            self.assertEqual((account.auth_server, account.addresses, account.port), ("mx.example." + end, ["alias@example." + end], 993))
+            self.assertEqual((account.ham_folders, account.maybe_folder), (["auto", ham], maybe))
 
     def test_folder_for_unsure_mail(self):
         self.assertEqual(self.load(self.GOOD).accounts[0].maybe_folder, "")
@@ -893,14 +894,18 @@ class ConfigTest(TempCase):
             self.assertRaisesRegex(config.ConfigError, "maybe_folder", self.load, self.GOOD + "maybe_folder = %s\n" % bad)
 
     def test_example_is_valid(self):
-        path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "config.example.ini")
-        with open(path, encoding="utf-8") as f:
-            cfg = self.load(f.read())
-        self.assertFalse(cfg.active)
-        default = config.Config()
-        for name in config.Config.__dataclass_fields__:
-            if name != "accounts":
-                self.assertEqual(getattr(cfg, name), getattr(default, name), name)
+        settings = []
+        for path in self.EXAMPLES:
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+            settings.append(re.findall(r"(?m)^#?(\w+) =", text))
+            cfg = self.load(text)
+            self.assertFalse(cfg.active)
+            default = config.Config()
+            for name in config.Config.__dataclass_fields__:
+                if name != "accounts":
+                    self.assertEqual(getattr(cfg, name), getattr(default, name), name)
+        self.assertEqual(settings[0], settings[1])
 
 
     def test_running_filter_notices_changes(self):

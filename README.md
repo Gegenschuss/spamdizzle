@@ -340,10 +340,11 @@ jeder in Sekunden um, sein Versandprogramm wechselt kaum jemand.
 Ein Prozess je Maschine (`spamdizzle/service.py`) betreibt die Postfächer und die Weboberfläche (`spamdizzle/web.py`,
 `spamdizzle/static/`).
 
-Geschrieben ist die Oberfläche auf Deutsch, und jeder deutsche Text ist der Schlüssel für seine Übersetzung in
+Geschrieben ist alles auf Deutsch, und jeder deutsche Text ist der Schlüssel für seine Übersetzung in
 `spamdizzle/static/en.json` und so weiter. Eine weitere Sprache braucht eine solche Datei, die drei langen Seiten und einen
-Eintrag in `spamdizzle/language.py`. `python3 tests/test_language.py en` nennt, was einer Sprache noch fehlt. Protokoll und
-Befehlszeile sprechen Deutsch.
+Eintrag in `spamdizzle/language.py`. `python3 tests/test_language.py en` nennt, was einer Sprache noch fehlt. Befehle
+und Protokoll richten sich nach der Sprache des Terminals (`LANG`), oder nach `language` in der Konfiguration, wenn es dort
+festgelegt ist. Steht nirgends etwas, sprechen sie Deutsch.
 
 Dateien: Konfiguration in `~/.config/spamdizzle/`, Lerndaten in `~/.local/state/spamdizzle/`.
 Beide sind nur für den eigenen Nutzer lesbar. Die Datenbank enthält die gelernten Wörter und Absender,
