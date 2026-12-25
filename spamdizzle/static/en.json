@@ -865,6 +865,7 @@
 "Wert": "Score",
 "Wochenbericht abgelegt": "weekly report delivered",
 "Wochenbericht abgelehnt: %s": "weekly report refused: %s",
+"Wochenbericht misslungen, nächste Woche wieder": "weekly report failed, trying again next week",
 "Würden fälschlich verschoben (Kontakte und Freigabeliste sind hier nicht berücksichtigt):": "Would be moved by mistake (contacts and allow list are not considered here):",
 "Zeit": "Time",
 "Zu wenig Material: je mindestens 20 Mails nötig.": "Too little to go on: at least 20 emails of each kind are needed.",

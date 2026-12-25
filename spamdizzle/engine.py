@@ -813,9 +813,13 @@ class Filter:
         done = "report:" + account.name
         if not account.report or not self.cfg.active or self.store.get(done) == str(monday):
             return
-        raw = report.write(account, language.catalog(account.report), self.cfg.web.serious, monday,
-                           self.store.period(account.name, *report.span(monday)))
-        self.store.set(done, monday)   # schon vorher: Reißt die Verbindung dabei ab, soll das nicht bei jedem Versuch passieren
+        self.store.set(done, monday)   # schon vorher: Geht dabei etwas schief, soll das nicht bei jedem Versuch passieren
+        try:
+            raw = report.write(account, language.catalog(account.report), self.cfg.web.serious, monday,
+                               self.store.period(account.name, *report.span(monday)))
+        except Exception:   # am Bericht darf das Filtern nicht scheitern
+            self.log.exception("Wochenbericht misslungen, nächste Woche wieder")
+            return
         there = not raw or self.reported(box, monday)
         if self.stop.is_set():
             self.store.set(done, "")

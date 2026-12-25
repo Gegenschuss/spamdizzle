@@ -12,6 +12,7 @@ import os
 import random
 import re
 import socket
+import sqlite3
 import ssl
 import tempfile
 import threading
@@ -1228,7 +1229,8 @@ class AsideTest(ImapCase):
 
 
 class ChaosTest(AsideTest):
-    """Zwei Maschinen und ein Nutzer in zufälliger Reihenfolge, dazu Verbindungen, die mitten in der Arbeit abreißen.
+    """Zwei Maschinen und ein Nutzer in zufälliger Reihenfolge, dazu Verbindungen, die mitten in der Arbeit abreißen,
+    und eine volle Platte.
     CHAOS=100 python3 -m unittest tests.test_imap.ChaosTest  läuft entsprechend länger."""
     ROUNDS = 80
 
@@ -1251,9 +1253,18 @@ class ChaosTest(AsideTest):
         return out
 
     def work(self, name, job, cut=None):
-        """cut: beim wievielten Befehl die Verbindung abreißt, und ob er noch gewirkt hat"""
+        """cut: beim wievielten Befehl die Verbindung abreißt, und ob er noch gewirkt hat. Oder None statt dessen: Von da
+        an lässt sich nichts mehr speichern."""
         worker, box = getattr(self, name), getattr(self, "box_" + name)
-        if cut:
+        if cut and cut[1] is None:
+            write, turns = worker.store.transaction, itertools.count(1)
+
+            def transaction():
+                if next(turns) < cut[0]:
+                    return write()
+                raise sqlite3.OperationalError("database or disk is full")
+            worker.store.transaction = transaction
+        elif cut:
             real, left = box.imap.uid, itertools.count(1)
 
             def uid(*args):
@@ -1266,7 +1277,8 @@ class ChaosTest(AsideTest):
             box.imap.uid = uid
         try:
             getattr(worker, job)(box)
-        except (imaplib.IMAP4.abort, OSError, imapbox.MailboxError):
+        except (imaplib.IMAP4.abort, OSError, imapbox.MailboxError, sqlite3.Error):
+            worker.store.__dict__.pop("transaction", None)
             box.close()
             box = self.connect(worker.account)
             self.addCleanup(box.close)
@@ -1274,6 +1286,7 @@ class ChaosTest(AsideTest):
             worker.prepare(box)
         finally:
             box.imap.__dict__.pop("uid", None)
+            worker.store.__dict__.pop("transaction", None)
 
     def play(self, dice):
         keys, wishes, unseen = {}, {}, set()
@@ -1296,7 +1309,8 @@ class ChaosTest(AsideTest):
                     # Hin und zurück, bevor eine Maschine nachsah: Davon kann sie nichts wissen.
                     (unseen.add if target == "INBOX" and not flags & {"sf-spam", "sf-maybe"} else unseen.discard)(id_)
             else:
-                self.work(dice.choice("ab"), dice.choice(["check", "check", "learn"]), (dice.randrange(1, 40), dice.random() < .5) if dice.random() < .25 else None)
+                self.work(dice.choice("ab"), dice.choice(["check", "check", "learn"]),
+                          dice.choice([None] * 6 + [(dice.randrange(1, 40), True), (dice.randrange(1, 40), False), (dice.randrange(1, 12), None)]))
         with mock.patch.object(engine, "STUCK_SECONDS", -1):
             for name, job in itertools.product("aabb" * 2, ("learn", "check")):
                 self.work(name, job)
@@ -1396,6 +1410,13 @@ class ReportTest(ImapCase):
             worker.cfg.max_age_days = worker.cfg.confirm_days = 0
             worker.learn(box)
             self.assertEqual(worker.store.totals(), before)
+
+    def test_failure_does_not_stop_the_filter(self):
+        worker, box = self.machine()
+        with mock.patch("spamdizzle.report.write", side_effect=FileNotFoundError("dieter.png")) as write, self.assertLogs("spamdizzle", "ERROR"):
+            worker.report(box)
+            worker.report(box)
+        self.assertEqual((write.call_count, self.reports()), (1, []))
 
     def test_refused_or_cut_off_only_once(self):
         worker, box = self.machine()

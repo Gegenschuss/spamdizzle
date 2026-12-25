@@ -865,6 +865,7 @@
 "Wert": "Valor",
 "Wochenbericht abgelegt": "relatório semanal entregue",
 "Wochenbericht abgelehnt: %s": "relatório semanal recusado: %s",
+"Wochenbericht misslungen, nächste Woche wieder": "o relatório semanal falhou, nova tentativa na próxima semana",
 "Würden fälschlich verschoben (Kontakte und Freigabeliste sind hier nicht berücksichtigt):": "Seriam movidos por engano (contatos e lista de permitidos não são considerados aqui):",
 "Zeit": "Hora",
 "Zu wenig Material: je mindestens 20 Mails nötig.": "Material insuficiente: são necessários pelo menos 20 e-mails de cada tipo.",
