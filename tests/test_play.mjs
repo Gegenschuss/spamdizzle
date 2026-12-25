@@ -201,6 +201,25 @@ const tests = {
     const { beat } = noise.peek();
     await run(10000, 100);
     assert.ok(noise.peek().beat - beat > 20);
+    // In einem anderen Tab steht die Uhr der Tonausgabe. Was bis dahin bestellt wird, ginge beim Zurückkommen auf einen Schlag los.
+    const { audio } = noise.peek(), ordered = async () => {
+      let count = 0;
+      const make = audio.createOscillator;
+      audio.createOscillator = () => { count++; return make(); };
+      for (const sound of [noise.tick, noise.burp, noise.pick, noise.alarm]) sound();
+      audio.createOscillator = make;
+      return count;
+    };
+    assert.ok(await ordered() > 3);
+    noise.pause(true);
+    audio.state = "suspended";
+    assert.equal(await ordered(), 0);
+    noise.pause(false);
+    assert.ok(await ordered() > 3);   // wacht gerade auf, da soll der erste Klick schon zu hören sein
+    await run(1500, 100);
+    assert.equal(await ordered(), 0);
+    audio.state = "running";
+    assert.ok(await ordered() > 3);
     delete globalThis.AudioContext;
   },
   /** Klickt sich zufällig durch alles, auch mitten in Animationen. Danach muss das Bild zu den Regeln passen, und nichts darf übrig bleiben. */

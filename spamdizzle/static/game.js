@@ -857,7 +857,7 @@ async function cast(name, at) {
   print(`${mine} OK ${some(answer)}`, "good");
   speak();
 }
-/** Fünf Sekunden Können vor jedem Zauber. Klemmt das Minispiel, wirkt der Zauber ganz normal. */
+/** Drei Sekunden Können vor jedem Zauber. Klemmt das Minispiel, wirkt der Zauber ganz normal. */
 async function contest(here) {
   try {
     micro ??= await import("./micro.js");

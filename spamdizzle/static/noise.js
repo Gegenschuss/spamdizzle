@@ -1,12 +1,13 @@
 // Der Ton zu Dosenrausch: alles frisch gerechnet, keine einzige Aufnahme. Ohne AudioContext bleibt es eben still.
 
-let audio = null, sounds = null, band = null, rush = null, playing = 0, next = 0, beat = 0, hurry = false;
+let audio = null, sounds = null, band = null, rush = null, playing = 0, next = 0, beat = 0, hurry = false, woken = 0;
 
 /** Erst nach einem Klick, vorher lässt der Browser nichts hören. context: zum Prüfen ein anderer als der Lautsprecher */
 export function open(context) {
   if (audio) return pause(false);
   try {
     audio = context || new AudioContext();
+    woken = context ? Infinity : performance.now();
   } catch {
     return;
   }
@@ -30,14 +31,17 @@ export function close() {
   audio = sounds = band = rush = null;
   next = 0;   // die nächste Uhr fängt wieder bei null an
 }
-export const pause = still => { (still ? audio?.suspend?.() : audio?.resume?.())?.catch(() => {}); };   // wird sie dabei geschlossen, ist es eh egal
+export const pause = still => { woken = still ? -Infinity : performance.now(); (still ? audio?.suspend?.() : audio?.resume?.())?.catch(() => {}); };   // wird sie dabei geschlossen, ist es eh egal
 
 let muted = false;
 export const mute = still => { muted = still; };
+/** Solange die Tonausgabe schläft, etwa in einem anderen Tab, steht ihre Uhr. Alles bis dahin Bestellte ginge beim Aufwachen auf
+ * einen Schlag los. Gleich nach dem Wecken braucht sie nur einen Augenblick. */
+const silent = into => !audio || muted && into === sounds || audio.state !== "running" && performance.now() - woken > 1000;
 
 /** Ein Ton. to: Dorthin rutscht er, wait: erst in so vielen Sekunden */
 function note(from, { to = from, wait = 0, long = .2, wave = "sine", loud = .3, attack = .004, into = sounds, at = null } = {}) {
-  if (!audio || muted && into === sounds) return null;
+  if (silent(into)) return null;
   const start = at ?? audio.currentTime + wait, voice = audio.createOscillator(), volume = audio.createGain();
   voice.type = wave;
   voice.frequency.setValueAtTime(from, start);
@@ -53,7 +57,7 @@ function note(from, { to = from, wait = 0, long = .2, wave = "sine", loud = .3, 
 
 /** Rauschen durch ein Filter, das von from nach to wandert */
 function hiss(from, to, { wait = 0, long = .15, loud = .3, kind = "bandpass", sharp = 1, into = sounds, at = null } = {}) {
-  if (!audio || muted && into === sounds) return;
+  if (silent(into)) return;
   const start = at ?? audio.currentTime + wait, source = audio.createBufferSource(), filter = audio.createBiquadFilter(), volume = audio.createGain();
   source.buffer = rush;
   filter.type = kind;
@@ -102,7 +106,7 @@ export const alarm = () => { note(988, { long: .09, wave: "square", loud: .06 })
 export const star = i => { for (const step of [0, 2, 4]) clang(pitch(i * 2 + step + 2), step * .03, .24); hiss(6000, 11000, { long: .4, loud: .07, kind: "highpass" }); };
 export const cheer = step => { for (const up of [0, 4, 7, 12]) note(261.6 * 2 ** ((up + step * 2) / 12), { long: .5, wave: "sawtooth", loud: .05, attack: .05 }); };
 export function burp(long = .5, wait = 0) {
-  if (!audio || muted) return;
+  if (silent(sounds)) return;
   const start = audio.currentTime + wait, voice = audio.createOscillator(), wobble = audio.createOscillator(), depth = audio.createGain(), throat = audio.createBiquadFilter(), volume = audio.createGain();
   voice.type = "sawtooth";
   voice.frequency.setValueAtTime(105 + Math.random() * 25, start);

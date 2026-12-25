@@ -133,7 +133,7 @@ whether it is currently cheating for you or against you. The shop takes no money
 is a boss, and if you like, you can compare your high score with the other logins on the same machine. The game runs in the
 browser only: if it gets stuck, the filter keeps working.
 
-Before every spell comes one of twenty mini-games, five seconds long, playable with mouse, finger or keyboard. How it goes
+Before every spell comes one of twenty mini-games, three seconds long, playable with mouse, finger or keyboard. How it goes
 decides how strong the spell is. Between the levels, a tin, a letterbox and a prince with money troubles find out who is
 sending all that spam. After 36 levels the story ends and New Game+ begins.
 

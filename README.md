@@ -130,7 +130,7 @@ oder gegen dich schummelt. Der Laden nimmt kein Geld, er tut nur so. Jedes zwöl
 vergleicht den Highscore mit den anderen Zugängen auf derselben Maschine. Das Spiel läuft nur im Browser: Klemmt es,
 arbeitet der Filter weiter.
 
-Vor jedem Zauber steht eins von zwanzig Minispielen, fünf Sekunden lang, spielbar mit Maus, Finger oder Tastatur. Wie es
+Vor jedem Zauber steht eins von zwanzig Minispielen, drei Sekunden lang, spielbar mit Maus, Finger oder Tastatur. Wie es
 ausgeht, bestimmt die Stärke des Zaubers. Zwischen den Leveln erzählen eine Dose, ein Briefkasten und ein Prinz mit
 Geldsorgen, wer den ganzen Spam eigentlich verschickt. Nach 36 Leveln ist die Geschichte zu Ende und New Game+ beginnt.
 

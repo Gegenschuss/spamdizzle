@@ -1,4 +1,4 @@
-// Vor jedem Zauber fünf Sekunden Können: Wie gut man abschneidet, entscheidet, wie stark er wird.
+// Vor jedem Zauber drei Sekunden Können: Wie gut man abschneidet, entscheidet, wie stark er wird.
 //
 // Zwanzig Spiele, alle mit Maus, Finger oder Tastatur. Die Bühne ist 100 mal 100 groß. Jedes Spiel hat step (was in dt Sekunden geschieht),
 // draw, score (0 bis 1) und, wenn es vor der Zeit entschieden ist, over. test_micro.mjs spielt jedes davon einmal mit jeder Steuerung.
@@ -139,10 +139,10 @@ class Pen {
 /** order: was zu tun ist. how: welche Tasten es braucht, tap und pick heißen Leertaste. start(random, pace): pace ab 1, je höher das Level, desto flotter. */
 export const GAMES = {
   stamp: { order: t("Stempeln!"), wall: "#8ccbf5", how: "tap", start: (random, pace) => ({
-    mails: [0, 1, 2, 3].map(i => ({ x: -8 - i * 34 - random() * 8, done: false })), down: 0, missed: 0, belt: 0,
+    mails: [0, 1, 2].map(i => ({ x: 4 - i * 34 - random() * 8, done: false })), down: 0, missed: 0, belt: 0,
     step(dt, hand, pen) {
-      this.belt += 42 * pace * dt;
-      for (const mail of this.mails) mail.x += 42 * pace * dt;
+      this.belt += 48 * pace * dt;
+      for (const mail of this.mails) mail.x += 48 * pace * dt;
       this.down = Math.max(0, this.down - dt * 5);
       if (!pressed(hand) || this.down > .4) return;
       this.down = 1;
@@ -150,7 +150,7 @@ export const GAMES = {
       if (hit) { hit.done = true; noise.boom(.3); pen.burst(50, 60, RED); } else { this.missed++; noise.refuse(); }
     },
     get over() { return this.mails.every(({ x, done }) => done ? x > 58 : x > 64); },
-    get score() { return clamp(this.mails.filter(({ done }) => done).length / 4 - this.missed * .125); },
+    get score() { return clamp(this.mails.filter(({ done }) => done).length / 3 - this.missed * .125); },
     draw(pen) {
       pen.box(50, 78, 120, 14, "#5a4a52");
       for (let i = -1; i < 11; i++) pen.line([[i * 10 + this.belt % 10, 73], [i * 10 + this.belt % 10 - 4, 83]], 1.2, "#8d7a84");
@@ -159,7 +159,7 @@ export const GAMES = {
     },
   }) },
   popups: { order: t("Wegklicken!"), wall: "#a5e3c4", how: "cross pick", start: random => ({
-    spots: mixed(random, [0, 1, 2, 3, 4, 5]).map((at, i) => ({ x: 25 + at % 3 * 31 + random() * 6 - 3, y: (at < 3 ? 26 : 62) + random() * 8 - 4, text: ["SALE", "WOW", "-90 %", "VIP", "0,–", "!!!"][i], wall: [GOLD, PINK, BLUE, "#9a63f0", "#f0913a", GREEN][i], gone: false })), on: 0,
+    spots: mixed(random, [0, 1, 2, 3, 4, 5]).slice(0, 4).map((at, i) => ({ x: 25 + at % 3 * 31 + random() * 6 - 3, y: (at < 3 ? 26 : 62) + random() * 8 - 4, text: ["SALE", "WOW", "-90 %", "!!!"][i], wall: [GOLD, PINK, BLUE, GREEN][i], gone: false })), on: 0,
     step(dt, hand, pen) {
       const at = pick(this, hand, 9);
       if (at < 0) return;
@@ -169,7 +169,7 @@ export const GAMES = {
       pen.burst(x - 11, y + 7, wall, 14);
     },
     get over() { return this.spots.every(({ gone }) => gone); },
-    get score() { return this.spots.filter(({ gone }) => gone).length / 6; },
+    get score() { return this.spots.filter(({ gone }) => gone).length / 4; },
     draw(pen, hand) {
       this.spots.forEach(({ x, y, text, wall, gone }, i) => {
         if (!hand.mouse && i === this.on) pen.frame(x - 11, y + 7, 33, 25);
@@ -183,7 +183,7 @@ export const GAMES = {
       });
     },
   }) },
-  nothing: { order: t("Nicht drücken!"), wall: "#ffd86b", how: "", long: 3.6, start: () => ({
+  nothing: { order: t("Nicht drücken!"), wall: "#ffd86b", how: "", start: () => ({
     done: false, clock: 0,
     step(dt, hand, pen) { this.clock += dt; if (!pressed(hand) && !hand.hits.length) return; this.done = true; noise.refuse(); pen.burst(50, 52, RED, 30); },
     get over() { return this.done; },
@@ -195,28 +195,28 @@ export const GAMES = {
       pen.dot(50, this.done ? 58 : 52, 28 * beat, "", { line: "#ff7d92", thick: 1.3 });
       pen.words(t("GEWINN"), 50, this.done ? 53 : 47, 12, { color: WHITE, most: 46 });
       pen.words(t("ABHOLEN"), 50, this.done ? 65 : 59, 12, { color: WHITE, most: 46 });
-      pen.words(this.done ? t("Reingefallen.") : t("Noch durchhalten: {0}", number.format(Math.max(0, Math.ceil(3.6 - this.clock)))), 50, 13, 7, { loud: false });
+      pen.words(this.done ? t("Reingefallen.") : t("Noch durchhalten: {0}", number.format(Math.max(0, Math.ceil(LONG - this.clock)))), 50, 13, 7, { loud: false });
     },
   }) },
   catch: { order: t("Auffangen!"), wall: "#ffc9a3", how: "sides", start: (random, pace) => {
     let x = 50, places;
     const next = () => { const far = 20 + random() * 20, way = x + far > 88 || x - far > 12 && random() < .5 ? -1 : 1; return x += way * far; };
-    do { x = 50; places = Array.from({ length: 6 }, next); } while (places.filter(place => Math.abs(place - 50) < 15).length > 2);   // sonst fängt auch, wer nur dasteht
+    do { x = 50; places = Array.from({ length: 4 }, next); } while (places.filter(place => Math.abs(place - 50) < 15).length > 1);   // sonst fängt auch, wer nur dasteht
     return {
-      x: 50, bites: places.map((place, i) => ({ x: place, at: .1 + i * .6 / pace, y: -10, state: "" })), clock: 0, chew: 0,
+      x: 50, bites: places.map((place, i) => ({ x: place, at: .05 + i * .45 / pace, y: -10, state: "" })), clock: 0, chew: 0,
       step(dt, hand, pen) {
         this.clock += dt;
         this.chew = Math.max(0, this.chew - dt * 4);
         this.x = steer(this.x, hand, dt);
         for (const bite of this.bites) {
           if (bite.state || this.clock < bite.at) continue;
-          bite.y += 72 * pace * dt;
+          bite.y += 80 * pace * dt;
           if (bite.y > 68 && bite.y < 78 && Math.abs(bite.x - this.x) < 13) { bite.state = "eaten"; this.chew = 1; noise.crunch(1, 3); pen.burst(bite.x, 68, PINK); }
           if (bite.y > 94) { bite.state = "lost"; noise.refuse(); pen.burst(bite.x, 94, PINK, 6); }
         }
       },
       get over() { return this.bites.every(({ state }) => state); },
-      get score() { return this.bites.filter(({ state }) => state === "eaten").length / 6; },
+      get score() { return this.bites.filter(({ state }) => state === "eaten").length / 4; },
       draw(pen) {
         pen.box(50, 97, 110, 8, "#a8623a");
         pen.art(OPEN, this.x, 80, 27, { high: 1 - this.chew * .15, wide: 1 + this.chew * .1 });
@@ -230,12 +230,12 @@ export const GAMES = {
       this.push = Math.max(0, this.push - dt * 7);
       if (this.burst) return;
       this.full = Math.max(0, this.full - .05 * dt);
-      if (pressed(hand)) { this.full += .085; this.push = 1; noise.land(); }
+      if (pressed(hand)) { this.full += .11; this.push = 1; noise.land(); }
       this.kept = this.good ? this.kept + dt : 0;
       if (this.full > 1) { this.burst = true; noise.boom(.8); pen.burst(66, 44, PINK, 40); }
     },
     get good() { return this.full > .7 && this.full < .92; },
-    get over() { return this.burst || this.kept > 1; },
+    get over() { return this.burst || this.kept > .8; },
     get score() { return this.burst ? 0 : this.good ? 1 : this.full > .5 ? .6 : 0; },
     draw(pen) {
       pen.line([[30, 78], [44, 86], [60, 74]], 3);
@@ -256,7 +256,7 @@ export const GAMES = {
       this.clock += dt;
       this.sore = Math.max(0, this.sore - dt * 2);
       this.x = steer(this.x, hand, dt, 125);
-      if (this.hooks.length < 6 && Math.floor(this.clock * pace / .64) > Math.floor(before * pace / .64)) this.hooks.push({ x: clamp(this.x + random() * 10 - 5, 9, 91), age: 0, hit: false });
+      if (this.hooks.length < 4 && Math.floor(this.clock * pace / .52) > Math.floor(before * pace / .52)) this.hooks.push({ x: clamp(this.x + random() * 10 - 5, 9, 91), age: 0, hit: false });
       for (const hook of this.hooks) {
         hook.age += dt * pace;
         const deep = this.deep(hook.age);
@@ -264,8 +264,8 @@ export const GAMES = {
       }
     },
     /** Erst zeigt sich die Schnur, dann schnellt der Haken herunter und wieder hoch */
-    deep: age => age < .42 ? 4 : age < .72 ? 4 + (age - .42) / .3 * 78 : age < .86 ? 82 : 82 - (age - .86) * 200,
-    get over() { return this.hooks.length === 6 && this.hooks.every(({ age }) => age > .9); },
+    deep: age => age < .38 ? 4 : age < .6 ? 4 + (age - .38) / .22 * 78 : age < .7 ? 82 : 82 - (age - .7) * 200,
+    get over() { return this.hooks.length === 4 && this.hooks.every(({ age }) => age > .76); },
     get score() { return this.clock < 1 ? 1 : clamp(1 - this.hurt * .35); },
     draw(pen) {
       pen.box(50, 97, 110, 10, "#3c5fae");
@@ -274,17 +274,17 @@ export const GAMES = {
     },
   }) },
   password: { order: t("Passwort eingeben!"), wall: "#d9c8ff", how: "cross", start: random => ({
-    code: Array.from({ length: 5 }, () => ROUND[Math.floor(random() * 4)]), done: 0, wrong: 0, shake: 0,
+    code: Array.from({ length: 4 }, () => ROUND[Math.floor(random() * 4)]), done: 0, wrong: 0, shake: 0,
     step(dt, hand) {
       this.shake = Math.max(0, this.shake - dt * 4);
       const keys = hand.tap && hand.tap.y > 62 ? [["left", "up", "down", "right"][Math.floor(clamp(hand.tap.x / 100, 0, .999) * 4)]] : hand.hits;
-      for (const key of keys) if (this.done < 5) { if (key === this.code[this.done]) { this.done++; noise.star(this.done % 3); } else { this.wrong++; this.shake = 1; noise.refuse(); } }
+      for (const key of keys) if (this.done < 4) { if (key === this.code[this.done]) { this.done++; noise.star(this.done % 3); } else { this.wrong++; this.shake = 1; noise.refuse(); } }
     },
-    get over() { return this.done === 5; },
-    get score() { return clamp(this.done / 5 - this.wrong * .2); },
+    get over() { return this.done === 4; },
+    get score() { return clamp(this.done / 4 - this.wrong * .2); },
     draw(pen) {
       pen.box(50 + Math.sin(this.shake * 25) * this.shake * 3, 34, 92, 26, WHITE);
-      this.code.forEach((way, i) => { const x = 14 + i * 18 + Math.sin(this.shake * 25) * this.shake * 3; if (i < this.done) pen.dot(x, 34, 4, GREEN); else pen.arrow(way, x, 34, i === this.done ? 15 : 12, i === this.done ? RED : INK); });
+      this.code.forEach((way, i) => { const x = 23 + i * 18 + Math.sin(this.shake * 25) * this.shake * 3; if (i < this.done) pen.dot(x, 34, 4, GREEN); else pen.arrow(way, x, 34, i === this.done ? 15 : 12, i === this.done ? RED : INK); });
       ["left", "up", "down", "right"].forEach((way, i) => { pen.box(14 + i * 24, 77, 20, 20, "#f3ecff", { round: 5 }); pen.box(14 + i * 24, 75, 20, 18, WHITE, { round: 5 }); pen.arrow(way, 14 + i * 24, 75, 12); });
     },
   }) },
@@ -300,22 +300,22 @@ export const GAMES = {
       this.age += dt;
       if (hand.mouse) { this.x = hand.x; this.y = hand.y; } else { this.x = clamp(this.x + held(hand) * 115 * dt, 3, 97); this.y = clamp(this.y + ((hand.keys.has("down") ? 1 : 0) - (hand.keys.has("up") ? 1 : 0)) * 115 * dt, 3, 97); }
       const { x, y } = hand.tap || this;
-      if (pressed(hand) && Math.abs(this.link.x - x) < 17 && Math.abs(this.link.y - y) < 8.5) { this.caught++; noise.star(this.caught - 1); pen.burst(x, y, BLUE, 16); if (this.caught < 3) this.hop(); } else if (this.age > 1.15 / pace) this.hop();
+      if (pressed(hand) && Math.abs(this.link.x - x) < 17 && Math.abs(this.link.y - y) < 8.5) { this.caught++; noise.star(this.caught - 1); pen.burst(x, y, BLUE, 16); if (this.caught < 2) this.hop(); } else if (this.age > 1.15 / pace) this.hop();
     },
-    get over() { return this.caught === 3; },
-    get score() { return clamp(this.caught / 3); },
+    get over() { return this.caught === 2; },
+    get score() { return this.caught / 2; },
     draw(pen, hand) {
       for (let i = 0; i < 8; i++) pen.box(50 - i % 3 * 7, 12 + i * 11, 80 - i % 3 * 14, 3, "#f5b8c3", { thick: 0 });
       const { x, y } = this.link;
       pen.box(x, y, 33, 12, WHITE, { round: 6 });
       pen.words(t("abmelden"), x, y - .3, 6.5, { color: "#2458c5", most: 27, loud: false });
       pen.line([[x - 11, y + 3.3], [x + 11, y + 3.3]], .6, "#2458c5");
-      for (let i = 0; i < 3; i++) pen.dot(42 + i * 8, 88, 2.5, i < this.caught ? GREEN : WHITE, { thick: 1 });
+      for (let i = 0; i < 2; i++) pen.dot(46 + i * 8, 88, 2.5, i < this.caught ? GREEN : WHITE, { thick: 1 });
       if (!hand.mouse) { pen.line([[this.x - 5, this.y], [this.x + 5, this.y]], 2); pen.line([[this.x, this.y - 5], [this.x, this.y + 5]], 2); }
     },
   }) },
   slots: { order: t("Dreimal stoppen!"), wall: "#2fb36a", how: "tap", start: (random, pace) => ({
-    at: [0, 1, 2].map(() => random() * 4), stopped: 0, bounce: 0,
+    at: [0, 1, 2].map(() => random() * 3), stopped: 0, bounce: 0,
     step(dt, hand, pen) {
       this.bounce = Math.max(0, this.bounce - dt * 5);
       for (let i = this.stopped; i < 3; i++) this.at[i] += 3.1 * pace * dt;
@@ -327,7 +327,7 @@ export const GAMES = {
       if (this.stopped === 3) { if (this.score > .9) { noise.cash(); pen.burst(50, 48, GOLD, 40); } else if (!this.score) noise.refuse(); }
     },
     get over() { return this.stopped === 3; },
-    get score() { return this.stopped < 3 ? 0 : [0, 1, .6, 0][new Set(this.at.map(at => at % 4)).size]; },
+    get score() { return this.stopped < 3 ? 0 : [0, 1, .6, 0][new Set(this.at.map(at => at % 3)).size]; },
     draw(pen) {
       pen.box(50, 50, 92, 48, RED, { round: 8, thick: 2 });
       this.at.forEach((at, i) => {
@@ -338,7 +338,7 @@ export const GAMES = {
         ctx.fillStyle = WHITE;
         ctx.fill();
         ctx.clip();
-        for (let k = -1; k < 3; k++) { const one = Math.floor(at) + k; pen.art(ART[[0, 2, 3, 6][((one % 4) + 4) % 4]], x, 50 + (at - one) * 24, 20); }
+        for (let k = -1; k < 3; k++) { const one = Math.floor(at) + k; pen.art(ART[[0, 2, 3][((one % 3) + 3) % 3]], x, 50 + (at - one) * 24, 20); }
         ctx.restore();
         pen.box(x, 50, 24, 36, "", { line: i === this.stopped ? GOLD : INK, thick: i === this.stopped ? 2.5 : 1.5 });
       });
@@ -347,28 +347,28 @@ export const GAMES = {
     },
   }) },
   sort: { order: t("Sortieren!"), wall: "#f7e08a", how: "sides", start: random => ({
-    mails: mixed(random, [true, true, false, false, random() < .5, random() < .5]), at: 0, right: 0, flown: 1, last: null,
+    mails: mixed(random, [true, true, false, false, random() < .5]), at: 0, right: 0, flown: 1, last: null,
     step(dt, hand, pen) {
       this.flown = Math.min(1, this.flown + dt * 6);
       const way = hand.tap ? hand.tap.x < 50 ? "left" : "right" : hand.hits.find(key => key === "left" || key === "right");
-      if (!way || this.at > 5) return;
+      if (!way || this.at > 4) return;
       const spam = this.mails[this.at++], good = spam === (way === "left");
       this.right += good ? 1 : -1;
       this.last = { spam, way };
       this.flown = 0;
       if (good) noise.pick(); else { noise.refuse(); pen.burst(way === "left" ? 16 : 84, 66, RED, 14); }
     },
-    get over() { return this.at > 5 && this.flown === 1; },
-    get score() { return clamp(this.right / 6); },
+    get over() { return this.at > 4 && this.flown === 1; },
+    get score() { return clamp(this.right / 5); },
     draw(pen) {
       pen.art(OPEN, 17, 68, 34);
       pen.box(83, 72, 30, 22, BLUE);
       pen.line([[70, 63], [83, 73], [96, 63]], 1.5);
       pen.words("Spam", 17, 90, 7, { most: 28 });
       pen.words(t("Eingang"), 83, 90, 7, { most: 30 });
-      if (this.at < 6) pen.art(this.mails[this.at] ? MAIL : LETTER, 50, 34, 38);
+      if (this.at < 5) pen.art(this.mails[this.at] ? MAIL : LETTER, 50, 34, 38);
       if (this.last && this.flown < 1) pen.art(this.last.spam ? MAIL : LETTER, 50 + (this.last.way === "left" ? -33 : 33) * this.flown, 34 + 30 * this.flown, 38 - 22 * this.flown);
-      for (let i = 0; i < 6; i++) pen.dot(35 + i * 6, 9, 1.9, i < this.at ? INK : WHITE, { thick: 1 });
+      for (let i = 0; i < 5; i++) pen.dot(38 + i * 6, 9, 1.9, i < this.at ? INK : WHITE, { thick: 1 });
     },
   }) },
   lid: { order: t("Deckel drauf!"), wall: "#ffb1bd", how: "tap", start: (random, pace) => ({
@@ -376,11 +376,11 @@ export const GAMES = {
     step(dt, hand, pen) {
       if (this.fall < 0) { this.clock += dt; this.off = Math.sin(this.clock * 2.1 * pace) * 36; if (pressed(hand)) { this.fall = 0; noise.swap(); } return; }
       const before = this.fall;
-      this.fall += dt * 3.2;
+      this.fall += dt * 4;
       if (before < 1 && this.fall >= 1) { if (this.score) { noise.boom(.3); pen.burst(50 + this.off, 48, STEEL, 16); } else noise.rattle(); }
     },
     get over() { return this.fall > 1.7; },
-    get score() { const far = Math.abs(this.off); return this.fall < 1 ? 0 : far < 6 ? 1 : far < 14 ? .6 : 0; },
+    get score() { const far = Math.abs(this.off); return this.fall < 0 ? 0 : far < 6 ? 1 : far < 14 ? .6 : 0; },
     draw(pen) {
       const down = clamp(this.fall), miss = this.fall > 1 && !this.score ? this.fall - 1 : 0;
       pen.box(50, 97, 110, 8, "#d3738a");
@@ -403,8 +403,8 @@ export const GAMES = {
       noise.key();
       if (this.count % 3 === 0) pen.burst(this.x, 36, PINK, 5);
     },
-    get over() { return this.count > 15; },
-    get score() { return clamp(this.count / 16); },
+    get over() { return this.count > 9; },
+    get score() { return clamp(this.count / 10); },
     draw(pen) {
       pen.box(50, 90, 84, 8, WHITE, { round: 4 });
       if (this.count) pen.box(8 + 42 * this.score, 90, 84 * this.score, 8, RED, { round: 4 });
@@ -421,14 +421,14 @@ export const GAMES = {
       if (at === this.spam) { this.found = this.clock; noise.star(2); pen.burst(x, y, RED, 24); } else { this.wrong++; this.spots[at].gone = true; noise.refuse(); }
     },
     get over() { return this.found > 0 && this.clock > this.found + .35; },
-    get score() { return !this.found ? 0 : clamp((this.found < 3.4 ? 1 : .6) - this.wrong * .3); },
+    get score() { return !this.found ? 0 : clamp((this.found < 2.4 ? 1 : .6) - this.wrong * .3); },
     draw(pen, hand) {
       this.spots.forEach(({ x, y, turn, gone }, i) => { if (!gone) pen.art(i === this.spam ? MAIL : LETTER, x, y, this.found && i === this.spam ? 28 : 19, { turn }); });
       if (!hand.mouse) pen.frame(this.spots[this.on].x, this.spots[this.on].y, 20, 18);
     },
   }) },
   balance: { order: t("Balancieren!"), wall: "#bfe0ff", how: "sides", start: (random, pace) => ({
-    lean: (random() < .5 ? -1 : 1) * .1, speed: 0, clock: 0, wind: 0, fell: 0,
+    lean: (random() < .5 ? -1 : 1) * .14, speed: 0, clock: 0, wind: 0, fell: 0,
     step(dt, hand, pen) {
       if (this.fell) return;
       this.clock += dt;
@@ -439,7 +439,7 @@ export const GAMES = {
       if (Math.abs(this.lean) > .75) { this.fell = this.clock; noise.boom(.6); pen.burst(50 + this.lean * 50, 50, "#f0913a", 30); }
     },
     get over() { return this.fell > 0; },
-    get score() { return !this.fell ? 1 : this.fell > 3.2 ? .6 : 0; },
+    get score() { return !this.fell ? 1 : this.fell > 2.3 ? .6 : 0; },
     draw(pen) {
       const { ctx } = pen, off = this.speed * 6;
       pen.art(TIN, 50, 82, 32);
@@ -453,12 +453,12 @@ export const GAMES = {
     },
   }) },
   shells: { order: t("Wo ist das Fleisch?"), wall: "#7fd3b2", how: "sides pick", start: (random, pace) => ({
-    spots: [22, 50, 78].map(x => ({ x, y: 58, gone: false })), at: [0, 1, 2], meat: Math.floor(random() * 3), on: 1, clock: 0, swaps: Array.from({ length: 5 }, (_, i) => mixed(random, i % 2 ? [0, 2, 1] : [0, 1, 2]).slice(0, 2)), swapped: 0, turn: 0, tries: 0, right: 0, shown: 0,
+    spots: [22, 50, 78].map(x => ({ x, y: 58, gone: false })), at: [0, 1, 2], meat: Math.floor(random() * 3), on: 1, clock: 0, swaps: Array.from({ length: 3 }, (_, i) => mixed(random, i % 2 ? [0, 2, 1] : [0, 1, 2]).slice(0, 2)), swapped: 0, turn: 0, tries: 0, right: 0, shown: 0,
     step(dt, hand, pen) {
       this.clock += dt;
-      if (this.clock < 1) return;
-      if (this.swapped < 5) {
-        this.turn += dt * 2.7 * pace;
+      if (this.clock < .8) return;
+      if (this.swapped < 3) {
+        this.turn += dt * 3.3 * pace;
         if (this.turn < 1) return;
         const [a, b] = this.swaps[this.swapped++];
         this.at = this.at.map(at => at === a ? b : at === b ? a : at);
@@ -477,26 +477,26 @@ export const GAMES = {
     get score() { return [0, 1, .6][this.right]; },
     draw(pen, hand) {
       pen.box(50, 90, 110, 26, "#2c8a68");
-      const [a, b] = this.swaps[this.swapped] || [], z = this.turn * this.turn * (3 - 2 * this.turn), up = clamp(this.clock < .7 ? 1 : 1 - (this.clock - .7) * 4);
+      const [a, b] = this.swaps[this.swapped] || [], z = this.turn * this.turn * (3 - 2 * this.turn), up = clamp(1 - (this.clock - .55) * 5);
       const seen = this.at.map((at, i) => {
         const from = this.spots[at].x, to = at === a ? this.spots[b].x : at === b ? this.spots[a].x : from;
-        return { i, x: from + (to - from) * z, y: 58 + (from === to ? 0 : Math.sin(z * Math.PI) * (at === a ? 13 : -13)), lift: this.spots[at].gone && this.swapped > 4 ? 1 : up };
+        return { i, x: from + (to - from) * z, y: 58 + (from === to ? 0 : Math.sin(z * Math.PI) * (at === a ? 13 : -13)), lift: this.spots[at].gone && this.swapped > 2 ? 1 : up };
       }).sort((one, two) => one.y - two.y);
       for (const { i, x, y, lift } of seen) { if (i === this.meat && lift) pen.art(MEAT, x, 70, 18); pen.art(TIN, x, y - lift * 28, 30, { turn: lift * .15 }); }
-      if (!hand.mouse && this.swapped > 4 && !this.shown) pen.frame(this.spots[this.on].x, 58, 30, 36);
+      if (!hand.mouse && this.swapped > 2 && !this.shown) pen.frame(this.spots[this.on].x, 58, 30, 36);
     },
   }) },
   jump: { order: t("Springen!"), wall: "#ffe9a8", how: "tap", start: (random, pace) => {
-    let x = 78;
+    let x = 32;
     return {
-      y: 0, speed: 0, clock: 0, hurt: 0, sore: 0, mails: Array.from({ length: 4 }, () => ({ x: x += (50 + random() * 12) * pace, hit: false })),
+      y: 0, speed: 0, clock: 0, hurt: 0, sore: 0, mails: Array.from({ length: 3 }, () => ({ x: x += (52 + random() * 8) * pace, hit: false })),
       step(dt, hand, pen) {
         this.clock += dt;
         this.sore = Math.max(0, this.sore - dt * 2);
         if (pressed(hand) && !this.y) { this.speed = 104; this.y = .01; noise.swap(); }
         if (this.y) { this.speed -= 320 * dt; this.y += this.speed * dt; if (this.y <= 0) { this.y = 0; noise.land(); } }
         for (const mail of this.mails) {
-          mail.x -= 66 * pace * dt;
+          mail.x -= 74 * pace * dt;
           if (!mail.hit && Math.abs(mail.x - 26) < 8 && this.y < 8.5) { mail.hit = true; this.hurt++; this.sore = 1; noise.refuse(); pen.burst(28, 74, WHITE, 16); }
         }
       },
@@ -504,14 +504,14 @@ export const GAMES = {
       get score() { return this.mails[0].x > 26 ? 1 : clamp(1 - this.hurt * .35); },
       draw(pen) {
         pen.box(50, 94, 110, 20, "#c98a5e");
-        for (let i = 0; i < 6; i++) { const at = (i * 22 + 200 - this.clock * 66 * pace % 22) % 132 - 16; pen.line([[at, 90], [at + 8, 90]], 1.2, "#a8623a"); }
+        for (let i = 0; i < 6; i++) { const at = (i * 22 + 200 - this.clock * 74 * pace % 22) % 132 - 16; pen.line([[at, 90], [at + 8, 90]], 1.2, "#a8623a"); }
         for (const mail of this.mails) if (mail.x < 115) pen.art(MAIL, mail.x, mail.hit ? 82 : 77, 17, { turn: mail.hit ? 1 : 0 });
         pen.art(TIN, 26, 71 - this.y, 29, { turn: this.y ? .2 : Math.sin(this.clock * 22) * .07, see: this.sore && Math.floor(this.sore * 12) % 2 ? .4 : 1 });
       },
     };
   } },
   shield: { order: t("Abwehren!"), wall: "#ff9e8a", how: "cross", start: (random, pace) => ({
-    way: "up", mails: mixed(random, [...ROUND, ...ROUND]).slice(0, 7).map((way, i) => ({ way, at: .15 + i * .56 / pace, near: 0, state: "" })), clock: 0, flash: 0,
+    way: "up", mails: mixed(random, ROUND).map((way, i) => ({ way, at: .05 + i * .5 / pace, near: 0, state: "" })), clock: 0, flash: 0,
     step(dt, hand, pen) {
       this.clock += dt;
       this.flash = Math.max(0, this.flash - dt * 5);
@@ -519,7 +519,7 @@ export const GAMES = {
       for (const key of hand.hits) this.way = key;
       for (const mail of this.mails) {
         if (mail.state || this.clock < mail.at) continue;
-        mail.near += dt * pace * .95;
+        mail.near += dt * pace * 1.1;
         if (mail.near < 1) continue;
         const [dx, dy] = WAYS[mail.way];
         mail.state = mail.way === this.way ? "stopped" : "through";
@@ -527,7 +527,7 @@ export const GAMES = {
       }
     },
     get over() { return this.mails.every(({ state }) => state); },
-    get score() { return this.mails.filter(({ state }) => state === "stopped").length / 7; },
+    get score() { return this.mails.filter(({ state }) => state === "stopped").length / 4; },
     draw(pen) {
       for (const [dx, dy] of Object.values(WAYS)) pen.line([[50 + dx * 24, 50 + dy * 24], [50 + dx * 60, 50 + dy * 60]], 13, "#ffb8a8");
       for (const { way, near, state, at } of this.mails) { if (state || this.clock < at) continue; const [dx, dy] = WAYS[way], far = 58 - near * 38; pen.art(MAIL, 50 + dx * far, 50 + dy * far, 17); }
@@ -539,11 +539,11 @@ export const GAMES = {
   whack: { order: t("Draufhauen!"), wall: "#a78bd6", how: "cross", start: (random, pace) => {
     let last = "";
     return {
-      bugs: Array.from({ length: 6 }, (_, i) => { last = mixed(random, ROUND.filter(way => way !== last))[0]; return { way: last, from: .15 + i * .72 / pace, state: "" }; }), clock: 0, missed: 0, hits: Object.fromEntries(ROUND.map(way => [way, 0])),
+      bugs: Array.from({ length: 4 }, (_, i) => { last = mixed(random, ROUND.filter(way => way !== last))[0]; return { way: last, from: .05 + i * .56 / pace, state: "" }; }), clock: 0, missed: 0, hits: Object.fromEntries(ROUND.map(way => [way, 0])),
       step(dt, hand, pen) {
         this.clock += dt;
         for (const way of ROUND) this.hits[way] = Math.max(0, this.hits[way] - dt * 5);
-        for (const bug of this.bugs) if (!bug.state && this.clock > bug.from + .95 / pace) bug.state = "away";
+        for (const bug of this.bugs) if (!bug.state && this.clock > bug.from + 1.15 / pace) bug.state = "away";
         for (const way of hand.tap ? [toward(hand.tap.x, hand.tap.y)] : hand.hits) {
           this.hits[way] = 1;
           const bug = this.bugs.find(one => one.way === way && !one.state && this.clock >= one.from), [dx, dy] = WAYS[way];
@@ -551,7 +551,7 @@ export const GAMES = {
         }
       },
       get over() { return this.bugs.every(({ state }) => state); },
-      get score() { return clamp(this.bugs.filter(({ state }) => state === "flat").length / 6 - Math.max(0, this.missed - 2) * .1); },   // blind drauflos hilft nicht
+      get score() { return clamp(this.bugs.filter(({ state }) => state === "flat").length / 4 - Math.max(0, this.missed - 2) * .1); },   // blind drauflos hilft nicht
       draw(pen) {
         for (const way of ROUND) {
           const [dx, dy] = WAYS[way], x = 50 + dx * 31, y = 50 + dy * 31;
@@ -565,30 +565,26 @@ export const GAMES = {
     };
   } },
   robot: { order: t("Rechnen!"), wall: "#d7dde4", how: "sides pick", start: random => {
-    const sums = [0, 1].map(() => { const a = 3 + Math.floor(random() * 7), b = 3 + Math.floor(random() * 7); return { a, b, answers: mixed(random, [a + b, a + b + (random() < .5 ? 1 : -1), a + b + (random() < .5 ? 2 : -2)]) }; });
+    const a = 3 + Math.floor(random() * 7), b = 3 + Math.floor(random() * 7), answers = mixed(random, [0, ...mixed(random, [-2, -1, 1, 2, 10]).slice(0, 3)]).map(off => a + b + off);
     return {
-      sums, at: 0, right: 0, on: 1, spots: [20, 50, 80].map(x => ({ x, y: 72 })), wait: 0, good: false,
+      a, b, answers, on: 1, spots: [14, 38, 62, 86].map(x => ({ x, y: 72 })), wait: -1, good: false,
       step(dt, hand, pen) {
-        this.wait = Math.max(0, this.wait - dt);
-        if (this.at > 1 || this.wait > .15) return;
-        const place = pick(this, hand, 14, 14);
+        if (this.wait >= 0) { this.wait = Math.max(0, this.wait - dt); return; }
+        const place = pick(this, hand, 12, 14);
         if (place < 0) return;
-        const { a, b, answers } = sums[this.at++];
         this.good = answers[place] === a + b;
         this.wait = .4;
-        this.on = 1;
-        if (this.good) { this.right++; noise.star(this.right); pen.burst(this.spots[place].x, 72, GREEN, 18); } else noise.refuse();
+        if (this.good) { noise.star(1); pen.burst(this.spots[place].x, 72, GREEN, 18); } else noise.refuse();
       },
-      get over() { return this.at > 1 && !this.wait; },
-      get score() { return [0, .6, 1][this.right]; },
+      get over() { return !this.wait; },
+      get score() { return this.good ? 1 : 0; },
       draw(pen, hand) {
-        const { a, b, answers } = sums[Math.min(1, this.at)];
         pen.box(50, 32, 88, 38, WHITE, { round: 4 });
         pen.words(t("Beweise, dass du kein Bot bist."), 50, 20, 6, { loud: false, most: 80 });
-        if (this.wait > .15) pen.words(this.good ? "✓" : "✗", 50, 37, 22, { color: this.good ? GREEN : RED, loud: false });
-        else if (this.at < 2) pen.words(`${number.format(a)} + ${number.format(b)} = ?`, 50, 38, 18, { most: 76 });
-        answers.forEach((answer, i) => { pen.box(20 + i * 30, 72, 25, 22, GOLD, { round: 5 }); if (this.at < 2) pen.words(number.format(answer), 20 + i * 30, 73, 14); });
-        if (!hand.mouse) pen.frame(20 + this.on * 30, 72, 27, 24);
+        if (this.wait >= 0) pen.words(this.good ? "✓" : "✗", 50, 37, 22, { color: this.good ? GREEN : RED, loud: false });
+        else pen.words(`${number.format(a)} + ${number.format(b)} = ?`, 50, 38, 18, { most: 76 });
+        this.spots.forEach(({ x, y }, i) => { pen.box(x, y, 21, 22, GOLD, { round: 5 }); pen.words(number.format(answers[i]), x, y + 1, 13); });
+        if (!hand.mouse) pen.frame(this.spots[this.on].x, 72, 23, 24);
       },
     };
   } },
@@ -605,11 +601,11 @@ export const GAMES = {
       else for (const key of hand.hits) if (!this.turned || key === ROUND[(ROUND.indexOf(this.last) + 1) % 4]) { this.last = key; more += TURN / 4; this.angle += TURN / 4; }   // anfangen darf man überall
       this.seen += (((this.angle - this.seen) % TURN + TURN * 1.5) % TURN - Math.PI) * Math.min(1, dt * 18);
       const before = Math.floor(this.turned / 1.2);
-      this.turned = clamp(this.turned + clamp(more, -1.6, 1.6), 0, TURN * 3);
+      this.turned = clamp(this.turned + clamp(more, -1.6, 1.6), 0, TURN * 2);
       if (Math.floor(this.turned / 1.2) > before) { noise.key(); pen.burst(50 + Math.cos(this.seen) * 34, 50 + Math.sin(this.seen) * 34, STEEL, 3); }
     },
-    get over() { return this.turned >= TURN * 3 - .01; },
-    get score() { return clamp(this.turned / TURN / 3); },
+    get over() { return this.turned >= TURN * 2 - .01; },
+    get score() { return clamp(this.turned / TURN / 2); },
     draw(pen) {
       pen.dot(50, 50, 40, STEEL, { thick: 2 });
       pen.dot(50, 50, 34, "#c9d4da");
@@ -626,7 +622,7 @@ export const GAMES = {
   }) },
 };
 
-export const LONG = 5;
+export const LONG = 3;
 const INTRO = 1, OUTRO = .8;
 /** 0: schwach, 1: normal, 2: stark */
 export const grade = score => score > .99 ? 2 : score >= .5 ? 1 : 0;
@@ -674,7 +670,7 @@ export const quit = () => stop?.(null);
 
 /** Spielt eins vor tray. Ergibt, wie gut es war (siehe grade), oder null, wenn jemand geht. say: was ein Vorleseprogramm erfährt. */
 export function duel(tray, { pace = 1, keys = false, say = () => {}, name = draw() } = {}) {
-  const { order, wall, how, long = LONG, start } = GAMES[name], canvas = el("canvas", { id: "micro", "aria-hidden": "true" }), pen = new Pen(canvas), game = start(Math.random, pace);
+  const { order, wall, how, start } = GAMES[name], canvas = el("canvas", { id: "micro", "aria-hidden": "true" }), pen = new Pen(canvas), game = start(Math.random, pace);
   const hand = { x: 50, y: 50, mouse: !keys, tap: null, act: false, keys: new Set(), hits: [] };
   let next = 0, clock = -INTRO, before = performance.now(), result = -1, ticked = 0, still = null;
   const fit = () => { const { width } = tray.getBoundingClientRect(); if (width) canvas.width = canvas.height = Math.round(width * Math.min(devicePixelRatio || 1, 2)); pen.sheets.clear(); };
@@ -723,10 +719,10 @@ export function duel(tray, { pace = 1, keys = false, say = () => {}, name = draw
       clock += dt;
       if (clock > 0 && result < 0) {
         game.step(dt, hand, pen);
-        if (Math.floor((clock - long) / .5) > ticked - 4 && clock > long - 2) { ticked = Math.floor((clock - long) / .5) + 4; noise.tick(); }
-        if (clock >= long || game.over) {
+        if (clock > LONG - 1.5 + ticked * .5) { ticked++; noise.tick(); }
+        if (clock >= LONG || game.over) {
           result = grade(game.score);
-          clock = long;
+          clock = LONG;
           [noise.refuse, () => noise.star(1), () => noise.cheer(1)][result]();
           if (result === 2) for (const color of [RED, GOLD, GREEN, BLUE]) pen.burst(50, 45, color, 14);
           say(`${VERDICT[result]} ${EFFECT[result]}`);
@@ -736,7 +732,7 @@ export function duel(tray, { pace = 1, keys = false, say = () => {}, name = draw
       pen.clear(wall);
       game.draw(pen, hand);
       pen.spray(dt);
-      fuse(pen, result < 0 ? clamp(1 - clock / long) : 0);
+      fuse(pen, result < 0 ? clamp(1 - clock / LONG) : 0);
       if (clock < .25) {   // die Ansage knallt herein und verschwindet, sobald es losgeht
         const z = clamp((clock + INTRO) / .18), away = clamp(clock / .25), size = calm.matches ? 17 : 17 * (3 - 2 * z) * (1 + away);
         pen.ctx.globalAlpha = 1 - away;
@@ -746,10 +742,10 @@ export function duel(tray, { pace = 1, keys = false, say = () => {}, name = draw
         pen.ctx.globalAlpha = 1;
       }
       if (result >= 0) {
-        const z = calm.matches ? 1 : clamp((clock - long) / .16);
+        const z = calm.matches ? 1 : clamp((clock - LONG) / .16);
         pen.words(VERDICT[result], 50, 42, 24 * (2 - z), { edge: INK, color: [WHITE, GOLD, "#a5e3c4"][result], turn: -.07 });
         pen.words(EFFECT[result], 50, 62, 8, { edge: INK, color: WHITE, loud: false });
-        if (clock > long + OUTRO) end(result);
+        if (clock > LONG + OUTRO) end(result);
       }
     };
     const frame = now => { next = requestAnimationFrame(frame); try { show(now); } catch (error) { end(null, error); } };
