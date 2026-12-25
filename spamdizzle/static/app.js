@@ -82,10 +82,10 @@ let medals = null;
 async function withMedals(work) {
   try {
     medals ??= await import("./medals.js");
-    await work(medals);
-  } catch (error) {
-    complain(error);
+  } catch {
+    return toast(t("Der Filter antwortet nicht."), true);
   }
+  await work(medals).catch(complain);
 }
 /** Gefeiert wird nur, wenn gerade jemand zusieht und nichts anderes tut */
 function celebrate() {
@@ -94,7 +94,7 @@ function celebrate() {
 
 function draw(entering) {
   const name = view();
-  if (name === "medaillen") withMedals(({ drawMedals }) => { if (view() === name) drawMedals(); });
+  if (name === "medaillen") withMedals(async ({ drawMedals }) => { if (view() === name) drawMedals(); });
   if (name === "uebersicht") {
     drawOverview();
     if (entering) drawSieve();   // solange die Übersicht verborgen war, fehlte ihr die Breite

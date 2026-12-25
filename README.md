@@ -117,9 +117,9 @@ oder SVG), etwa als Avatar.
 
 ![Die Medaillen: Dosendeckel an bunten Bändern, die noch fehlenden als gestrichelter Umriss](docs/medaillen.png)
 
-Fertige Kostüme muss sich die Dose verdienen: Zu jeder der 19 **Medaillen** gehört eins, überreicht mit Konfetti aus
-geschreddertem Spam. Gezählt wird nur, was der Filter wirklich getan hat, vom ersten gefressenen Spam bis zu 10.000
-durchgelassenen guten Mails.
+Fertige Kostüme muss sich die Dose verdienen: Zu jeder der 20 **Medaillen** gehört eins, überreicht mit Konfetti aus
+geschreddertem Spam. Gezählt wird nur, was der Filter wirklich getan hat, vom ersten gefressenen Spam bis zu
+10.000 durchgelassenen guten Mails. Die schwerste verlangt alle anderen und tausend Arbeitstage.
 
 - **Übersicht:** jede Mail der letzten 30 Tage zwischen erwünscht (Brief), unsicher (Ei) und Spam (Fleisch), dazu Post
   pro Tag, Zustand der Postfächer und woher der Spam kommt.

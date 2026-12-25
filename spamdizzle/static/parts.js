@@ -176,6 +176,8 @@ export const HATS = {
   horns: c => both(path("M74 58C52 44 50 16 68 -2C68 16 80 28 100 36Z", c)),
   tiara: c => path("M74 58L70 40L88 44L96 22L108 38L120 8L132 38L144 22L152 44L170 40L166 58Q120 36 74 58Z", c) + path("M120 22L127 32L120 43L113 32Z", "#8ccbf5", 3) + [92, 148].map(x => oval(x, 43, 3, 3, "#e23f83", 0)).join(""),
   sunhat: c => path("M14 58Q46 30 120 30T226 58Q196 78 120 62T14 58Z", c) + path("M72 44Q74 -4 120 -4T168 44Q120 58 72 44Z", c) + path("M71 34Q120 50 169 34V46Q120 62 71 46Z", "#e23f83", 3) + path("M168 40L196 28L190 44L198 58Z", "#e23f83", 3),
+  laurel: c => both([[58, 74, -84], [61, 57, -66], [72, 45, -44], [87, 38, -28], [103, 35, -14]].map(([x, y, a]) =>
+    turn(`rotate(${a} ${x} ${y})`, path(`M${x - 11} ${y}Q${x - 2} ${y - 15} ${x + 17} ${y - 10}Q${x + 14} ${y + 5} ${x - 11} ${y}Z`, c, 3.5))).join("")),
   halo: c => line("M76 4A44 12 0 1 0 164 4A44 12 0 1 0 76 4", 14) + line("M76 4A44 12 0 1 0 164 4A44 12 0 1 0 76 4", 7, c),
 };
 const BEHIND_HEAD = ["halo"];
@@ -385,5 +387,6 @@ export const COSTUMES = {
   ballet: { can: "#ffa9c4", lips: "#d8342f", shoes: "#e23f83", hair: "bun#5b3219", hat: "tiara#f7c232", extras: ["tutu#ffffff"], lashes: "long", teeth: "row", prop: "wand#f7c232" },
   premiere: { can: "#b3203f", lips: "#d8342f", gloves: "#3c3844", hair: "wavy#2f1c14", top: "bare#3c3844", extras: ["skirt#3c3844", "pearls#ffffff", "earrings#f7c232"], lashes: "long", teeth: "row", prop: "handbag#f7c232" },
   street: { can: "#2fb5ac", lips: "#e23f83", beard: "full#2f1c14", hat: "flowers#e23f83", extras: ["skirt#f7c232", "boa#e23f83"], lashes: "long", teeth: "gap", prop: "balloon#d8342f" },
+  olympus: { can: "#8ccbf5", tin: "gold", hat: "laurel#f7c232", beard: "full#f4f1ee", top: "bare#ffffff", back: "cape#ffffff", extras: ["belt#f7c232"], shoes: "#e2b64c", teeth: "shiny", prop: "trident#f7c232" },
   angel: { can: "#ffffff", back: "angel#ffffff", hat: "halo#f7c232", hair: "curls#f0c04a", lashes: "long", eyes: "#8ccbf5", prop: "wand#f7c232", tin: "gold" },
 };

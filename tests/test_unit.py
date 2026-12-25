@@ -1028,7 +1028,7 @@ class TallyTest(TempCase):
         self.assertEqual((self.have("b"), self.have("")), ({"kept": 1, "days": 1}, {"eaten": 3, "today": 3, "feast": 3, "kept": 5, "days": 1}))
 
     def test_days_nights_and_feasts(self):
-        for hour, eaten, night, feast, days in ((15, 5, 0, 5, 1), (4, 7, 2, 5, 2), (17, 13, 2, 8, 2), (12, 14, 2, 8, 3)):
+        for hour, eaten, night, feast, days in ((5, 5, 0, 5, 1), (4, 7, 2, 5, 2), (17, 13, 2, 8, 2), (12, 14, 2, 8, 3)):
             while time.localtime(self.now).tm_hour != hour:
                 self.now += 3600
             self.judge("spam", "verschoben", count=eaten - self.have().get("eaten", 0))
@@ -3052,6 +3052,24 @@ class WebTest(TempCase):
             self.assertEqual(have()["learned"], (33, 66, 100, 100)[i])
         self.service.cfg.web.serious = True
         self.assertEqual(self.site.overview()["medals"], [])
+
+    def test_hardest_medal(self):
+        """Alle anderen und tausend Arbeitstage, das eine reicht nicht ohne das andere"""
+        have = lambda: {row[0]: row[3] for row in self.site.medals()}["olympus"]
+        self.site.cfg.min_trained = 0
+        self.db.note_tally("", ["days"], 999)
+        self.assertEqual(have(), 999)
+        self.db.note_tally("", ["eaten", "kept", "decided", "night", "feast"], 10_000)
+        self.db.note_tally("", ["won:hero", "won:professor"], 1)   # gefeiert zählt, auch wenn der Zähler fehlt
+        self.assertEqual(have(), 999)
+        with self.db.transaction() as db:
+            db.execute("UPDATE tally SET n=2000 WHERE what='days'")
+        self.assertEqual(have(), 1000)
+        with self.db.transaction() as db:
+            db.execute("UPDATE tally SET n=24 WHERE what='decided'")
+        self.assertEqual(have(), 999)
+        self.site.dress({"cheered": ["olympus"]})
+        self.assertNotIn("won:olympus", self.db.tally(""))
 
     def test_medals_and_costumes(self):
         """Zu jeder Medaille gibt es ein Kostüm, einen Namen und eine Beschreibung, und zu jedem Kostüm eine Medaille"""

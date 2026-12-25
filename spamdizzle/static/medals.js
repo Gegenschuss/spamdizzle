@@ -12,7 +12,7 @@ export const NAMES = {
   uncle: [t("Familienfeier"), t("Volle Hütte")], angel: [t("Wolke sieben"), t("Schutzengel")], ballet: [t("Ballett"), t("Auf Zehenspitzen")],
   tourist: [t("Strandurlaub"), t("Sieben Tage Sonne")], farmer: [t("Bauernhof"), t("Monatsernte")], captain: [t("Hohe See"), t("Hundert Tage auf See")], boss: [t("Büro"), t("Betriebsjubiläum")],
   professor: [t("Hörsaal"), t("Ausgelernt")], lady: [t("Kaffeekränzchen"), t("Unter vier Augen")], hippie: [t("Flower-Power"), t("Wir verstehen uns")],
-  hero: [t("Weltrettung"), t("Maske runter")], vampire: [t("Mitternacht"), t("Mitternachtssnack")], viking: [t("Drachenboot"), t("Festgelage")],
+  olympus: [t("Olymp"), t("Unbegrenzt haltbar")], hero: [t("Weltrettung"), t("Maske runter")], vampire: [t("Mitternacht"), t("Mitternachtssnack")], viking: [t("Drachenboot"), t("Festgelage")],
 };
 const DEEDS = {
   eaten: n => plural(n, "Spammail gefressen", "Spammails gefressen"),
@@ -23,8 +23,9 @@ const DEEDS = {
   fakes: n => plural(n, "falscher Absender entlarvt", "falsche Absender entlarvt"),
   night: n => plural(n, "Spammail zwischen Mitternacht und fünf Uhr gefressen", "Spammails zwischen Mitternacht und fünf Uhr gefressen"),
   feast: n => plural(n, "Spammail an einem Tag gefressen", "Spammails an einem Tag gefressen"),
+  all: n => t("Alle anderen Medaillen und {0} Arbeitstage", number.format(n)),
 };
-const SHELVES = [[t("Appetit"), "eaten"], [t("An der Tür"), "kept"], [t("Dienstzeit"), "days"], [t("Köpfchen"), "learned", "decided"], [t("Besondere Fänge"), "fakes", "night", "feast"]];
+const SHELVES = [[t("Ganz oben"), "all"], [t("Appetit"), "eaten"], [t("An der Tür"), "kept"], [t("Dienstzeit"), "days"], [t("Köpfchen"), "learned", "decided"], [t("Besondere Fänge"), "fakes", "night", "feast"]];
 const METAL = { butcher: "copper", rocker: "copper", punk: "silver", street: "silver", uncle: "copper", angel: "silver", tourist: "copper", farmer: "silver", captain: "silver", professor: "copper", lady: "copper", vampire: "silver", hippie: "silver" };
 const SPEECHES = [t("Ich möchte meinem Magen danken."), t("Wo ist der rote Teppich? Und kann man den essen?"), t("Das kommt an die Dose, gleich neben den Strichcode."), t("Nicht weinen. Blech rostet."), t("Und jetzt alle: Rülps!")];
 const longDate = new Intl.DateTimeFormat(locale, { dateStyle: "long" });
@@ -35,8 +36,14 @@ const isWon = ([, , goal, have, won]) => Boolean(won) || have >= goal;
 export function missing(costume) {
   const row = rowOf(costume);
   if (!row || isWon(row)) return null;
-  const [, what, goal, have] = row;
-  return { title: NAMES[costume][1], deed: DEEDS[what](goal), far: what === "learned" ? percent.format(have / goal) : goal > 1 ? t("{0} von {1}", number.format(have), number.format(goal)) : "", part: have / goal };
+  const [, what, goal, have] = row, of = (n, all) => t("{0} von {1}", number.format(n), number.format(all));
+  let far = what === "learned" ? percent.format(have / goal) : goal > 1 ? of(have, goal) : "", part = have / goal;
+  if (what === "all") {
+    const others = state.overview.medals.filter(([one]) => one !== costume), got = others.filter(isWon).length, [, , , days] = rowOf("boss");
+    far = t("Medaillen: {0}, Arbeitstage: {1}", of(got, others.length), of(Math.min(days, goal), goal));
+    part = (got / others.length + Math.min(1, days / goal)) / 2;
+  }
+  return { title: NAMES[costume][1], deed: DEEDS[what](goal), far, part };
 }
 
 // --- Die Medaille: ein Dosendeckel, durch dessen Lasche ein Band läuft ---
@@ -46,17 +53,24 @@ const EMBLEMS = {
   lady: [[44, 90], [56, 90], [66, 104], [78, 104]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="#fff" stroke="${INK}" stroke-width="2.500"/><circle cx="${x + 1}" cy="${y + 1}" r="2.500" fill="${INK}"/>`).join(""),
   hero: `<path d="M32 88Q48 78 60 87Q72 78 88 88Q88 108 73 110Q65 110 60 102Q55 110 47 110Q32 108 32 88Z" fill="#d8342f" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><ellipse cx="48" cy="95" rx="6" ry="4.500" fill="#fff"/><ellipse cx="72" cy="95" rx="6" ry="4.500" fill="#fff"/>`,
 };
+const endless = color => `<path d="M60 97C54 87 48 83 41 83A14 14 0 0 0 41 111C48 111 54 107 60 97C66 87 72 83 79 83A14 14 0 0 1 79 111C72 111 66 107 60 97Z" fill="none" stroke="${color}" stroke-width="8" stroke-linejoin="round"/>`;
+EMBLEMS.olympus = endless(INK);
+/** Lorbeer links und rechts um den Deckel, nur für die schwerste */
+const LAUREL = [100, 124, 148, 172, 196, 220].flatMap(at => [at, 180 - at]).map(at => {
+  const x = 60 + 49 * Math.cos(at * Math.PI / 180), y = 96 + 49 * Math.sin(at * Math.PI / 180), left = Math.cos(at * Math.PI / 180) < 0;
+  return `<path transform="translate(${x} ${y}) rotate(${left ? at + 62 : at - 62})" d="M-11 0Q0-10 15 0Q0 10-11 0Z" fill="#f7c232" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`;
+}).join("");
 const label = (text, more) => `<text x="60" y="${text.length > 4 ? 103 : 106}" text-anchor="middle" font-size="${text.length > 5 ? 19 : text.length > 4 ? 22 : text.length > 2 ? 28 : 36}" ${more}>${text}</text>`;
 
 const BEST = { de: "1+", en: "A+", fr: "20" }[lang] || "10";   // die beste Note, die es in der Schule gibt
 
 function lid(costume, goal, won) {
   const text = costume === "professor" ? BEST : number.format(goal), box = svg("svg", { class: "medal", viewBox: "0 0 120 146", "aria-hidden": "true" });
-  if (!won) return graft(box, `<circle cx="60" cy="96" r="45" fill="none" stroke="currentColor" stroke-width="2.500" stroke-dasharray="7 6"/>` + label(text, `fill="currentColor"`));
+  if (!won) return graft(box, `<circle cx="60" cy="96" r="45" fill="none" stroke="currentColor" stroke-width="2.500" stroke-dasharray="7 6"/>` + (costume === "olympus" ? endless("currentColor") : label(text, `fill="currentColor"`)));
   const [wall, rim, top, groove] = TINS[METAL[costume] || "gold"], { can, back, hat, top: cloth } = COSTUMES[costume], second = split(back || hat || cloth)[1] || "#ffffff";
   const ring = (r, color, width) => `<circle cx="60" cy="96" r="${r}" fill="none" stroke="${color}" stroke-width="${width}"/>`, outline = costume === "butcher" ? `<path d="${BITTEN}"` : `<circle cx="60" cy="96" r="46"`;
   const strip = (d, color) => `<path d="${d}" fill="${color}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`;
-  return graft(box, strip("M22-4H46L68 48H52Z", second) + strip("M98-4H74L52 48H68Z", can) +
+  return graft(box, (costume === "olympus" ? LAUREL : "") + strip("M22-4H46L68 48H52Z", second) + strip("M98-4H74L52 48H68Z", can) +
     `<clipPath id="lid-${costume}">${outline}/></clipPath>${outline} fill="${rim}"/><g clip-path="url(#lid-${costume})">` + ring(43, wall, 5) + ring(36, groove, 2) + `<circle cx="60" cy="96" r="34" fill="${top}"/><path d="M34 76Q42 64 56 62" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/></g>` +
     `${outline} fill="none" stroke="${INK}" stroke-width="3.500" stroke-linejoin="round"/>` + `<ellipse cx="60" cy="49" rx="13" ry="10" fill="none" stroke="${INK}" stroke-width="9"/><ellipse cx="60" cy="49" rx="13" ry="10" fill="none" stroke="${rim}" stroke-width="3.500"/>` +
     (EMBLEMS[costume] || label(text, `fill="${INK}"`)));
@@ -86,8 +100,8 @@ export function drawMedals() {
     el("a", { className: "dress", href: "#umkleide", textContent: t("Zur Umkleide") }),
     ...SHELVES.map(([title, ...whats]) => {
       const here = rows.filter(([, what]) => whats.includes(what)), open = here.filter(row => !isWon(row));
-      return el("section", {}, el("h2", {}, title, whats.length === 1 ? el("span", { textContent: DEEDS[whats[0]](here[0][3]) }) : null),
-        el("ul", { className: "medals" }, ...here.map(row => card(row, whats.length > 1 || row === open[0]))));
+      return el("section", {}, el("h2", {}, title, whats.length === 1 && whats[0] !== "all" ? el("span", { textContent: DEEDS[whats[0]](here[0][3]) }) : null),
+        el("ul", { className: whats[0] === "all" ? "medals summit" : "medals" }, ...here.map(row => card(row, whats.length > 1 || row === open[0]))));
     }),
     el("p", { className: "help", textContent: t("Gezählt wird nur, was der Filter auf dieser Maschine wirklich tut. Beim Schnuppern zählt nur das Lernen.") })));
 }
@@ -135,7 +149,7 @@ function party(costumes, again = false) {
   const home = placeDieter("podium");
   dress(COSTUMES[last]);
   hop();
-  if (!again) shred(box);
+  if (!again) shred(box, costumes.includes("olympus"));
   box.addEventListener("close", () => {
     placeDieter(home);
     dress(state.settings.dieter.on);
@@ -144,16 +158,16 @@ function party(costumes, again = false) {
 }
 
 /** Konfetti aus geschredderten Spammails */
-function shred(box) {
+function shred(box, golden) {
   if (calm.matches) return;
-  const words = ["%", "!!!", "€€€", "GRATIS", "SALE", "WOW", "VIP", "0,–", "@", "$$$", "100 %", "www"], colors = ["#fff", "#ffd21f", "#ff9db0", "#8ccbf5", "#a5e3c4"], any = list => list[Math.floor(Math.random() * list.length)];
-  const rain = el("div", { className: "scraps", "aria-hidden": "true" }, ...Array.from({ length: 44 }, () => {
+  const words = ["%", "!!!", "€€€", "GRATIS", "SALE", "WOW", "VIP", "0,–", "@", "$$$", "100 %", "www"], colors = golden ? ["#f7c232", "#f8e3a4", "#e2b64c", "#fff"] : ["#fff", "#ffd21f", "#ff9db0", "#8ccbf5", "#a5e3c4"], any = list => list[Math.floor(Math.random() * list.length)];
+  const rain = el("div", { className: "scraps", "aria-hidden": "true" }, ...Array.from({ length: golden ? 140 : 44 }, () => {
     const scrap = el("i", { textContent: any(words) }), x = Math.random() * innerWidth, turn = Math.random() * 720 - 360;
     scrap.style.background = any(colors);
     scrap.animate([{ transform: `translate(${x}px, -40px) rotate(${turn / 3}deg)` }, { transform: `translate(${x + Math.random() * 160 - 80}px, ${innerHeight + 40}px) rotate(${turn}deg)` }],
-      { duration: 2200 + Math.random() * 2200, delay: Math.random() * 900, easing: "cubic-bezier(.3, .1, .7, .8)", fill: "both" });
+      { duration: 2200 + Math.random() * 2200, delay: Math.random() * (golden ? 3500 : 900), easing: "cubic-bezier(.3, .1, .7, .8)", fill: "both" });
     return scrap;
   }));
   box.append(rain);
-  setTimeout(() => rain.remove(), 5500);
+  setTimeout(() => rain.remove(), golden ? 8000 : 5500);
 }

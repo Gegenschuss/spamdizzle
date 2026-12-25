@@ -120,8 +120,9 @@ studio turns the result into a picture (PNG up to 2048 pixels, or SVG), for exam
 
 ![The medals: tin lids on colourful ribbons, the missing ones as dashed outlines](docs/medals.png)
 
-Ready-made costumes have to be earned: each of the 19 **medals** comes with one, presented with confetti made of shredded
-spam. Only what the filter really did counts, from the first spam eaten to 10,000 good emails let through.
+Ready-made costumes have to be earned: each of the 20 **medals** comes with one, presented with confetti made of shredded
+spam. Only what the filter really did counts, from the first spam eaten to 10,000 good emails let through. The
+hardest one takes all the others plus a thousand working days.
 
 - **Overview:** every email of the last 30 days between wanted (letter), unsure (egg) and spam (meat), plus mail per day,
   the state of the mailboxes and where the spam comes from.

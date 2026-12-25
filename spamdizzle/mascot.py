@@ -21,6 +21,7 @@ MEDALS = {
     "tourist": ("days", 7), "farmer": ("days", 30), "captain": ("days", 100), "boss": ("days", 365),
     "professor": ("learned", 100), "lady": ("decided", 1), "hippie": ("decided", 25),
     "hero": ("fakes", 1), "vampire": ("night", 10), "viking": ("feast", 15),
+    "olympus": ("all", 1000),   # alle anderen, und dazu tausend Arbeitstage: Die soll schwer sein
 }
 
 
@@ -50,7 +51,12 @@ def photo(store, who=""):
 def medals(store, who, learned):
     """-> [[Kostüm, was zählt, wie viel nötig, wie viel bisher, wann gefeiert oder 0]]"""
     have = dict(store.tally(who), learned=learned)
-    return [[costume, what, goal, have.get(what, 0), have.get("won:" + costume, 0)] for costume, (what, goal) in MEDALS.items()]
+    rows = [[costume, what, goal, have.get(what, 0), have.get("won:" + costume, 0)] for costume, (what, goal) in MEDALS.items()]
+    complete = all(row[4] or row[3] >= row[2] for row in rows if row[1] != "all")
+    for row in rows:
+        if row[1] == "all":
+            row[3] = min(have.get("days", 0), row[2] if complete else row[2] - 1)
+    return rows
 
 
 def cheer(store, who, costumes):

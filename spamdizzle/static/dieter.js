@@ -37,6 +37,8 @@ function condition() {
   const [best, n] = [...from].sort((a, b) => b[1] - a[1])[0] || [];
   if (open) lines.push(open === 1 ? t("Eine Mail riecht komisch. Koste du mal.") : t("{0} Mails riechen komisch. Koste du mal.", number.format(open)));
   if (n > 4) lines.push(t("Stammlieferant des Monats: {0}. {1} Portionen!", best, number.format(n)));
+  const [, , goal, eaten] = o.medals.find(([, what, goal, have, won]) => what === "eaten" && !won && goal - have > 1 && have >= goal * .9) || [];
+  if (goal) lines.push(t("Noch {0} Spammails bis zur nächsten Medaille. Ich übe schon die Rede.", number.format(goal - eaten)));
   if (!o.active) lines.unshift(...o.who ? [] : [t("Ich rieche nur. Stell mich oben auf „Fressen“, dann räume ich auf.")], t("Nur schnuppern? Das ist Folter."));
   if (wrong) lines.push(wrong === 1 ? t("Das eine Mal? Es sah aus wie Spam. Ehrlich.") : t("{0} Irrtümer. Ich habe mich geschämt und dazugelernt.", number.format(wrong)));
   return [!o.active ? "sniff" : "happy", lines];
