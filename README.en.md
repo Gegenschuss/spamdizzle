@@ -124,6 +124,8 @@ At first it only answers on the machine itself, at `http://127.0.0.1:8377/`. Fro
 - **Synology:** Control Panel > Login Portal > Advanced > Reverse Proxy, source HTTPS, destination `http://localhost:8377`.
 - **On the home network:** set `listen` to the address of the machine. The password then travels unencrypted.
 
+On a phone you can add it to the home screen, it then opens like an app.
+
 Do not make it reachable from the internet: anyone with the password can see the senders and subjects of your mail. For other
 people's mailboxes this can be restricted, see [below](#mailboxes-of-family-and-colleagues).
 

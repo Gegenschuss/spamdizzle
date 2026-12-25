@@ -1,0 +1,24 @@
+{
+ "name": "spamdizzle",
+ "short_name": "spamdizzle",
+ "id": "/",
+ "start_url": "/",
+ "scope": "/",
+ "display": "standalone",
+ "background_color": "#ffb1bd",
+ "theme_color": "#ffb1bd",
+ "icons": [
+  {
+   "src": "/symbol.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/symbol.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

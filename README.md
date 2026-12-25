@@ -122,6 +122,8 @@ Zunächst antwortet sie nur auf der Maschine selbst, unter `http://127.0.0.1:837
 - **Synology:** Systemsteuerung > Anmeldeportal > Erweitert > Reverse Proxy, Quelle HTTPS, Ziel `http://localhost:8377`.
 - **Im Heimnetz:** `listen` auf die Adresse der Maschine setzen. Das Passwort geht dann unverschlüsselt durchs Netz.
 
+Auf dem Handy lässt sie sich auf den Startbildschirm legen und öffnet sich dann wie eine App.
+
 Nicht aus dem Internet erreichbar machen: Wer das Passwort hat, sieht Absender und Betreff deiner Post. Für Postfächer
 von anderen lässt sich das einschränken, siehe [unten](#postfächer-von-familie-und-kollegen).
 

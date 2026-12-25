@@ -1785,6 +1785,22 @@ class WebTest(TempCase):
                     "password = geheim\n" % (extra, password))
         os.chmod(self.config, 0o600)
 
+    def test_everything_a_page_loads_is_there(self):
+        """Auch das Symbol für den Startbildschirm und was der Browser dafür noch wissen will"""
+        self.login()
+        for serious, picture in ((False, "/symbol.png"), (True, "/symbol-schlicht.png")):
+            self.assertEqual(self.ask("/api/settings", {"serious": serious})[0].status, 200)
+            for page in ("/", "/hilfe"):
+                links = re.findall(r'(?:href|src)="(/[^"#]*)"', self.ask(page)[1].decode())
+                self.assertIn(picture, links)
+                for link in links:
+                    self.assertEqual(self.ask(link)[0].status, 200, link)
+                answer, about = self.ask(next(link for link in links if link.endswith(".webmanifest")))
+                self.assertIn("manifest-src 'self'", answer.getheader("Content-Security-Policy"))
+                for icon in about["icons"]:
+                    answer, image = self.ask(icon["src"])
+                    self.assertEqual((icon["src"], answer.getheader("Content-Type"), image[:8]), (picture, "image/png", b"\x89PNG\r\n\x1a\n"))
+
     def test_large_answers_are_packed(self):
         self.login()
         with self.site.store.transaction() as db:
@@ -1923,7 +1939,7 @@ class WebTest(TempCase):
         self.assertEqual(self.ask("/", headers={"If-None-Match": answer.getheader("ETag")})[0].status, 304)
         for path in ("/../config.py", "/%2e%2e/config.py", "/static/app.js", "/barlow-OFL.txt", "/web.py"):
             self.assertEqual(self.ask(path)[0].status, 404, path)
-        text = "".join(body.decode() for kind, body, _ in list(self.site.files.values()) if "font" not in kind)
+        text = "".join(body.decode() for kind, body, _ in list(self.site.files.values()) if not kind.startswith(("font", "image/png")))
         text += "".join(self.site.page(name, code, serious).decode() for name in web.PAGES for code in language.LANGUAGES for serious in (False, True))
         self.assertNotRegex(text, r"innerHTML *=[^=]|outerHTML|insertAdjacentHTML|document\.write|\beval\b")   # fremde Betreffzeilen
         self.assertNotRegex(text.replace("http://www.w3.org/2000/svg", ""), r"https?://\w")   # nichts aus dem Netz
