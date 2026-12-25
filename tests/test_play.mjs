@@ -1496,7 +1496,7 @@ const tests = {
     assert.deepEqual([waitingFrames(), intervals(), location.hash], [0, 0, "#spiel"]);
   },
   async random_player() {
-    const random = dice(Number(process.argv[3]) || 7), any = list => list[Math.floor(random() * list.length)];
+    const random = dice(Number(process.argv[3]) || 5), any = list => list[Math.floor(random() * list.length)];
     // Die anderen Spiele haben ihre eigenen Tests. Hier gehen sie nach zwei Sekunden irgendwie aus, und der Betrieb im Finale wächst.
     const brief = `export const album = () => [], brief = () => ({ how: "So geht es.", count: 9, label: "Dinge", per: 2, aims: [["Spam", [["M0 0h9", "#fff"]], 3]] }); const wait = (g, step, ms) => { const id = setInterval(step, ms); g.signal.addEventListener("abort", () => clearInterval(id)); return id; };`;
     const round = `${brief} export const play = (stage, k, g) => new Promise(done => { g.signal.addEventListener("abort", () => done(null)); g.show({ count: 5, score: 900, bar: [2000, 4000] });
@@ -1504,7 +1504,7 @@ const tests = {
     const works = `${brief} export const play = (stage, k, g) => new Promise(done => { const firm = { v: 1, sum: 1, runs: 0, firm: 1, ...g.firm }, out = () => { g.store(firm); done(null); }; g.signal.addEventListener("abort", out);
       const id = wait(g, async () => { firm.sum *= 2; if (firm.firm > 12) Object.assign(firm, { firm: 1, runs: firm.runs + 1 }); firm.firm++; g.store(firm, firm.firm > 12 ? 2 : 0); if (firm.firm > 12) { clearInterval(id); done({ won: true, stars: 2, score: 70000, lines: ["Fertig."] }); } else await g.scene(firm.firm); }, 1500); });`;
     const instead = { "belt-view.js": round, "cannon-view.js": round, "clicker-view.js": works };
-    const { game, peek } = await load(stand({ level: random() < .5 ? 30 : 12, stars: "3".repeat(29), told: [0, 0, 0, 0, 0], spells: { search: 60, move: 60, expunge: 60, store: 60, idle: 60, sort: 60 } }), { instead });
+    const { game, peek } = await load(stand({ level: any([12, 13, 30, 31]), stars: "3".repeat(30), told: [0, 0, 0, 0, 0], spells: { search: 60, move: 60, expunge: 60, store: 60, idle: 60, sort: 60 } }), { instead });
     await game.enter();
     const listeners = windowListeners();
     let compared = 0, away = 0;

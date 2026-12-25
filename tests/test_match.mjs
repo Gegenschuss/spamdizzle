@@ -1,7 +1,7 @@
 // Die Regeln von Dosenrausch: node tests/test_match.mjs. Aus test_unit.py heraus läuft das mit, wenn es node gibt.
 import assert from "node:assert/strict";
 
-const { CELLS, DEAR, HURRY, KINDS, LEARNS, Match, NEED, OFFERS, PRICE, SINCE, SIZE, SLIP, SOLID, SPELLS, START, SUSPECT, dice, known, level, near, supply } = await import("../spamdizzle/static/match.js");
+const { CELLS, DEAR, HURRY, KINDS, LEARNS, Match, NEED, OFFERS, PRICE, SHAPED, SINCE, SIZE, SLIP, SOLID, SPELLS, START, SUSPECT, dice, known, level, near, supply } = await import("../spamdizzle/static/match.js");
 
 /** Ein Spielfeld aus Text: 0 bis 5 sind Teile, S eine Spammail, k ein Kettenbrief, u etwas Unverdauliches. Der Rest ist so gefüllt, dass nichts zusammenpasst. */
 function field(...lines) {
@@ -13,6 +13,29 @@ function field(...lines) {
 }
 const cleared = steps => steps.filter(({ what }) => what === "clear");
 const tests = {
+  /** Felder mit Lücken: Dort liegt nie etwas, nichts trifft sie, und was fällt, kommt darunter wieder heraus */
+  shapes() {
+    for (let n = 1; n < 120; n++) assert.equal(level(n).holes.length > 0, n >= SHAPED && n % 2 === 1, `Level ${n}`);
+    assert.deepEqual([0, 2, 4, 6, 8, 10].map(i => level(SHAPED + i).shape), [0, 1, 2, 3, 4, 5]);
+    for (let n = SHAPED; n < 80; n += 2) {
+      const { holes } = level(n), match = new Match(level(n), dice(n)), walls = () => match.cells.flatMap((cell, at) => cell?.wall ? [at] : []), ids = holes.map(at => match.cells[at].id);
+      const sound = () => { assert.deepEqual([walls(), holes.map(at => match.cells[at].id)], [holes, ids]); assert.ok(match.cells.every(cell => cell && (!cell.wall || cell.kind < 0 && !cell.power && !cell.locked && !cell.spam && !cell.timer && !cell.solid))); };
+      assert.ok(holes.every(at => !match.aspic[at]));
+      sound();
+      for (const spell of ["expunge", "move", "store", "sort"]) { match.cast(spell, match.plain()[0], 2); sound(); }
+      for (let i = 0; i < 40; i++) { match.moves = 9; match.swap(...match.possible()[0]); sound(); }
+      const at = holes[0], next = match.beside(at)[0], { moves } = match;
+      assert.deepEqual([match.swap(at, next), match.swap(next, at), match.moves], [[], [], moves]);
+    }
+    // Omas Brief ist angekommen, wo die Spalte aufhört
+    const rim = new Match(level(SHAPED + 6), dice(3)), low = rim.open(0)[0];
+    assert.equal(low, 5 * SIZE);
+    rim.cells = rim.cells.map(cell => cell.dear ? rim.fresh() : cell);
+    rim.cells[low] = rim.letter();
+    const steps = [];
+    rim.release(steps);
+    assert.deepEqual([steps[0].what, steps[0].at], ["saved", low]);
+  },
   /** Endlos: ein Zügekonto für alle Runden. Gespartes geht mit, die Kalorien laufen weiter, und Sparen macht das Spiel nicht strenger */
   one_account() {
     assert.deepEqual([START, supply(2), supply(3), supply(4), supply(22), supply(999)], [30, 17, 17, 16, 7, 7]);
@@ -284,7 +307,7 @@ const tests = {
       const check = what => {
         assert.ok(match.cells.length === CELLS && match.cells.every(Boolean), `${what}: Lücke`);
         assert.equal(new Set(match.cells.map(({ id }) => id)).size, CELLS, `${what}: doppelt`);
-        assert.ok(match.cells.every(({ kind, power, spam, solid }) => spam || solid || power === "all" ? kind === -1 : kind >= 0 && kind < KINDS), `${what}: Sorte`);
+        assert.ok(match.cells.every(({ kind, power, spam, solid, wall }) => spam || solid || wall || power === "all" ? kind === -1 : kind >= 0 && kind < KINDS), `${what}: Sorte`);
         assert.ok(match.possible().length, `${what}: kein Zug mehr`);
         assert.equal(match.groups().length, 0, `${what}: da passt noch etwas`);
         assert.ok(match.aspic.every(one => one >= 0 && one < 3));
@@ -303,7 +326,7 @@ const tests = {
             for (const { id, to } of step.fresh) { assert.equal(shown[to], null); shown[to] = id; }
           }
           if (step.what === "exit") for (const { at, id } of step.gone) { assert.ok(at >= CELLS - SIZE); assert.equal(shown[at], id); shown[at] = null; }
-          if (step.what === "saved") { assert.ok(step.at >= CELLS - SIZE); assert.equal(shown[step.at], step.id); shown[step.at] = null; }
+          if (step.what === "saved") { assert.equal(step.at, match.open(step.at % SIZE)[0]); assert.equal(shown[step.at], step.id); shown[step.at] = null; }
           if (step.what === "learned") {
             assert.deepEqual(step.cells, match.cells.length === CELLS && step.cells.filter(at => shown[at]));
             if (step.slip !== undefined) { assert.equal(shown[step.slip], step.id); assert.ok(step.cells.some(at => near(at, step.slip))); shown[step.slip] = null; }

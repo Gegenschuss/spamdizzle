@@ -9,7 +9,7 @@ import { calm, chomp, hop, placeDieter, spit, spitOut, welcome } from "./dieter.
 import * as course from "./chapters.js";
 import * as fair from "./fair.js";
 import { badge, cabinet, earned, haul, title as honour } from "./feats.js";
-import { CELLS, DEAR, HURRY, LEARNS, NEED, PRICE, SINCE, SIZE, SLIP, SPELLS, START, SUSPECT, CASTS, Match, known, level, near, supply } from "./match.js";
+import { CELLS, DEAR, HURRY, LEARNS, NEED, PRICE, SINCE, SIZE, SLIP, SPELLS, SHAPED, START, SUSPECT, CASTS, Match, known, level, near, supply } from "./match.js";
 import * as noise from "./noise.js";
 
 const COLORS = ["#ff8fa8", "#4b86f5", "#ffd21f", "#2fb36a", "#9a63f0", "#f0913a", "#23c4c0"];
@@ -159,6 +159,15 @@ function measure() {
   run.dear = sheet(size, ctx => paint(ctx, LETTER));
   // Wie oft eine Sorte schon geübt wurde, steht als Punkte auf den Teilen. Fehlt nur noch eine Reihe, leuchten sie.
   run.pips = Array.from({ length: NEED }, (_, n) => sheet(size, ctx => { for (let i = 0; i <= n; i++) { ctx.beginPath(); ctx.arc(50 + (i - n / 2) * 17, 90, 6.5, 0, 7); ctx.fillStyle = "#ffd21f"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke(); } }));
+  run.hole = sheet(size, ctx => {
+    ctx.fillStyle = "#6d2a40";
+    ctx.fillRect(-1, -1, 102, 102);
+    ctx.strokeStyle = "#7b3349";
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    for (let i = -100; i < 100; i += 33.34) { ctx.moveTo(i - 5, 105); ctx.lineTo(i + 105, -5); }
+    ctx.stroke();
+  });
   run.stamp = sheet(size, ctx => {
     ctx.translate(50, 15);
     ctx.rotate(-.1);
@@ -264,13 +273,15 @@ function drawField() {
     for (let x = 0; x < SIZE; x++) { ctx.moveTo((x + .36) * size, (SIZE - .16) * size); ctx.lineTo((x + .5) * size, (SIZE - .06) * size); ctx.lineTo((x + .64) * size, (SIZE - .16) * size); }
     ctx.stroke();
   }
-  for (const { x, y, dear } of pieces.values()) if (dear && y < SIZE - 1) {   // hier geht es für Omas Brief in den Eingang
+  for (const { x, y, dear } of pieces.values()) if (dear) {   // hier geht es für Omas Brief in den Eingang
+    const low = rows(match.open(Math.max(0, Math.min(SIZE - 1, Math.floor(x))))[0]) + 1;
+    if (y >= low - 1) continue;
     ctx.strokeStyle = "#7fe0a8";
     ctx.globalAlpha = .55;
     ctx.lineWidth = size * .07;
     ctx.lineCap = ctx.lineJoin = "round";
     ctx.beginPath();
-    ctx.moveTo((x - .16) * size, (SIZE - .16) * size); ctx.lineTo(x * size, (SIZE - .05) * size); ctx.lineTo((x + .16) * size, (SIZE - .16) * size);
+    ctx.moveTo((x - .16) * size, (low - .16) * size); ctx.lineTo(x * size, (low - .05) * size); ctx.lineTo((x + .16) * size, (low - .16) * size);
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
@@ -279,6 +290,7 @@ function drawField() {
     for (const at of target(run.aim, run.over)) { ctx.beginPath(); ctx.roundRect((at % SIZE) * size, Math.floor(at / SIZE) * size, size, size, size * .18); ctx.fill(); }
   }
   for (const piece of pieces.values()) {
+    if (piece.wall) continue;
     const { x, y, scale, turn, squash, kind, power, spam, locked, timer, solid, dear, shown } = piece, taught = kind < 0 || locked ? 0 : run.taught[kind], ripe = taught && taught >= match.need(kind) - 1;
     if (scale <= 0 || shown <= 0) continue;
     ctx.save();
@@ -300,6 +312,8 @@ function drawField() {
     }
     ctx.restore();
   }
+  // Zuletzt, was fehlt: Was fällt, verschwindet dahinter und kommt darunter wieder hervor
+  for (const { x, y, wall } of pieces.values()) if (wall) ctx.drawImage(run.hole, (x - .5) * size, (y - .5) * size, size, size);
   if (run.keyed && document.activeElement === field) {
     ctx.strokeStyle = "#fff";
     ctx.lineWidth = size * .07;
@@ -576,7 +590,7 @@ function shock(strong, stop = 0) {
 
 // --- Die Schritte aus match.js zeigen ---
 
-const make = (id, at, cell) => ({ id, x: place(at)[0], y: place(at)[1], scale: 1, turn: 0, squash: 0, shown: 1, kind: cell.kind, power: cell.power || "", spam: Boolean(cell.spam), locked: Boolean(cell.locked), timer: cell.timer || 0, solid: Boolean(cell.solid), dear: Boolean(cell.dear) });
+const make = (id, at, cell) => ({ id, x: place(at)[0], y: place(at)[1], scale: 1, turn: 0, squash: 0, shown: 1, kind: cell.kind, power: cell.power || "", spam: Boolean(cell.spam), locked: Boolean(cell.locked), timer: cell.timer || 0, solid: Boolean(cell.solid), dear: Boolean(cell.dear), wall: Boolean(cell.wall) });
 const move = (piece, at, long, wait = 0, ease = smooth) => {
   const { x, y } = piece, [x2, y2] = place(at);
   return glide(long, z => { piece.x = x + (x2 - x) * ease(z); piece.y = y + (y2 - y) * ease(z); }, wait);
@@ -1261,8 +1275,8 @@ function keys(event) {
     run.cursor = to;
     if (picked) { run.picked = 0; draw(cursor, to); return; }
     if (run.aim) run.over = to;
-    const { id, kind, power, locked, spam, timer, solid, dear } = match.cells[to];
-    run.spoken.textContent = [spam ? t("Spammail") : dear ? t("Omas Brief") : solid ? STUFF_NAMES[id % STUFF.length] : NAMES[dishes[kind]], power && POWERS[power], locked && t("Kettenbrief"), match.taught[kind] && t("{0} von {1} gelernt", match.taught[kind], match.need(kind)), timer && t("Angebot, läuft in {0} Zügen ab", timer), run.aspic[to] && t("Sülze"), t("Zeile {0}, Spalte {1}", rows(to) + 1, to % SIZE + 1)].filter(Boolean).join(", ");
+    const { id, kind, power, locked, spam, timer, solid, dear, wall } = match.cells[to];
+    run.spoken.textContent = [wall ? t("Lücke") : spam ? t("Spammail") : dear ? t("Omas Brief") : solid ? STUFF_NAMES[id % STUFF.length] : NAMES[dishes[kind]], power && POWERS[power], locked && t("Kettenbrief"), match.taught[kind] && t("{0} von {1} gelernt", match.taught[kind], match.need(kind)), timer && t("Angebot, läuft in {0} Zügen ab", timer), run.aspic[to] && t("Sülze"), t("Zeile {0}, Spalte {1}", rows(to) + 1, to % SIZE + 1)].filter(Boolean).join(", ");
   } else if (event.key === " " || event.key === "Enter") {
     event.preventDefault();
     if (event.repeat) return;   // wer die Taste hält, greift nicht zehnmal zu
@@ -1591,10 +1605,13 @@ function recipe(n) {
     offers && aspic ? t("Sülze, Spam und lauter Angebote. Der Koch hat jetzt eine Kundenkarte.") : offers ? t("Nur noch heute! Friss die Angebote, bevor ihre Zahl abläuft. Jedes verpasste kostet {0} Züge.", PRICE) :
     locks && aspic ? t("Alles auf einmal: Sülze, Ketten und Spam. Der Koch hatte schlechte Laune.") : aspic ? t("Unter den Teilen klebt Sülze. Räum darüber ab, dann ist sie weg.") : locks ? t("Kettenbriefe hängen fest. Räum daneben ab, dann springt das Schloss auf.") : t("Friss, was oben steht, bevor dir die Züge ausgehen.");
   const fresh = [k === LEARNS && t("Neu: Dieter lernt mit! Nach {0} Reihen derselben Sorte holt sich Dieter alle davon allein. Die Punkte auf den Teilen zählen mit.", NEED), k === DEAR && t("Neu: Omas Brief. Liegt das gute Stück neben Teilen, die Dieter sich holt, ist es mit weg und kostet {0} Züge, bei der Sorte auf dem Filter {1}. Bring es nach unten in den Eingang, dafür gibt es einen Zug dazu.", SLIP, SLIP + 1),
+    match.goal.shape >= 0 && t("{0}: Dieses Postfach ist zu {1} % voll mit nichts.", FORMS[match.goal.shape], Math.round(match.goal.holes.length / CELLS * 100)) + (k === SHAPED ? " " + t("Was fällt, rutscht hinter den Lücken durch.") : ""),
     k === SUSPECT && t("Neu: Sag Dieter, was Spam ist. Von der Sorte auf dem Filter reichen {0} Reihen, Ketten zählen mit, und der Fang gibt doppelte Kalorien.", NEED - 1),
     news && course.fresh(saved, n) && t("Neu: {0}", news.toUpperCase()) + ". " + MAGIC[news].does + ".", bonus() && t("Siegesserie: {0}. Der Sprengstoff liegt schon bereit.", number.format(saved.wins))];
   return { how, count: match.moves, aims: null, fresh };
 }
+/** Wie die Felder mit Lücken heißen, siehe SHAPED */
+const FORMS = [t("Offener Umschlag"), t("Sanduhr"), t("Zwei Fächer"), t("Dosenrand"), t("Anhang"), t("Warteschlange")];
 /** Welche Sorte heute auf den Filter kommt, siehe SUSPECT. Etwas ist immer schon angekreuzt. */
 function suspects(n) {
   if (!match || course.step(n) < SUSPECT) return null;
