@@ -1350,6 +1350,14 @@ class ClassifyTest(TempCase):
         self.assertEqual(label("freund@post.example", None), ("spam", "gelernt"))
 
 
+class AddressTest(unittest.TestCase):
+    def test_address_for_the_browser(self):
+        with mock.patch("socket.gethostname", return_value="nas"):
+            for listen, shown in (("127.0.0.1", "http://127.0.0.1:8377/"), ("0.0.0.0", "http://nas:8377/"), ("::", "http://nas:8377/"), ("", "http://nas:8377/"),
+                                  ("::1", "http://[::1]:8377/")):
+                self.assertEqual(service.address(config.Web(listen=listen, port=8377)), shown)
+
+
 class StopTest(TempCase):
     def test_hanging_accounts_share_one_deadline(self):
         """Sonst überzieht run --for S so weit, dass der nächste Start der Synology-Aufgabe ausfällt."""

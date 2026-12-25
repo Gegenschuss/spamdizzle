@@ -3,6 +3,7 @@
 import contextlib
 import datetime
 import http.client
+import http.server
 import imaplib
 import io
 import itertools
@@ -11,6 +12,7 @@ import logging
 import os
 import random
 import re
+import signal
 import socket
 import sqlite3
 import ssl
@@ -2017,6 +2019,53 @@ class ServiceTest(ImapCase):
             self.assertTrue(one.adapt(60))
             self.assertEqual([w.basis.spam_threshold for w in one.workers], [.95])
             self.wait(lambda: not one.store.training.locked())
+
+    def test_a_whole_day(self):
+        """Alles, was nebenher läuft, stößt der Dienst selbst an, und zum Feierabend räumt er auf."""
+        from tests.test_unit import FakeDav
+        books = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeDav)
+        threading.Thread(target=books.serve_forever, args=(0.05,), daemon=True).start()
+        self.addCleanup(books.server_close), self.addCleanup(books.shutdown)
+        FakeDav.moved, FakeDav.broken, FakeDav.seen, FakeDav.cards = "", None, [], {"/books/a%20b/1.vcf": "EMAIL:anna@kunde.example"}
+        self.train()
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            port = free.getsockname()[1]
+        one = self.one("[addressbook:b]\nurl = http://127.0.0.1:%d/\nuser = anna\npassword = schlüssel\n"
+                       "[web]\nlisten = 127.0.0.1\nport = %d\npassword = vorfuehrung\n" % (books.server_port, port))
+        store, seen = one.store, {}
+        store.settle("t", "jemand anderes")
+        store.mark_handled("check", "t", "INBOX", 1, [1])
+        folder = os.path.dirname(store.path)
+
+        def day():
+            try:
+                self.wait(lambda: store.is_contact("anna@kunde.example") and os.path.exists(os.path.join(folder, "sicherung.db")) and not store.due(), 30)
+                self.wait(lambda: one.server and one.worker("t").healthy)
+                seen["fremd"] = store.handled("check", "t", "INBOX", 1)
+                before = one.worker("t")
+                one.edit({"filter": {"active": "yes"}})
+                self.wait(lambda: one.worker("t") not in (None, before) and one.worker("t").healthy)
+                self.assertFalse(before.is_alive())
+                box = one.worker("t").box
+                one.clock -= 3600
+                self.wait(lambda: one.worker("t").box not in (None, box) and one.worker("t").healthy)
+                seen["fertig"] = True
+            finally:
+                os.kill(os.getpid(), signal.SIGTERM)
+        thread, handlers = threading.Thread(target=day), {n: signal.getsignal(n) for n in (signal.SIGTERM, signal.SIGINT)}
+        self.addCleanup(lambda: [signal.signal(*pair) for pair in handlers.items()])
+        thread.start()
+        with mock.patch.object(service, "WATCH_SECONDS", 0.1), self.assertLogs("spamdizzle", "INFO") as log:
+            self.assertEqual(one.run(), 0)
+        thread.join()
+        self.assertEqual(seen, {"fremd": {}, "fertig": True})   # was unter dieser Bezeichnung früher erledigt war, gilt nicht mehr
+        text = "\n".join(log.output)
+        for said in ("Probelauf (ändert nichts)", "Sicherung der Lerndaten angelegt", "1 Konto/Konten, aktiv", "(60 min)", "beendet"):
+            self.assertIn(said, text)
+        self.assertFalse(any(worker.is_alive() for worker in one.workers))
+        with socket.socket() as again:
+            self.assertNotEqual(again.connect_ex(("127.0.0.1", port)), 0)
 
     def test_after_sleeping_it_reconnects_at_once(self):
         one = self.one()
