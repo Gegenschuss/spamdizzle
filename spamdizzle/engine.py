@@ -602,12 +602,14 @@ class Filter:
         if self.marks:
             for keyword in MARKS:
                 criteria += ["UNKEYWORD", keyword]
-        known = self.store.handled("check", name, inbox, box.validity)
-        # Eben erst eingeschaltet: Was er im Probelauf beurteilt hat, kommt noch einmal dran, solange es ungelesen ist
-        trial = self.store.handled("trial", name, inbox, box.validity) if self.cfg.active else {}
-        uids = [u for u in box.search(*criteria) if u not in known or u in trial]
-        if set(trial).difference(uids):
-            self.store.unmark_handled("trial", name, inbox, box.validity, set(trial).difference(uids))
+        where, waiting = (name, inbox, box.validity), box.search(*criteria)
+        trial = self.store.handled("trial", *where) if self.cfg.active else {}
+        if trial:   # eben erst eingeschaltet: Was er im Probelauf beurteilt hat und noch ungelesen ist, gilt wieder als neu
+            self.store.mark_handled("tried", *where, trial.keys() & set(waiting))
+            self.store.unmark_handled("check", *where, trial.keys() & set(waiting))
+            self.store.unmark_handled("trial", *where, trial)
+        known, tried = self.store.handled("check", *where), self.store.handled("tried", *where)
+        uids = [u for u in waiting if u not in known]
         if uids and self.cfg.active and not (self.marks and "CONDSTORE" in box.caps):
             # Beide Maschinen werden im selben Moment geweckt. Ohne unteilbares Reservieren hilft nur Versatz.
             pause(random.uniform(0, 3), self.stop.fd)
@@ -615,8 +617,10 @@ class Filter:
         item = "FLAGS MODSEQ " + WHOLE if self.cfg.active and self.marks and "CONDSTORE" in box.caps else WHOLE
         for batch, messages in self.load(box, uids, item, "check", tokenizer.MAX_BYTES, step=10):
             judged = [j for j in (self.judge(box, message) for message in messages) if j]
-            if trial:   # was der Nutzer inzwischen selbst entschieden hat, bleibt, wo es ist
-                judged = [j for j in judged if j.uid not in trial or not self.store.learned_as(j.key)]
+            decided = [j for j in judged if j.uid in tried and self.store.learned_as(j.key)]
+            if decided:   # was der Nutzer während des Probelaufs selbst entschieden hat, bleibt, wo es ist
+                self.store.mark_handled("check", *where, [j.uid for j in decided])
+                judged = [j for j in judged if j not in decided]
             aside = [j for j in judged if self.wants_aside(j)]
             unsure += aside
             # Erst alles, was bleibt, mit einem Befehl markieren: das gilt sofort auch für die andere Maschine.
@@ -626,8 +630,6 @@ class Filter:
                     break
                 if mail.verdict.label == "spam" and self.cfg.active:
                     moved.append(self.remove(box, mail, self.spam_folder))
-            if trial and not self.stop.is_set():
-                self.store.unmark_handled("trial", name, inbox, box.validity, trial.keys() & set(batch))
         moved += self.reconsider(box)
         if unsure and not self.stop.is_set():
             self.set_aside(box, unsure)

@@ -170,6 +170,23 @@ class FlowTest(ImapCase):
         self.assertEqual(worker.store.handled("trial", "t", "INBOX", box.validity), {})
         self.assertEqual(worker.check(box), 0)
 
+    def test_trial_mail_the_server_stumbles_over(self):
+        """Reißt die Verbindung bei ihr jedes Mal ab, wird sie nach dem Einschalten so wenig endlos versucht wie jede andere."""
+        self.train()
+        worker, box = self.machine(active=False)
+        worker.learn(box)
+        self.new("spam")
+        self.assertEqual(worker.check(box), 1)
+        worker.cfg.active = True
+        with mock.patch.object(engine, "STUCK_SECONDS", -1), mock.patch.object(box, "move", side_effect=imaplib.IMAP4.abort("abgerissen")) as move:
+            for _ in range(5):
+                try:
+                    worker.learn(box)
+                    worker.check(box)
+                except imaplib.IMAP4.abort:
+                    pass
+        self.assertEqual(move.call_count, 2)
+
     def test_looking_never_writes(self):
         """Auch dann nicht, wenn Reservierungen, Treffer und Zurückgeholtes herumliegen."""
         self.train()
@@ -415,6 +432,34 @@ class FlowTest(ImapCase):
             self.later(worker, "handled", 3 * 86400)
             worker.check(box)
             self.assertEqual(worker.check(box), 0)
+
+    def test_one_refused_mail_does_not_hold_up_the_rest(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        first = self.new("ham")
+        others = [self.new("spam") for _ in range(3)]
+        bad, uid, asked = [], box.imap.uid, []
+        self.me.select("INBOX", readonly=True)
+        bad += self.me.uid("SEARCH", "HEADER", "MESSAGE-ID", first)[1][0].split()
+
+        def refuse(command, *args):
+            if command == "FETCH" and "BODY" in args[-1]:
+                asked.append(args[0])
+                numbers = {str(n) for part in args[0].split(",") for a, _, b in [part.partition(":")] for n in range(int(a), int(b or a) + 1)}
+                if not bad or bad[0].decode() in numbers:
+                    return "NO", [b"cannot be read"]
+            return uid(command, *args)
+        with mock.patch.object(box.imap, "uid", refuse), mock.patch.object(engine, "pause"):
+            worker.check(box)
+            self.assertFalse(worker.refused)
+            self.assertLessEqual(set(others), set(self.content("Junk")))
+            for _ in range(8):
+                self.new("spam")
+            bad.clear()   # jetzt gar nichts mehr, etwa ein Tageslimit: nicht weiter bohren
+            asked.clear()
+            worker.check(box)
+            self.assertEqual((worker.refused, len(asked)), (True, 3))
 
     def test_interrupted_rescue_is_not_lost(self):
         self.train()
@@ -825,6 +870,18 @@ class TwoMachinesTest(ImapCase):
         self.assertFalse(engine.Filter(worker.cfg, worker.account, worker.store).prepare(box).marks)   # auch nach Neustart
         self.user_move(spam, "Junk", "INBOX")
         self.assertEqual(worker.learn(box), {"spam": 0, "ham": 1})
+
+    def test_no_more_markings_and_the_first_mail_is_spam(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        uid = box.imap.uid
+        refuse = lambda command, *args: ("NO", [b"Too many user flags in mailbox"]) if command == "STORE" and "sf-" in args[-1] else uid(command, *args)  # noqa: E731
+        spam = self.new("spam")
+        with mock.patch.object(box.imap, "uid", refuse), mock.patch.object(engine, "pause"):
+            self.assertEqual(worker.check(box), 1)
+        self.assertIn(spam, self.content("Junk"))
+        self.assertFalse(worker.marks)
 
     def test_marking_lost_while_moving(self):
         """Dann sieht es aus, als hätte der Nutzer sie hergelegt. Weder lernen noch dauernd neu laden."""
