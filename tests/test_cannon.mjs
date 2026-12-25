@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 globalThis.document = { documentElement: { lang: "de", dataset: {}, classList: { contains: () => false } } };   // cannon-view.js braucht beim Laden nur die Sprache
-const { BALL, BODY, Board, CLASSICS, HIGH, LAST, MOUTH, PEG, SINCE, SLOTS, THICK, WIDE, WISH, bars, classic, dice, plan } = await import("../spamdizzle/static/cannon.js");
+const { BALL, BODY, BURP, Board, CLASSICS, FULL, HIGH, LAST, MOUTH, PEG, SINCE, SLOTS, THICK, WIDE, WISH, bars, classic, dice, plan } = await import("../spamdizzle/static/cannon.js");
 const { TITLES, album, brief } = await import("../spamdizzle/static/cannon-view.js");
 
 const ALL = Array.from({ length: LAST }, (_, i) => i + 1), BOSSES = [12, 24, 36];
@@ -323,7 +323,7 @@ const tests = {
   /** Übrige Klopse bringen drei Sterne, nur bei Dreiern nicht */
   stars() {
     const at = (k, score, balls) => Object.assign(new Board(k), { state: "won", score, balls }).stars, [two, three] = bars(13);
-    assert.deepEqual([at(1, 0, 0), at(1, 0, 3), at(13, 0, 9), at(13, two, 9), at(13, three, 0), new Board(1).stars], [1, 3, 1, 2, 3, 0]);
+    assert.deepEqual([at(1, 0, 0), at(1, 0, 4), at(13, 0, 9), at(13, two, 9), at(13, three, 0), new Board(1).stars], [1, 3, 1, 2, 3, 0]);
   },
   help_helps() {
     for (const k of [5, 15, 24]) {
@@ -332,6 +332,29 @@ const tests = {
       assert.deepEqual(boards.map(one => one.balls - boards[0].balls), [0, 1, 2, 3, 4]);
       assert.ok(boards.every(one => one.spare === Math.min(9, boards[0].balls)), "Trostklopse zählen nicht als gespart");
     }
+  },
+  /** Der Rülpser hebt alles, was fliegt, kostet einen, und nur ein Dreier je Klops bringt Nachschub */
+  burps() {
+    assert.deepEqual([1, BURP - 1, BURP, 40].map(k => new Board(k).burps), [0, 0, 1, 1]);
+    const board = new Board(BURP);
+    assert.ok(!board.burp(300) && board.burps === 1);   // es fliegt nichts
+    board.fire(.4);
+    for (let i = 0; i < 40; i++) board.step(.01);
+    const [ball] = board.flying, { y } = ball;
+    assert.ok(ball.vy > 0 && board.burp(0));
+    assert.ok(ball.vy < 0 && ball.vx < .4 * 640 && board.burps === 0 && !board.burp(0));
+    assert.deepEqual(board.events.map(({ kind }) => kind).filter(kind => kind === "burp"), ["burp"]);
+    for (let i = 0; i < 12; i++) board.step(.01);
+    assert.ok(ball.y < y);
+    const full = new Board(BURP), bad = full.pegs.filter(({ kind }) => kind === "mail").slice(0, 24);
+    for (const one of bad) full.spoil(one, 1);
+    for (let n = 0; n < 6; n++) { full.state = "aim"; full.balls = 9; full.fire(0); for (const one of bad.slice(n * 3, n * 3 + 3)) if (!one.hit) full.hit(one, null); }
+    assert.equal(full.burps, FULL);
+    const once = new Board(BURP), six = once.pegs.filter(({ kind }) => kind === "mail").slice(0, 6);
+    for (const one of six) once.spoil(one, 1);
+    once.fire(0);
+    for (const one of six) if (!one.hit) once.hit(one, null);
+    assert.equal(once.burps, 2);
   },
   endless_gets_harder() {
     let before = plan(LAST + 1);
@@ -367,7 +390,7 @@ const tests = {
       const { how, count: balls, label, per, aims, fresh } = brief(k), one = plan(k);
       assert.ok(how.length > 20 && balls === one.balls && label === "Klopse" && per === 2, named(k));
       assert.ok(aims.length && aims.every(([name, shapes, n]) => name && Array.isArray(shapes) && Array.isArray(shapes[0]) && n > 0), named(k));
-      assert.ok(fresh === undefined || fresh.startsWith("Neu: "), named(k));
+      assert.ok([fresh].flat().every(one => one === undefined || one.startsWith("Neu: ")) && [fresh].flat().length === (k === BURP ? 2 : 1), named(k));
     }
   },
   /** Ein schlichter Testspieler, der auf irgendeinen Spam zielt, soll am Anfang gewinnen können und am Ende nicht immer */

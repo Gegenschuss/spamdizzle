@@ -7,6 +7,9 @@ export const WISH = 8, SINCE = { EXPUNGE: 5, SEARCH: 10, COPY: 15, MOVE: 20, FET
 const GAINS = [[.25, 3], [.6, 2]], WORTH = { spam: 10, mail: 1, spell: 1, quit: 50, dear: 0 }, REST = 800;
 /** Was Können bringt: FIRST, wenn der Klops als Erstes Spam trifft, MORE für den dritten und jeden weiteren Spam. Ab EXTRA Spam gibt es je einen Klops dazu */
 export const FIRST = 100, MORE = 150, EXTRA = [6, 10], SLOTS = [500, 750, 1000, 750, 500], BLAST = 98, FED = 3;
+/** Der Rülpser: Ab Brett BURP pustet Dieter alles, was gerade fliegt, noch einmal hoch. Einer ist da, jeder Klops mit einem Dreier bringt einen dazu, mehr als FULL passen nicht hinein */
+export const BURP = 6, FULL = 3;
+const GUST = 430, SIDE = 110;
 const SPEED = 640, FALL = 560, BOUNCE = .8, DT = 1 / 300, TURN = Math.PI * 2;
 
 /** Zufall, der sich wiederholen lässt */
@@ -139,15 +142,15 @@ export function plan(k) {
   if (k <= LAST) return { k, pace: 1, spell, wish: WISHES[k - WISH] ?? -1, ...BOARDS[k - 1] };
   const round = k - LAST - 1, base = LOOP[round % LOOP.length], one = BOARDS[base - 1], more = Math.floor(round / 3), { need, triples, points } = one;
   const room = spaced(one.pegs(), 1).filter(peg => !peg.half && peg.kind === "mail").length - 3, dears = Math.min(6, (one.dears || 0) + more), spam = Math.min(one.spam + Math.min(8, more), room - Math.min(4, dears));   // zwei Zauberstifte und der rote Knopf brauchen auch Platz
-  return { k, spell, wish: WISHES[base - WISH], ...one, pace: 1 + round * .025, balls: Math.max(4, one.balls + 2 - Math.floor(round / 4)), spam, locks: Math.min(12, (one.locks || 0) + more), dears: Math.min(dears, room - spam),
+  return { k, spell, wish: WISHES[base - WISH], ...one, pace: 1 + round * .025, balls: Math.max(4, one.balls + 1 - Math.floor(round / 4)), spam, locks: Math.min(12, (one.locks || 0) + more), dears: Math.min(dears, room - spam),
     ...need && { need: Object.fromEntries(Object.entries(need).map(([sort, n]) => [sort, n + Math.min(4, Math.floor(more / 2))])) }, ...triples && { triples: triples + Math.min(3, Math.floor(round / 5)) }, ...points && { points: Math.round(points * (1 + round * .05)) } };
 }
 /** Ab wie vielen Kalorien es zwei und drei Sterne gibt, ausgemessen mit mittelguten Testspielern */
 const BARS = [[4000, 6000], [4000, 6000], [9000, 12500], [4500, 6500], [4000, 6000], [4500, 6500], [8500, 12000], [8500, 12000], [6000, 8500], [6500, 9500], [6500, 9000], [6500, 9000],
   [9500, 13000], [5500, 8000], [8500, 12000], [7500, 11000], [7500, 10500], [6500, 9000], [7500, 11000], [10000, 13500], [7500, 10500], [5500, 8000], [5500, 8000], [7500, 10500],
   [7000, 10000], [10000, 13500], [7500, 10500], [8500, 12000], [7000, 10000], [6000, 9000], [8500, 12000], [6500, 9500], [6000, 9000], [7000, 10500], [6500, 9500], [8500, 12000]];
-export const bars = k => BARS[k - 1] || [5000, 9000];
-const SPARE = 3;   // ab so vielen Restklopsen gibt es drei Sterne, auch mit weniger Kalorien. Bei Dreiern bleiben oft viele übrig, da zählen nur die Kalorien
+export const bars = k => (BARS[k - 1] || [5000, 9000]).map(least => k < BURP ? least : Math.round(least * 1.2 / 500) * 500);   // mit dem Rülpser kommt mehr zusammen
+const SPARE = 4;   // ab so vielen Restklopsen gibt es drei Sterne, auch mit weniger Kalorien. Bei Dreiern bleiben oft viele übrig, da zählen nur die Kalorien
 
 export class Board {
   /** help: 0 bis 4, wie oft es hier schon schiefging. extra: so viele Klopse mehr. change: andere Vorgaben als in plan(), nur zum Prüfen */
@@ -156,6 +159,7 @@ export class Board {
     this.plan = { ...plan(k), ...change };
     const { spam, sorts, need, tight, boss, points, triples, locks = 0, links = 1, masks = 0, dears = 0, spell } = this.plan;
     Object.assign(this, { k, help, time: 0, balls: this.plan.balls + help + extra, fed: 0, score: 0, flying: [], state: "aim", events: [], fever: false, waiting: null, auto: null, again: 0, guide: 0, shot: null, shots: 0, missed: 0, best: 0, wished: false, triples: 0, eaten: {}, boss: null, rest: 0 });
+    this.burps = k < BURP ? 0 : 1;
     this.goal = points ? Math.round(points * (1 - help * .08)) : 0;
     if (boss) this.boss = { x: WIDE / 2, y: boss.y, vx: 0, vy: 0, half: 0, turn: 0, hp: Math.round(boss.hp * (1 - help * .06)), full: Math.round(boss.hp * (1 - help * .06)), away: false, risen: false, sore: -9, acts: 0 };
     this.pegs = spaced(this.plan.pegs(), 1).map((one, id) => ({ ...one, id, hit: false, gone: false, off: false, vx: 0, vy: 0, lock: 0, mask: false, when: -9 }));
@@ -258,6 +262,15 @@ export class Board {
     this.shot = { hits: [], sorts: {}, triples: 0, sum: 0, spam: 0, long: 0, done: false, caught: 0, pull: 0, time: 0, since: 0, touched: false, clanked: false, power: -1, blasts: [], blasting: false };
     if (this.guide) this.guide--;
     this.flying = [this.start(Math.max(-FAR, Math.min(FAR, angle)))];
+    return true;
+  }
+  /** Pustet jeden Klops in der Luft hoch, ein wenig zur Seite von x. -> ob etwas da war */
+  burp(x) {
+    const { flying } = this;
+    if (this.state !== "fly" || this.waiting || this.fever || !this.burps || !flying.length) return false;
+    this.burps--;
+    for (const ball of flying) { ball.vy = Math.min(ball.vy, 0) * .5 - GUST; ball.vx = ball.vx * .6 + Math.sign(x - ball.x) * SIDE; ball.rest = 0; ball.at = [ball.x, ball.y]; }
+    this.tell("burp", { balls: flying.map(({ x: left, y }) => [left, y]) });
     return true;
   }
   tell(kind, more = {}) { this.events.push({ kind, ...more }); }
@@ -397,6 +410,7 @@ export class Board {
       shot.spam++;
       if (same % 3 === 0) {
         shot.triples++; this.triples++;
+        if (this.k >= BURP && shot.triples < 2) this.burps = Math.min(FULL, this.burps + 1);
         this.earn(150 * gain);
         this.tell("triple", { peg: one, worth: 150 * gain, triples: shot.triples });
         shot.blasts.push(one);

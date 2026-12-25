@@ -2,10 +2,10 @@
 // Jeder getroffene Spam wirft ein Stück Betreff ab. So schreibt jeder Schuss seine eigene Spammail.
 
 import { ART, CREAM, INK, LETTER, foe, foeName, paint, picture as drawing } from "./art.js";
-import { BALL, BODY, Board, CLASSICS, FIRST, HIGH, MOUTH, PEG, SLOTS, THICK, WIDE, bars, dice, plan } from "./cannon.js";
+import { BALL, BODY, BURP, Board, CLASSICS, FIRST, HIGH, MOUTH, PEG, SLOTS, THICK, WIDE, bars, dice, plan } from "./cannon.js";
 import { el, locale, number, t } from "./core.js";
 
-const GOLD = "#ffd21f", GREEN = "#8dffb9", RED = "#e0304f", TURN = Math.PI * 2;
+const GOLD = "#ffd21f", GREEN = "#8dffb9", RED = "#e0304f", GAS = "#c9f26b", TURN = Math.PI * 2;
 
 // --- Worte ---
 
@@ -42,6 +42,7 @@ const SAYINGS = {
   alarm: [t("Falscher Alarm! Das war Omas Brief."), t("Oh. Oma schreibt so was von Hand.")],
   spread: [t("Kein Spam erwischt, also leitet sich einer weiter."), t("Schon wieder ein Newsletter. Den hat niemand bestellt.")],
   burnt: [t("Gut durch. Etwas zu gut."), t("Die Firewall hat ihn als Grillgut eingestuft.")],
+  burp: [t("Zurück an den Absender. Also an mich."), t("Das war kein Rülpser, das war ein zweiter Zustellversuch."), t("Mahlzeit, Teil zwei.")],
   lost: [t("Klopse alle. Der Spam lacht.")], won: [t("Alles verdaut! Ich glänze von innen!")],
 };
 /** Was in einem Brett zum ersten Mal vorkommt */
@@ -68,7 +69,7 @@ const wishOf = ({ wish }) => Object.entries(CLASSICS[wish] || {}).flatMap(([sort
 /** Für die Karte vor dem Level. wish: Bilder der gesuchten Betreffzeile, kann leer sein. per: so viele Klopse bringt eine Hilfe aus dem Vorrat */
 export function brief(k) {
   const one = plan(k), { need, triples, points, boss } = one;
-  return { count: one.balls, label: t("Klopse"), per: 2, aims: aimsOf(one), wish: wishOf(one).map(sort => SIGN[sort]), fresh: FRESH[k], how: boss ? GUARD[k] : k === 1 ? t("Ziele und lass los. Alles Helle ist Spam und muss weg.") : need ? t("Nur die bestellten Sorten zählen. Nach jedem Klops kommt etwas nach.") :
+  return { count: one.balls, label: t("Klopse"), per: 2, aims: aimsOf(one), wish: wishOf(one).map(sort => SIGN[sort]), fresh: k === BURP ? [FRESH[k], t("Neu: der Rülpser. Tippe kurz, während der Klops fällt, und Dieter pustet kräftig dagegen. Einer ist immer da, ein Dreier bringt noch einen.")] : FRESH[k], how: boss ? GUARD[k] : k === 1 ? t("Ziele und lass los. Alles Helle ist Spam und muss weg.") : need ? t("Nur die bestellten Sorten zählen. Nach jedem Klops kommt etwas nach.") :
     triples ? t("Triff drei Gleiche mit einem einzigen Klops, so oft es oben steht.") : points ? t("Sammle Kalorien. Je mehr ein einziger Klops erwischt, desto mehr zählt jeder Treffer.") : k === 2 ? t("Friss alle Spammails. Je weniger übrig sind, desto mehr zählt jeder Treffer.") : t("Friss alle Spammails, bevor dir die Klopse ausgehen.") };
 }
 
@@ -232,9 +233,15 @@ export class Round {
       if (this.clock - this.landed > .45) this.fluff.hush();
     };
     this.on(canvas, "pointermove", event => { if (!finger(event) || this.down) target(event); });
-    this.on(canvas, "pointerdown", event => { if (event.button) return; this.down = true; this.held = 0; this.early = this.board.state !== "aim"; this.keyed = false; this.touch = finger(event); canvas.setPointerCapture?.(event.pointerId); canvas.focus({ preventScroll: true }); this.mail.classList.add("cannon-off"); target(event); });
+    this.on(canvas, "pointerdown", event => { if (event.button) return; this.down = true; this.pressed = performance.now(); this.held = 0; this.early = this.board.state !== "aim"; this.keyed = false; this.touch = finger(event); canvas.setPointerCapture?.(event.pointerId); canvas.focus({ preventScroll: true }); this.mail.classList.add("cannon-off"); target(event); });
     this.on(canvas, "pointerup", event => {
       if (!this.down) return;
+      if (this.early && performance.now() - this.pressed < 300 && this.board.state === "fly") {   // kurz getippt, während er noch fliegt
+        const box = canvas.getBoundingClientRect();
+        this.down = false;
+        this.burp((event.clientX - box.left) * WIDE / box.width);
+        return;
+      }
       const long = this.held ? performance.now() - this.held : -1;   // -1: Es gab noch gar nichts zu zielen, der Klops war unterwegs
       target(event);
       this.down = false;
@@ -248,11 +255,17 @@ export class Round {
       if (event.ctrlKey || event.metaKey || event.altKey || event.target?.closest?.("input, textarea, select, button, a, dialog") || this.g.paused?.()) return;
       if (event.key === "Shift") this.keys.add("Shift");
       if (["ArrowLeft", "ArrowRight"].includes(event.key)) { event.preventDefault(); this.keys.add(event.key); }
-      if (event.key === " " || event.key === "Enter") { event.preventDefault(); if (!event.repeat) { this.keyed = true; this.fire(); } }
+      if (event.key === " " || event.key === "Enter") { event.preventDefault(); if (!event.repeat) { this.keyed = true; if (this.board.state === "fly") this.burp(); else this.fire(); } }
     });
     this.on(window, "keyup", event => this.keys.delete(event.key));
     this.on(window, "blur", () => this.keys.clear());
     if (this.g.signal) this.on(this.g.signal, "abort", () => this.close());
+  }
+  /** Der Rülpser. x: wohin er pustet, ohne Angabe entscheiden die Pfeiltasten */
+  burp(x = WIDE / 2 + (this.keys.has("ArrowRight") - this.keys.has("ArrowLeft")) * WIDE) {
+    const { board } = this;
+    board.events = [];   // der nächste Schritt fängt mit einer leeren Liste an, also gleich zeigen
+    if (!this.g.paused?.() && board.burp(x)) this.heard(board.events);
   }
   aimed() { this.preview = this.board.state === "aim" && this.board.balls && !this.aside ? this.board.path(this.angle) : null; }
   fire() {
@@ -309,6 +322,14 @@ export class Round {
   // --- Was die Regeln melden ---
 
   heard(events) { for (const { kind, ...one } of events) this[`on_${kind}`]?.(one); }
+  on_burp({ balls }) {
+    this.sound("burp", .4);
+    this.spat = 1;
+    this.shake = Math.max(this.shake, .5);
+    this.word(MOUTH.x, 210, t("RÜLPS!"), { size: 58, fill: GAS, long: 1 });
+    for (const [x, y] of balls) { this.rings.push({ x, y: y + 14, age: 0, color: GAS, wide: 90 }); this.burst(x, y + 16, GAS, 12, 210); }
+    this.say("burp");
+  }
   on_hit({ peg, many, worth }) {
     peg.lit = this.clock;
     this.sound(peg.kind === "spam" ? "hot" : "ping", many);
@@ -547,6 +568,11 @@ export class Round {
       this.put(one, one.x + (tx - one.x) * far + (one.spam ? Math.sin(part * Math.PI) * 40 * side : 0), one.y + (ty - one.y) * far, part * 4 * side, one.spam ? 1 - far * .45 : 1);
     }
     this.drawFace();
+    for (let i = 0; i < board.burps; i++) {   // was Dieter noch auf dem Magen liegt
+      const x = MOUTH.x + 86 + i * 34, y = 46 + (this.calm ? 0 : Math.sin(this.clock * 3 + i * 1.4) * 3), r = 13 + (board.state === "fly" && !board.fever && !this.calm ? Math.sin(this.clock * 14) * 2.5 : 0);
+      ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = GAS; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x - 4, y - 4, 3.2, 0, 7); ctx.fillStyle = "#fff"; ctx.fill();
+    }
     for (const ball of board.flying) {
       if (this.refind) { ctx.globalAlpha = this.refind * 2; ctx.beginPath(); ctx.arc(ball.x, ball.y, this.calm ? 26 : 20 + this.refind * 90, 0, 7); ctx.strokeStyle = GOLD; ctx.lineWidth = 6; ctx.stroke(); ctx.globalAlpha = 1; }
       meatball(ctx, ball.x, ball.y, ball.turn, BALL, ball.burn);
