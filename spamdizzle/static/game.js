@@ -74,6 +74,10 @@ const MAGIC = {
   sort: { does: t("Rührt alles einmal um"), type: () => "SORT (REVERSE CHAOS) UTF-8 ALL", echo: () => ["SORT 64 1 63 2 62 3 61 4"], answer: [t("Sortiert nach Geschmack."), t("Ordnung ist das halbe Essen.")],
     icon: '<path d="M20 34H66L56 22M80 66H34L44 78" fill="none" stroke-width="12"/>' },
 };
+/** Der Hut hilft mit: In jedem Level ist damit einmal dieser Zauber gratis. Verdient werden Hüte mit den Medaillen. */
+export const PERKS = { search: "flat cap headphones cat bunny", move: "post captain cowboy propeller", expunge: "viking horns pot chef", store: "party santa beret tiara",
+  idle: "beanie straw sunhat headband halo flowers", sort: "crown topper ribbon laurel" };
+const perk = () => { const hat = state.settings?.dieter?.on.hat?.split("#")[0] || $("dieter").classList.contains("xmas") && "santa"; return hat && Object.keys(PERKS).find(name => PERKS[name].split(" ").includes(hat)) || ""; };
 const NOTHING = [t("Nichts getan, wie bestellt."), t("Immer noch nichts. Läuft super."), t("Du weißt, wofür NOOP steht?"), t("Ich spüre, da kommt gleich was."), t("Nein. Doch nicht."), t("Na gut. Von allem eins, aber verrat mich nicht.")];
 
 /** Der Laden: [Name, Züge, Preis in Cent, Aufkleber]. Es gibt keine Kasse, bezahlt wird nie etwas. Mit jedem Kauf wird alles zehnmal so teuer. */
@@ -783,8 +787,9 @@ function eatMail(at, wait) {
 
 function drawSpells() {
   for (const [name, button] of Object.entries(run.spells)) {
-    const left = saved.spells[name] || 0;
+    const free = run.free === name, left = (saved.spells[name] || 0) + free;
     button.classList.toggle("none", !left);
+    button.classList.toggle("gratis", free);
     button.querySelector("b").textContent = number.format(left);
     button.setAttribute("aria-pressed", run.aim === name);
   }
@@ -850,7 +855,8 @@ async function cast(name, at) {
   const strength = saved.plain ? 1 : await contest(here);
   if (run !== here || strength === null) return;
   run.field.focus({ preventScroll: true });
-  saved.spells[name] = Math.max(0, saved.spells[name] - 1);   // vielleicht hat ihn derweil ein anderes Gerät verbraucht
+  if (run.free === name) run.free = "";
+  else saved.spells[name] = Math.max(0, saved.spells[name] - 1);   // vielleicht hat ihn derweil ein anderes Gerät verbraucht
   dirty = true;
   drawSpells();
   await type(`${mine} ${words(at, match.cells[at] || {})}`);
@@ -892,7 +898,7 @@ async function nothing() {
 function choose(name) {
   if (name === "noop") return nothing();
   if (run.busy || !run.started) return;
-  if (!saved.spells[name]) { noise.refuse(); say(SAYINGS.empty[0]); return; }
+  if (!saved.spells[name] && run.free !== name) { noise.refuse(); say(SAYINGS.empty[0]); return; }
   if (!MAGIC[name].aim) return cast(name, 0);
   run.aim = run.aim === name ? "" : name;
   run.picked = 0;
@@ -1071,7 +1077,7 @@ function begin(n) {
   run.board = match.cells.map(({ id }) => id);
   run.aspic = [...match.aspic];
   run.glides = [];
-  Object.assign(run, { score: 0, started: false, busy: true, picked: 0, from: -1, cursor: 27, over: -1, aim: "", wish: null, casting: false, speed: 1, idle: 0, spare: 0, number: n, bought: 0, failed: false, rigged: "" });
+  Object.assign(run, { score: 0, started: false, busy: true, picked: 0, from: -1, cursor: 27, over: -1, aim: "", wish: null, casting: false, speed: 1, idle: 0, spare: 0, number: n, bought: 0, failed: false, rigged: "", free: perk() });
   run.needle.style.left = "50%";
   run.aims.replaceChildren(...chips(goals()));
   run.figure.textContent = "0";
@@ -1164,7 +1170,8 @@ function invite(n) {
     goal.locks && goal.aspic ? t("Alles auf einmal: Sülze, Ketten und Spam. Der Koch hatte schlechte Laune.") : goal.aspic ? t("Unter den Teilen klebt Sülze. Räum darüber ab, dann ist sie weg.") : goal.locks ? t("Kettenbriefe hängen fest. Räum daneben ab, dann springt das Schloss auf.") : t("Friss, was oben steht, bevor dir die Züge ausgehen.");
   card(el("div", { className: "pager" }, turn(-1, t("Voriges Level")), el("h2", { textContent: t("Level {0}", number.format(n)) }), turn(1, t("Nächstes Level"))), stars(n) ? rating(stars(n)) : null,
     el("p", { className: "subject" }, el("span", { textContent: t("Von: {0}", from) }), el("strong", { textContent: subject })), el("ul", { className: "aims" }, ...chips(goals())), el("p", { textContent: how }),
-    el("p", { textContent: t("Dafür hast du {0} Züge.", number.format(goal.moves)) }), button(t("Los geht’s"), start),
+    el("p", { textContent: t("Dafür hast du {0} Züge.", number.format(goal.moves)) }), run.free ? el("p", { className: "perk", textContent: t("Der Hut hilft mit: Ein {0} ist gratis.", run.free.toUpperCase()) }) : n > 1 ? el("p", { className: "help" }, t("Mit Hut gäbe es hier einen Zauber gratis."), " ", el("a", { href: "#umkleide", textContent: t("Zur Umkleide") })) : null,
+    button(t("Los geht’s"), start),
     scene(n) && saved.seen >= n ? button(t("Szene noch mal ansehen"), () => watch(scene(n)).then(shown => { if (shown) invite(n); }).catch(crash), "plain") : null);
 }
 async function start() {

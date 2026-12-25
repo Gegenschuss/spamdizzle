@@ -181,6 +181,36 @@ const tests = {
     assert.equal(title(), "Level 3");
     offset = -60;
   },
+  /** Jeder Hut schenkt einmal im Level seinen Zauber, auch wenn davon keiner mehr da ist. Der Vorrat bleibt unberührt. */
+  async a_hat_helps_once_per_level() {
+    const { core, game, folder, peek } = await load(stand({ plain: true, spells: { search: 2, move: 2, expunge: 0, store: 1, idle: 1, sort: 0 } })), { HATS } = await import(`${folder}/parts.js`);
+    assert.deepEqual(Object.values(game.PERKS).join(" ").split(" ").sort(), Object.keys(HATS).sort());
+    core.state.settings = { dieter: { on: { hat: "crown#f7c232" } } };
+    await game.enter();
+    assert.ok(card().textContent.includes("SORT"));
+    await start(peek);
+    for (const casts of [1, 1]) {
+      const before = server.games[""]?.spells.sort;
+      let cast = 0;
+      for (let i = 0; i < 2; i++) { spell("SORT").click(); if (peek().run.busy) { cast++; await settle(peek); } }
+      assert.deepEqual([cast, peek().saved.spells.sort, before ?? 0], [casts, 0, 0]);
+      assert.ok(spell("SORT").className.includes("none"));
+      game.leave();
+      await game.enter();
+      await start(peek);
+    }
+    game.leave();
+    core.state.settings = { dieter: { on: {} } };
+    await game.enter();
+    await start(peek);
+    assert.ok(spell("SORT").className.includes("none"));
+    game.leave();
+    const before = time;
+    time = Real.UTC(2026, 11, 25, 11);   // die Weihnachtsmütze zählt auch
+    await (await load(stand())).game.enter();
+    time = before;
+    assert.ok(card().textContent.includes("STORE"));
+  },
   /** Im Spiel tauchen echte Spammer auf, aber nur wer Spam geschickt hat und nicht verborgen ist */
   async real_spam_is_eaten_too() {
     const { core, game, peek } = await load(stand({ mails: Array.from({ length: 99 }, (_, i) => i) }));

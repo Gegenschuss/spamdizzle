@@ -166,8 +166,7 @@ export async function swallow(words = "") {
   shoo();
   import("./game.js").catch(() => {});   // lädt schon, während er noch schluckt. Klappt es nicht, meldet das app.js.
   if (calm.matches || !dieter.getBoundingClientRect().width) { location.hash = "spiel"; return; }
-  gulping = true;
-  await meal?.catch(() => {});
+  gulping = true;   // auch mitten im Essen, sonst täte sich sekundenlang nichts
   document.documentElement.classList.add("gulp");
   dieter.style.setProperty("--x", "0px");
   dieter.style.setProperty("--y", "7px");

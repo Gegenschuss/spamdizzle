@@ -51,7 +51,7 @@ const TINTS = ["#2f1c14", "#5b3219", "#a8502a", "#d8652f", "#f0c04a", "#e0c08f",
 const LINES = {
   can: [t("Frisch lackiert. Nicht anfassen."), t("Die Farbe macht mich zwei Gramm leichter.")], print: [t("Endlich ein Etikett mit Geschmack.")], tin: [t("Echtes Blech. Nur das Beste.")], meat: [t("Auf die inneren Werte kommt es an.")],
   teeth: [t("Zum Kauen reicht es."), t("Der Zahnarzt wird staunen.")], glasses: [t("Jetzt sehe ich Betrug noch schärfer."), t("Steht mir. Sag nichts.")], brows: [t("So schaue ich ab jetzt jedes Gewinnspiel an.")],
-  hair: [t("Endlich Haare. Vorher war da nur Gelee."), t("Hoffentlich passt der Deckel noch zu.")], beard: [t("Kitzelt beim Kauen."), t("Da bleibt was für später hängen.")], hat: [t("Unter dem Hut ist auch nur Fleisch."), t("Steht mir. Sag nichts.")],
+  hair: [t("Endlich Haare. Vorher war da nur Gelee."), t("Hoffentlich passt der Deckel noch zu.")], beard: [t("Kitzelt beim Kauen."), t("Da bleibt was für später hängen.")], hat: [t("Mit Hut ist im Spiel in jedem Level ein Zauber gratis."), t("Unter dem Hut ist auch nur Fleisch."), t("Steht mir. Sag nichts.")],
   top: [t("Endlich was Warmes um den Bauch."), t("Kneift ein bisschen am Falz.")], pattern: [t("Das trägt man jetzt so.")], extras: [t("Zu viel ist genau richtig."), t("Das trägt man jetzt so.")], prop: [t("Und womit esse ich jetzt?")], back: [t("Ich hebe gleich ab.")],
   dice: [t("Wer hat mich denn so angezogen?"), t("Blind in den Schrank gegriffen."), t("Das trägt man jetzt so.")], bare: [t("Nackt wie in der Fabrik.")], keep: [t("Hängt im Schrank.")], costume: [t("Wie angegossen."), t("Darin gehe ich heute Abend aus.")],
 };
