@@ -30,10 +30,11 @@
     <thead><tr><th>What</th><th>What for</th><th>How long</th></tr></thead>
     <tbody>
       <tr><td><b>Learned clues:</b> individual words, senders, domains and technical details of every learned email, plus a checksum. Not the text itself, but enough
-        to guess what it was about.</td><td>detecting spam</td><td>until you <a href="#loeschen">delete everything</a></td></tr>
+        to tell the sender, the subject and what it was about.</td><td>detecting spam</td><td>until you <a href="#loeschen">delete everything</a></td></tr>
       <tr><td><b>Log:</b> sender, subject, time, verdict and the reasons for it</td><td>understanding and correcting decisions</td><td>90 days.
-        Emails that were filtered out also appear in the system log for as long as the system keeps it. For mailboxes that <a href="#andere">belong to someone else</a>, less is written down.</td></tr>
+        Emails that were filtered out also appear in the system log for as long as the system keeps it; on a Synology they are in the file <code>filter.log</code> (4 MB at most). For mailboxes that <a href="#andere">belong to someone else</a>, less is written down.</td></tr>
       <tr><td><b>Counters:</b> how many emails per mailbox were filtered out and let through, on how many days, and the like</td><td>{{medals|medals, in case someone switches to the colourful view}}</td><td>until you delete everything. They are just numbers, without senders or subjects.</td></tr>
+      <tr><td><b>Mascot and game:</b> name, looks and costumes, saved games and records, separately for each login</td><td>{{dressing room and Tin Frenzy|only if someone switches to the colourful view}}</td><td>until you remove the mailbox; for your own login, until you delete everything</td></tr>
       <tr><td><b>Contacts:</b> email addresses you have written to, and those from subscribed address books</td><td>never filtering out people you know</td><td>until you delete everything,
         address books until you unsubscribe</td></tr>
       <tr><td><b>Newsletters:</b> senders whose emails you dragged into the newsletter folder, or from there to the inbox</td><td>putting future emails in the right place</td><td>until you delete everything</td></tr>
@@ -83,11 +84,11 @@
     the <a href="/#postfaecher">mailbox</a>. {{Dieter then looks away:|The following then applies:}}</p>
   <ul class="points">
     <li><b>You only see numbers for it:</b> how much mail arrived, how much of it was spam and whether the connection is up.</li>
-    <li><b>Senders and subjects of wanted emails are not written down,</b> not even in the system log. What was already in the filter’s own log is deleted.</li>
+    <li><b>Senders and subjects of wanted emails go into no log,</b> not even the system’s. What was already in the filter’s own log is deleted.</li>
     <li><b>A separate login</b> shows the person who owns the mailbox only this one. It then also lists the sender and subject of spam and unsure emails, so that they can correct
-      the filter. Without a separate login, those are not written down either.</li>
+      the filter. Without a separate login, those go into no log either.</li>
   </ul>
-  <p>This has two limits. Learning is shared, so individual clues from other people’s mail are in the common database. And whoever runs the machine can always technically get into the mailboxes,
+  <p>This has two limits. Learning is shared: the clues of every learned email are in the database, in its backup and in every transfer file. The interface doesn’t show them, but anyone who has these files can piece sender and subject back together. And whoever runs the machine can always technically get into the mailboxes,
     because their passwords are stored there. If you want to rule that out too, you need a separate installation on a separate machine.</p>
   <p>In a company or for customers, this is also part of it:</p>
   <ul class="points">

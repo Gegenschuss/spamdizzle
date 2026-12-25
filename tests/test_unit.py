@@ -2760,7 +2760,7 @@ class AlarmTest(TempCase):
         for good in ("", "büro", "https://ntfy.sh/spamdizzle-x1", "https://ntfy.example:8443/a?auth=QmFz", "http://nas/thema", "http://192.168.1.5:80/x", "http://nas.local/x",
                      "http://[fd00::1]/x", "http://127.0.0.1:8080/x", "http://100.64.0.7/x"):
             config.check_alert(good)
-        for bad in ("http://ntfy.sh/x", "https://ntfy.sh", "https://ntfy.sh/", "ftp://ntfy.sh/x", "https://a:b@ntfy.sh/x", "https://ntfy.sh/ä", "https://ntfy.sh/x y", "http://8.8.8.8/x", "https://[1.2.3]/x", "https://[::::]/x", "://x", "file:///etc/passwd"):
+        for bad in ("http://ntfy.sh/x", "https://ntfy.sh", "https://ntfy.sh/", "ftp://ntfy.sh/x", "https://a:b@ntfy.sh/x", "https://ntfy.sh/ä", "https://ntfy.sh/x y", "http://8.8.8.8/x", "https://[1.2.3]/x", "https://[::::]/x", "://x", "file:///etc/passwd", "http://fremd.example#.lan/x", "http://fremd.example?.lan/x", "http://fremd.example\\.lan/x"):
             self.assertRaises(config.ConfigError, config.check_alert, bad)
 
     def test_to_the_phone(self):
@@ -3340,13 +3340,13 @@ class WebTest(TempCase):
         kept = dict(stand, mails=[0, 5, 23], rev=1, tin=0, tins=[[7, 12, 20812, 3, 2, 3, stand["best"][0][0]], None, None])
         self.assertEqual([self.ask("/api/game")[0].status, self.ask("/api/game", stand)[0].status], [401, 401])
         self.login()
-        self.assertEqual(self.ask("/api/game")[1], {"who": "", "tin": 0, "tins": [None] * 3})
+        self.assertEqual(self.ask("/api/game")[1], {"who": "", "open": False, "tin": 0, "tins": [None] * 3})
         self.assertEqual((self.ask("/api/game", dict(stand, fremd="x" * 1000))[1], self.ask("/api/game")[1]), ({"rev": 1}, kept))
         for late in (stand, dict(stand, rev=2), dict(stand, rev="1"), dict(stand, rev=1, who="t"), dict(stand, rev=1, who=None)):   # von einem anderen Gerät überholt oder für einen anderen Zugang
             self.assertEqual(self.ask("/api/game", late)[0].status, 409, late)
         for key, values in {"level": (0, 1000, "7", True, None, 1.5), "stars": ("4", "3" * 1000, "3\n", 3, None), "mails": ([100], [-1], ["1"], [True], {"0": 1}, [0] * 100, None), "sound": (1, None), "music": ("",),
                             "spells": ({"SEARCH": 1}, {"a" * 11: 1}, {"idle": 100}, {"idle": -1}, {"idle": True}, {"idle": [1]}, {"<b>": 1}, {chr(97 + i): 1 for i in range(20)}, [], None),
-                            "fails": (100, -1, None), "moves": (100, "5"), "counted": (-1, 10 ** 10), "spent": (10 ** 16, .5), "day": (-1, 10 ** 7, "2026-12-25"), "streak": (10 ** 4, None), "seen": (1000, -1, None), "open": (1, None), "plain": (0, None), "wins": (1000, None), "pig": (-1, 100), "wheel": ("", 10 ** 7), "season": (-1, 10 ** 6), "meat": (10 ** 4, 1.5), "gold": (1, None), "lore": ([100], [-1], ["1"], [0] * 100, None),
+                            "fails": (100, -1, None), "moves": (100, "5"), "counted": (-1, 10 ** 10), "spent": (10 ** 16, .5), "day": (-1, 10 ** 7, "2026-12-25"), "streak": (10 ** 4, None), "seen": (1000, -1, None), "plain": (0, None), "wins": (1000, None), "pig": (-1, 100), "wheel": ("", 10 ** 7), "season": (-1, 10 ** 6), "meat": (10 ** 4, 1.5), "gold": (1, None), "lore": ([100], [-1], ["1"], [0] * 100, None),
                             "best": (None, {}, [[1, 1, 1]] * 11, [[1, 1]], [[10 ** 8, 1, 1]], [[1, 1000, 1]], [["1", 1, 1]], [None], [[1, True, 1]], [[1, 1, 1, 1]])}.items():
             for value in values:
                 self.assertEqual(self.ask("/api/game", dict(stand, **{key: value}))[0].status, 400, (key, value))
@@ -3354,18 +3354,24 @@ class WebTest(TempCase):
         self.assertEqual((self.ask("/api/game")[1], self.site.play(dict(stand, level=2, who="t"), "t"), mascot.game(self.db, "t")["level"], mascot.game(self.db, "büro")), (kept, {"rev": 1}, 2, {}))
         old = {key: one for key, one in stand.items() if key not in ("plain", "seen", "wins", "pig", "wheel", "season", "meat", "gold", "lore")}   # eine Seite von vor der Aktualisierung löscht nichts, was sie nicht kennt
         self.assertEqual((self.site.play(dict(old, level=2, who="t", rev=1), "t"), *(mascot.game(self.db, "t")[key] for key in ("seen", "plain", "pig", "gold", "lore"))), ({"rev": 2}, 6, True, 30, True, [0, 5]))
-        self.site.play(dict(stand, open=True, who="t", rev=2), "t")   # vergleichen kann sich nur, wer selbst mitmacht, und nur, wer einen Zugang hat
+        self.site.play({"open": True, "who": "t"}, "t")   # vergleichen kann sich nur, wer selbst mitmacht, und nur, wer einen Zugang hat
         self.assertNotIn("table", self.ask("/api/game")[1])
         self.ask("/api/game", dict(stand, open=True, best=[], rev=1))
+        self.assertNotIn("table", self.ask("/api/game")[1])   # so entschied es früher jeder Spielstand für sich
+        for wrong in ({"open": 1}, {"open": None}, {"open": True, "pick": 0}, {"pick": 0, "drop": 0}, {}):
+            self.assertEqual(self.ask("/api/game", dict(wrong, who=""))[0].status, 400, wrong)
+        self.assertFalse(self.ask("/api/game", {"open": True, "who": "t"})[1]["open"])   # für jemand anderen gemeint
+        self.assertTrue(self.ask("/api/game", {"open": True, "who": ""})[1]["open"])
         self.assertEqual(self.ask("/api/game")[1]["table"], [["Dieter", 0, 7, 12, True]])
         self.site.cfg.accounts[0].web_password = "nur fuer t"
         mascot.save(self.db, {"name": "Helga", "on": {}, "looks": []}, "t")
-        self.assertEqual((self.site.game()["table"], self.site.game("t")["table"]), ([["Helga", 12340, 7, 12, False], ["Dieter", 0, 7, 12, True]], [["Helga", 12340, 7, 12, True], ["Dieter", 0, 7, 12, False]]))
+        self.assertEqual((self.site.game()["table"], self.site.game("t")["table"]), ([["Helga", 12340, 2, 12, False], ["Dieter", 0, 7, 12, True]], [["Helga", 12340, 2, 12, True], ["Dieter", 0, 7, 12, False]]))
         self.site.cfg.accounts[0].web_password = ""
         self.assertEqual(self.ask("/api/game", dict(stand, rev=2))[1], {"rev": 3})
         self.db.settle("t", "jemand anderes")   # neuer Besitzer, neues Spiel
         self.db.settle("t", "und noch jemand")
-        self.assertEqual((mascot.game(self.db, "t"), dict(mascot.game(self.db), who="", tin=0, tins=kept["tins"])), ({}, dict(kept, rev=3)))
+        self.assertEqual((mascot.game(self.db, "t"), dict(mascot.game(self.db), who="", open=False, tin=0, tins=kept["tins"])), ({}, dict(kept, rev=3)))
+        self.assertFalse(self.site.game("t")["open"])
 
     def test_three_saved_games(self):
         """Drei Dosen pro Zugang, jede für sich. Verglichen wird das Beste aus allen dreien"""
@@ -3377,19 +3383,92 @@ class WebTest(TempCase):
         self.assertEqual(self.ask("/api/game", {"pick": 0, "who": ""})[1], dict(shown, tin=0, level=7, stars="321303", best=[[700, 7, 20812]], counted=5))
         self.assertEqual(self.ask("/api/game", {"pick": 1, "who": "t"})[1]["tin"], 0)   # für jemand anderen gemeint
         self.assertEqual(self.ask("/api/game", {"drop": 0, "who": "t"})[1]["tins"][0], [7, 12, 20812, 3, 0, 0, 700])
-        self.assertEqual(self.ask("/api/game", {"pick": 2, "who": ""})[1], {"who": "", "tin": 2, "tins": shown["tins"]})
+        self.assertEqual(self.ask("/api/game", {"pick": 2, "who": ""})[1], {"who": "", "open": False, "tin": 2, "tins": shown["tins"]})
         for wrong in (3, -1, True, "1", None, 1.0, [0]):
             self.assertEqual([self.ask("/api/game", dict(more, who=""))[0].status for more in ({"pick": wrong}, {"drop": wrong}, stand(tin=wrong, rev=1))], [400] * 3, wrong)
         self.assertEqual(self.ask("/api/game", stand(tin=0, rev=0))[0].status, 409)
-        self.assertEqual(self.ask("/api/game", stand(rev=1, open=True))[1], {"rev": 2})   # ohne tin: eine Seite von vor der Aktualisierung
+        self.assertEqual(self.ask("/api/game", stand(rev=1))[1], {"rev": 2})   # ohne tin: eine Seite von vor der Aktualisierung
+        self.ask("/api/game", {"open": True, "who": ""})
         self.assertEqual(self.ask("/api/game")[1]["table"], [["Dieter", 9000, 7, 12, True]])
-        self.ask("/api/game", {"drop": 0, "who": ""})
-        self.assertEqual(self.ask("/api/game")[1], {"who": "", "tin": 0, "tins": [None, [2, 3, 20812, 1, 0, 0, 9000], None]})
+        shown = self.ask("/api/game", {"drop": 0, "who": ""})[1]
+        self.assertEqual(shown, {"who": "", "open": True, "tin": 0, "tins": [None, [2, 3, 20812, 1, 0, 0, 9000], None], "table": [["Dieter", 9000, 2, 3, True]]})
+        for n in range(3):   # wer alles wegwirft, steht nicht mehr in der Tabelle
+            self.ask("/api/game", {"drop": n, "who": ""})
+        self.assertEqual(self.ask("/api/game")[1]["table"], [])
         for tin in range(3):
             self.site.play(stand(tin=tin, who="t"), "t")
         self.db.settle("t", "wer")
         self.db.settle("t", "jemand anderes")
         self.assertEqual(([mascot.game(self.db, "t", tin) for tin in range(3)], mascot.playing(self.db, "t")), ([{}] * 3, 0))
+
+    def test_nothing_personal_stays_behind(self):
+        """Mit dem Postfach gehen auch Spielstände, Maskottchen und Kostüme"""
+        self.login()
+        for kind in store.PERSONAL:
+            for who in ("t", "u", ""):
+                self.db.set(kind + who, "{}")
+        self.assertEqual(self.ask("/api/accounts/delete", {"name": "t"})[0].status, 200)
+        self.assertEqual([[bool(self.db.get(kind + who)) for kind in store.PERSONAL] for who in ("t", "u", "")], [[one] * len(store.PERSONAL) for one in (False, True, True)])
+
+    def test_signed_out_means_out(self):
+        """Wer das Cookie vorher kopiert hat, kommt damit nach dem Abmelden nicht mehr hinein. Andere Geräte bleiben angemeldet."""
+        with mock.patch.object(web.time, "time", return_value=time.time() - 5):
+            self.login()
+        other = self.cookie
+        self.login()
+        mine = self.cookie
+        self.assertEqual(self.ask("/api/logout", {})[0].status, 200)
+        self.assertEqual(self.ask("/api/settings")[0].status, 401)
+        self.assertIsNone(web.Site(self.service).known(mine.partition("=")[2]))   # auch nach einem Neustart
+        self.cookie = other
+        self.assertEqual(self.ask("/api/settings")[0].status, 200)
+        with mock.patch.object(web.time, "time", return_value=time.time() + 31 * 86400):   # längst abgelaufen, das merkt sich niemand mehr
+            self.assertEqual(web.Site(self.service).ended, {})
+        self.assertIn(mine.partition(".")[2], self.site.ended)
+
+    def test_guessing_holds_up_nobody_else(self):
+        """Falsche Versuche von einem Rechner dauern und stauen sich dort, ein richtiger von einem anderen kommt sofort durch"""
+        places = ["10.0.0.%d" % n for n in range(1, 200)]
+        guesser, honest = places[0], next(p for p in places if hash(p) % 32 != hash(places[0]) % 32)
+        status = []
+
+        def guess():
+            try:
+                self.site.login("falsch", guesser)
+            except web.Problem as e:
+                status.append(e.status)
+        some = [threading.Thread(target=guess) for _ in range(9)]
+        began, sleep = time.time(), time.sleep
+        with mock.patch.object(web.time, "sleep", lambda _: sleep(.3) if threading.current_thread() in some else None):
+            for one in some:
+                one.start()
+            sleep(.05)
+            self.assertTrue(self.site.login(self.PASSWORD, honest))
+            self.assertLess(time.time() - began, .3)
+            for one in some:
+                one.join()
+        self.assertEqual(sorted(status), [403] * 4 + [429] * 5)
+
+    def test_silent_connections_make_room(self):
+        """Ein Rechner, der Verbindungen öffnet und nichts oder nur Bruchstücke schickt, sperrt niemanden aus"""
+        with mock.patch.object(web, "MAX_CLIENTS", 4):
+            server = web.Server(self.site, "127.0.0.1", 0)
+        threading.Thread(target=server.serve_forever, args=(.05,), daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        silent = []
+        for n in range(6):
+            one = socket.create_connection(("127.0.0.1", server.server_port), timeout=5)
+            self.addCleanup(one.close)
+            one.sendall([b"", b"GET / HTTP/1.1\r\nHost: x\r\n", b"POST /api/login HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: 500\r\n\r\n{"][n % 3])
+            silent.append(one)
+        for _ in range(5):
+            connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+            connection.request("GET", "/hilfe")
+            self.assertEqual(connection.getresponse().status, 200)
+            silent.append(connection.sock)   # bleibt offen
+            self.addCleanup(connection.close)
+        self.assertEqual(silent[0].recv(1), b"")   # die älteste musste gehen
 
     @unittest.skipUnless(shutil.which("node"), "node fehlt")
     def test_game_rules(self):

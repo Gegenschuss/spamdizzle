@@ -85,19 +85,39 @@ const tests = {
       assert.equal(server.games[""].level, 34, how);
       server.fail = how;
       await onto();
-      peek().run.trophy.click();
-      const tick = [...document.body.querySelector("dialog[open]").all()].find(n => n.type === "checkbox");
+      [...$("view-spiel").all()].find(one => one.attrs["aria-label"] === "Speisekarte und Sammelalbum").click();
+      const tick = [...sheet().all()].find(n => n.type === "checkbox");
       tick.checked = true;
       tick.fire("change");
       await run(50);
       game.leave();
       await run(50);
       server.fail = 0;
-      assert.equal(server.games[""].open, false);
+      assert.equal(server.games[""].plain, false);
       await game.enter();   // spätestens beim nächsten Besuch
       await hide();
-      assert.equal(server.games[""].open, true);
+      assert.equal(server.games[""].plain, true);
     }
+  },
+  /** Mit den anderen vergleichen gilt sofort und für den ganzen Zugang, nicht für den Spielstand. Klappt es nicht, steht der Haken wieder, wie er war. */
+  async comparing_is_decided_once() {
+    const { game, peek } = await load(stand());
+    await game.enter();
+    peek().run.trophy.click();
+    const tick = [...sheet().all()].find(n => n.type === "checkbox"), wish = async yes => { tick.checked = yes; tick.fire("change"); await run(50); return [tick.checked, server.open[""], peek().saved.open]; };
+    assert.deepEqual([await wish(true), await wish(false)], [[true, true, true], [false, false, false]]);
+    server.fail = 500;
+    assert.deepEqual(await wish(true), [false, false, false]);
+    server.fail = 0;
+    await wish(true);
+    byText("Zuklappen").click();
+    await run(50);
+    byText("Spielstände").click();
+    for (let i = 0; i < 500 && !sheet(); i++) await run(1, 1);
+    sheet().querySelector(".cupboard").children[1].querySelector(".grab").click();
+    await run(500);
+    assert.deepEqual([peek().saved.tin, peek().saved.open], [1, true]);
+    game.leave();
   },
   async nobody_plays_into_someone_elses_game() {
     const anna = stand(), bert = stand({ level: 40, stars: "3".repeat(39), rev: 4 });

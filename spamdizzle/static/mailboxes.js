@@ -170,8 +170,8 @@ function drawEditor() {
     old ? null : el("div", { id: "look" }),
     el("div", { id: "folders" }),
     el("label", { className: "line whose" }, el("input", { type: "checkbox", name: "private", checked: a.private }), el("span", { textContent: t("Gehört jemand anderem") }),
-      el("small", { textContent: tone("Dann schaut Dieter weg, und du siehst von diesem Postfach nur Zahlen. Absender und Betreff erwünschter Mails werden gar nicht erst aufgeschrieben, vorhandene gelöscht.",
-        "Du siehst von diesem Postfach dann nur Zahlen. Absender und Betreff erwünschter Mails werden gar nicht erst aufgeschrieben, vorhandene gelöscht.") })),
+      el("small", { textContent: tone("Dann schaut Dieter weg, und du siehst von diesem Postfach nur Zahlen. Absender und Betreff erwünschter Mails kommen in kein Protokoll, vorhandene werden dort gelöscht.",
+        "Du siehst von diesem Postfach dann nur Zahlen. Absender und Betreff erwünschter Mails kommen in kein Protokoll, vorhandene werden dort gelöscht.") })),
     // Beim ersten Mal reicht, was oben steht. Der Rest steht zugeklappt darunter.
     ...known ? extras : [el("details", {}, el("summary", { textContent: t("Mehr einstellen, geht auch später") }), ...extras)],
     el("div", { id: "access" }),

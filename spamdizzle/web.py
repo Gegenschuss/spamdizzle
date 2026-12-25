@@ -8,6 +8,7 @@ Text ein, und die Content-Security-Policy verbietet dem Browser alles, was nicht
 """
 
 import base64
+import contextlib
 import dataclasses
 import gzip
 import hashlib
@@ -232,7 +233,9 @@ def _photo(text):
 class Site:
     def __init__(self, service):
         self.service, self.store = service, service.store
-        self.guessing = threading.Lock()   # Anmeldeversuche nacheinander, sonst hülfe die Wartezeit nichts
+        # Anmeldeversuche von einem Rechner nacheinander, sonst hülfe die Wartezeit nichts. Von verschiedenen halten sie sich nicht auf.
+        self.guessing = [(threading.Lock(), threading.BoundedSemaphore(4)) for _ in range(32)]
+        self.ended = {mark: until for mark, until in json.loads(self.store.get("ended") or "{}").items() if until > time.time()}   # abgemeldet, obwohl das Cookie noch gälte
         self.moving = threading.Lock()
         self.saving = threading.Lock()
         self.dressing = threading.Lock()
@@ -340,9 +343,20 @@ class Site:
         text = "%d\n%s" % (until, password)   # ein neues Passwort beendet alle Anmeldungen
         return "%d.%s" % (until, hmac.new(self.secret.encode(), text.encode("utf-8"), hashlib.sha256).hexdigest())
 
-    def _check(self, password):
-        """-> wer. Falsche Versuche dauern."""
-        with self.guessing:
+    @contextlib.contextmanager
+    def _turn(self, place):
+        turn, queue = self.guessing[hash(place) % len(self.guessing)]
+        if not queue.acquire(blocking=False):
+            raise Problem(429, "Zu viele Versuche auf einmal. Bitte gleich noch einmal.")
+        try:
+            with turn:
+                yield
+        finally:
+            queue.release()
+
+    def _check(self, password, place):
+        """-> wer. Falsche Versuche dauern. place: woher der Versuch kommt"""
+        with self._turn(place):
             given = password.encode("utf-8", "replace") if isinstance(password, str) else b""
             found = [who for key, who in self._keys() if hmac.compare_digest(given, key.encode("utf-8"))]
             if not found:
@@ -351,14 +365,22 @@ class Site:
                 raise Problem(403, "Das Passwort stimmt nicht.")
             return found[0]
 
-    def login(self, password):
-        self._check(password)
+    def login(self, password, place=""):
+        self._check(password, place)
         return self._sign(int(time.time()) + SESSION_SECONDS, password)
+
+    def logout(self, session):
+        """Beendet genau diese Anmeldung, auch für jemanden, der das Cookie kopiert hat. Andere Geräte bleiben angemeldet."""
+        until, _, mark = session.partition(".")
+        with self.saving:
+            self.ended = dict({one: end for one, end in self.ended.items() if end > time.time()}, **{mark: int(until)})
+            self.store.set("ended", json.dumps(self.ended))
+        return ""
 
     def known(self, session):
         """-> wer, oder None"""
-        until = session.partition(".")[0]
-        if re.fullmatch(r"[0-9]{1,12}", until) and int(until) > time.time():
+        until, _, mark = session.partition(".")
+        if re.fullmatch(r"[0-9]{1,12}", until) and int(until) > time.time() and mark not in self.ended:
             for password, who in self._keys():
                 if hmac.compare_digest(session.encode(), self._sign(int(until), password).encode()):
                     return who
@@ -618,28 +640,33 @@ class Site:
         far = lambda game: (game["level"], sum(map(int, game["stars"])))
         shelf = lambda one: [mascot.game(self.store, one, tin) for tin in range(len(mascot.TINS))]
         haul = lambda game: (*far(game), game["day"], game["stars"][:108].count("3"), len(game.get("lore", ())), len(game["mails"]), max([row[0] for row in game["best"]] or [0]))
+        shows = lambda one: self.store.get("show:" + one) == "1"   # gilt für den ganzen Zugang, nicht je Spielstand
         tins, tin = shelf(who), mascot.playing(self.store, who)
-        stand = dict(tins[tin], who=who, tin=tin, tins=[haul(game) if game else None for game in tins])
-        if not stand.get("open"):
+        stand = dict(tins[tin], who=who, open=shows(who), tin=tin, tins=[haul(game) if game else None for game in tins])
+        if not stand["open"]:
             return stand
         rows = []
         for one in {one for _, one in self._keys()}:
-            if mascot.game(self.store, one).get("open"):   # was in der letzten Dose gilt, gilt für alle drei
-                games = [game for game in shelf(one) if game]
+            games = [game for game in shelf(one) if game]
+            if games and shows(one):
                 rows.append([mascot.load(self.store, one)["name"], max([row[0] for game in games for row in game["best"]] or [0]), *max(map(far, games)), one == who])
         return dict(stand, table=sorted(rows, key=lambda row: -row[1]))
 
     def play(self, data, who=""):
         """Merkt sich, wie weit jemand im Spiel ist. Geprüft wird die Form, nicht ob es stimmt: Zu gewinnen gibt es nichts.
-        {"pick": n, "who": …}: ab jetzt wird in dieser Dose gespielt. {"drop": n, "who": …}: wegwerfen. Beides -> wie game()"""
+        {"pick": n, "who": …}: ab jetzt wird in dieser Dose gespielt. {"drop": n, "who": …}: wegwerfen.
+        {"open": ja oder nein, "who": …}: mit den anderen vergleichen. Alles drei -> wie game()"""
         whole = lambda n, most: isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= most
         tin = data.get("pick", data.get("drop", data.get("tin", 0)))   # eine Seite von vor der Aktualisierung kennt nur die erste Dose
         if not whole(tin, len(mascot.TINS) - 1):
             raise Problem(400, "Das ist kein Spielstand.")
-        if "pick" in data or "drop" in data:
+        if "level" not in data:
+            wish = [key for key in ("pick", "drop", "open") if key in data]
+            if len(wish) != 1 or "open" in data and not isinstance(data["open"], bool):
+                raise Problem(400, "Das ist kein Spielstand.")
             with self.playing:
                 if data.get("who") == who:   # sonst ist inzwischen jemand anderes angemeldet, und das merkt die Seite an der Antwort
-                    self.store.set(*((mascot.TINS[tin] + who, "") if "drop" in data else ("tin:" + who, tin)))
+                    self.store.set(*{"pick": ("tin:" + who, tin), "drop": (mascot.TINS[tin] + who, ""), "open": ("show:" + who, int(data["open"] is True) if "open" in data else 0)}[wish[0]])
             return self.game(who)
         kept = mascot.game(self.store, who, tin)
         late = {"plain": False, "seen": 0, "wins": 0, "pig": 0, "wheel": 0, "season": 0, "meat": 0, "gold": False, "lore": []}
@@ -650,7 +677,7 @@ class Site:
                 and isinstance(spells, dict) and len(spells) < 20 and all(re.fullmatch(r"[a-z]{1,10}", name) and whole(n, 99) for name, n in spells.items())
                 and all(whole(data.get(key), most) for key, most in (("fails", 99), ("moves", 99), ("counted", 10 ** 9), ("spent", 10 ** 15), ("day", 10 ** 6), ("streak", 9999), ("seen", 999), ("wins", 999), ("pig", 99), ("wheel", 10 ** 6), ("season", 10 ** 5), ("meat", 9999)))
                 and isinstance(best, list) and len(best) <= 10 and all(isinstance(row, list) and len(row) == 3 and all(map(whole, row, (10 ** 7, 999, 10 ** 6))) for row in best)
-                and all(isinstance(data.get(key), bool) for key in ("sound", "music", "open", "plain", "gold"))):
+                and all(isinstance(data.get(key), bool) for key in ("sound", "music", "plain", "gold"))):
             raise Problem(400, "Das ist kein Spielstand.")
         with self.playing:
             rev = mascot.game(self.store, who, tin).get("rev", 0)
@@ -658,7 +685,7 @@ class Site:
                 raise Problem(409, "Inzwischen wurde anderswo gespielt.")
             if tin != mascot.playing(self.store, who):
                 self.store.set("tin:" + who, tin)
-            self.store.set(mascot.TINS[tin] + who, json.dumps(dict({key: data[key] for key in ("sound", "music", "fails", "moves", "counted", "spent", "day", "streak", "best", "open", *late)}, level=level, stars=stars, mails=sorted(set(mails)), spells=spells, rev=rev + 1)))
+            self.store.set(mascot.TINS[tin] + who, json.dumps(dict({key: data[key] for key in ("sound", "music", "fails", "moves", "counted", "spent", "day", "streak", "best", *late)}, level=level, stars=stars, mails=sorted(set(mails)), spells=spells, rev=rev + 1)))
         return {"rev": rev + 1}
 
     def dress(self, data, who=""):
@@ -785,6 +812,7 @@ class Site:
                 return self.settings()
             account = self.account(data.get("name"))
             self.save(dict({account.section: None}, **{"filter": {"alert": None}} if self.cfg.alert == account.name else {}))
+            self.store.part(account.name)
         LOG.info("Weboberfläche: Postfach %s aus der Konfiguration entfernt", account.name)
         return self.settings()
 
@@ -885,19 +913,20 @@ class Site:
         LOG.info("Weboberfläche: Umzugsdatei eingespielt")
         return dict(report, learned=dict(zip(("spam", "ham"), self.store.totals())), settings=self.settings())
 
-    def new_password(self, data, who=""):
+    def new_password(self, data, who="", place=""):
         password = data.get("new")
-        if self._check(data.get("old")) != who:
+        if self._check(data.get("old"), place) != who:
             raise Problem(403, "Das Passwort stimmt nicht.")
         if not isinstance(password, str) or len(password) < 8:
             raise Problem(400, "Das neue Passwort muss mindestens 8 Zeichen haben.")
-        with self.saving:
+        with self._turn(place):
             if any(password == key and one != who for key, one in self._keys()):
                 time.sleep(1)   # sonst ließen sich hier fremde Passwörter durchprobieren
                 raise Problem(400, "Bitte ein anderes Passwort wählen.")
+        with self.saving:
             self.save({self.account(who).section: {"web_password": password}} if who else {"web": {"password": password}})
         LOG.info("Weboberfläche: neues Passwort")
-        return self.login(password)
+        return self.login(password, place)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -957,9 +986,17 @@ class Handler(BaseHTTPRequestHandler):
         m = re.search(r"(?:^|;\s*)spamdizzle=([0-9a-f.]{1,100})(?:;|$)", self.headers.get("Cookie", ""))
         return m.group(1) if m else ""
 
+    @property
+    def place(self):
+        """Woher die Anfrage kommt. Vor einem Webserver auf derselben Maschine sagt das nur er."""
+        address = self.client_address[0]
+        return address if not address.startswith(("127.", "::1")) else address + self.headers.get("X-Forwarded-For", "").rpartition(",")[2].strip()
+
     def answer(self, work, pack=False):
         try:
-            self.reply(200, work(), pack=pack)
+            with self.server.working(self.connection):
+                body = work()
+            self.reply(200, body, pack=pack)
         except Problem as e:
             self.reply(e.status, {"error": str(e)})
         except ConnectionError:
@@ -998,7 +1035,7 @@ class Handler(BaseHTTPRequestHandler):
     def export(self):
         site = self.server.site
         try:
-            with site.temporary() as folder:
+            with self.server.working(self.connection), site.temporary() as folder:
                 path = os.path.join(folder, "umzug.zip")
                 transfer.export(site.store, site.service.path, path)
                 with open(path, "rb") as f:
@@ -1057,14 +1094,14 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(data, dict):
             return self.reply(400, {"error": "Kein gültiges JSON."})
         if self.path == "/api/login":
-            return self.enter(lambda: site.login(data.get("password")))
+            return self.enter(lambda: site.login(data.get("password"), self.place))
         who = site.known(self.session())
         if who is None:
             return self.reply(401, {"error": "Bitte anmelden."})
         if self.path == "/api/logout":
-            return self.enter(lambda: "")
+            return self.enter(lambda: site.logout(self.session()))
         if self.path == "/api/password":
-            return self.enter(lambda: site.new_password(data, who))
+            return self.enter(lambda: site.new_password(data, who, self.place))
         if self.path == "/api/dieter":
             return self.answer(lambda: site.dress(data, who))
         if self.path == "/api/game":
@@ -1098,6 +1135,7 @@ class Server(ThreadingHTTPServer):
 
     def __init__(self, site, listen, port):
         self.site, self.slots = site, threading.BoundedSemaphore(MAX_CLIENTS)
+        self.waiting, self.guard = {}, threading.Lock()   # Verbindungen, auf deren Anfrage gewartet wird, die älteste zuerst
         self.address_family = socket.AF_INET6 if ":" in listen else socket.AF_INET
         super().__init__((listen, port), Handler)
 
@@ -1106,15 +1144,43 @@ class Server(ThreadingHTTPServer):
         self.server_name, self.server_port = self.server_address[:2]
 
     def process_request(self, request, client_address):
-        if self.slots.acquire(blocking=False):
-            super().process_request(request, client_address)
-        else:
-            self.shutdown_request(request)
+        if not self.slots.acquire(blocking=False) and not self.make_room():
+            return self.shutdown_request(request)
+        with self.guard:
+            self.waiting[request] = None
+        super().process_request(request, client_address)
+
+    def make_room(self):
+        """Alles belegt, und oft nur von Verbindungen, die nichts fragen. Dann muss die gehen, die am längsten schweigt: Sonst sperrte ein
+        einziger Rechner alle anderen aus."""
+        with self.guard:
+            oldest = next(iter(self.waiting), None)
+            self.waiting.pop(oldest, None)
+        if not oldest:
+            return False
+        try:
+            oldest.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass   # schon weg
+        return self.slots.acquire(timeout=1)
+
+    @contextlib.contextmanager
+    def working(self, request):
+        """Solange die Antwort entsteht, bleibt die Verbindung"""
+        with self.guard:
+            self.waiting.pop(request, None)
+        try:
+            yield
+        finally:
+            with self.guard:
+                self.waiting[request] = None
 
     def process_request_thread(self, request, client_address):
         try:
             super().process_request_thread(request, client_address)
         finally:
+            with self.guard:
+                self.waiting.pop(request, None)
             self.slots.release()
 
     def handle_error(self, request, client_address):

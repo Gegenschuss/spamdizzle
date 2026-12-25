@@ -30,10 +30,11 @@
     <thead><tr><th>Was</th><th>Wozu</th><th>Wie lange</th></tr></thead>
     <tbody>
       <tr><td><b>Gelernte Merkmale:</b> einzelne Wörter, Absender, Domains und technische Angaben jeder gelernten Mail, dazu eine Prüfsumme. Nicht der Text selbst, aber genug,
-        um zu ahnen, worum es ging.</td><td>Spam erkennen</td><td>bis du <a href="#loeschen">alles löschst</a></td></tr>
+        um Absender, Betreff und Thema zu erkennen.</td><td>Spam erkennen</td><td>bis du <a href="#loeschen">alles löschst</a></td></tr>
       <tr><td><b>Protokoll:</b> Absender, Betreff, Zeitpunkt, Urteil und die Gründe dafür</td><td>Entscheidungen nachvollziehen und korrigieren</td><td>90 Tage.
-        Aussortiertes steht zusätzlich im Protokoll des Systems, solange dieses es aufhebt. Für Postfächer, die <a href="#andere">jemand anderem gehören</a>, wird weniger aufgeschrieben.</td></tr>
+        Aussortiertes steht zusätzlich im Protokoll des Systems, solange dieses es aufhebt, auf einer Synology in der Datei <code>filter.log</code> (höchstens 4 MB). Für Postfächer, die <a href="#andere">jemand anderem gehören</a>, wird weniger aufgeschrieben.</td></tr>
       <tr><td><b>Zähler:</b> wie viele Mails je Postfach aussortiert und durchgelassen wurden, an wie vielen Tagen, und Ähnliches</td><td>{{Medaillen|Medaillen, falls jemand die bunte Ansicht einschaltet}}</td><td>bis du alles löschst. Es sind nur Zahlen, ohne Absender und Betreff.</td></tr>
+      <tr><td><b>Maskottchen und Spiel:</b> Name, Aussehen und Kostüme, Spielstände und Rekorde, für jeden Zugang getrennt</td><td>{{Umkleide und Dosenrausch|nur, falls jemand die bunte Ansicht einschaltet}}</td><td>bis du das Postfach entfernst, in deinem eigenen Zugang bis du alles löschst</td></tr>
       <tr><td><b>Kontakte:</b> Mailadressen, an die du geschrieben hast, und die aus abonnierten Adressbüchern</td><td>Bekannte nie aussortieren</td><td>bis du alles löschst,
         Adressbücher bis zum Abbestellen</td></tr>
       <tr><td><b>Newsletter:</b> Absender, deren Mails du in den Ordner für Newsletter gezogen hast oder von dort in den Posteingang</td><td>künftige Mails richtig ablegen</td><td>bis du alles löschst</td></tr>
@@ -83,11 +84,11 @@
     diesem <a href="/#postfaecher">Postfach</a> an. {{Dann schaut Dieter weg:|Dann gilt:}}</p>
   <ul class="points">
     <li><b>Du siehst davon nur Zahlen:</b> wie viel Post kam, wie viel Spam dabei war und ob die Verbindung steht.</li>
-    <li><b>Absender und Betreff erwünschter Mails werden nicht aufgeschrieben,</b> auch nicht im Protokoll des Systems. Was der Filter davon schon aufgeschrieben hat, wird gelöscht.</li>
+    <li><b>Absender und Betreff erwünschter Mails kommen in kein Protokoll,</b> auch nicht in das des Systems. Was im Protokoll des Filters davon schon steht, wird gelöscht.</li>
     <li><b>Ein eigener Zugang</b> zeigt dem Menschen, dem das Postfach gehört, nur dieses eine. Dann stehen dort auch Absender und Betreff von Spam und unsicheren Mails, damit er oder sie den
-      Filter korrigieren kann. Ohne eigenen Zugang werden auch die nicht aufgeschrieben.</li>
+      Filter korrigieren kann. Ohne eigenen Zugang kommen auch die in kein Protokoll.</li>
   </ul>
-  <p>Zwei Grenzen hat das. Gelernt wird gemeinsam, einzelne Merkmale fremder Post stehen also in der gemeinsamen Datenbank. Und wer die Maschine betreibt, kommt technisch immer an die Postfächer,
+  <p>Zwei Grenzen hat das. Gelernt wird gemeinsam: Von jeder gelernten Mail liegen die Merkmale in der Datenbank, in ihrer Sicherung und in jeder Umzugsdatei. Die Oberfläche zeigt sie nicht, aber wer diese Dateien hat, kann daraus Absender und Betreff wieder zusammensetzen. Und wer die Maschine betreibt, kommt technisch immer an die Postfächer,
     denn ihre Passwörter liegen dort. Wer auch das ausschließen will, braucht eine eigene Installation auf einer eigenen Maschine.</p>
   <p>Im Betrieb oder für Kunden gehört außerdem dazu:</p>
   <ul class="points">

@@ -1549,8 +1549,11 @@ function highscore() {
   const others = el("div", { className: "others" }), box = el("dialog", { className: "confirm highscore", "aria-labelledby": "highscore-title" }, el("h2", { id: "highscore-title", textContent: t("Highscore") }),
     saved.best.length ? el("table", {}, el("tbody", {}, ...saved.best.map(([score, n, day], i) => row(i + 1, [t("{0} Kalorien", number.format(score)), t("Level {0}", number.format(n)), dated.format(new Date(day * 864e5))])))) : el("p", { textContent: t("Noch leer. Ein gewonnenes Level reicht für Platz eins.") }),
     el("label", { className: "join" }, el("input", { type: "checkbox", checked: saved.open, on: { change: async event => {
-      decide("open", event.target.checked);
-      await keep();
+      const wish = event.target.checked;
+      try {   // sofort und für alle drei Spielstände
+        saved.open = (await api("game", { open: wish, who: saved.who })).open;
+      } catch (error) { complain(error); }
+      event.target.checked = saved.open;
       compare();
     } } }), el("span", {}, t("Mit den anderen Zugängen auf dieser Maschine vergleichen"),
       el("small", { textContent: t("Sie sehen dann Name, Rekord, Level und Sterne deines Maskottchens, und du ihre. Sonst nichts.") }))), others,
@@ -1680,9 +1683,9 @@ async function rack(there, then = () => {}) {
   if (there.who !== saved.who) return location.reload();
   shelf.pantry({ ...there, tin: saved.tin }, { go: n => change(n, "pick"), drop: n => change(n, "drop") }).addEventListener("close", event => { event.target.remove(); if (run === here) then(); });
 }
-/** Eine andere Dose, oder dieselbe ganz von vorn. Ton, Musik und Vergleich gelten für den, der spielt, und wandern mit. */
+/** Eine andere Dose, oder dieselbe ganz von vorn. Ton und Musik gelten für den, der spielt, und wandern mit. */
 async function change(n, how) {
-  const here = run, { who } = saved, habits = ["sound", "music", "open", "plain"].map(what => [what, saved[what]]);
+  const here = run, { who } = saved, habits = ["sound", "music", "plain"].map(what => [what, saved[what]]);
   try {
     if (how === "pick") await keep();
     if (run !== here || how === "pick" && dirty) return;   // Das Speichern hat nicht geklappt und schon Bescheid gesagt: Dann bleibt es bei dieser Dose

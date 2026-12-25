@@ -2,7 +2,7 @@
 
 const TINS = ["dosenrausch", "dosenrausch2", "dosenrausch3"], LAST = "dosenrausch-dose";   // drei Spielstände, und welcher der letzte war
 const MOST = { level: 999, fails: 99, moves: 99, counted: 1e9, spent: 1e15, day: 1e6, streak: 9999, seen: 999, wins: 999, pig: 99, wheel: 1e6, season: 1e5, meat: 9999 };
-const SWITCHES = ["sound", "music", "open", "plain", "gold"];
+const SWITCHES = ["sound", "music", "plain", "gold"];
 const whole = (n, most) => Number.isInteger(n) && n >= 0 && n <= most;
 const few = some => Array.isArray(some) && some.length < 100 && some.every(n => whole(n, 99));
 const RULES = {

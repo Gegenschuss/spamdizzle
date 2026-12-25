@@ -287,7 +287,8 @@ startet den Filter mit `--config` und `--state` ein zweites Mal.
 Damit du beim Mitfiltern keine fremde Post siehst, gibt es je Postfach zwei Einstellungen:
 
 - **Gehört jemand anderem** (`private = yes`): Die Weboberfläche zeigt davon nur Zahlen. Absender und Betreff erwünschter
-  Mails werden nicht aufgeschrieben, auch nicht im Systemprotokoll, und was davon schon dasteht, wird gelöscht.
+  Mails kommen in kein Protokoll, auch nicht in das des Systems, und was davon schon dasteht, wird gelöscht. Gelernt wird aus ihnen
+  trotzdem: Wer die Datenbank oder eine Umzugsdatei hat, könnte beides aus den Merkmalen wieder zusammensetzen.
 - **Eigener Zugang** (`web_password`): ein zweites Passwort für dieselbe Adresse. Es zeigt nur dieses Postfach, dort lassen
   sich Mails als Spam oder erwünscht einordnen. Alles andere bleibt verborgen. Das Passwort wird einmal angezeigt.
 

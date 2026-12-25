@@ -287,7 +287,8 @@ start the filter a second time with `--config` and `--state`.
 So that you don't see other people's mail when you filter for them, there are two settings per mailbox:
 
 - **Belongs to someone else** (`private = yes`): the web interface shows only figures for it. Senders and subjects of wanted
-  mail are not recorded, not even in the system log, and what is already there is deleted.
+  mail go into no log, not even the system's, and what is already there is deleted. The filter still learns from them: whoever has
+  the database or a transfer file could piece both together again from the clues.
 - **Separate login** (`web_password`): a second password for the same address. It shows only this mailbox, and emails can be marked
   as spam or wanted there. Everything else stays hidden. The password is shown once.
 

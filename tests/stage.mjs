@@ -106,8 +106,9 @@ G.fetch = (url, options = {}) => new Promise((done, failed) => {
   const answer = () => {
     if (url !== "/api/game") return done(reply(200, {}));
     const tins = server.tins ??= {}, last = tins[who] || 0, tin = body?.pick ?? body?.drop ?? body?.tin ?? last, name = n => n ? `${who}#${n + 1}` : who;
-    const shown = () => { const n = tins[who] || 0; return done(reply(200, structuredClone({ ...server.games[name(n)], who, tin: n, tins: [0, 1, 2].map(n => { const one = server.games[name(n)]; return one ? [one.level, [...one.stars].reduce((all, star) => all + Number(star), 0), one.day, [...one.stars.slice(0, 108)].filter(star => star === "3").length, (one.lore || []).length, one.mails.length, one.best[0]?.[0] || 0] : null; }) }))); };
+    const shown = () => { const n = tins[who] || 0; return done(reply(200, structuredClone({ ...server.games[name(n)], who, open: Boolean(server.open[who]), tin: n, tins: [0, 1, 2].map(n => { const one = server.games[name(n)]; return one ? [one.level, [...one.stars].reduce((all, star) => all + Number(star), 0), one.day, [...one.stars.slice(0, 108)].filter(star => star === "3").length, (one.lore || []).length, one.mails.length, one.best[0]?.[0] || 0] : null; }) }))); };
     if (!post) return shown();
+    if ("open" in body && !("level" in body)) { if (body.who === who) server.open[who] = body.open; return shown(); }
     if ("pick" in body || "drop" in body) {
       if (body.who === who) { if ("drop" in body) delete server.games[name(tin)]; else tins[who] = tin; }
       return shown();
@@ -140,7 +141,7 @@ export async function load(stand, { eaten = 0 } = {}) {
   appendFileSync(join(folder, "game.js"), "\nexport const peek = () => ({ run, match, saved, dishes, dirty, eatMail });\n");
   appendFileSync(join(folder, "noise.js"), "\nexport const peek = () => ({ audio, next, playing, beat, song: Object.keys(SONGS).find(name => SONGS[name] === song) });\n");
   win.handlers = {}; later.all = []; later.live.clear(); frames = []; errors.length = 0; location.hash = "#spiel";
-  Object.assign(server, { who: "", games: stand ? { "": stand } : {}, tins: {}, delay: { get: 0, post: 0 }, fail: 0, reloads: 0, overview: { total: { eaten } } });
+  Object.assign(server, { who: "", games: stand ? { "": stand } : {}, open: { "": stand?.open }, tins: {}, delay: { get: 0, post: 0 }, fail: 0, reloads: 0, overview: { total: { eaten } } });
   G.document = new Doc();
   for (const id of ["view-spiel", "poke", "beware", "say", "door", "toast", "password", "hero", "login", "app"]) { const n = new Node("div"); n.id = id; document.body.append(n); }
   const asked = new Node("dialog"); asked.id = "confirm"; document.body.append(asked);

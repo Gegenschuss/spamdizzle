@@ -22,6 +22,7 @@ KEPT, BROKEN, BEFORE = "sicherung.db", "beschaedigt.db", "vorher.db"   # neben d
 KEEP_SECONDS, JOURNAL_SECONDS = 86400, 90 * 86400
 
 LIVE = 0     # aus den eigenen Postfächern gelernt
+PERSONAL = ("dieter:", "dieter-photo:", "game:", "game2:", "game3:", "tin:", "show:")   # was in meta nur dem Menschen hinter einem Postfach gehört
 CORPUS = 1   # importierter Fremdbestand, einzeln ersetz- und löschbar
 FORMER = 2   # aus den eigenen Postfächern, aber noch mit den Merkmalen einer früheren Version
 
@@ -193,7 +194,7 @@ class Store:
             source.backup(copy)   # über eine eigene Verbindung: So wartet niemand darauf
             copy.execute("PRAGMA journal_mode=DELETE")
             _check(copy)
-            copy.execute("DELETE FROM meta WHERE key IN ('web-secret', 'moving')")
+            copy.execute("DELETE FROM meta WHERE key IN ('web-secret', 'ended', 'moving')")
             for table in without:
                 copy.execute("DELETE FROM " + table)
             copy.execute("VACUUM")
@@ -222,7 +223,7 @@ class Store:
                             raise sqlite3.DatabaseError("unerwartete Tabelle")
                         theirs = {row[1] for row in db.execute("PRAGMA other.table_info(%s)" % table)}
                         columns = ",".join(row[1] for row in db.execute("PRAGMA main.table_info(%s)" % table) if row[1] in theirs)
-                        keep = " WHERE key NOT IN ('web-secret', 'moving')" if table == "meta" else ""
+                        keep = " WHERE key NOT IN ('web-secret', 'ended', 'moving')" if table == "meta" else ""
                         db.execute("DELETE FROM main.%s%s" % (table, keep))
                         db.execute("INSERT INTO main.%s(%s) SELECT %s FROM other.%s%s" % (table, columns, columns, table, keep))
                 self.head = None
@@ -247,6 +248,12 @@ class Store:
             db.execute("INSERT OR IGNORE INTO meta VALUES(?,?)", (key, str(value)))
         return self.get(key)
 
+    def part(self, account):
+        """Das Postfach ist entfernt. Was nur dem Menschen dahinter gehörte, geht mit: Maskottchen, Kostüme und Spielstände."""
+        with self.transaction() as db:
+            db.executemany("DELETE FROM meta WHERE key=?", [(kind + account,) for kind in PERSONAL])
+        self.wipe()
+
     def settle(self, account, owner):
         """Steht unter dieser Bezeichnung jetzt ein anderes Postfach, gilt nichts mehr, was über das frühere vermerkt
         ist: Sonst hielte der Filter das neue für bekannt und sortierte sofort aus, und der neue Besitzer sähe die Mails
@@ -259,8 +266,8 @@ class Store:
                 for table in ("wanted", "handled", "junked", "verdicts", "habits", "tally"):
                     db.execute("DELETE FROM %s WHERE account=?" % table, (account,))
                 boot = "boot:%s:" % account
-                db.execute("DELETE FROM meta WHERE key IN (?,?,?,?,?,?,?,?,?,?,?) OR substr(key,1,?)=?",
-                           ("ok:" + account, "nomarks:" + account, "dieter:" + account, "dieter-photo:" + account, "game:" + account, "game2:" + account, "game3:" + account, "tin:" + account, "flood:" + account, "strangers:" + account, "recent:" + account, len(boot), boot))
+                db.executemany("DELETE FROM meta WHERE key=?", [(kind + account,) for kind in PERSONAL + ("ok:", "nomarks:", "flood:", "strangers:", "recent:")])
+                db.execute("DELETE FROM meta WHERE substr(key,1,?)=?", (len(boot), boot))
                 db.execute("INSERT OR REPLACE INTO meta SELECT 'private:', '1' FROM meta WHERE key=? AND value='1'", ("private:" + account,))
             db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", ("owner:" + account, owner))
         if before is not None:

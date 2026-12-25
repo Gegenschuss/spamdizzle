@@ -22,7 +22,7 @@ demo = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(demo)
 
 STAND = dict(level=7, stars="321303", mails=[0, 5, 23], spells={"search": 2, "idle": 0}, sound=True, music=False, fails=2, moves=99, counted=1234, spent=999999, day=20812, streak=3, plain=True, seen=6,
-             wins=4, pig=30, wheel=20812, season=24323, meat=17, gold=True, lore=[0, 5], best=[[12340, 5, 20812]], open=False)
+             wins=4, pig=30, wheel=20812, season=24323, meat=17, gold=True, lore=[0, 5], best=[[12340, 5, 20812]])
 
 
 class DemoTest(unittest.TestCase):
@@ -100,7 +100,7 @@ class DemoTest(unittest.TestCase):
         odd = {"level": (0, 1, 999, 1000, "7", True, None, 1.5), "stars": ("4", "3" * 1000, "3\n", "", 3, None), "mails": ([100], [-1], ["1"], [True], {"0": 1}, [0] * 100, [], None), "lore": ([100], [99], "x"),
                "spells": ({"SEARCH": 1}, {"a" * 11: 1}, {"idle": 100}, {"idle": -1}, {"idle": True}, {"idle": [1]}, {"<b>": 1}, {chr(97 + i): 1 for i in range(20)}, {}, [], None),
                "best": (None, {}, [], [[1, 1, 1]] * 11, [[1, 1]], [[10 ** 8, 1, 1]], [[10 ** 7, 999, 10 ** 6]], [[1, 1000, 1]], [["1", 1, 1]], [None], [[1, True, 1]], [[1, 1, 1, 1]])}
-        odd.update({key: (1, 0, None, "", True, False) for key in ("sound", "music", "open", "plain", "gold")})
+        odd.update({key: (1, 0, None, "", True, False) for key in ("sound", "music", "plain", "gold")})
         odd.update({key: [0, -1, .5, None, "5", True] + [10 ** n + d for n in range(1, 17) for d in (-1, 0, 1)]
                     for key in ("fails", "moves", "counted", "spent", "day", "streak", "seen", "wins", "pig", "wheel", "season", "meat")})
         stands = [STAND] + [dict(STAND, **{key: value}) for key, values in odd.items() for value in values]

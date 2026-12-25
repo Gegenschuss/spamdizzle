@@ -275,7 +275,7 @@ def _is_ipv6(text):
 def check_alert(value):
     if "://" not in value:   # der Name eines Postfachs. Gibt es das nicht mehr, ist das kein Grund, nicht zu filtern.
         return
-    m = re.match(r"(https?)://([^/\s@:\[\]]+|\[[0-9a-fA-F:.]+\])(:[0-9]{1,5})?/[^\s/]\S*$", value)
+    m = re.match(r"(https?)://([^/\s@:\[\]?#\\]+|\[[0-9a-fA-F:.]+\])(:[0-9]{1,5})?/[^\s/]\S*$", value)
     if not m or re.search(r"[^\x21-\x7e]", value) or m.group(2).startswith("[") and not _is_ipv6(m.group(2)[1:-1]):
         raise ConfigError("[filter] alert muss der Name eines Postfachs sein oder eine Adresse wie https://ntfy.example/thema")
     if m.group(1) == "http" and not _nearby(m.group(2).strip("[]")):
@@ -286,7 +286,7 @@ def check_book(book):
     name = "addressbook:" + book.name
     if not book.password and not book.password_command:
         raise ConfigError("[%s] password oder password_command fehlt" % name)
-    if not re.match(r"https://[^/\s@]+(/\S*)?$|http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(/\S*)?$", book.url):
+    if not re.match(r"https://[^/\s@?#\\]+(/\S*)?$|http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(/\S*)?$", book.url):
         raise ConfigError("[%s] url muss mit https:// beginnen, sonst ginge das Passwort offen durchs Netz" % name)
     if re.search(r"[^\x21-\x7e]", re.sub(r"^https?://[^/]*", "", book.url)):
         raise ConfigError("[%s] url enthält Zeichen, die in einer Adresse nicht vorkommen" % name)

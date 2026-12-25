@@ -30,10 +30,11 @@
     <thead><tr><th>O quê</th><th>Para quê</th><th>Por quanto tempo</th></tr></thead>
     <tbody>
       <tr><td><b>Sinais aprendidos:</b> palavras soltas, remetentes, domínios e dados técnicos de cada e-mail aprendido, além de uma soma de verificação. Não o texto em si, mas o bastante
-        para imaginar do que se tratava.</td><td>reconhecer spam</td><td>até você <a href="#loeschen">apagar tudo</a></td></tr>
+        para reconhecer o remetente, o assunto e o tema.</td><td>reconhecer spam</td><td>até você <a href="#loeschen">apagar tudo</a></td></tr>
       <tr><td><b>Registro:</b> remetente, assunto, horário, decisão e os motivos dela</td><td>entender e corrigir decisões</td><td>90 dias.
-        O que foi para o spam também aparece no registro do sistema, enquanto ele o guardar. De contas que <a href="#andere">são de outra pessoa</a>, menos coisas são anotadas.</td></tr>
+        O que foi para o spam também aparece no registro do sistema, enquanto ele o guardar; em um Synology, no arquivo <code>filter.log</code> (4 MB no máximo). De contas que <a href="#andere">são de outra pessoa</a>, menos coisas são anotadas.</td></tr>
       <tr><td><b>Contadores:</b> quantos e-mails de cada conta foram para o spam ou passaram, em quantos dias e coisas parecidas</td><td>{{medalhas|medalhas, caso alguém ative a visão colorida}}</td><td>até você apagar tudo. São só números, sem remetente nem assunto.</td></tr>
+      <tr><td><b>Mascote e jogo:</b> nome, aparência e fantasias, jogos salvos e recordes, separados para cada acesso</td><td>{{provador e Latamania|só se alguém ativar a visão colorida}}</td><td>até você remover a conta; no seu próprio acesso, até você apagar tudo</td></tr>
       <tr><td><b>Contatos:</b> endereços de e-mail para os quais você já escreveu e os das agendas de contatos assinadas</td><td>nunca mandar conhecidos para o spam</td><td>até você apagar tudo;
         agendas de contatos, até você as remover</td></tr>
       <tr><td><b>Newsletters:</b> remetentes cujos e-mails você arrastou para a pasta das newsletters ou de lá para a caixa de entrada</td><td>colocar os próximos e-mails no lugar certo</td><td>até você apagar tudo</td></tr>
@@ -83,11 +84,11 @@
     nessa <a href="/#postfaecher">conta</a>. {{Aí Dieter olha para o outro lado:|Então vale o seguinte:}}</p>
   <ul class="points">
     <li><b>Você só vê números dela:</b> quantos e-mails chegaram, quantos eram spam e se a conexão está de pé.</li>
-    <li><b>Remetente e assunto de e-mails desejados não são anotados,</b> nem no registro do sistema. O que já existia é apagado.</li>
+    <li><b>Remetente e assunto de e-mails desejados não vão para nenhum registro,</b> nem para o do sistema. O que já estava no registro do filtro é apagado.</li>
     <li><b>Um acesso próprio</b> mostra à pessoa dona da conta só essa conta. Aí também aparecem remetente e assunto de spam e de e-mails em dúvida, para que ela possa corrigir o
-      filtro. Sem acesso próprio, esses também não são anotados.</li>
+      filtro. Sem acesso próprio, esses também não vão para nenhum registro.</li>
   </ul>
-  <p>Isso tem dois limites. O aprendizado é conjunto, então sinais soltos de e-mails de outras pessoas ficam no banco de dados comum. E quem opera a máquina sempre consegue, tecnicamente, chegar às contas,
+  <p>Isso tem dois limites. O aprendizado é conjunto: os sinais de cada e-mail aprendido ficam no banco de dados, na cópia de segurança dele e em cada arquivo de mudança. A interface não os mostra, mas quem tem esses arquivos consegue remontar remetente e assunto. E quem opera a máquina sempre consegue, tecnicamente, chegar às contas,
     porque as senhas estão lá. Quem quer excluir também isso precisa de uma instalação própria em uma máquina própria.</p>
   <p>Em uma empresa ou para clientes, também é preciso:</p>
   <ul class="points">
