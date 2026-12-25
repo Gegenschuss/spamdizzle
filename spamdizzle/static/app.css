@@ -130,7 +130,8 @@ thead th { border: 0; color: var(--ink-2); }
 
 /* --- Liste und Begründung --- */
 .desk { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(340px, 1fr); gap: 32px; align-items: start; }
-.tools { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.finder { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.finder > div:last-child { display: flex; flex: 1 1 300px; gap: 12px; }
 .kinds { display: flex; flex-wrap: wrap; gap: 2px; }
 .kinds button { border: 0; border-radius: 8px; padding: 7px 12px; background: none; color: var(--ink-2); }
 .kinds button:hover { color: var(--ink); }
@@ -138,7 +139,7 @@ thead th { border: 0; color: var(--ink-2); }
 input:not([type=checkbox], [type=range]), select, textarea { width: 100%; min-width: 0; border: 1px solid var(--field); border-radius: 8px;
   padding: 7px 12px; background: var(--paper); }
 ::placeholder { color: var(--ink-2); opacity: 1; }
-#search { flex: 1 1 180px; width: auto; }
+#search { flex: 1; width: auto; }
 
 .mails { background: var(--paper); border-radius: 12px; overflow: hidden; }
 .mails.loading { opacity: .55; }

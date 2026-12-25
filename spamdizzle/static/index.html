@@ -116,7 +116,7 @@
   <main id="view-mails" class="wrap view desk" hidden>
     <h1 class="unseen">Mails</h1>
     <section aria-label="Entscheidungen">
-      <div class="tools">
+      <div class="finder">
         <div id="kinds" class="kinds" role="group" aria-label="Auswahl">
           <button type="button" data-kind="open">Unsicher <b id="count-open"></b></button>
           <button type="button" data-kind="spam">Spam</button>
@@ -125,8 +125,10 @@
           <button type="button" data-kind="all">Alle</button>
           <button id="kind-doubt" type="button" data-kind="doubt" hidden>{{Magengrummeln|Zweifel}} <b id="count-doubt"></b></button>
         </div>
-        <input id="search" type="search" placeholder="Absender oder Betreff" aria-label="Suchen nach Absender oder Betreff">
-        <button id="sniff" class="plain" type="button">{{Riechprobe|Mail prüfen}}</button>
+        <div>
+          <input id="search" type="search" placeholder="Absender oder Betreff" aria-label="Suchen nach Absender oder Betreff">
+          <button id="sniff" class="plain" type="button">{{Riechprobe|Mail prüfen}}</button>
+        </div>
       </div>
       <p id="doubt-help" class="help" hidden>{{So hat Dieter diese Mails gelernt, aber irgendwas daran stößt sauer auf. Sag, was stimmt, dann kommt dazu keine Frage mehr.|Ihrem Inhalt nach gehören diese Mails eher zur anderen Sorte, als sie gelernt wurden. Sag dem Filter, was stimmt, dann fragt er bei ihnen nie wieder.}}</p>
       <ol id="list" class="mails"></ol>

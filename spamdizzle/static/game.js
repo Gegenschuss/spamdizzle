@@ -1026,7 +1026,7 @@ function shop() {
   const dear = 10 ** run.bought, back = button(t("Lieber selber spielen"), () => { if (match.moves) resume(); else lose(true); }, "plain");
   if (run.bought >= SOLD_OUT) return card(el("h2", { textContent: t("Ausverkauft") }), el("p", { textContent: t("Drei Einkäufe in einem Level. Auch Unsinn hat Grenzen.") }), back);
   card(el("h2", { textContent: t("Zügeladen") }), el("p", { textContent: t("Weil Können völlig überschätzt wird.") }),
-    el("div", { className: "shop" }, ...SHOP.map(([name, moves, price, sticker], i) => el("button", { type: "button", className: i === 2 ? "offer best" : "offer", on: { click: () => buy(moves, price * dear) } },
+    el("div", { className: "shop" }, ...SHOP.map(([name, moves, price, sticker], i) => el("button", { type: "button", className: i === 2 ? "deal best" : "deal", on: { click: () => buy(moves, price * dear) } },
       el("em", { textContent: sticker }), el("strong", { textContent: name }), el("span", { textContent: t("{0} Züge", number.format(moves)) }), el("s", { textContent: money.format(price * dear / 10 + 90) }), el("b", { textContent: money.format(price * dear / 100) })))),
     el("p", { className: "help", textContent: t("Alles Quatsch: Es gibt keine Kasse, und niemand will Geld oder eine Karte sehen.") }), back);
 }
@@ -1351,7 +1351,7 @@ export async function enter() {
   const spells = Object.fromEntries(SPELLS.map(name => [name, spell(name, MAGIC[name].does, MAGIC[name].icon)]));
   const field = el("canvas", { id: "field", tabIndex: 0, role: "application", "aria-label": t("Spielfeld. Mit den Pfeiltasten wählen, mit der Leertaste greifen, dann mit einer Pfeiltaste tauschen."), on: { pointerdown: press, pointermove: drag, pointerup: letGo, pointercancel: letGo, pointerleave: () => { if (run) run.over = -1; }, keydown: keys } });
   const part = (tagName, className, more = {}) => el(tagName, { className, ...more });
-  const title = part("span", "level"), banter = part("p", "banter", { role: "status" }), aims = part("ul", "aims"), left = el("b"), lid = el("button", { type: "button", className: "lid", title: t("Züge nachlegen"), on: { click: reload } }, left, el("span", { textContent: t("Züge") }), el("em", { textContent: "+", "aria-hidden": "true" })), needle = el("i"), figure = el("strong", { textContent: "0" }), bar = el("i"),
+  const title = part("span", "level"), banter = part("p", "banter", { role: "status" }), aims = part("ul", "aims"), left = el("b"), lid = el("button", { type: "button", className: "canlid", title: t("Züge nachlegen"), on: { click: reload } }, left, el("span", { textContent: t("Züge") }), el("em", { textContent: "+", "aria-hidden": "true" })), needle = el("i"), figure = el("strong", { textContent: "0" }), bar = el("i"),
     trophy = el("button", { type: "button", className: "trophy", title: t("Highscore"), on: { click: highscore } }, graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.500q0 5 4 5M17 6h3.500q0 5-4 5M12 15v4M8 20h8"/>'), el("span", { className: "unseen", textContent: t("Highscore") + ": " }), el("b", { textContent: "–" })),
     marks = [part("em", "mark"), part("em", "mark")], panel = part("div", "card", { hidden: true }), tray = el("div", { className: "tray" }, field, panel), terminal = part("div", "terminal", { role: "log", "aria-live": "off", "aria-label": t("Terminal"), tabIndex: 0 }), sky = el("canvas", { id: "sky", "aria-hidden": "true" }), spoken = part("p", "unseen", { role: "status" });
   $("view-spiel").replaceChildren(

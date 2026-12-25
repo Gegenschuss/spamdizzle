@@ -187,7 +187,7 @@ export function tell(key, home) {
   const hero = el("div", { id: "scene-dieter", className: "actor" }), guest = el("div", { className: "actor guest" }), name = el("strong", { className: "speaker" }), said = el("span"), rest = el("span", { className: "rest" }), aloud = el("p", { className: "unseen", role: "status" }), dots = lines.map(() => el("i"));
   const go = el("button", { type: "button", className: "go", textContent: t("Weiter") }), skip = el("button", { type: "button", className: "hurry", textContent: t("Überspringen") });
   const box = el("section", { className: "tale", role: "dialog", "aria-modal": "true", "aria-label": t("Geschichte") }, graft(svg("svg", { viewBox: "0 0 400 230", preserveAspectRatio: "xMidYMax slice", "aria-hidden": "true", class: "place" }), view), skip,
-    el("div", { className: "actors" }, hero, guest), el("div", { className: "speech" }, name, el("p", { "aria-hidden": "true" }, said, rest), aloud, el("div", { className: "nav" }, el("span", { className: "dots", "aria-hidden": "true" }, ...dots), go)));
+    el("div", { className: "actors" }, hero, guest), el("div", { className: "talk" }, name, el("p", { "aria-hidden": "true" }, said, rest), aloud, el("div", { className: "nav" }, el("span", { className: "dots", "aria-hidden": "true" }, ...dots), go)));
   box.style.background = sky;
   const behind = [...home.children].filter(node => !node.inert), opened = performance.now();
   let at = -1, frame = 0, there = "";

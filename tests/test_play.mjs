@@ -215,7 +215,7 @@ const tests = {
     await game.enter();
     await opened();
     const listeners = windowListeners();
-    for (; stage(); onward()) { await run(1600); told.push(stage().querySelector(".speech").querySelector("p").textContent); assert.equal(stage().querySelector(".rest").textContent, ""); }
+    for (; stage(); onward()) { await run(1600); told.push(stage().querySelector(".talk").querySelector("p").textContent); assert.equal(stage().querySelector(".rest").textContent, ""); }
     await run(50);
     assert.deepEqual([told, card().hidden, $("dieter").parentNode.id, peek().saved.seen], [story.SCENES[1].slice(1).map(([, text]) => text), false, "stand", 1]);
     assert.ok(byText("Szene noch mal ansehen"));

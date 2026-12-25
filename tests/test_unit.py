@@ -17,6 +17,7 @@ import itertools
 import json
 import logging
 import os
+import pathlib
 import random
 import re
 import shutil
@@ -2997,6 +2998,27 @@ class WebTest(TempCase):
         for color in ("#000000", "#ffffff", "#808080", "#d0205a"):   # hin und zurück bleibt die Farbe dieselbe
             back = palette._hex(*palette._to_oklch(color))
             self.assertTrue(all(abs(int(color[i:i + 2], 16) - int(back[i:i + 2], 16)) <= 1 for i in (1, 3, 5)), (color, back))
+
+    def test_pages_do_not_restyle_each_other(self):
+        """game.css bleibt nach dem Spielen geladen, und dieter.css gilt überall: Gleiche Klassennamen verbögen andere Seiten"""
+        static = pathlib.Path(web.STATIC)
+        source = {f.name: f.read_text("utf-8") for f in static.iterdir() if f.suffix in (".js", ".css") or f.name == "index.html"}
+
+        def styled(name):   # Klassen, die für sich allein eine Regel haben oder eine anführen
+            rules = re.findall(r"([^{};]+)\{", re.sub(r"/\*.*?\*/", "", source[name], flags=re.S))
+            return {m.group(1) for rule in rules for part in rule.split(",") for m in [re.match(r"\s*\.([\w-]+)(?=$|[\s:])", part)] if m}
+
+        def used(names):
+            text = "".join(source[name] for name in names)
+            quoted = re.findall(r'class(?:Name: |=|List\.\w+\()\\?"([^"]+)"', text) + re.findall(r'className: [^",}]+\? "([^"]+)" : "([^"]+)"', text)
+            return {word for part in quoted for word in " ".join([part] if isinstance(part, str) else part).split()}
+        game = {"game.js", "story.js", "micro.js", "match.js", "noise.js"}
+        own = {"wardrobe.js", "medals.js"}
+        rest = {name for name in source if not name.endswith(".css")} - game - own
+        self.assertGreater(min(len(used(game)), len(used(own)), len(used(rest)), len(styled("game.css")), len(styled("dieter.css"))), 20)
+        self.assertEqual(styled("game.css") & (used(own | rest) | styled("app.css") | styled("dieter.css")), {"game"})   # steht in index.html
+        self.assertEqual((styled("app.css") | styled("dieter.css")) & used(own) & used(rest),
+                         {"actions", "confirm", "dress", "help", "plain", "solid", "verdict"})   # gemeinsame Bausteine
 
     def test_serious_mode(self):
         funny, plain = (self.site.page("index", "de", serious).replace(web.NAME, b"Dieter").decode() for serious in (False, True))
