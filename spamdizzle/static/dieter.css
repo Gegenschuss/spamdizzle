@@ -66,7 +66,7 @@
 .poke [class^="mouth"], .poke :is(.lid, .hat, .own-hat) { cursor: grab; }
 .gulp { overflow: hidden; }
 .gulp.gulp body { background: var(--deep); }   /* auch über der Tapete des Spiels, die so lange #app trägt */
-.gulp #app { min-height: 100vh; background: var(--plane); }
+.gulp #app { min-height: 100vh; background: var(--plane); will-change: transform; }
 .gulp .foot { visibility: hidden; }
 .advert { position: absolute; z-index: 5; width: 262px; padding: 0 0 8px; border: 3px solid var(--deep); background: #fff; color: var(--deep); text-align: center; line-height: 1.25; box-shadow: 6px 6px 0 var(--deep);
   left: -72px; bottom: 10px; animation: pop .3s cubic-bezier(.3, 1.6, .5, 1); }

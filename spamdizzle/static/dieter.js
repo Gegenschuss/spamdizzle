@@ -157,13 +157,14 @@ function treat() {
 
 // --- Verschluckt: So geht es ins Spiel hinein und wieder heraus ---
 
-let gulping = false, dark = null, greeting = "", parting = "";
+let gulping = false, dark = null, rescue = 0, greeting = "", parting = "";
 
 /** Der Mund geht auf, das Bild fliegt hinein. Dunkel bleibt es, bis das Spiel so weit ist. words: was er drinnen als Erstes sagt */
 export async function swallow(words = "") {
   if (gulping) return;
   greeting = words;
   shoo();
+  import("./game.js").catch(() => {});   // lädt schon, während er noch schluckt. Klappt es nicht, meldet das app.js.
   if (calm.matches || !dieter.getBoundingClientRect().width) { location.hash = "spiel"; return; }
   gulping = true;
   await meal?.catch(() => {});
@@ -177,21 +178,24 @@ export async function swallow(words = "") {
   app.style.transformOrigin = `${x - frame.left}px ${y - frame.top}px`;
   dark = app.animate([{ transform: "none", opacity: 1 }, { opacity: 1, offset: .7 }, { transform: `translate(${innerWidth / 2 - x}px, ${innerHeight / 2 - y}px) scale(26)`, opacity: 0 }],
     { duration: 640, easing: "cubic-bezier(.6, 0, .9, .5)", fill: "forwards" });
-  setTimeout(surface, 4000);   // falls das Spiel nicht kommt
+  rescue = setTimeout(surface, 4000);   // falls das Spiel nicht kommt
   await dark.finished.catch(() => {});
   dieter.classList.remove("eating", "open");
   if (dark) location.hash = "spiel";
 }
 const pause = ms => new Promise(done => setTimeout(done, ms));
 
-/** Es wird wieder hell, wenn es dunkel war */
+/** Es wird wieder hell, wenn es dunkel war. Vorher darf das Spiel sein erstes Bild malen, sonst ruckelt die Blende. */
 export function surface() {
-  if (!dark) return;
-  dark.cancel();
-  dark = null;
-  gulping = false;
-  $("app").style.transformOrigin = "";
-  iris();
+  if (dark) requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (!dark) return;
+    clearTimeout(rescue);
+    dark.cancel();
+    dark = null;
+    gulping = false;
+    $("app").style.transformOrigin = "";
+    iris();
+  }));
 }
 
 /** Das Bild geht aus einem Loch heraus auf, dort, wo er steht */

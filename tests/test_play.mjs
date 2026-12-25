@@ -183,7 +183,7 @@ const tests = {
   },
   /** Der Eingang ist der Mund: Dunkel wird es nur, bis das Spiel da ist, und auch dann nicht für immer, wenn es nie kommt */
   async swallowed_and_spat_out() {
-    const { dieter, game, peek } = await load(stand()), root = document.documentElement, moves = [];
+    const { dieter, game, peek } = await load(stand({ day: 0 })), root = document.documentElement, moves = [];
     $("app").animate = frames => { const move = { frames, gone: false, finished: Promise.resolve(), cancel() { this.gone = true; } }; moves.push(move); return move; };
     const dark = () => moves.some(({ frames, gone }) => Array.isArray(frames) && !gone);
     location.hash = "#uebersicht";
@@ -197,8 +197,9 @@ const tests = {
     await run(50);
     assert.deepEqual([dark(), root.classList.contains("gulp"), peek().run.banter.textContent], [false, false, "Willkommen in meinem Bauch. Frag nicht, wie ich selbst hier hineinpasse."]);
     game.leave();
+    await run(2500);
     dieter.swallow("Nanu");
-    await run(600);
+    await run(1500);   // länger als 4 Sekunden seit dem ersten Mal
     assert.ok(dark());
     await run(5000, 100);
     assert.deepEqual([dark(), root.classList.contains("gulp")], [false, false]);

@@ -30,6 +30,7 @@ const MAILS = [
 ];
 
 const SAYINGS = {
+  inside: [t("Willkommen in meinem Bauch. Frag nicht, wie ich selbst hier hineinpasse."), t("Du schon wieder. Schuhe aus, bitte."), t("Pass auf, wo du hintrittst. Das da war mal ein Gewinnspiel."), t("Hier unten gibt es keinen Empfang. Nur Empfänger.")],
   start: [t("Serviette um. Es geht los."), t("Ich habe extra nicht gefrühstückt."), t("Ziehen, kauen, schlucken. Mehr ist es nicht."), t("Drei gleiche in eine Reihe, den Rest macht mein Magen.")],
   big: [t("Vier auf einmal. Das ist kein Snack, das ist ein Menü."), t("Da ist Druck auf der Dose!"), t("Oh, das Gute hebe ich mir auf.")],
   huge: [t("Fünf! Ruf jemand die Kantine."), t("Fünf in einer Reihe. Mir ist ganz blechern vor Glück.")],
@@ -1380,7 +1381,7 @@ export async function enter() {
   const more = harvest(), first = !saved.day;
   invite(saved.level);
   keep();
-  say(welcome() || (more && !first ? t("Echter Spam, frisch gefressen! Der Vorrat wächst um {0}.", number.format(more)) : t("Willkommen in meinem Bauch. Frag nicht, wie ich selbst hier hineinpasse.")));
+  say(welcome() || (more && !first ? t("Echter Spam, frisch gefressen! Der Vorrat wächst um {0}.", number.format(more)) : first ? SAYINGS.inside[0] : some(SAYINGS.inside)));
   run.next = requestAnimationFrame(frame);
   run.nudge = setInterval(nudge, 1000);
   addEventListener("resize", fit);
