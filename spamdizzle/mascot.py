@@ -48,15 +48,23 @@ def photo(store, who=""):
     return base64.b64decode(store.get("dieter-photo:" + who) or "") or None
 
 
-def medals(store, who, learned):
-    """-> [[Kostüm, was zählt, wie viel nötig, wie viel bisher, wann gefeiert oder 0]]"""
-    have = dict(store.tally(who), learned=learned)
+def medals(store, who, needed):
+    """needed: so viele Mails jeder Art braucht er, um zu urteilen
+    -> [[Kostüm, was zählt, wie viel nötig, wie viel bisher, wann gefeiert oder 0]]"""
+    have = dict(store.tally(who), learned=min(100, 100 * min(store.totals()) // max(1, needed)))
     rows = [[costume, what, goal, have.get(what, 0), have.get("won:" + costume, 0)] for costume, (what, goal) in MEDALS.items()]
     complete = all(row[4] or row[3] >= row[2] for row in rows if row[1] != "all")
     for row in rows:
         if row[1] == "all":
             row[3] = min(have.get("days", 0), row[2] if complete else row[2] - 1)
     return rows
+
+
+def standing(store, who, needed, start, end):
+    """Für den Wochenbericht -> (Medaillen, von wie vielen, davon neu). Neu ist, was in dieser Zeit gefeiert wurde oder noch darauf wartet."""
+    rows = medals(store, who, needed)
+    won = [at for _, _, goal, have, at in rows if at or have >= goal]
+    return len(won), len(rows), sum(not at or start <= at < end for at in won)
 
 
 def cheer(store, who, costumes):

@@ -939,9 +939,9 @@ class Filter:
             return
         self.store.set(done, monday)   # schon vorher: Geht dabei etwas schief, soll das nicht bei jedem Versuch passieren
         try:
-            raw = report.write(account, language.catalog(account.report), self.cfg.web.serious, monday,
-                               self.store.period(account.name, *report.span(monday)),
-                               mascot.load(self.store, who)["name"], mascot.photo(self.store, who))
+            span = report.span(monday)
+            raw = report.write(account, language.catalog(account.report), self.cfg.web.serious, monday, self.store.period(account.name, *span),
+                               mascot.load(self.store, who)["name"], mascot.photo(self.store, who), mascot.standing(self.store, who, self.cfg.min_trained, *span))
         except Exception:   # am Bericht darf das Filtern nicht scheitern
             self.log.exception("Wochenbericht misslungen, nächste Woche wieder")
             return

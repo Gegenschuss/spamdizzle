@@ -603,8 +603,7 @@ class Site:
         return dict(mascot.load(self.store, who), names=mascot.NAMES, photo=mascot.photo(self.store, who) is not None)
 
     def medals(self, who=""):
-        learned = min(100, 100 * min(self.store.totals()) // max(1, self.cfg.min_trained))
-        return mascot.medals(self.store, who, learned)
+        return mascot.medals(self.store, who, self.cfg.min_trained)
 
     def dress(self, data, who=""):
         """Taufen: {"name": Name}. Anziehen: {"on": Aussehen}, danach das Bild davon: {"photo": PNG in base64}.

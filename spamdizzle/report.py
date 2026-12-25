@@ -50,8 +50,8 @@ def _defused(text):
     return re.sub(r"(?<=\w)([.@])(?=\w)|(:)(?=//)", lambda m: m.group() + "\u2060", text)
 
 
-def write(account, words, serious, monday, rows, name="Dieter", photo=b""):
-    """rows: [(label, action, truth, score, sender, subject)] dieser Woche. name, photo: siehe mascot.py
+def write(account, words, serious, monday, rows, name="Dieter", photo=b"", medals=()):
+    """rows: [(label, action, truth, score, sender, subject)] dieser Woche. name, photo, medals: siehe mascot.py
     -> Mail als Bytes, oder None, wenn nichts war"""
     if not rows:
         return None
@@ -72,6 +72,9 @@ def write(account, words, serious, monday, rows, name="Dieter", photo=b""):
     figures = [(tell("Beschnuppert", "Geprüft"), len(rows)), (tell("Verputzt", "In den Spamordner verschoben"), len(moved)),
                (tell("Magengrummeln", "Unsicher"), len(unsure)),
                (tell("Danebengebissen", "Falsch eingeordnet, von dir berichtigt"), len(wrong))]
+    if medals and medals[0] and not serious:
+        figures.append((tell("Medaillen am Blech", "Medaillen am Blech"), tell("%s von %s, neu: %s", "%s von %s, neu: %s", *medals) if medals[2] else
+                        tell("%s von %s", "%s von %s", *medals)))
     parts = []
     if closest:
         parts.append((tell("Hier war ich mir am wenigsten sicher. War etwas Gutes dabei, zieh es aus dem Spamordner zurück in den Posteingang. Daraus lerne ich.",
@@ -100,7 +103,7 @@ def write(account, words, serious, monday, rows, name="Dieter", photo=b""):
     msg["Date"] = datetime.datetime.now(datetime.timezone.utc)
     msg["Message-ID"] = message_id(account, monday)
     msg["Auto-Submitted"] = "auto-generated"
-    msg.set_content("\n\n".join([hello, "\n".join("%s: %d" % f for f in figures)] + [
+    msg.set_content("\n\n".join([hello, "\n".join("%s: %s" % f for f in figures)] + [
         "\n".join([text] + ["\n- %s\n  %s" % mail for mail in some]) for text, some in lists] + ["-- \n" + foot]) + "\n")
     own = bool(photo)
     if not serious and photo == b"":
@@ -125,7 +128,7 @@ def _page(code, serious, pictured, title, hello, figures, lists, foot):
     out.append('<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%%;background:%s;border-radius:8px;margin:0 0 24px">' % tint)
     for i, (name, number) in enumerate(figures):
         edge = "" if i == len(figures) - 1 else "border-bottom:1px solid " + line
-        out.append('<tr><td style="padding:10px 16px;%s">%s</td><td align="right" style="padding:10px 16px;%s"><b>%d</b></td></tr>' % (edge, e(name), edge, number))
+        out.append('<tr><td style="padding:10px 16px;%s">%s</td><td align="right" style="padding:10px 16px;%s"><b>%s</b></td></tr>' % (edge, e(name), edge, e(str(number))))
     out.append("</table>")
     for text, mails in lists:
         out.append('<p style="margin:0 0 8px">%s</p>' % e(text))

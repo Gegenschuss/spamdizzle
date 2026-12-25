@@ -2155,6 +2155,21 @@ class ReportTest(TempCase):
         self.assertEqual(numbers, ["12", "4", "2", "1"])
         self.assertNotIn("www.shop.example", msg.get_body(("html",)).get_content())   # sonst machte das Mailprogramm einen Link daraus
 
+    def test_medals_of_the_week(self):
+        account = config.Account(name="t", host="h", user="max@example.de", report="de")
+        for medals, serious, shown in (((7, 20, 2), False, "Medaillen am Blech: 7 von 20, neu: 2"), ((7, 20, 0), False, "Medaillen am Blech: 7 von 20\n"),
+                                       ((0, 20, 0), False, ""), ((), False, ""), ((7, 20, 2), True, "")):
+            msg = email.message_from_bytes(report.write(account, language.catalog("de"), serious, self.MONDAY, self.ROWS, medals=medals), policy=email.policy.default)
+            text, page = ("\n".join(msg.get_body((kind,)).get_content().splitlines()) for kind in ("plain", "html"))
+            self.assertEqual((shown in text, "Medaillen" in text, "Medaillen" in page), (True, bool(shown), bool(shown)))
+        db, start, end = self.store(), *report.span(self.MONDAY)
+        for who, at in (("butcher", start - 1), ("rocker", start), ("punk", end - 1), ("street", end)):
+            db.note_tally("", ["won:" + who], int(at))
+        self.assertEqual(mascot.standing(db, "", 100, start, end), (4, 20, 2))
+        db.note_tally("", ["days"], 7)   # verdient, aber noch nicht gefeiert
+        self.assertEqual(mascot.standing(db, "", 100, start, end), (5, 20, 3))
+        self.assertEqual(mascot.standing(db, "t", 100, start, end), (0, 20, 0))
+
     def test_own_name_and_picture(self):
         account = config.Account(name="t", host="h", user="max@example.de", report="de")
         for photo, shown in ((b"PNG...", 1), (None, 0), (b"", 1)):
