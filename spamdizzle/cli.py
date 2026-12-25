@@ -92,6 +92,8 @@ def cmd_check(args, cfg, store):
             say("   Gesendet:        %s", found["sent"] or word("nicht gefunden (Kontakte werden nicht erkannt)"))
             if found["maybe"]:
                 say("   Unsicheres nach: %s", found["maybe"] if found["marks"] else word("%s (geht hier nicht, dafür sind Markierungen nötig)", found["maybe"]))
+            if found["news"]:
+                say("   Newsletter nach: %s", found["news"] if found["marks"] else word("%s (geht hier nicht, dafür sind Markierungen nötig)", found["news"]))
             say("   Erwünscht aus:   %s", ", ".join([word("%s (gelesen)", account.inbox)] + found["ham"]))
             if found["unused"]:
                 say("   Nicht genutzt:   %s  (liegt dort nur Erwünschtes: als ham_folders eintragen)",

@@ -21,7 +21,7 @@ TEXT = r'"(?:[^"\\]|\\.)*"'
 RAISED = ("Problem", "ConfigError", "TransferError", "BookError", "MailboxError", "LoginError", "AlarmError", "CorpusError", "refuse", "abort")
 # Was der Filter einträgt und das Terminal zeigt: Gründe, Folgen, Ergebnisse eines Imports
 NOTED = {"gelernt", "Doppelgänger", "Sperrliste", "Freigabeliste", "bekannter Kontakt", "bekannter Absender", "bekannter Spam-Absender", "zurückgeholt", "nachträglich",
-         "verschoben", "behalten", "beiseitegelegt", "zurückgelegt", "andere Maschine", "war schon weg", "nicht verschiebbar", "Probelauf", "diskret",
+         "verschoben", "behalten", "beiseitegelegt", "zurückgelegt", "einsortiert", "andere Maschine", "war schon weg", "nicht verschiebbar", "Probelauf", "diskret",
          "doppelt", "widersprüchlich", "unbrauchbar", "schon bekannt", "Absender"}
 FOREIGN = [code for code in language.LANGUAGES if code != "de"]
 

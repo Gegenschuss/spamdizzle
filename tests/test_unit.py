@@ -407,6 +407,39 @@ class TokenizerTest(unittest.TestCase):
         self.assertEqual(tokens(head + style.encode()), tokens(head + style.encode()))
 
 
+class NewsletterTest(unittest.TestCase):
+    """Was in den Ordner für Newsletter gehört: abbestellbar, aber weder Vorgang noch Gespräch"""
+    OFF = "List-Unsubscribe: <https://shop.example/weg>\r\n"
+
+    def kinds(self, headers="", **options):
+        msg = tokenizer.parse(mail("ham", 1, headers=headers, **options))
+        return tokenizer.newsletter(msg), tokenizer.personal(msg)
+
+    def test_adverts(self):
+        for subject in ("Nur heute: 20 % auf alles", "Neues aus der Werkstatt", "Black Friday endet", "Your weekly digest", "Las novedades de enero", "Nos nouveautés", "Novidades da semana",
+                        "Kontor: neue Weine", "Bordeaux im Angebot", "Encoder im Vergleich"):
+            self.assertEqual(self.kinds(self.OFF, subject=subject), (True, False), subject)
+            self.assertEqual(self.kinds(subject=subject), (False, False), subject)
+
+    def test_business_stays(self):
+        for subject in ("Ihre Rechnung Nr. 12", "Bestellbestätigung", "Versandbestätigung", "Dein Paket ist da", "Terminerinnerung", "Passwort zurücksetzen", "Ihr Konto wurde geändert",
+                        "Your order #12", "Invoice 12", "Your verification code", "Sign in from a new device", "Booking confirmed", "Your trial expires", "=?utf-8?Q?Deine_Buchung_ist_best=C3=A4tigt?=",
+                        "Tu pedido va en camino", "Factura de enero", "Votre commande", "Réinitialiser le mot de passe", "Sua fatura chegou", "Seu pedido foi enviado", "Einladung zur Versammlung"):
+            self.assertEqual(self.kinds(self.OFF, subject=subject), (False, True), subject)
+
+    def test_talk_and_machines_stay(self):
+        for header, personal in (("List-Post: <mailto:liste@verein.example>", False), ("In-Reply-To: <a@b.example>", True), ("References: <a@b.example>", True), ("Auto-Submitted: auto-generated", False)):
+            self.assertEqual(self.kinds(self.OFF + header + "\r\n", subject="neues"), (False, personal), header)
+        self.assertEqual(self.kinds(self.OFF + "Auto-Submitted: no\r\n", subject="neues"), (True, False))
+
+    def test_attached_papers_stay(self):
+        for kind, name, stays in (("application/pdf", "a.bin", True), ("application/octet-stream", "Beleg.PDF", True), ("text/calendar", "", True), ("image/png", "logo.png", False),
+                                  ("image/png", "=?utf-8?Q?k=FFaputt?=", False)):
+            raw = ("From: a@shop.example\r\nSubject: neues\r\n%sMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=x\r\n\r\n--x\r\n\r\nHallo\r\n--x\r\nContent-Type: %s\r\n"
+                   "Content-Disposition: attachment; filename=\"%s\"\r\n\r\nabc\r\n--x--\r\n" % (self.OFF, kind, name)).encode()
+            self.assertEqual(tokenizer.newsletter(tokenizer.parse(raw)), not stays, (kind, name))
+
+
 class BayesTest(unittest.TestCase):
     def test_direction_and_neutrality(self):
         self.assertEqual(bayes.score({}, 100, 100), (0.5, []))
@@ -794,18 +827,20 @@ class StoreTest(TempCase):
             s.add_wanted("t", ["a"]), s.add_wanted("u", ["a"])
             s.mark_handled("check", "t", "INBOX", 1, [5]), s.mark_handled("check", "u", "INBOX", 1, [5])
             s.set("boot:t:INBOX:1", 1), s.set("boot:u:INBOX:1", 1)
+            s.learn_habits("t", {"blatt@x.example", ""}, True), s.learn_habits("u", {"blatt@x.example"}, False)
             for name in "tu":
                 s.add_verdicts(name, [engine.Judged(1, "k", "", (), "a@x.example", "Befund", engine.Verdict("ham", .1, "gelernt", []))], "behalten")
             return state()
 
         def state():
-            return [(s.wanted(n), 5 in s.handled("check", n, "INBOX", 1), s.get("boot:%s:INBOX:1" % n)) for n in "tu"]
+            return [(s.wanted(n), 5 in s.handled("check", n, "INBOX", 1), s.get("boot:%s:INBOX:1" % n), s.habit(n, "blatt@x.example")) for n in "tu"]
         full = fill()
         s.settle("t", "ich@alt")      # erstes Mal, etwa nach einer Aktualisierung: nichts vergessen
         s.settle("t", "ich@alt")
         self.assertEqual(state(), full)
         s.settle("t", "ich@neu")
-        self.assertEqual(state(), [(0, False, None), full[1]])
+        self.assertEqual(state(), [(0, False, None, None), full[1]])
+        self.assertEqual([f[3] for f in full], [True, False])
         self.assertEqual([m["account"] for m in s.mails()], ["u"])   # auch das Protokoll des Vorgängers geht den neuen nichts an
         self.assertEqual(fill(), full)
         s.settle("t", "ich@neu")
@@ -1043,12 +1078,15 @@ class ConfigTest(TempCase):
                 text = re.sub(r"(?m)^#(\[|\w+ = )", r"\1", f.read())
             account = self.load(text).accounts[0]
             self.assertEqual((account.auth_server, account.addresses, account.port), ("mx.example." + end, ["alias@example." + end], 993))
-            self.assertEqual((account.ham_folders, account.maybe_folder), (["auto", ham], maybe))
+            self.assertEqual((account.ham_folders, account.maybe_folder, account.news_folder), (["auto", ham], maybe, "Newsletter"))
 
     def test_folder_for_unsure_mail(self):
         self.assertEqual(self.load(self.GOOD).accounts[0].maybe_folder, "")
         for bad in ("a\tb", "x" * 101, "a\x7f"):
-            self.assertRaisesRegex(config.ConfigError, "maybe_folder", self.load, self.GOOD + "maybe_folder = %s\n" % bad)
+            for key in ("maybe_folder", "news_folder"):
+                self.assertRaisesRegex(config.ConfigError, key, self.load, self.GOOD + "%s = %s\n" % (key, bad))
+        self.assertRaisesRegex(config.ConfigError, "verschiedene", self.load, self.GOOD + "maybe_folder = Neues\nnews_folder = neues\n")
+        self.assertEqual(self.load(self.GOOD + "news_folder = Blätter\n").accounts[0].news_folder, "Blätter")
 
     def test_example_is_valid(self):
         settings = []

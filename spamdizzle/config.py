@@ -63,6 +63,7 @@ class Account:
     private: bool = False   # gehört jemand anderem: Wer den Filter betreibt, sieht davon nur Zahlen
     web_password: str = ""  # eigener Zugang zur Weboberfläche, der nur dieses Postfach zeigt
     maybe_folder: str = ""  # hierhin kommen unsichere Mails von Unbekannten. Leer: Sie bleiben im Posteingang
+    news_folder: str = ""   # hierhin kommen erwünschte Newsletter. Leer: Sie bleiben im Posteingang
     report: str = ""        # Sprache des Wochenberichts, der montags in den Posteingang kommt. Leer: keiner
 
     def secret(self):
@@ -347,8 +348,11 @@ def load(path):
             raise ConfigError("[%s] security muss ssl oder starttls sein" % name)
         if account.report and account.report not in language.LANGUAGES:
             raise ConfigError("[%s] report muss leer sein oder eine dieser Sprachen: %s" % (name, ", ".join(language.LANGUAGES)))
-        if re.search(r"[\x00-\x1f\x7f]", account.maybe_folder) or len(account.maybe_folder) > 100:
-            raise ConfigError("[%s] maybe_folder ist kein brauchbarer Ordnername" % name)
+        for key, folder in (("maybe_folder", account.maybe_folder), ("news_folder", account.news_folder)):
+            if re.search(r"[\x00-\x1f\x7f]", folder) or len(folder) > 100:
+                raise ConfigError("[%s] %s ist kein brauchbarer Ordnername" % (name, key))
+        if account.news_folder and account.news_folder.lower() == account.maybe_folder.lower():
+            raise ConfigError("[%s] maybe_folder und news_folder müssen verschiedene Ordner sein" % name)
         if account.web_password and (len(account.web_password) < 8 or account.web_password in
                                      [cfg.web.password] + [a.web_password for a in cfg.accounts]):
             raise ConfigError("[%s] web_password muss mindestens 8 Zeichen haben und darf nur hier vorkommen" % name)

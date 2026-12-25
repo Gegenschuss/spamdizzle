@@ -179,7 +179,7 @@ def describe(token, words=language.Catalog()):
 GENERAL = ("active", "spam_threshold", "unsure_threshold", "min_trained", "max_age_days", "confirm_days", "ham_days",
            "learn_max", "check_interval", "learn_interval", "allow", "block", "alert")
 CONNECTION = ("host", "port", "security", "user")
-FOLDERS = ("spam_folder", "sent_folder", "ham_folders", "maybe_folder")
+FOLDERS = ("spam_folder", "sent_folder", "ham_folders", "maybe_folder", "news_folder")
 MAILBOX = CONNECTION + FOLDERS + ("addresses", "auth_server", "active", "private", "report")
 
 

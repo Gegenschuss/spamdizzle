@@ -236,6 +236,37 @@ def subject(msg):
     return _storable(decoded(header(msg, "subject")))
 
 
+# Betreffwörter, bei denen eine Mail lieber im Posteingang bleibt, auch wenn man sie abbestellen könnte: Shops, Banken und
+# Vereine verschicken Rechnungen, Termine und Codes oft über denselben Weg wie ihre Werbung.
+_BUSINESS = re.compile(
+    r"rechnung|bestell|versand|versend|liefer|zustell|paket|sendung|quittung|beleg|zahlung|bezahl|buchung|reservier|termin|passw|bestätig|sicherheit|"
+    r"anmeld|konto\b|vertrag|kündig|mahnung|erstatt|rücksend|verläng|läuft .*\bab\b|einladung|erinnerung|nachricht|ticket|"
+    r"invoice|receipt|payment|shipp|shipment|deliver|booking|reservation|appointment|confirm|verif|security|\b(sign|log)[ -]?in\b|account|contract|refund|"
+    r"renew|expir|remind|invitation|message|purchase|\b(order|codes?|statement|terms|privacy)\b|"
+    r"factura|pedido|envío|entrega|paquete|recibo|\bpagos?\b|reserva|\bcita\b|contraseña|c[óo]digo|seguridad|cuenta|contrato|reembolso|recordatorio|"
+    r"invitación|mensaje|facture|commande|livraison|expédi|colis|\breçu\b|paiement|réservation|rendez-vous|mot de passe|vérifi|sécurité|connexion|"
+    r"\bcompte\b|contrat|rembours|rappel|fatura|nota fiscal|\benvio\b|pacote|pagamento|\bsenha\b|segurança|\bconta\b|lembrete|convite|mensagem", re.I)
+
+
+def personal(msg):
+    """Antwort, Vorgang, Beleg oder Termin: gehört in den Posteingang, egal von wem"""
+    if header(msg, "in-reply-to") or header(msg, "references") or _BUSINESS.search(subject(msg)):
+        return True
+    for part in msg.walk():
+        try:
+            name = decoded(part.get_filename() or "").lower()
+        except Exception:
+            name = ""
+        if part.get_content_type() in ("text/calendar", "application/pdf") or name.endswith((".pdf", ".ics", ".xml")):
+            return True
+    return False
+
+
+def newsletter(msg):
+    """Lässt sich abbestellen und ist weder Vorgang noch Diskussion: Werbung und Rundbriefe, gewollte wie ungewollte"""
+    return bool(header(msg, "list-unsubscribe")) and not header(msg, "list-post") and not header(msg, "auto-submitted").lower().startswith("auto") and not personal(msg)
+
+
 def domain_of(address):
     return address.rpartition("@")[2]
 

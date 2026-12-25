@@ -46,7 +46,7 @@ from .store import CORPUS, damaged
 LOG = logging.getLogger("spamdizzle")
 SIGNATURE = "%d:%d:%d" % (tokenizer.VERSION, tokenizer.MAX_BYTES, tokenizer.MAX_TEXT)
 
-HAM, UNSURE, CLAIM, SPAM, MAYBE = MARKS = ("sf-ham", "sf-unsure", "sf-claim", "sf-spam", "sf-maybe")
+HAM, UNSURE, CLAIM, SPAM, MAYBE, NEWS = MARKS = ("sf-ham", "sf-unsure", "sf-claim", "sf-spam", "sf-maybe", "sf-news")
 STUCK_SECONDS = 120    # so alt muss eine Reservierung sein, bis sie als steckengeblieben gilt
 SAMPLE = 20            # so viele der neuesten Mails sieht sich inspect an
 TWIN_SECONDS = 10      # so schnell holt niemand eine Mail zurück: dann ist es eine zweite Zustellung
@@ -78,6 +78,7 @@ class Judged:
     address: str
     title: str
     verdict: Verdict
+    news: bool = False         # erwünscht, gehört aber in den Ordner für Newsletter
 
 
 def clean(text, limit=80):
@@ -177,7 +178,8 @@ class Filter:
         self.refused = False     # der Server gibt gerade nichts heraus (z. B. Tageslimit erreicht)
         self.trash = None
         self.maybe_folder = self.maybe_name = None   # der Ordner für unsichere Mails, und wie er heißen soll
-        self.looked = None       # Stand des Gelernten beim letzten Blick dort hinein
+        self.news_folder = self.news_name = None     # und der für Newsletter
+        self.looked = {}         # Stand des Gelernten beim letzten Blick dort hinein
 
     # --- Vorbereitung ---
 
@@ -213,12 +215,15 @@ class Filter:
             if rb"\all" in names[folder]:   # Gmail: „Alle Nachrichten“ enthält auch Ungelesenes
                 raise MailboxError("%s enthält auch den Posteingang und taugt nicht für ham_folders" % folder)
         self.trash = box.find_special("trash", own)
-        if account.maybe_folder:
-            self.maybe_name = box.beside(self.spam_folder, account.maybe_folder)
-            self.find_maybe(names)
-            if self.maybe_folder and self.maybe_folder in special.union([self.spam_folder, self.sent_folder, account.inbox], self.ham_folders):
-                raise MailboxError("maybe_folder muss ein eigener Ordner sein, %s dient schon einem anderen Zweck" % self.maybe_folder)
-            self.unused_folders = [f for f in self.unused_folders if f != self.maybe_folder]
+        self.maybe_name = account.maybe_folder and box.beside(self.spam_folder, account.maybe_folder)
+        self.news_name = account.news_folder and box.beside(self.spam_folder, account.news_folder)
+        self.find_own(names)
+        taken = special.union([self.spam_folder, self.sent_folder, account.inbox], self.ham_folders)
+        if self.maybe_folder and self.maybe_folder in taken:
+            raise MailboxError("maybe_folder muss ein eigener Ordner sein, %s dient schon einem anderen Zweck" % self.maybe_folder)
+        if self.news_folder and self.news_folder in taken | {self.maybe_folder}:
+            raise MailboxError("news_folder muss ein eigener Ordner sein, %s dient schon einem anderen Zweck" % self.news_folder)
+        self.unused_folders = [f for f in self.unused_folders if f not in (self.maybe_folder, self.news_folder)]
         self.marks = time.time() - float(self.store.get("nomarks:" + account.name, 0)) > NO_MARKS_SECONDS
         # Nur schreibbar geöffnet nennt der Server, ob es geht. Das löscht allenfalls das veraltete \Recent.
         for folder in (self.spam_folder, account.inbox):
@@ -226,9 +231,10 @@ class Filter:
             self.marks = self.marks and box.can_mark
         return self
 
-    def find_maybe(self, names):
-        """Inzwischen kann ihn die andere Maschine angelegt haben oder der Nutzer gelöscht"""
-        self.maybe_folder = next((f for f in (self.account.maybe_folder, self.maybe_name) if f in names), None)
+    def find_own(self, names):
+        """Inzwischen kann sie die andere Maschine angelegt haben oder der Nutzer gelöscht"""
+        self.maybe_folder = next((f for f in (self.account.maybe_folder, self.maybe_name) if self.maybe_name and f in names), None)
+        self.news_folder = next((f for f in (self.account.news_folder, self.news_name) if self.news_name and f in names), None)
 
     def mark(self, box, uids, add="", remove=""):
         try:
@@ -310,8 +316,9 @@ class Filter:
         unopposed = ("BEFORE", imap_date(cfg.confirm_days + cfg.max_age_days))
         yield self.spam_folder, "spam", ("UNDELETED",) + (
             ("OR", "KEYWORD", HAM, "OR", "UNKEYWORD", CLAIM) if self.marks else ()) + unopposed
-        yield self.account.inbox, "ham", ("UNDELETED", "SEEN", "BEFORE", imap_date(cfg.ham_days)) + (
-            ("OR", "UNKEYWORD", CLAIM, "KEYWORD", SPAM) if self.marks else ())
+        for folder in filter(None, (self.news_folder, self.account.inbox)):   # auch ein Newsletter gilt erst, wenn er gelesen ist
+            yield folder, "ham", ("UNDELETED", "SEEN", "BEFORE", imap_date(cfg.ham_days)) + (
+                ("OR", "UNKEYWORD", CLAIM, "KEYWORD", SPAM) if self.marks else ())
         for folder in self.ham_folders:
             yield folder, "ham", ("UNDELETED",)
 
@@ -324,13 +331,13 @@ class Filter:
             self.log.warning("das Programm wurde aktualisiert, dieser ältere Prozess beendet sich")
             self.stop()
             return done
-        if self.maybe_name:
-            self.find_maybe({name for _, name in box.folders()})
+        if self.maybe_name or self.news_name:
+            self.find_own({name for _, name in box.folders()})
         self.learn_contacts(box)
         for folder, label, criteria in self.training_sets(box):
             if self.stop.is_set():
                 break
-            writable = self.cfg.active and self.marks and folder in (self.spam_folder, inbox)
+            writable = self.cfg.active and self.marks and folder in (self.spam_folder, inbox, self.news_folder)
             box.select(folder, readonly=not writable)
             present, passive, decided = box.search("ALL"), set(), set()
             boot = "boot:%s:%s:%d" % (name, folder, box.validity)
@@ -341,16 +348,19 @@ class Filter:
                 if self.marks:
                     passive = set(box.search("KEYWORD", CLAIM, "UNKEYWORD", HAM))
                     decided = set(box.search("KEYWORD", HAM))
-            elif folder == inbox:
+            elif folder in (inbox, self.news_folder):
+                if self.marks and self.news_name:
+                    self.watch_habits(box)
                 rescued = self.find_rescued(box, first)
                 done["ham"] += self.learn_messages(box, rescued, "ham")
                 if writable:
                     learned = self.store.handled("learn", name, folder, box.validity)
                     self.mark(box, [u for u in rescued if u in learned], add=HAM)
-                    self.confirm_back(box)
+                    if folder == inbox:
+                        self.confirm_back(box)
                     self.release_stuck(box)
             uids = box.search(*criteria)
-            if folder == inbox:
+            if folder in (inbox, self.news_folder):
                 uids = self.long_read(box, uids, first)
             elif folder == self.spam_folder:   # auch eigene Funde, sobald sie lange genug unwidersprochen dort lagen
                 rested = self.store.rested(name, box.validity, time.time() - self.cfg.confirm_days * DAY).difference(uids)
@@ -382,7 +392,7 @@ class Filter:
         # selbst dorthin gelegt, das sind keine Urteile der anderen Maschine.
         fetched = "UNKEYWORD", SPAM, "UNKEYWORD", MAYBE
         for folder, marks in ((self.account.inbox, {HAM: ("ham", *fetched), UNSURE: ("unsure", *fetched)}),
-                              (self.maybe_folder, {MAYBE: ("unsure",)}), (self.spam_folder, {SPAM: ("spam", "KEYWORD", CLAIM)})):
+                              (self.maybe_folder, {MAYBE: ("unsure",)}), (self.news_folder, {HAM: ("ham", "KEYWORD", NEWS)}), (self.spam_folder, {SPAM: ("spam", "KEYWORD", CLAIM)})):
             if not folder:
                 continue
             box.select(folder)
@@ -448,6 +458,30 @@ class Filter:
         # Steht beides daran, ist gerade eine Maschine dabei, sie von hier in den Spamordner zu holen.
         arrived = set(box.search("KEYWORD", CLAIM, "UNKEYWORD", MAYBE)) | {uid for validity, uid in moved if uid and validity == box.validity}
         self.mark(box, sorted(arrived), add="%s %s" % (UNSURE, MAYBE), remove="%s %s" % (CLAIM, HAM))
+
+    def confirm_news(self, box, moved=()):
+        """Im Ordner für Newsletter angekommen. Mit sf-news hat der Filter sie hergelegt, sofern auch sf-ham daransteht."""
+        arrived = set(box.search("KEYWORD", CLAIM, "UNKEYWORD", NEWS, "UNKEYWORD", SPAM)) | {uid for validity, uid in moved if uid and validity == box.validity}
+        self.mark(box, sorted(arrived), add="%s %s" % (HAM, NEWS), remove="%s %s" % (CLAIM, UNSURE))
+
+    def watch_habits(self, box):
+        """Was der Nutzer selbst in den Ordner für Newsletter gezogen hat oder von dort in den Posteingang, gilt künftig für diesen
+        Absender. Was er dort hineinlegt, bekommt sf-news ohne sf-ham: So sieht es auch die andere Maschine."""
+        name, news = self.account.name, box.folder == self.news_folder
+        where, writable = (name, box.folder, box.validity), not box.readonly
+        if news:
+            if writable:
+                self.confirm_news(box)
+            fresh = set(box.search("UNDELETED", "UNKEYWORD", NEWS, "OR", "UNKEYWORD", CLAIM, "KEYWORD", SPAM))
+            uids = fresh | set(box.search("UNDELETED", "KEYWORD", NEWS, "UNKEYWORD", HAM, "UNKEYWORD", CLAIM))
+        else:
+            uids = box.search("UNDELETED", "KEYWORD", NEWS, "UNKEYWORD", CLAIM, "UNKEYWORD", SPAM)
+        known = self.store.handled("habit", *where)
+        for batch, messages in self.load(box, sorted(u for u in uids if u not in known)[-self.cfg.learn_max:], KEY_FIELDS, "habit", step=500):
+            self.store.learn_habits(name, {tokenizer.sender(tokenizer.parse(m.raw))[1] for m in messages}, news)
+            self.store.mark_handled("habit", *where, batch)
+            if news and writable:
+                self.mark(box, [u for u in batch if u in fresh], add=NEWS, remove=HAM)
 
     def confirm_back(self, box, moved=()):
         """Aus dem Ordner für unsichere Mails wieder im Posteingang angekommen, ohne Zutun des Nutzers"""
@@ -620,7 +654,7 @@ class Filter:
         if uids and self.cfg.active and not (self.marks and "CONDSTORE" in box.caps):
             # Beide Maschinen werden im selben Moment geweckt. Ohne unteilbares Reservieren hilft nur Versatz.
             pause(random.uniform(0, 3), self.stop.fd)
-        moved, unsure = [], []
+        moved, unsure, news = [], [], []
         item = "FLAGS MODSEQ " + WHOLE if self.cfg.active and self.marks and "CONDSTORE" in box.caps else WHOLE
         for batch, messages in self.load(box, uids, item, "check", tokenizer.MAX_BYTES, step=10):
             judged = [j for j in (self.judge(box, message) for message in messages) if j]
@@ -630,14 +664,16 @@ class Filter:
                 judged = [j for j in judged if j not in decided]
             aside = [j for j in judged if self.wants_aside(j)]
             unsure += aside
+            news += [j for j in judged if j.news]
             # Erst alles, was bleibt, mit einem Befehl markieren: das gilt sofort auch für die andere Maschine.
-            self.keep(box, [j for j in judged if j not in aside and (j.verdict.label != "spam" or not self.cfg.active)])
+            self.keep(box, [j for j in judged if j not in aside and not j.news and (j.verdict.label != "spam" or not self.cfg.active)])
             if self.cfg.active:
                 moved += self.remove(box, [j for j in judged if j.verdict.label == "spam"], self.spam_folder)
         moved += self.reconsider(box)
-        if unsure and not self.stop.is_set():
-            self.set_aside(box, unsure)
-        moved = [place for place in moved + self.reconsider_maybe(box) if place]
+        for mails, kind in ((unsure, "maybe"), (news, "news")):
+            if mails and not self.stop.is_set():
+                self.set_aside(box, mails, kind)
+        moved = [place for place in moved + self.reconsider_aside(box) if place]
         if moved and self.marks:
             box.select(self.spam_folder, readonly=False)
             self.confirm_moves(box, moved)
@@ -646,14 +682,22 @@ class Filter:
     def wants_aside(self, mail):
         return bool(self.maybe_name and self.cfg.active and self.marks and mail.verdict.label == "unsure" and mail.verdict.stranger)
 
-    def open_maybe(self, box):
-        """Der Ordner für unsichere Mails entsteht erst, wenn er gebraucht wird. -> geöffnet und brauchbar?"""
+    def is_news(self, address, msg, verdict):
+        """Erwünscht, aber ein Newsletter? Kontakte, Freigegebenes und Zurückgeholtes bleiben immer im Posteingang."""
+        if not (self.news_name and self.cfg.active and self.marks and verdict.label == "ham" and verdict.reason in ("gelernt", "bekannter Absender")):
+            return False
+        habit = self.store.habit(self.account.name, address)
+        return tokenizer.newsletter(msg) if habit is None else habit and not tokenizer.personal(msg)
+
+    def open_aside(self, box, kind):
+        """Der Ordner für unsichere Mails oder der für Newsletter entsteht erst, wenn er gebraucht wird. -> geöffnet und brauchbar?"""
+        name = getattr(self, kind + "_name")
         try:
-            if not self.maybe_folder:
-                box.create(self.maybe_name)
-                self.maybe_folder = self.maybe_name
-                self.log.info("Ordner %s angelegt", self.maybe_name)
-            box.select(self.maybe_folder, readonly=False)
+            if not getattr(self, kind + "_folder"):
+                box.create(name)
+                setattr(self, kind + "_folder", name)
+                self.log.info("Ordner %s angelegt", name)
+            box.select(getattr(self, kind + "_folder"), readonly=False)
             if box.can_mark:   # sonst wüsste später niemand, wer eine Mail von dort weggelegt hat
                 return True
             why = MailboxError("der Server speichert dort keine Markierungen")
@@ -661,33 +705,35 @@ class Filter:
             raise
         except (MailboxError, imaplib.IMAP4.error) as e:
             why = e
-        self.log.warning("Ordner %s ist nicht nutzbar, unsichere Mails bleiben im Posteingang: %s", self.maybe_name, why)
-        self.maybe_folder = self.maybe_name = None   # bis zur nächsten Verbindung
+        self.log.warning("Ordner %s ist nicht nutzbar, alles bleibt im Posteingang: %s", name, why)
+        setattr(self, kind + "_folder", None)   # bis zur nächsten Verbindung
+        setattr(self, kind + "_name", None)
         return False
 
-    def set_aside(self, box, mails):
-        """Legt unsichere Mails von Unbekannten auf Wunsch in einen eigenen Ordner statt in den Posteingang."""
-        usable = self.open_maybe(box)
+    def set_aside(self, box, mails, kind):
+        """Legt unsichere Mails von Unbekannten oder Newsletter auf Wunsch in einen eigenen Ordner statt in den Posteingang."""
+        usable = self.open_aside(box, kind)
+        folder = getattr(self, kind + "_folder")
         box.select(self.account.inbox, readonly=False)
         if not usable:
             return self.keep(box, mails)
-        places = [place for i in range(0, len(mails), 10) if self.marks for place in self.remove(box, mails[i:i + 10], self.maybe_folder)]
+        places = [place for i in range(0, len(mails), 10) if self.marks for place in self.remove(box, mails[i:i + 10], folder)]
         if any(places) and self.marks:
-            box.select(self.maybe_folder, readonly=False)
-            self.confirm_maybe(box, [place for place in places if place])
-            arrived = [place[1] for place in places if place and place[1] and place[0] == box.validity]
-            for purpose in ("check", "again"):
-                self.store.mark_handled(purpose, self.account.name, self.maybe_folder, box.validity, arrived)
+            box.select(folder, readonly=False)
+            (self.confirm_maybe if kind == "maybe" else self.confirm_news)(box, [place for place in places if place])
+            arrived = {place[1]: mail for place, mail in zip(places, mails) if place and place[1] and place[0] == box.validity}
+            self.store.mark_handled("check", self.account.name, folder, box.validity, arrived)
+            self.store.mark_handled("again", self.account.name, folder, box.validity, [u for u, mail in arrived.items() if mail.verdict.score >= WAVERED])
 
-    def reconsider_maybe(self, box):
+    def reconsider_aside(self, box):
         """Der zweite Blick auch auf das Beiseitegelegte. Was inzwischen unverdächtig ist, kommt in den Posteingang. Nach drei
-        Tagen betraf das im Test 8 von 15 erwünschten und 1 von 104 Spam-Mails."""
-        since = self.store.model_time()
-        if not self.maybe_folder or not self.cfg.active or not self.marks or self.looked == since or self.stop.is_set():
-            return []
-        box.select(self.maybe_folder, readonly=False)
-        moved = self.reconsider(box)
-        self.looked = since
+        Tagen betraf das im Test 8 von 15 erwünschten und 1 von 104 Spam-Mails. Newsletter bleiben, wenn sie kein Spam sind."""
+        since, moved = self.store.model_time(), []
+        for folder in filter(None, (self.maybe_folder, self.news_folder)):
+            if self.cfg.active and self.marks and self.looked.get(folder) != since and not self.stop.is_set():
+                box.select(folder, readonly=False)
+                moved += self.reconsider(box)
+                self.looked[folder] = since
         return moved
 
     def reconsider(self, box):
@@ -751,7 +797,9 @@ class Filter:
             verdict = Verdict("ham", 0.0, "zurückgeholt")
         else:
             verdict = self.classify(msg, tokens)
-        return self.judged(message, parsed, verdict)
+        mail = self.judged(message, parsed, verdict)
+        mail.news = box.folder == self.account.inbox and self.is_news(tokenizer.sender(msg)[1], msg, verdict)
+        return mail
 
     @staticmethod
     def judged(message, parsed, verdict):
@@ -793,7 +841,7 @@ class Filter:
             return True
 
     def remove(self, box, mails, folder, again=False):
-        """Verschiebt in den Spamordner, in den für unsichere Mails oder von dort zurück, wenn es geht alle mit einem Befehl.
+        """Verschiebt in den Spamordner, in den für unsichere Mails oder für Newsletter oder von dort zurück, wenn es geht alle mit einem Befehl.
         Bei welchen schon einmal die Verbindung abriss, die kommen einzeln und zuletzt. -> [(uidvalidity, uid) am Ziel oder None]"""
         risky, places = self.store.handled("unmovable", self.account.name, box.folder, box.validity), {}
         for group in [[m for m in mails if m.uid not in risky]] + [[m] for m in mails if m.uid in risky]:
@@ -850,7 +898,7 @@ class Filter:
                 self.store.add_junked(name, validity, [(m.key, m.received, places[m.uid][1]) for m in there
                                                        if places[m.uid][0] == validity], moved=True)
         self.record(box, there, "verschoben" if folder == self.spam_folder else
-                    "zurückgelegt" if folder == self.account.inbox else "beiseitegelegt", again)
+                    "zurückgelegt" if folder == self.account.inbox else "einsortiert" if folder == self.news_folder else "beiseitegelegt", again)
         self.record(box, [m for m in mails if m.uid in places and not places[m.uid]], "war schon weg", again)
         return places
 
@@ -912,7 +960,7 @@ class Filter:
     def correct(self, box, key, received, spam):
         """Legt eine Mail dorthin, wo sie hingehört, wie es der Nutzer im Mailprogramm täte. Gelernt wird daraus beim
         nächsten Durchgang, auf jeder Maschine. -> 'moved', 'there' (lag schon richtig) oder 'gone'"""
-        places = [self.account.inbox, self.maybe_folder, self.spam_folder]   # am Ziel zuletzt
+        places = [self.account.inbox, self.news_folder, self.maybe_folder, self.spam_folder]   # am Ziel zuletzt
         target = places[-1] if spam else places[0]
         for folder in filter(None, places if spam else reversed(places)):
             box.select(folder, readonly=False)
@@ -921,6 +969,8 @@ class Filter:
                 break
         else:
             return "gone"
+        if folder == self.news_folder and not spam:   # liegt schon bei Erwünschtem
+            return "there"
         if self.marks:   # Die Regeln oben gelten auch hier: sf-ham im Spamordner und sf-spam im Posteingang ist der Nutzer.
             self.mark(box, uids, add=HAM if spam else SPAM)
         if folder == target:
@@ -967,7 +1017,7 @@ def inspect(worker, box):
         names = []
     entry, text = auth_advice(names, account.auth_server)
     return {"folders": worker.folders, "spam": worker.spam_folder, "sent": worker.sent_folder, "ham": worker.ham_folders,
-            "unused": worker.unused_folders, "maybe": worker.maybe_folder or worker.maybe_name, "marks": worker.marks, "move": "MOVE" in box.caps, "idle": "IDLE" in box.caps,
+            "unused": worker.unused_folders, "maybe": worker.maybe_folder or worker.maybe_name, "news": worker.news_folder or worker.news_name, "marks": worker.marks, "move": "MOVE" in box.caps, "idle": "IDLE" in box.caps,
             "material": material, "auth": entry, "auth_text": text}
 
 

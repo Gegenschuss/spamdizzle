@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS junked(account TEXT, key TEXT, received TEXT, validit
 CREATE TABLE IF NOT EXISTS handled(purpose TEXT, account TEXT, folder TEXT, validity INT, uid INT, ts REAL,
     PRIMARY KEY(purpose, account, folder, validity, uid)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS wanted(account TEXT, key TEXT, PRIMARY KEY(account, key)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS habits(account TEXT, address TEXT, news INT NOT NULL, PRIMARY KEY(account, address)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS contacts(address TEXT PRIMARY KEY) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS book_contacts(address TEXT, book TEXT, PRIMARY KEY(address, book)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS books(name TEXT PRIMARY KEY, source TEXT, tried REAL, ok REAL, problem TEXT);
@@ -251,7 +252,7 @@ class Store:
             return
         with self.transaction() as db:
             if before is not None:
-                for table in ("wanted", "handled", "junked", "verdicts"):
+                for table in ("wanted", "handled", "junked", "verdicts", "habits"):
                     db.execute("DELETE FROM %s WHERE account=?" % table, (account,))
                 boot = "boot:%s:" % account
                 db.execute("DELETE FROM meta WHERE key IN (?,?,?,?) OR substr(key,1,?)=?",
@@ -586,6 +587,16 @@ class Store:
     def add_contacts(self, addresses):
         with self.transaction() as db:
             db.executemany("INSERT OR IGNORE INTO contacts VALUES(?)", [(a,) for a in addresses])
+
+    def learn_habits(self, account, addresses, news):
+        """Wohin der Nutzer Mails dieser Absender gezogen hat: news = in den Ordner für Newsletter oder von dort zurück"""
+        with self.transaction() as db:
+            db.executemany("INSERT OR REPLACE INTO habits VALUES(?,?,?)", [(account, a, int(news)) for a in sorted(addresses) if a])
+
+    def habit(self, account, address):
+        """-> True: in den Ordner für Newsletter, False: in den Posteingang, None: Dazu hat er sich nie geäußert"""
+        found = self._rows("SELECT news FROM habits WHERE account=? AND address=?", (account, address))
+        return bool(found[0][0]) if found else None
 
     def is_contact(self, address):
         return bool(self._rows("SELECT 1 FROM contacts WHERE address=? UNION ALL "

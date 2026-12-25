@@ -141,7 +141,7 @@ const options = (name, value, list) => el("select", { name }, ...list.map(([key,
 function drawEditor() {
   const old = byName(editing), moved = !old && packed(editing), a = old || moved || { name: "", host: "", user: "", port: 993, security: "ssl", spam_folder: "auto", sent_folder: "auto",
     ham_folders: ["auto"], addresses: [], auth_server: "", active: true, private: false };
-  const aside = a.maybe_folder || t("Vielleicht Spam");
+  const aside = a.maybe_folder || t("Vielleicht Spam"), news = a.news_folder || "Newsletter";
   const form = el("form", { id: "account-form", on: { submit: submit, input: changed } },
     el("button", { className: "plain close", type: "button", textContent: t("Schließen"), on: { click: close } }),
     el("h2", { textContent: a.name || t("Neues Postfach") }),
@@ -164,6 +164,9 @@ function drawEditor() {
     el("label", { className: "line whose" }, el("input", { type: "checkbox", name: "maybe_folder", value: aside, checked: Boolean(a.maybe_folder) }), el("span", { textContent: t("Unsicheres beiseitelegen") }),
       el("small", { textContent: tone(t("Riecht eine Mail komisch und stammt von Unbekannten, legt Dieter sie in den Ordner „{0}“ statt in den Posteingang. Im Test kam so nur noch halb so viel Spam dorthin. Sieh aber ab und zu hinein: Etwa jede achte Mail darin war erwünscht.", aside),
         t("Unsichere Mails von unbekannten Absendern kommen in den Ordner „{0}“ statt in den Posteingang. Im Test kam so nur noch halb so viel Spam dorthin. Sieh aber regelmäßig hinein: Etwa jede achte Mail darin war erwünscht.", aside)) })),
+    el("label", { className: "line whose" }, el("input", { type: "checkbox", name: "news_folder", value: news, checked: Boolean(a.news_folder) }), el("span", { textContent: t("Newsletter in einen eigenen Ordner") }),
+      el("small", { textContent: tone(t("Werbung, die du bestellt hast, trägt Dieter in den Ordner „{0}“. Rechnungen, Termine und Codes bleiben im Posteingang, Post von deinen Kontakten auch. Liegt etwas falsch, zieh es hinüber: Dann weiß Dieter für diesen Absender Bescheid.", news),
+        t("Erwünschte Werbung und Rundbriefe kommen in den Ordner „{0}“. Rechnungen, Termine und Codes bleiben im Posteingang, Post von deinen Kontakten auch. Liegt etwas falsch, zieh es hinüber, dann gilt das künftig für diesen Absender.", news)) })),
     el("label", { className: "line whose" }, el("input", { type: "checkbox", name: "report", value: a.report || document.documentElement.lang, checked: Boolean(a.report) }), el("span", { textContent: t("Wochenbericht") }),
       el("small", { textContent: tone("Montags legt Dieter eine kurze Mail in dieses Postfach: was verputzt wurde und was nur knapp auf dem Teller gelandet ist. Nur, solange auch wirklich aussortiert wird.",
         "Montags liegt eine kurze Mail in diesem Postfach: Zahlen der Woche und die knappsten Urteile. Nur, solange der Filter aktiv ist.") })),
@@ -201,7 +204,7 @@ function drawFolders(a) {
   // Was eingestellt ist, bleibt wählbar, auch wenn es in einer Freigabe liegt und hier nicht aufgezählt wird.
   const all = set => [...new Set([...found.folders, ...set.filter(f => f !== "auto")])];
   const select = (name, label, value, now) => field(label, options(name, value, [["auto", auto(value === "auto" ? now : "")], ...all([value]).map(f => [f, f])]));
-  const free = all(a.ham_folders).filter(f => a.ham_folders.includes(f) || ![found.spam, found.sent, found.maybe, "INBOX"].includes(f));
+  const free = all(a.ham_folders).filter(f => a.ham_folders.includes(f) || ![found.spam, found.sent, found.maybe, found.news, "INBOX"].includes(f));
   $("folders").replaceChildren(
     select("spam_folder", t("Spamordner"), a.spam_folder, found.spam),
     select("sent_folder", t("Gesendet"), a.sent_folder, found.sent),
@@ -253,6 +256,7 @@ function drawLook(message, bad) {
       found.problem ? line(false, found.problem) : null,
       ...(found.material || []).map(([n, label, folder]) => line(n > 0, label === "spam" ? t("{0} zum Lernen als Spam in {1}", plural(n, "Mail", "Mails"), folder) : t("{0} zum Lernen als erwünscht in {1}", plural(n, "Mail", "Mails"), folder))),
       found.problem ? null : line(found.marks, found.marks ? t("Zwei Maschinen können sich absprechen") : t("Der Server speichert keine Markierungen, jede Maschine arbeitet für sich")),
+      found.news && !found.marks ? line(false, t("Ohne Markierungen bleiben auch Newsletter im Posteingang")) : null,
       found.maybe && !found.marks ? line(false, t("Ohne Markierungen bleibt auch Unsicheres im Posteingang")) : null,
       found.problem ? null : line(found.move, found.move ? t("Mails lassen sich in einem Schritt verschieben") : t("Verschieben geht nur als Kopieren und Löschen"))));
 }
@@ -260,6 +264,7 @@ function drawLook(message, bad) {
 function values(form) {
   const at = form.elements, data = { name: editing || at.name.value.trim(), user: at.user.value.trim(), host: at.host.value.trim(),
     port: Number(at.port.value), security: at.security.value, private: at.private.checked, report: at.report.checked ? at.report.value : "", maybe_folder: at.maybe_folder.checked ? at.maybe_folder.value : "",
+    news_folder: at.news_folder.checked ? at.news_folder.value : "",
     addresses: at.addresses.value.split(",").map(s => s.trim()).filter(Boolean) };
   if (at.password.value) data.password = at.password.value;
   if (at.auth_server) data.auth_server = at.auth_server.value.trim();

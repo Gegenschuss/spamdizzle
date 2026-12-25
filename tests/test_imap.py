@@ -447,10 +447,10 @@ class FlowTest(ImapCase):
     def test_quiet_rounds_load_nothing_and_leave_nothing_behind(self):
         self.train(20)
         self.put(SENT, mail("ham", 900).replace(b"To: ich@studio.example", b"To: kunde@firma.example"))
-        worker, box = self.machine(account=self.account(maybe_folder="Vielleicht Spam"))
+        worker, box = self.machine(account=self.account(maybe_folder="Vielleicht Spam", news_folder="Newsletter"))
         worker.learn(box)
         self.assertTrue(worker.trained())   # genau genug
-        self.new("ham"), self.new("spam"), self.new("ham", body="gewinn casino termin freigabe drehplan bonus projekt gratis")
+        self.new("ham"), self.new("ham", subject="neues", headers="List-Unsubscribe: <https://shop.example/weg>\r\n"), self.new("spam"), self.new("ham", body="gewinn casino termin freigabe drehplan bonus projekt gratis")
         self.put("Junk", mail("spam", 77)), self.put("INBOX", b"kaputt")
         for _ in range(4):   # nach jedem Lernen darf er über Unsicheres noch einmal nachdenken
             worker.check(box), worker.learn(box)
@@ -1405,6 +1405,187 @@ class AsideTest(ImapCase):
         self.assertEqual({tuple(m) for m in aside.values()}, {("sf-maybe", "sf-unsure")})
 
 
+class NewsTest(ImapCase):
+    """Erwünschte Newsletter kommen auf Wunsch in einen eigenen Ordner, und wer hineingehört, lernt er vom Nutzer"""
+    NAME, OFF = "Newsletter", "List-Unsubscribe: <https://shop.example/weg>\r\n"
+
+    def machine(self, name="a", active=True, folder=NAME, **options):
+        return super().machine(name, active, self.account(news_folder=folder), **options)
+
+    def setUp(self):
+        super().setUp()
+        patch = mock.patch("spamdizzle.store.MODEL_PAUSE", 0)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.train()
+        (self.a, self.box_a), (self.b, self.box_b) = self.machine("a"), self.machine("b")
+        self.rounds(1)
+
+    def rounds(self, n=2):
+        for _ in range(n):
+            for worker, box in ((self.a, self.box_a), (self.b, self.box_b)):
+                worker.learn(box)
+                worker.check(box)
+
+    def news(self, sender="post@shop.example", subject="neues projekt storyboard", headers=OFF):
+        return self.new("ham", sender=sender, subject=subject, headers=headers)
+
+    def where(self, start):
+        return next(folder for folder in (self.NAME, "INBOX", "Junk") if folder in self.folders() and start in self.content(folder))
+
+    def folders(self):
+        return [n for _, n in self.box_a.folders()]
+
+    def test_newsletters_and_nothing_else(self):
+        plain, spam = self.new("ham"), self.new("spam", headers=self.OFF)
+        self.a.check(self.box_a)
+        self.assertNotIn(self.NAME, self.folders())   # entsteht erst, wenn er gebraucht wird
+        news, bill = self.news(), self.news(subject="Ihre Rechnung zum projekt")
+        talk = self.news(headers=self.OFF + "List-Post: <mailto:liste@verein.example>\r\n")
+        self.a.check(self.box_a)
+        self.assertEqual(self.content(self.NAME), {news: ["sf-ham", "sf-news"]})
+        self.assertLessEqual({plain, bill, talk}, set(self.content("INBOX")))
+        self.assertIn(spam, self.content("Junk"))
+        self.rounds()
+        self.assertEqual(self.content(self.NAME), {news: ["sf-ham", "sf-news"]})
+        actions = [[r["action"] for r in w.store.mails(limit=99) if r["subject"] == "neues projekt storyboard" and r["label"] == "ham"] for w in (self.a, self.b)]
+        self.assertEqual([sorted(a)[-1] for a in actions], ["einsortiert", "andere Maschine"])
+        self.assertEqual([w.store.habit("t", "post@shop.example") for w in (self.a, self.b)], [None, None])   # was er selbst hinlegt, sagt nichts
+        self.assertNotIn(self.NAME, self.machine("c")[0].unused_folders)
+
+    def test_dragged_back_stays_from_now_on(self):
+        first = self.news()
+        self.a.check(self.box_a)
+        self.user_move(first, self.NAME, "INBOX")
+        self.rounds()
+        self.assertEqual(self.where(first), "INBOX")
+        for worker, box in ((self.a, self.box_a), (self.b, self.box_b)):
+            second, other = self.news(), self.news("post@anders%s.example" % worker.cfg.min_trained)
+            worker.check(box)
+            self.assertEqual((self.where(second), self.where(other)), ("INBOX", self.NAME))
+
+    def test_dragged_there_brings_the_others_too(self):
+        first = self.news("chef@verein.example", headers="")
+        self.rounds()
+        self.assertEqual(self.where(first), "INBOX")
+        self.user_move(first, "INBOX", self.NAME) if self.NAME in self.folders() else (self.me.create(self.NAME), self.user_move(first, "INBOX", self.NAME))
+        self.rounds()
+        self.assertEqual(self.content(self.NAME), {first: ["sf-news"]})
+        for worker, box in ((self.a, self.box_a), (self.b, self.box_b)):
+            second, bill = self.news("chef@verein.example", headers=""), self.news("chef@verein.example", "Rechnung projekt", "")
+            worker.check(box)
+            self.assertEqual((self.where(second), self.where(bill)), (self.NAME, "INBOX"))
+        self.user_move(first, self.NAME, "INBOX")   # doch nicht
+        self.rounds()
+        self.assertEqual([w.store.habit("t", "chef@verein.example") for w in (self.a, self.b)], [False, False])
+
+    def test_a_folder_that_was_there_before(self):
+        self.me.create(self.NAME)
+        self.put(self.NAME, mail("ham", 800, sender="blatt@verein.example"), r"(\Seen)", OLD)
+        self.put(self.NAME, mail("ham", 801, sender="ungelesen@verein.example"), "", OLD)
+        worker, box = self.machine("neu")
+        worker.learn(box)
+        keys = [tokenizer.message_key(tokenizer.parse(mail("ham", n, sender=s))) for n, s in ((800, "blatt@verein.example"), (801, "ungelesen@verein.example"))]
+        self.assertEqual([worker.store.learned_as(k) is not None for k in keys], [True, False])   # Ungelesenes kann noch Spam sein
+        fresh = self.news("blatt@verein.example", headers="")
+        worker.check(box)
+        self.assertEqual(self.where(fresh), self.NAME)
+
+    def test_contacts_and_allowed_senders_stay(self):
+        self.a.store.add_contacts({"freund@shop.example"})
+        self.a.cfg.allow = ["wichtig.example"]
+        starts = [self.news(s) for s in ("freund@shop.example", "post@wichtig.example")]
+        self.a.check(self.box_a)
+        self.assertEqual([self.where(s) for s in starts], ["INBOX"] * 2)
+
+    def test_dragged_from_there_to_junk_and_back(self):
+        start = self.news()
+        self.a.check(self.box_a)
+        key = self.a.store.mail(next(r["id"] for r in self.a.store.mails(limit=99) if r["action"] == "einsortiert"))["key"]
+        learned = lambda: [(w.store.learned_as(key) or (None,))[0] for w in (self.a, self.b)]
+        self.user_move(start, self.NAME, "Junk")
+        self.rounds()
+        self.assertEqual(learned(), ["spam", "spam"])
+        self.user_move(start, "Junk", self.NAME)
+        self.rounds()
+        self.assertEqual((learned(), self.where(start)), (["ham", "ham"], self.NAME))
+
+    def test_found_spam_dragged_there_is_wanted(self):
+        self.news()   # damit es den Ordner gibt
+        start = self.new("spam")
+        self.a.check(self.box_a)
+        self.assertEqual(self.where(start), "Junk")
+        key = self.a.store.mail(next(r["id"] for r in self.a.store.mails(limit=99) if r["label"] == "spam"))["key"]
+        self.user_move(start, "Junk", self.NAME)
+        self.rounds()
+        self.assertEqual([w.store.learned_as(key)[0] for w in (self.a, self.b)], ["ham", "ham"])
+        self.assertEqual(self.where(start), self.NAME)
+
+    def test_only_if_wanted_active_and_possible(self):
+        for name, options in (("aus", {"folder": ""}), ("probe", {"active": False})):
+            worker, box = self.machine(name, **options)
+            worker.learn(box)
+            start = self.news()
+            worker.check(box)
+            self.assertIn(start, self.content("INBOX"))
+        self.assertNotIn(self.NAME, self.folders())
+        start = self.news()
+        with mock.patch.object(self.box_a, "create", side_effect=imapbox.MailboxError("CREATE: Permission denied")), self.assertLogs("spamdizzle", "WARNING"):
+            self.a.check(self.box_a)
+        self.assertEqual(self.content("INBOX")[start], ["sf-ham"])
+        with self.assertRaisesRegex(imapbox.MailboxError, "eigener Ordner"):
+            self.machine("d", folder="Archive")
+
+    def test_corrected_in_the_browser(self):
+        start = self.news()
+        self.a.check(self.box_a)
+        entry = self.a.store.mail(next(r["id"] for r in self.a.store.mails(limit=99) if r["action"] == "einsortiert"))
+        self.assertEqual(self.a.correct(self.box_a, entry["key"], entry["received"], False), "there")
+        self.assertEqual(self.content(self.NAME), {start: ["sf-ham", "sf-news"]})
+        self.assertEqual(self.a.correct(self.box_a, entry["key"], entry["received"], True), "moved")
+        self.rounds()
+        self.assertEqual([w.store.learned_as(entry["key"])[0] for w in (self.a, self.b)], ["spam", "spam"])
+        self.assertEqual(self.where(start), "Junk")
+
+    def test_machine_died_in_between(self):
+        start = self.news()
+        with mock.patch.object(self.a, "confirm_news", side_effect=OSError), self.assertRaises(OSError):
+            self.a.check(self.box_a)
+        self.assertEqual(self.content(self.NAME), {start: ["sf-claim"]})
+        self.b.prepare(self.box_b)
+        self.b.learn(self.box_b)
+        self.assertEqual(self.content(self.NAME), {start: ["sf-ham", "sf-news"]})
+        self.assertIsNone(self.b.store.habit("t", "post@shop.example"))
+
+    def test_both_at_the_same_moment(self):
+        starts, problems = {self.news("post@shop%d.example" % i) for i in range(12)}, []
+
+        def go(worker, box):
+            try:
+                worker.check(box)
+            except Exception as e:
+                problems.append(e)
+        with mock.patch("spamdizzle.engine.pause"):
+            threads = [threading.Thread(target=go, args=one) for one in ((self.a, self.box_a), (self.b, self.box_b))]
+            [t.start() for t in threads]
+            [t.join() for t in threads]
+        self.assertEqual(problems, [])
+        with mock.patch.object(engine, "STUCK_SECONDS", -1):   # sehr selten geben beide im selben Augenblick nach
+            self.rounds(3)
+        self.assertEqual(self.content(self.NAME), {start: ["sf-ham", "sf-news"] for start in starts})
+
+    def test_second_look(self):
+        wave = SecondLookTest.WAVE
+        start = self.new("ham", sender="info@neu.example", subject="einladen hallenbau", body=wave, headers=self.OFF)
+        self.a.check(self.box_a)
+        if self.where(start) == "INBOX":   # für die Prüfung hier zählt nur, dass er schwankte und sie dort liegt
+            self.skipTest("gilt schon als unsicher")
+        for i in range(6):
+            self.put("Junk", mail("spam", 700 + i, sender="info@neu%d.example" % i, subject="einladung hallenbau", body=wave), when=OLD)
+        self.rounds()
+        self.assertEqual(self.where(start), "Junk")
+
+
 class ChaosTest(AsideTest):
     """Zwei Maschinen und ein Nutzer in zufälliger Reihenfolge, dazu Verbindungen, die mitten in der Arbeit abreißen,
     eine volle Platte und Maschinen, die in den Probelauf wechseln und wieder zurück.
@@ -1417,10 +1598,15 @@ class ChaosTest(AsideTest):
         patch.start()
         self.addCleanup(patch.stop)
 
+    NEWS = "Newsletter"
+
+    def account(self, **options):
+        return super().account(news_folder=self.NEWS, **options)
+
     def places(self):
         """{Message-ID: [(Ordner, UID, Markierungen)]}"""
         out = {}
-        for folder in ("INBOX", "Junk", self.NAME):
+        for folder in ("INBOX", "Junk", self.NAME, self.NEWS):
             if self.me.select(imapbox.encode_folder('"%s"' % folder), readonly=True)[0] != "OK":
                 continue
             for part in self.me.uid("FETCH", "1:*", "(UID FLAGS BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")[1]:
@@ -1471,25 +1657,31 @@ class ChaosTest(AsideTest):
         worker.prepare(getattr(self, "box_" + name))
 
     def play(self, dice):
-        keys, wishes, unseen = {}, {}, set()
+        keys, wishes, unseen, quiet = {}, {}, set(), set()
         for _ in range(self.ROUNDS):
             now = dice.random()
             if now < .35:   # neue Post
-                n, kind = next(self.number), dice.choice(["spam", "ham", "odd", "odd", "odd"])
-                raw = mail(kind, n) if kind != "odd" else mail("ham", n, sender="info@neu%d.example" % dice.randrange(9), subject="hallenbau %d" % n,
+                n, kind = next(self.number), dice.choice(["spam", "ham", "news", "news", "odd", "odd", "odd"])
+                raw = mail(kind, n) if kind in ("spam", "ham") else mail("ham", n, sender="post@shop%d.example" % dice.randrange(5), subject="neues",
+                                                                         headers=NewsTest.OFF) if kind == "news" else mail("ham", n, sender="info@neu%d.example" % dice.randrange(9), subject="hallenbau %d" % n,
                                                                 body=" ".join(dice.sample(self.WAVE.split(), dice.randrange(6, 12))))
                 msg = tokenizer.parse(raw)
                 keys[msg["Message-ID"].strip("<>").encode()] = tokenizer.message_key(msg)
                 self.put("INBOX", raw)
             elif now < .5 and keys:   # der Nutzer verschiebt etwas
-                id_, target = dice.choice(sorted(keys)), dice.choice(["INBOX", "Junk"])
+                id_, target = dice.choice(sorted(keys)), dice.choice(["INBOX", "INBOX", "Junk", "Junk", self.NEWS])
                 (folder, uid, flags), = self.places()[id_]
                 if folder != target and (folder == "Junk" or "sf-claim" not in flags):
                     self.me.select(imapbox.encode_folder('"%s"' % folder))
-                    self.me.uid("MOVE", uid, target)
+                    if self.me.uid("MOVE", uid, target)[0] != "OK":   # den für Newsletter gibt es noch nicht
+                        continue
                     wishes[id_] = target
+                    if target == self.NEWS or "sf-news" in flags:   # gelesen ist sie noch nicht, also lernt daraus auch niemand
+                        (quiet.discard if flags & {"sf-spam", "sf-maybe"} else quiet.add)(id_)
+                    else:
+                        quiet.discard(id_)
                     # Hin und zurück, bevor eine Maschine nachsah: Davon kann sie nichts wissen.
-                    (unseen.add if target == "INBOX" and not flags & {"sf-spam", "sf-maybe"} else unseen.discard)(id_)
+                    (unseen.add if target == "INBOX" and not flags & {"sf-spam", "sf-maybe", "sf-news"} else unseen.discard)(id_)
             elif now < .55:   # eine Maschine geht in den Probelauf oder kommt wieder heraus
                 self.switch(dice.choice("ab"))
             else:
@@ -1508,12 +1700,14 @@ class ChaosTest(AsideTest):
             learned = {(w.store.learned_as(key) or (None,))[0] for w in (self.a, self.b)}
             if id_ in unseen:
                 continue
-            if id_ in wishes:
-                self.assertEqual((folder, learned), (wishes[id_], {"ham" if wishes[id_] == "INBOX" else "spam"}))
+            if id_ in quiet and wishes[id_] != "Junk":
+                self.assertEqual(folder, wishes[id_])
+            elif id_ in wishes:
+                self.assertEqual((folder, learned), (wishes[id_], {"spam" if wishes[id_] == "Junk" else "ham"}))
             else:   # von selbst lernt so schnell niemand etwas
                 self.assertEqual(learned, {None})
-                due = {"INBOX": set(), "Junk": {"sf-claim", "sf-spam"}, self.NAME: {"sf-maybe"}}[folder]
-                self.assertEqual(flags - {"sf-ham", "sf-unsure"} - ({"sf-maybe"} if folder == "Junk" else set()), due)
+                due = {"INBOX": set(), "Junk": {"sf-claim", "sf-spam"}, self.NAME: {"sf-maybe"}, self.NEWS: {"sf-news"}}[folder]
+                self.assertEqual(flags - {"sf-ham", "sf-unsure"} - ({"sf-maybe", "sf-news"} if folder == "Junk" else set()), due)
 
     def test_random_order(self):
         seed = random.randrange(10 ** 6)

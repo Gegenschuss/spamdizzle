@@ -57,6 +57,11 @@ Erwünschtes kam. Im Test über elf Monate (siehe unten) kamen so nur noch 8 sta
 Im Ordner lagen 104 Spam-Mails und 15 erwünschte, hineinsehen muss man also. Voreingestellt ist er deshalb aus, und er
 braucht einen Server mit Markierungen.
 
+Auch erwünschte Newsletter dürfen auf Wunsch in einen eigenen Ordner (`news_folder`). Dorthin kommt, was sich abbestellen
+lässt und weder Rechnung, Termin, Code noch Antwort ist und nicht von einem Kontakt stammt. Liegt etwas falsch, zieht man es
+in den richtigen Ordner: Das gilt ab dann für diesen Absender, auf beiden Maschinen. Gelernt wird aus dem Ordner wie aus dem
+Posteingang, also erst, wenn etwas gelesen ist.
+
 Schwankte der Filter bei einer Mail und lernt er danach Ähnliches als Spam, urteilt er noch einmal, solange sie ungelesen
 ist. Die Hürde liegt dann höher, bei 0,95 statt 0,9. So erwischt er auch die ersten Mails einer Welle.
 Im Zwischenordner gilt das in beide Richtungen: Erscheint ihm eine Mail inzwischen unverdächtig, legt er sie zurück in den
@@ -175,7 +180,7 @@ Konfiguration `ca_file` im Abschnitt `[addressbook:NAME]` angeben.
 | --- | --- |
 | Spamordner, vom Nutzer oder Anbieter dorthin gelegt | Spam, sofort |
 | Spamordner, vom Filter dorthin gelegt | Spam, frühestens nach `confirm_days` ohne Widerspruch |
-| Posteingang, seit `ham_days` gelesen | erwünscht |
+| Posteingang oder `news_folder`, seit `ham_days` gelesen | erwünscht |
 | Archiv und eigene `ham_folders` | erwünscht |
 | Posteingang, aus dem Spamordner oder `maybe_folder` zurückgeholt | erwünscht, sofort |
 | `maybe_folder` | nichts, bis du die Mail von dort in den Posteingang oder den Spamordner ziehst |

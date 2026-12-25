@@ -59,6 +59,11 @@ the eleven-month test described below, only 8 instead of 17 out of 100 spam emai
 104 spam emails and 15 wanted ones, so you do have to look inside. That is why it is off by default. It needs a server that
 stores marks.
 
+Wanted newsletters can have a folder of their own as well (`news_folder`). It takes everything that can be unsubscribed from
+and is not an invoice, appointment, code or reply and does not come from a contact. If something is in the wrong place, drag it
+to the right folder: from then on, this applies to that sender, on both machines. The filter learns from the folder as it does
+from the inbox, that is, only once an email has been read.
+
 If the filter was undecided about an email and learns something similar as spam later on, it judges the email again as long as
 it is unread. The bar is higher then, 0.95 instead of 0.9. That is how it also catches the first emails of a wave.
 For the extra folder this works both ways: if an email no longer looks suspicious, it goes back to the inbox. After three days
@@ -177,7 +182,7 @@ runs on the same machine (`http://localhost:...`). For a self-signed certificate
 | --- | --- |
 | Spam folder, put there by you or your provider | spam, at once |
 | Spam folder, put there by the filter | spam, after `confirm_days` without objection at the earliest |
-| Inbox, read for `ham_days` | wanted |
+| Inbox or `news_folder`, read for `ham_days` | wanted |
 | Archive and your own `ham_folders` | wanted |
 | Inbox, taken back from the spam folder or `maybe_folder` | wanted, at once |
 | `maybe_folder` | nothing, until you drag the email to the inbox or the spam folder |
