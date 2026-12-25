@@ -10,6 +10,7 @@ import { chomp, placeDieter, refuse } from "./dieter.js";
 const VIEWS = ["uebersicht", "mails", "postfaecher", "einstellungen"];
 const POLL = 10000;
 let first = true;
+let build;   // zu welcher Fassung des Filters diese Seite gehört
 let changed = 0;   // zählt eigene Änderungen: Was vorher abgefragt wurde, ist danach überholt
 
 // --- Anmeldung ---
@@ -108,10 +109,15 @@ function drawBar() {
 
 // --- Abgleich ---
 
+/** Gerade füllt niemand etwas aus: Dann stört es nicht, wenn die Seite neu lädt */
+const idle = () => ["uebersicht", "mails"].includes(view()) && !document.querySelector("dialog[open]") && !document.activeElement?.matches("input, textarea, select");
+
 async function load() {
   const before = state.overview?.stamp, known = state.dots.map(d => d.truth).join();
   const asked = changed, [overview, settings] = await Promise.all([api("overview"), first && api("settings")]);
   if (asked !== changed) return load();
+  build ??= overview.build;
+  if (build !== overview.build && idle()) return location.reload();   // der Filter wurde aktualisiert, die Seite ist noch die alte
   state.overview = overview;
   if (settings) state.settings = settings;
   const fresh = first || overview.stamp !== before;
@@ -151,7 +157,9 @@ addEventListener("resize", () => {
   resizing = setTimeout(() => { if (state.overview && view() === "uebersicht") draw(true); }, 120);
 });
 
+let next = 0;
 async function poll() {
+  clearTimeout(next);
   if (!document.hidden && !$("app").hidden) {
     try {
       await load();
@@ -162,8 +170,10 @@ async function poll() {
       }
     }
   }
-  setTimeout(poll, POLL);
+  clearTimeout(next);
+  next = setTimeout(poll, POLL);
 }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });   // etwa auf dem Telefon wieder hervorgeholt
 
 // --- Probelauf und aktiv ---
 
@@ -189,4 +199,4 @@ $("mode-dry").addEventListener("click", () => activate(false));
 $("mode-active").addEventListener("click", () => activate(true));
 
 load().catch(error => { if (error.status !== 401) showLogin(error.message); });
-setTimeout(poll, POLL);
+next = setTimeout(poll, POLL);

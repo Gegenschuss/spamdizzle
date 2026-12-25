@@ -213,6 +213,7 @@ class Site:
                 with open(os.path.join(STATIC, name), "rb") as f:
                     body = f.read()
                 self.files["/" + name] = kind, body, _tag(body)
+        self.build = _tag("".join(self.files[name][2] for name in sorted(self.files)).encode()).strip('"')   # welche Fassung der Seite das ist
         self.words = language.load(STATIC)
         self.parts = {name[1:-5]: self.files.pop(name)[1] for name in list(self.files) if name.endswith(".html")}
         self.pages = {}   # {(name, sprache, schlicht): fertige Seite}, entstehen beim ersten Aufruf
@@ -345,7 +346,7 @@ class Site:
                              "ok": float(last) if last else None, "wanted": store.wanted(account.name),
                              "problem": worker.problem if worker else "", "healthy": bool(worker and worker.healthy)})
         return {
-            "who": who, "version": __version__, "machine": socket.gethostname().partition(".")[0], "days": DAYS,
+            "who": who, "version": __version__, "build": self.build, "machine": socket.gethostname().partition(".")[0], "days": DAYS,
             "active": cfg.active, "spam_from": cfg.spam_threshold, "unsure_from": cfg.unsure_threshold,
             "need": cfg.min_trained, "need_wanted": cfg.min_trained // 2, "error": "" if who else self.service.watch.error, "repaired": None if who else self._repaired(),
             "learned": {"spam": spam, "ham": ham, "contacts": store.contact_count()}, "accounts": accounts,

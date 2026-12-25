@@ -1788,6 +1788,8 @@ class WebTest(TempCase):
     def test_everything_a_page_loads_is_there(self):
         """Auch das Symbol für den Startbildschirm und was der Browser dafür noch wissen will"""
         self.login()
+        build = self.ask("/api/overview")[1]["build"]   # daran merkt eine offene Seite, dass der Filter aktualisiert wurde
+        self.assertEqual((len(build), web.Site(self.service).build), (20, build))
         for serious, picture in ((False, "/symbol.png"), (True, "/symbol-schlicht.png")):
             self.assertEqual(self.ask("/api/settings", {"serious": serious})[0].status, 200)
             for page in ("/", "/hilfe"):
