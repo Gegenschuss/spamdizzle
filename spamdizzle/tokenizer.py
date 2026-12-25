@@ -240,7 +240,7 @@ def subject(msg):
 # Vereine verschicken Rechnungen, Termine und Codes oft über denselben Weg wie ihre Werbung.
 _BUSINESS = re.compile(
     r"rechnung|bestell|versand|versend|liefer|zustell|paket|sendung|quittung|beleg|zahlung|bezahl|buchung|reservier|termin|passw|bestätig|sicherheit|"
-    r"anmeld|konto\b|vertrag|kündig|mahnung|erstatt|rücksend|verläng|läuft .*\bab\b|einladung|erinnerung|nachricht|ticket|"
+    r"anmeld|konto\b|vertrag|kündig|mahnung|erstatt|rücksend|verläng|läuft .{0,80}\bab\b|einladung|erinnerung|nachricht|ticket|"
     r"invoice|receipt|payment|shipp|shipment|deliver|booking|reservation|appointment|confirm|verif|security|\b(sign|log)[ -]?in\b|account|contract|refund|"
     r"renew|expir|remind|invitation|message|purchase|\b(order|codes?|statement|terms|privacy)\b|"
     r"factura|pedido|envío|entrega|paquete|recibo|\bpagos?\b|reserva|\bcita\b|contraseña|c[óo]digo|seguridad|cuenta|contrato|reembolso|recordatorio|"
@@ -248,9 +248,23 @@ _BUSINESS = re.compile(
     r"\bcompte\b|contrat|rembours|rappel|fatura|nota fiscal|\benvio\b|pacote|pagamento|\bsenha\b|segurança|\bconta\b|lembrete|convite|mensagem", re.I)
 
 
+# Und worum es einem Betrüger gehen könnte, der sein Opfer mit Mails überschüttet (flood.py)
+_PRECIOUS = re.compile(
+    r"rechnung|bestellung|auftrag|zahlung|überweis|abbuch|lastschrift|kreditkarte|kontoauszug|passwor[dt]|sicherheit|warnung|\bbank|"
+    r"\border\b|invoice|payment|purchase|transaction|transfer|credit card|security|alert|"
+    r"factura|pedido|\bpago|transferencia|tarjeta|contraseña|seguridad|facture|commande|paiement|virement|\bcarte\b|mot de passe|sécurité|"
+    r"fatura|pagamento|transferência|cartão|\bsenha\b|segurança", re.I)
+_ENOUGH = 500   # Zeichen eines Betreffs. Länger ist keiner, der gelesen werden will
+
+
+def precious(title):
+    return bool(_PRECIOUS.search(title[:_ENOUGH]))
+
+
 def personal(msg):
     """Antwort, Vorgang, Beleg oder Termin: gehört in den Posteingang, egal von wem"""
-    if header(msg, "in-reply-to") or header(msg, "references") or _BUSINESS.search(subject(msg)):
+    title = subject(msg)
+    if header(msg, "in-reply-to") or header(msg, "references") or _BUSINESS.search(title[:_ENOUGH]) or precious(title):
         return True
     for part in msg.walk():
         try:

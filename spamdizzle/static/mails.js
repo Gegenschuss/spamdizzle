@@ -1,7 +1,7 @@
 // Mails: Liste, Begründung und Korrektur
 
 import { chomp, spit } from "./dieter.js";
-import { $, api, busy, chosen, clock, complain, dayName, el, isOpen, isToday, keepFocus, kindOf, NAMES, number, once, plural, refresh, score, shortDay, state, t, toast, tone } from "./core.js";
+import { $, api, busy, chosen, clock, complain, dayName, el, isOpen, isToday, keepFocus, kindOf, NAMES, number, once, plural, refresh, score, serious, shortDay, state, t, toast, tone } from "./core.js";
 
 const PAGE = 50;
 const known = new Map();   // id -> Mail mit Begründung
@@ -256,7 +256,7 @@ function decide(mail, spam) {
   };
   set(wanted);
   deciding.set(mail.id, wanted);
-  toast(tone(spam ? t("Happs …") : t("Wird ausgespuckt …"), t("Wird umsortiert …")));
+  toast(serious ? t("Wird umsortiert …") : spam ? t("Happs …") : t("Wird ausgespuckt …"));
   (spam ? chomp : spit)();
   let next = null;
   if (kind === "open" && position >= 0) {   // erledigt, weiter mit der nächsten
@@ -403,7 +403,7 @@ function ingredients(mail) {
       el("div", { className: "ends" }, el("span", { textContent: tone("schmeckt nach echter Post", "spricht für erwünscht") }), el("span", { textContent: tone("schmeckt nach Spam", "spricht für Spam") })));
     const shown = mail.clues.slice(0, 12), rest = mail.clues.slice(12);
     parts.push(...shown.map(clue));
-    if (rest.length) parts.push(el("details", {}, el("summary", { textContent: tone(plural(rest.length, "weitere Zutat", "weitere Zutaten"), plural(rest.length, "weiteres Merkmal", "weitere Merkmale")) }), ...rest.map(clue)));
+    if (rest.length) parts.push(el("details", {}, el("summary", { textContent: serious ? plural(rest.length, "weiteres Merkmal", "weitere Merkmale") : plural(rest.length, "weitere Zutat", "weitere Zutaten") }), ...rest.map(clue)));
   }
   return parts;
 }

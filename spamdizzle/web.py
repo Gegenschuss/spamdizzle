@@ -598,7 +598,9 @@ class Site:
     # andere weg.
 
     def wardrobe(self, who=""):
-        return dict(mascot.load(self.store, who), names=mascot.NAMES)
+        """photo: Gibt es ein Bild für den Wochenbericht? Fehlt es, zeichnet der Browser eins. Wer nichts Eigenes anhat, braucht keins."""
+        theirs = who and not self.store.get("dieter:" + who)
+        return dict(mascot.load(self.store, who), names=mascot.NAMES, photo=bool(theirs) or mascot.photo(self.store, who) is not None)
 
     def dress(self, data, who=""):
         """Taufen: {"name": Name}. Anziehen: {"on": Aussehen}, danach das Bild davon: {"photo": PNG in base64}.

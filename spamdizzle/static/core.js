@@ -32,7 +32,7 @@ export const sentences = (...parts) => parts.filter(Boolean).join(" ");
 
 // Der Serious Mode zeigt dieselbe Oberfläche ohne Dieter und ohne Witze. Welche gilt, entscheidet der Server.
 export const serious = document.documentElement.classList.contains("serious");
-export const tone = (funny, plain) => t(serious ? plain : funny);
+export const tone = (funny, plain, ...values) => t(serious ? plain : funny, ...values);
 
 export const state = {
   overview: null,   // Stand des Filters

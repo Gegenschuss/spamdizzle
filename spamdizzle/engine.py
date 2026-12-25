@@ -40,7 +40,7 @@ from dataclasses import dataclass, field, replace
 
 from . import addressbook, bayes, flood, language, mascot, model, report, tokenizer
 from .config import FULL, ConfigError, disk_full
-from .imapbox import LoginError, Mailbox, MailboxError, imap_date, imap_day, pause
+from .imapbox import LoginError, Mailbox, MailboxError, imap_date, imap_day, pause, when_received
 from .store import CORPUS, damaged
 
 LOG = logging.getLogger("spamdizzle")
@@ -355,9 +355,9 @@ class Filter:
                 rescued = self.find_rescued(box, first)
                 done["ham"] += self.learn_messages(box, rescued, "ham")
                 if writable:
-                    learned = self.store.handled("learn", name, folder, box.validity)
-                    self.mark(box, [u for u in rescued if u in learned], add=HAM)
-                    if folder == inbox:
+                    if folder == inbox:   # im Ordner für Newsletter hieße sf-ham, der Filter hätte sie hergelegt
+                        learned = self.store.handled("learn", name, folder, box.validity)
+                        self.mark(box, [u for u in rescued if u in learned], add=HAM)
                         self.confirm_back(box)
                     self.release_stuck(box)
             uids = box.search(*criteria)
@@ -467,7 +467,8 @@ class Filter:
 
     def watch_habits(self, box):
         """Was der Nutzer selbst in den Ordner für Newsletter gezogen hat oder von dort in den Posteingang, gilt künftig für diesen
-        Absender. Was er dort hineinlegt, bekommt sf-news ohne sf-ham: So sieht es auch die andere Maschine."""
+        Absender. Was er bewegt hat, trägt danach sf-news ohne sf-ham: So sieht es auch die andere Maschine, und zieht er es
+        wieder zurück, gilt das ebenso."""
         name, news = self.account.name, box.folder == self.news_folder
         where, writable = (name, box.folder, box.validity), not box.readonly
         if news:
@@ -481,8 +482,10 @@ class Filter:
         for batch, messages in self.load(box, sorted(u for u in uids if u not in known)[-self.cfg.learn_max:], KEY_FIELDS, "habit", step=500):
             self.store.learn_habits(name, {tokenizer.sender(tokenizer.parse(m.raw))[1] for m in messages}, news)
             self.store.mark_handled("habit", *where, batch)
-            if news and writable:
-                self.mark(box, [u for u in batch if u in fresh], add=NEWS, remove=HAM)
+            if writable:
+                self.mark(box, [u for u in batch if not news or u in fresh], add=NEWS if news else "", remove="%s %s" % (HAM, CLAIM))
+        if news and writable:   # im Probelauf hineingelegt, da durfte noch nichts daran
+            self.mark(box, sorted(fresh & known.keys()), add=NEWS, remove="%s %s" % (HAM, CLAIM))
 
     def confirm_back(self, box, moved=()):
         """Aus dem Ordner für unsichere Mails wieder im Posteingang angekommen, ohne Zutun des Nutzers"""
@@ -496,9 +499,13 @@ class Filter:
         stuck = box.search("KEYWORD", CLAIM, "UNKEYWORD", SPAM)
         since = self.store.handled("stuck", *where)
         old = [u for u in stuck if time.time() - since.get(u, time.time()) >= STUCK_SECONDS]
-        self.mark(box, old, remove=CLAIM)
+        self.unclaim(box, old)
         self.store.unmark_handled("stuck", *where, (set(since) - set(stuck)).union(old))
         self.store.mark_handled("stuck", *where, set(stuck) - set(old))
+
+    def unclaim(self, box, uids):
+        """Doch nicht verschoben. Im Ordner für Newsletter hieße es ohne sf-ham, der Nutzer hätte sie hergelegt."""
+        self.mark(box, uids, add=HAM if box.folder == self.news_folder else "", remove=CLAIM)
 
     def remember_junked(self, box, present):
         name = self.account.name
@@ -517,9 +524,10 @@ class Filter:
         rescued = set(box.search("UNDELETED", "OR", "KEYWORD", SPAM, "(KEYWORD %s UNKEYWORD %s)" % (MAYBE, CLAIM))) if self.marks else set()
         known = self.store.handled("key", *where)
         new = [u for u in box.search("UNDELETED") if u not in known]
-        if first:   # nicht den ganzen Altbestand laden
-            self.store.mark_handled("key", *where, new)
-            new = []
+        if first:   # nicht den ganzen Altbestand laden. In einen neuen Ordner für Newsletter kam vielleicht gerade etwas aus dem Spamordner.
+            old = new[:-self.cfg.learn_max] if box.folder == self.news_folder else new
+            self.store.mark_handled("key", *where, old)
+            new = new[len(old):]
         for batch, messages in self.load(box, new, KEY_FIELDS, "key", step=500):
             back = {m.uid for m in messages
                     if self.was_junked(tokenizer.message_key(tokenizer.parse(m.raw)), m.received)}
@@ -684,16 +692,11 @@ class Filter:
     def watch_flood(self, mails):
         """In einer Mailbombe gilt alles von Fremden als unsicher, außer es könnte die eine Mail sein, um die es dabei geht."""
         strangers = [m for m in mails if m.verdict.stranger and m.verdict.label != "spam"]
-        if self.flood.see([(self.arrived(m), tokenizer.base_domain(tokenizer.domain_of(m.address))) for m in strangers]):
+        if self.flood.see([(when_received(m.received), tokenizer.base_domain(tokenizer.domain_of(m.address))) for m in strangers]):
             for m in strangers:
-                if m.verdict.reason == "gelernt" and not flood.precious(m.title):
+                m.news = False
+                if m.verdict.reason == "gelernt" and not tokenizer.precious(m.title):
                     m.verdict = replace(m.verdict, label="unsure", score=max(m.verdict.score, self.cfg.unsure_threshold), reason="Mailflut")
-                    m.news = False
-
-    @staticmethod
-    def arrived(mail):
-        when = imaplib.Internaldate2tuple(b'INTERNALDATE "%s"' % mail.received.encode("ascii", "replace"))
-        return time.mktime(when) if when else time.time()
 
     def wants_aside(self, mail):
         return bool(self.maybe_name and self.cfg.active and self.marks and mail.verdict.label == "unsure" and mail.verdict.stranger)
@@ -899,7 +902,7 @@ class Filter:
                 return {}
             self.log.warning("Verschieben abgelehnt: %s", e)
             if self.marks:
-                self.mark(box, uids, remove=CLAIM)
+                self.unclaim(box, uids)
             self.record(box, mails, "nicht verschiebbar", again)
             return {uids[0]: None}
         except (imaplib.IMAP4.abort, OSError):

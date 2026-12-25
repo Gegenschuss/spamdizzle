@@ -167,6 +167,8 @@ class Service:
 
     def sound(self):
         """Ein Postfach geht seit Stunden nicht mehr oder jetzt wieder, oder es wird geflutet: Bescheid sagen, wenn das gewünscht ist"""
+        if not self.cfg.alert:
+            self.alarm.since.clear()   # wird es wieder eingeschaltet, zählt die Zeit von da an
         if not self.cfg.alert or self.telling and self.telling.is_alive():
             return
         news = self.alarm.look(self.workers)

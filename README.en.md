@@ -4,7 +4,7 @@
 
 A learning spam filter for IMAP mailboxes. It runs on your NAS or workstation, not on the mail server, and needs nothing
 but Python 3.8 or later: no Docker, no database server, no extra packages.
-With about 100 MB of memory, a Raspberry Pi from model 3 on should do as well, but nobody has tried that yet.
+It uses about 100 MB of memory, so a Raspberry Pi from model 3 on should do as well, but nobody has tried that yet.
 
 | With Dieter | Plain |
 |---|---|
@@ -62,12 +62,13 @@ stores marks.
 Wanted newsletters can have a folder of their own as well (`news_folder`). It takes everything that can be unsubscribed from
 and is not an invoice, appointment, code or reply and does not come from a contact. If something is in the wrong place, drag it
 to the right folder: from then on, this applies to that sender, on both machines. The filter learns from the folder as it does
-from the inbox, that is, only once an email has been read.
+from the inbox, that is, only once an email has been read. This folder needs a server that stores marks, too.
 
 If 25 or more different strangers write within an hour, it is probably a mail bomb: fraudsters sign an address up for hundreds
 of mailing lists so that a single email gets lost. The filter then warns you in the overview and, if you like, with a message.
 While it lasts, mail from strangers counts as unsure, except when the subject is about money, orders or passwords. In three
-years of real mail, never more than five strangers wrote within an hour.
+years of real mail, never more than nine strangers wrote within an hour, spam included. For a mailbox that always gets mail from
+many strangers, the threshold is four times the usual number.
 
 If the filter was undecided about an email and learns something similar as spam later on, it judges the email again as long as
 it is unread. The bar is higher then, 0.95 instead of 0.9. That is how it also catches the first emails of a wave.
@@ -128,7 +129,8 @@ short text, and the photo studio turns the result into a picture (PNG up to 2048
 - **Settings:** strictness, with a preview of what it would have changed for your recent mail, block and allow lists,
   timing, colour (seven suggestions or your own; light, dark or like the device), language, address book, moving, legal notice.
   If you like, you get a message when a mailbox is down for more than three hours: as an email in another mailbox, or on your
-  phone via [ntfy](https://ntfy.sh). It contains the name of the mailbox and the reason, nothing from your emails.
+  phone via [ntfy](https://ntfy.sh). It contains the reason and the names of the mailbox and the
+  machine, nothing from your emails.
 - **Help, privacy, legal notice:** how everything works, what is stored and who runs this installation. These three pages are
   available without signing in.
 

@@ -98,6 +98,7 @@ function drawSecret() {
 function drawAlert(g) {
   const pushed = g.alert.includes("://"), result = el("input", { type: "hidden", name: "alert", value: g.alert }), all = state.settings.accounts;
   const names = all.filter(a => a.name === g.alert || all.length > 1 && !a.private).map(a => a.name);   // ein einziges kann seinen eigenen Ausfall nicht melden
+  if (g.alert && !pushed && !names.includes(g.alert)) names.push(g.alert);   // von Hand eingetragen und inzwischen weg: zeigen, sonst bliebe es unbemerkt so
   const where = el("select", {}, ...[["", tone("niemand, ich merke das schon", "keine Nachricht")], ...names.map(name => [name, t("Mail ins Postfach {0}", name)]), ["://", t("aufs Handy, über ntfy")]].map(([value, label]) =>
     el("option", { value, textContent: label, selected: pushed ? value === "://" : value === g.alert })));
   const address = el("input", { type: "text", inputMode: "url", spellcheck: false, autocomplete: "off", value: pushed ? g.alert : "", pattern: "https?://.+/.+", title: t("Eine Adresse mit https:// und dem Thema am Ende"), "aria-label": t("Adresse des Themas") });
@@ -193,7 +194,7 @@ $("book-new").addEventListener("submit", async event => {
     form.closest("details").open = false;
     drawBooks();
     const { count } = state.settings.books.at(-1);
-    toast(tone(t("{0} jetzt auf der Liste.", plural(count, "Stammgast steht", "Stammgäste stehen")), t("Abonniert, {0} übernommen.", plural(count, "Adresse", "Adressen"))));
+    toast(serious ? t("Abonniert, {0} übernommen.", plural(count, "Adresse", "Adressen")) : t("{0} jetzt auf der Liste.", plural(count, "Stammgast steht", "Stammgäste stehen")));
     await refresh();
   } catch (error) {
     complain(error);

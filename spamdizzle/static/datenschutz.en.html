@@ -35,6 +35,7 @@
         Emails that were filtered out also appear in the system log for as long as the system keeps it. For mailboxes that <a href="#andere">belong to someone else</a>, less is written down.</td></tr>
       <tr><td><b>Contacts:</b> email addresses you have written to, and those from subscribed address books</td><td>never filtering out people you know</td><td>until you delete everything,
         address books until you unsubscribe</td></tr>
+      <tr><td><b>Newsletters:</b> senders whose emails you dragged into the newsletter folder, or from there to the inbox</td><td>putting future emails in the right place</td><td>until you delete everything</td></tr>
       <tr><td><b>Login details</b> for the mailboxes and address books, in plain text in the configuration file</td><td>signing in to the mail server</td><td>until you remove the mailbox</td></tr>
     </tbody>
   </table></div>
@@ -53,7 +54,7 @@
   <ul class="points">
     <li><b>Your mail server,</b> encrypted, to read, flag and move emails.</li>
     <li><b>Your address book server,</b> if you have subscribed to one: once a day, encrypted and read-only.</li>
-    <li><b>An ntfy server,</b> if you have outages reported to your phone. It learns the name of the mailbox, the reason, the name of this machine and its IP address, but nothing from your emails. The default is the public service ntfy.sh, your own server works too.</li>
+    <li><b>An ntfy server,</b> if you have outages reported to your phone. It learns the name of the mailbox, the reason (which may contain a folder name), the name of this machine and its IP address, but nothing from your emails. The default is the public service ntfy.sh, your own server works too.</li>
   </ul>
   <p>There are no other connections. In particular, the filter does not open any links or load any images from emails. {{Dieter eats a lot, but never talks with a full mouth.|}}</p>
 </section>
@@ -70,7 +71,7 @@
   <ul class="points">
     <li><b>Purely private:</b> if you only filter your own private mailbox, the GDPR does not apply to that (Art. 2(2)(c)).</li>
     <li><b>At work:</b> the filter protects against unwanted and fraudulent mail. That is generally a legitimate interest under Art. 6(1)(f) GDPR and also a
-      security measure within the meaning of Art. 32. The filter does not involve any service providers, because it passes nothing on.</li>
+      security measure within the meaning of Art. 32. The filter does not involve any service providers, because it passes nothing on, unless you have outages reported through someone else’s ntfy server.</li>
     <li><b>Decided automatically</b> is only which folder an email is in. Every decision comes with reasons and can be undone in one step.</li>
   </ul>
 </section>

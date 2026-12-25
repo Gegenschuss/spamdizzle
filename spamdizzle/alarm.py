@@ -23,10 +23,11 @@ import time
 from urllib.parse import quote, urlsplit
 
 from . import flood, language, mascot
-from .imapbox import Mailbox, MailboxError
+from .config import ConfigError
+from .imapbox import Mailbox, MailboxError, when_received
 
 LOG = logging.getLogger("spamdizzle")
-AFTER = 3 * 3600   # Sekunden. Kürzere Aussetzer hat jeder Anbieter
+AFTER = 3 * 3600   # Sekunden. Kürzere Aussetzer hat jeder Anbieter, und so weit liegen zwei gleiche Meldungen mindestens auseinander
 TIMEOUT = 20
 _SAFE = "/%@!$&'()*+,;=:~"
 
@@ -39,7 +40,7 @@ class Watch:
     """Wie lange geht ein Postfach schon nicht? Gezählt wird nur, solange der Rechner wach ist."""
 
     def __init__(self, store):
-        self.store, self.since = store, {}
+        self.store, self.since, self.flooded = store, {}, {}
         try:
             self.told = set(json.loads(store.get("alarm") or "[]"))   # auch nach einem Neustart nicht noch einmal
         except (sqlite3.Error, ValueError):
@@ -67,7 +68,7 @@ class Watch:
             now = flood.last(self.store, name)
         except sqlite3.Error:   # darum kümmert sich schon der Dienst
             return None
-        return now if now and not now["told"] and time.time() - now["until"] < flood.SAME else None
+        return now if now and not now["told"] and self.flooded.get(name) != now["from"] and time.time() - now["until"] < flood.SAME else None
 
     def tell(self, cfg, workers, news):
         for kind, some in news.items():
@@ -78,10 +79,13 @@ class Watch:
             # die Zeit von vorn. Eine Entwarnung wird nicht nachgereicht.
             for name in names:
                 self.since.pop(name, None)
+            if kind == "flood":   # auch wenn gleich das Speichern misslingt: einmal reicht
+                self.flooded.update({name: now["from"] for name in names for now in [self.untold(name)] if now})
             try:
                 to = send(cfg, workers, *message(cfg, self.store, some, kind))
-            except (AlarmError, OSError, MailboxError, imaplib.IMAP4.error) as e:
-                LOG.warning("Nachricht über %s kam nicht an: %s", ", ".join(names), e)
+            except Exception as e:   # was auch immer: Sonst versuchte er es alle paar Sekunden wieder
+                usual = isinstance(e, (AlarmError, ConfigError, OSError, MailboxError, imaplib.IMAP4.error))
+                LOG.warning("Nachricht über %s kam nicht an: %s", ", ".join(names), e, exc_info=not usual)
                 if kind == "down":
                     continue
             else:
@@ -90,7 +94,7 @@ class Watch:
                 self.told = self.told - set(names) if kind == "up" else self.told | set(names)
             try:
                 for name in names if kind == "flood" else ():   # auch wenn sie nicht ankam: Die Warnung steht ohnehin in der Weboberfläche
-                    self.store.set("flood:" + name, json.dumps(dict(self.untold(name) or {}, told=True)))
+                    flood.told(self.store, name)
                 self.store.set("alarm", json.dumps(sorted(self.told)))
             except sqlite3.Error:   # etwa weil genau das die Störung ist: Platte voll
                 pass
@@ -134,7 +138,7 @@ def message(cfg, store, some, kind="down"):
     text.append(tell("Gemeldet von %s", "Gemeldet von %s", socket.gethostname()))
     # Zwei Maschinen bemerken dieselbe Störung: Daran erkennt die zweite, dass schon eine Mail da ist.
     what = " ".join(sorted(w.account.owner() for w in some)) + kind if some else secrets.token_hex(8)
-    return title, "\n\n".join(text), "<alarm.%s.%s@spamdizzle.invalid>" % (datetime.date.today().strftime("%Y%m%d"), hashlib.sha256(what.encode()).hexdigest()[:12])
+    return title, "\n\n".join(text), "alarm.%s." % hashlib.sha256(what.encode()).hexdigest()[:12]
 
 
 def send(cfg, workers, title, text, key):
@@ -144,8 +148,8 @@ def send(cfg, workers, title, text, key):
         return urlsplit(cfg.alert).hostname
     if not any(w.account.name == cfg.alert for w in workers):
         raise AlarmError("Das Postfach dafür gibt es nicht mehr.")
-    # Geht genau dieses nicht, tut es ein anderes, aber keines, das jemand anderem gehört.
-    fit = [w.account for w in workers if w.healthy and (w.account.name == cfg.alert or not w.account.private)]
+    # Geht genau dieses nicht, tut es ein anderes, aber keines, in das jemand anderes sieht.
+    fit = [w.account for w in workers if w.healthy and (w.account.name == cfg.alert or not (w.account.private or w.account.web_password))]
     if not fit:
         raise AlarmError("Gerade ist kein Postfach erreichbar, in das die Nachricht könnte.")
     account = next((a for a in fit if a.name == cfg.alert), fit[0])
@@ -154,23 +158,27 @@ def send(cfg, workers, title, text, key):
 
 
 def put(account, title, text, key):
+    """Liegt dort schon dieselbe Nachricht aus den letzten Stunden, war die andere Maschine schneller"""
     msg = email.message.EmailMessage(policy=email.policy.SMTP.clone(cte_type="7bit"))
     msg["From"] = email.headerregistry.Address("spamdizzle", "spamdizzle", "spamdizzle.invalid")
     if re.fullmatch(r"[\x21-\x7e]+@[\w.-]+", account.user, re.A):
         msg["To"] = account.user
     msg["Subject"] = title
     msg["Date"] = datetime.datetime.now(datetime.timezone.utc)
-    msg["Message-ID"] = key
+    msg["Message-ID"] = "<%s%s@spamdizzle.invalid>" % (key, datetime.datetime.now().strftime("%Y%m%d%H%M%S"))
     msg["Auto-Submitted"] = "auto-generated"
     msg.set_content(text + "\n")
-    there = "UNDELETED", "HEADER", "Message-ID", '"%s"' % key
     box = Mailbox(account)
+
+    def there():
+        found = box.search("UNDELETED", "HEADER", "Message-ID", '"%s"' % key)
+        return sorted(m.uid for m in box.fetch(found, "BODY.PEEK[HEADER.FIELDS (DATE)]") if time.time() - when_received(m.received) < AFTER)
     try:
         box.select(account.inbox, readonly=False)
-        if not box.search(*there):
+        if not there():
             box.put(account.inbox, msg.as_bytes())
             box.select(account.inbox, readonly=False)
-            for uid in box.search(*there)[1:]:   # beide Maschinen im selben Moment: die erste bleibt
+            for uid in there()[1:]:   # beide Maschinen im selben Moment: die erste bleibt
                 box.drop(uid)
     finally:
         box.close()
@@ -178,8 +186,8 @@ def put(account, title, text, key):
 
 def push(url, title, text):
     """Der Text als Inhalt, der Titel in der Kopfzeile. Umleitungen folgt der Filter nicht, die Adresse muss stimmen."""
-    at = urlsplit(url)
     try:
+        at = urlsplit(url)
         if at.scheme == "https":
             line = http.client.HTTPSConnection(at.hostname, at.port, timeout=TIMEOUT, context=ssl.create_default_context())
         else:

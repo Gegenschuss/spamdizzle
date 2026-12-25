@@ -1231,7 +1231,7 @@ class AsideTest(ImapCase):
         rows = [r for r in self.a.store.mails(limit=99) if r["reason"] == "Mailflut"]
         self.assertEqual((len(rows), {(r["label"], r["action"]) for r in rows}), (11, {("unsure", "beiseitegelegt")}))
         # Danach holt der zweite Blick sie nicht zurück, und gelernt wird daraus nichts
-        self.a.flood.on, self.a.flood.recent = False, []
+        self.a.store.set("recent:t", "[]")
         self.a.store.learn("noch eine", {"wort"}, "ham")
         self.a.store.renew_model()
         self.rounds()
@@ -1498,6 +1498,98 @@ class NewsTest(ImapCase):
         self.user_move(first, self.NAME, "INBOX")   # doch nicht
         self.rounds()
         self.assertEqual([w.store.habit("t", "chef@verein.example") for w in (self.a, self.b)], [False, False])
+
+    def habits(self, who="post@shop.example"):
+        return [w.store.habit("t", who) for w in (self.a, self.b)]
+
+    def test_there_and_back_again(self):
+        """Hinaus und doch wieder hinein: Es gilt, was der Nutzer zuletzt getan hat"""
+        first = self.news()
+        self.a.check(self.box_a)
+        for source, target, habit in ((self.NAME, "INBOX", False), ("INBOX", self.NAME, True), (self.NAME, "INBOX", False)):
+            self.user_move(first, source, target)
+            self.rounds()
+            self.assertEqual((self.habits(), self.content(target)[first]), ([habit] * 2, ["sf-news"]))
+
+    def second_look(self):
+        """Eine abgelegte Mail, die sich nachträglich als Spam herausstellt"""
+        start = self.new("ham", sender="info@neu.example", subject="einladen hallenbau", body=SecondLookTest.WAVE, headers=self.OFF)
+        self.a.check(self.box_a)
+        self.assertEqual(self.content(self.NAME)[start], ["sf-ham", "sf-news"])
+        for i in range(6):
+            self.put("Junk", mail("spam", 700 + i, sender="info@neu%d.example" % i, subject="einladen hallenbau", body=SecondLookTest.WAVE), when=OLD)
+        self.a.learn(self.box_a)
+        return start
+
+    def test_second_look_that_fails_is_no_habit(self):
+        """Der Spamordner nimmt sie nicht, oder die Verbindung reißt ab: Das hat nicht der Nutzer entschieden"""
+        start, real = self.second_look(), self.box_a.move
+
+        def full(uid, target):
+            if target == "Junk":
+                raise imapbox.MailboxError("MOVE: [OVERQUOTA] Quota exceeded")
+            return real(uid, target)
+        with mock.patch.object(self.box_a, "move", side_effect=full) as move, mock.patch.object(self.box_a, "move_all", return_value={}):
+            self.a.check(self.box_a)
+        self.assertEqual((move.call_count, self.content(self.NAME)[start]), (1, ["sf-ham", "sf-news"]))
+        self.rounds()
+        self.assertEqual(self.habits("info@neu.example"), [None, None])
+
+    def test_second_look_cut_off_is_no_habit(self):
+        start = self.second_look()
+        with mock.patch.object(self.box_a, "move", side_effect=imaplib.IMAP4.abort("weg")):
+            self.assertRaises(imaplib.IMAP4.abort, self.a.check, self.box_a)
+        with mock.patch.object(engine, "STUCK_SECONDS", -1):
+            self.b.learn(self.box_b)
+            self.b.learn(self.box_b)
+        self.assertEqual((self.habits("info@neu.example"), self.content(self.NAME)[start]), ([None, None], ["sf-ham", "sf-news"]))
+
+    def test_out_of_junk_into_a_new_folder(self):
+        """Aus dem Spamordner gerettet, gleich in den eben erst angelegten Ordner"""
+        raw = mail("ham", 900, sender="blatt@verein.example", headers=self.OFF)
+        self.put("Junk", raw)
+        self.rounds()
+        key = tokenizer.message_key(tokenizer.parse(raw))
+        self.assertEqual([w.store.learned_as(key)[0] for w in (self.a, self.b)], ["spam", "spam"])
+        self.me.create(self.NAME)
+        self.user_move("ham-900@", "Junk", self.NAME)
+        self.rounds()
+        self.assertEqual(([w.store.learned_as(key)[0] for w in (self.a, self.b)], self.habits("blatt@verein.example")), (["ham", "ham"], [True, True]))
+
+    def test_own_find_out_of_junk(self):
+        """Der Filter hielt sie für Spam, der Nutzer legt sie zu den Newslettern"""
+        self.me.create(self.NAME)
+        self.rounds()
+        start = self.new("spam", sender="blatt@verein.example", headers=self.OFF)
+        self.a.check(self.box_a)
+        self.assertEqual(self.where(start), "Junk")
+        self.user_move(start, "Junk", self.NAME)
+        self.rounds(3)
+        self.assertEqual((self.habits("blatt@verein.example"), self.where(start)), ([True, True], self.NAME))
+        key = self.a.store.mails(limit=1)[0]["id"]
+        self.assertEqual([w.store.learned_as(self.a.store.mail(key)["key"])[0] for w in (self.a, self.b)], ["ham", "ham"])
+
+    def test_moved_during_the_trial(self):
+        self.me.create(self.NAME)
+        worker, box = self.machine("probe", active=False)
+        worker.learn(box)
+        first = self.new("ham", sender="chef@verein.example")
+        self.user_move(first, "INBOX", self.NAME)
+        worker.learn(box)
+        self.assertEqual((worker.store.habit("t", "chef@verein.example"), self.content(self.NAME)[first]), (True, []))
+        worker.cfg.active = True
+        worker.learn(box)
+        self.assertEqual(self.content(self.NAME)[first], ["sf-news"])
+        self.user_move(first, self.NAME, "INBOX")
+        worker.learn(box)
+        self.assertIs(worker.store.habit("t", "chef@verein.example"), False)
+
+    def test_the_one_mail_in_a_flood(self):
+        """Worum es dem Betrüger geht, bleibt im Posteingang, auch wenn man sie abbestellen könnte"""
+        self.a.flood.see([(time.time(), "x%d.example" % i) for i in range(40)])
+        order = self.new("ham", sender="service@zahldienst.example", subject="Transaction projekt freigabe", headers=self.OFF)
+        self.a.check(self.box_a)
+        self.assertEqual(self.where(order), "INBOX")
 
     def test_a_folder_that_was_there_before(self):
         self.me.create(self.NAME)
@@ -1777,6 +1869,19 @@ class AlarmTest(ImapCase):
         before = a.store.totals()
         a.check(box_a)
         self.assertEqual((a.store.totals(), len(self.there()), a.store.mails(limit=9)), (before, 2, []))
+
+    def test_twice_a_day(self):
+        """Am selben Tag noch einmal gestört: Das ist eine neue Nachricht, auch wenn die erste noch da liegt"""
+        a, _ = self.machine("a")
+        for count, back in enumerate((False, True, False, True), 1):
+            self.tell(a, back)
+            self.tell(a, back)
+            self.assertEqual(len(self.there()), count)
+            for uid in self.there():   # drei Stunden vergehen
+                raw = self.me.uid("FETCH", uid, "(BODY.PEEK[])")[1][0][1]
+                self.me.append("INBOX", None, imaplib.Time2Internaldate(time.time() - alarm.AFTER - 60), raw)
+                self.me.uid("STORE", uid, "+FLAGS", "(\\Deleted)")
+            self.me.expunge()
 
     def test_both_at_once(self):
         (a, _), (b, _) = self.machine("a"), self.machine("b")

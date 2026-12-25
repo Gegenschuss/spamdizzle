@@ -36,7 +36,7 @@ button, summary { cursor: pointer; }
 .guest .admin { display: none; }
 button:disabled { opacity: .55; cursor: default; }
 :focus-visible { outline: 3px solid var(--ham); outline-offset: 2px; }
-h2:focus { outline: 0; }
+h1:focus, h2:focus { outline: 0; }
 .band :focus-visible { outline-color: #fff; }
 .wrap { max-width: 1240px; margin: 0 auto; padding: 0 28px; }
 
@@ -62,6 +62,8 @@ h2:focus { outline: 0; }
 .mode button { border: 0; border-radius: 7px; padding: 6px 14px; white-space: nowrap; background: none; color: var(--band-ink-2); }
 .mode button[aria-pressed="true"] { background: #fff; color: var(--deep); font-weight: 600; }
 .trouble { margin: 4px 0 8px; padding: 10px 14px; border-radius: 8px; background: #fff; color: #8f1239; font-weight: 500; }
+.trouble .plain, .trouble .plain:hover { color: inherit; }
+.trouble :focus-visible { outline-color: currentColor; }
 .account-box { display: block; padding-top: 20px; color: var(--ink-2); }
 .account-box select { width: auto; margin-left: 6px; }
 .lead { padding: 26px 0 10px; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 4px 28px; }

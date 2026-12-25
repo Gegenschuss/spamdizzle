@@ -4,7 +4,7 @@
 
 Lernender Spamfilter für IMAP-Postfächer. Er läuft auf dem NAS oder der Workstation, nicht auf dem
 Mailserver, und braucht nur Python ab 3.8: kein Docker, kein Datenbankserver, keine Zusatzpakete.
-Mit rund 100 MB Arbeitsspeicher sollte ihm auch ein Raspberry Pi ab Modell 3 reichen, ausprobiert ist das noch nicht.
+Er belegt rund 100 MB Arbeitsspeicher, da sollte auch ein Raspberry Pi ab Modell 3 reichen. Ausprobiert ist das noch nicht.
 
 | Mit Dieter | Schlicht |
 |---|---|
@@ -60,12 +60,13 @@ braucht einen Server mit Markierungen.
 Auch erwünschte Newsletter dürfen auf Wunsch in einen eigenen Ordner (`news_folder`). Dorthin kommt, was sich abbestellen
 lässt und weder Rechnung, Termin, Code noch Antwort ist und nicht von einem Kontakt stammt. Liegt etwas falsch, zieht man es
 in den richtigen Ordner: Das gilt ab dann für diesen Absender, auf beiden Maschinen. Gelernt wird aus dem Ordner wie aus dem
-Posteingang, also erst, wenn etwas gelesen ist.
+Posteingang, also erst, wenn etwas gelesen ist. Auch dieser Ordner braucht einen Server mit Markierungen.
 
 Schreiben binnen einer Stunde 25 oder mehr verschiedene Fremde, ist das wohl eine Mailbombe: Betrüger melden eine Adresse bei
 Hunderten Verteilern an, damit eine einzelne Mail untergeht. Der Filter warnt dann in der Übersicht und auf Wunsch per
 Nachricht, und solange es anhält, gilt Post von Fremden als unsicher. Mails, deren Betreff von Geld, Bestellungen oder
-Passwörtern handelt, lässt er dabei liegen. In drei Jahren echter Post schrieben nie mehr als fünf Fremde in einer Stunde.
+Passwörtern handelt, lässt er dabei liegen. In drei Jahren echter Post schrieben nie mehr als neun Fremde in einer
+Stunde, Spam eingerechnet. Schreiben in einem Postfach immer viele Fremde, liegt die Schwelle beim Vierfachen des Üblichen.
 
 Schwankte der Filter bei einer Mail und lernt er danach Ähnliches als Spam, urteilt er noch einmal, solange sie ungelesen
 ist. Die Hürde liegt dann höher, bei 0,95 statt 0,9. So erwischt er auch die ersten Mails einer Welle.
@@ -126,7 +127,8 @@ weitergeben, und im Fotostudio wird ein Bild daraus (PNG bis 2048 Pixel oder SVG
 - **Einstellungen:** Strenge mit Vorschau, was sie an der letzten Post geändert hätte, Sperr- und Freigabeliste, Fristen,
   Farbe (sieben Vorschläge oder eine eigene, hell, dunkel oder wie das Gerät), Sprache, Adressbuch, Umzug, Impressum.
   Auf Wunsch kommt eine Nachricht, wenn ein Postfach länger als drei Stunden nicht geht: als Mail in ein anderes Postfach
-  oder über [ntfy](https://ntfy.sh) aufs Handy. Darin stehen der Name des Postfachs und der Grund, nichts aus den Mails.
+  oder über [ntfy](https://ntfy.sh) aufs Handy. Darin stehen der Grund und die Namen von Postfach und
+  Maschine, nichts aus den Mails.
 - **Hilfe, Datenschutz, Impressum:** wie alles funktioniert, was gespeichert wird und wer die Installation betreibt.
   Diese drei Seiten gibt es auch ohne Anmeldung.
 

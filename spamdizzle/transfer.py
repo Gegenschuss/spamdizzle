@@ -46,6 +46,8 @@ def export(store, config_path, target, secrets=False):
         if not secrets:
             values.pop("password", None)
             values.pop("web_password", None)
+            if "://" in values.get("alert", ""):   # wer das Thema kennt, liest mit
+                del values["alert"]
     about = {"version": __version__, "signature": store.get("signature"), "created": time.time(), "sections": sections}
     folder = os.path.dirname(os.path.abspath(target))
     fd, copy = tempfile.mkstemp(prefix=".umzug-", dir=folder)

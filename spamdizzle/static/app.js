@@ -100,12 +100,12 @@ function drawFlood(hit) {
   // Gerundet, sonst läse ein Vorleseprogramm die Warnung bei jeder neuen Mail wieder vor.
   const text = hit.map(({ name, flood }) => [name, `${longDay.format(flood.from * 1000)}, ${clock.format(flood.from * 1000)}`,
     number.format([10000, 5000, 2500, 1000, 500, 250, 100, 50].find(n => flood.mails >= n) || 25)]).map(a =>
-    tone(t("Jemand will Dieter mästen: Seit {1} kamen in „{0}“ über {2} Mails von lauter Fremden.", ...a), t("Mailflut in „{0}“: Seit {1} kamen über {2} Mails von unbekannten Absendern.", ...a))).join(" ");
+    tone("Jemand will Dieter mästen: Seit {1} kamen in „{0}“ mindestens {2} Mails von lauter Fremden.", "Mailflut in „{0}“: Seit {1} kamen mindestens {2} Mails von unbekannten Absendern.", ...a)).join(" ");
   if ($("flood").dataset.text === text) return;
   $("flood").dataset.text = text;
   $("flood").hidden = !hit.length;
   $("flood").replaceChildren(...hit.length ? [text, " ", t("Betrüger verstecken so gern eine einzelne Mail. Such nach einer von Bank, Shop oder Anbieter, die etwas bestätigt, das du nicht veranlasst hast."), " ",
-    el("button", { type: "button", className: "plain", textContent: t("Verstanden"), on: { click: () => { for (const a of hit) calm.add(a.name + a.flood.from); drawFlood([]); } } })] : []);
+    el("button", { type: "button", className: "plain", textContent: t("Verstanden"), on: { click: () => { for (const a of hit) calm.add(a.name + a.flood.from); drawFlood([]); $("headline").focus(); } } })] : []);
 }
 
 function drawBar() {
@@ -119,8 +119,8 @@ function drawBar() {
   const since = repaired && `${longDay.format(repaired * 1000)}, ${clock.format(repaired * 1000)}`;
   $("trouble").hidden = !error && repaired === null;
   $("trouble").textContent = error ? t("Die Konfigurationsdatei hat einen Fehler, es gelten die bisherigen Werte. {0}", error) :
-    repaired ? tone(t("Dieter hatte einen Filmriss: Die Lerndaten waren beschädigt, etwa nach einem Stromausfall. Jetzt geht es mit der Sicherung vom {0} weiter, und der Rest wird von selbst nachgelernt.", since),
-      t("Die Lerndaten waren beschädigt, etwa nach einem Stromausfall. Es gilt wieder die Sicherung vom {0}. Was seitdem dazukam, lernt der Filter von selbst nach.", since)) :
+    repaired ? tone("Dieter hatte einen Filmriss: Die Lerndaten waren beschädigt, etwa nach einem Stromausfall. Jetzt geht es mit der Sicherung vom {0} weiter, und der Rest wird von selbst nachgelernt.",
+      "Die Lerndaten waren beschädigt, etwa nach einem Stromausfall. Es gilt wieder die Sicherung vom {0}. Was seitdem dazukam, lernt der Filter von selbst nach.", since) :
     repaired === 0 ? tone("Dieter hat das Gedächtnis verloren: Die Lerndaten waren beschädigt, und eine Sicherung gab es noch nicht. Gerade wird neu aus deinen Ordnern gelernt.",
       "Die Lerndaten waren beschädigt, und eine Sicherung gab es noch nicht. Der Filter lernt gerade neu aus deinen Ordnern.") : "";
   drawFlood(accounts.filter(a => a.flood && !calm.has(a.name + a.flood.from)));
@@ -142,9 +142,10 @@ function drawBar() {
 /** Gerade füllt niemand etwas aus: Dann stört es nicht, wenn die Seite neu lädt */
 const idle = () => ["uebersicht", "mails"].includes(view()) && !document.querySelector("dialog[open]") && !document.activeElement?.matches("input, textarea, select");
 
+/** Am ersten Tag hat das Los entschieden. Erst speichern, dann weiter: Sonst holt sich ein anderer Bereich noch den Stand ohne Kleider. */
 async function firstDress(dieter) {
   const look = await dressed(dieter);
-  import("./wardrobe.js").then(wardrobe => wardrobe.save(look)).catch(() => {});
+  await import("./wardrobe.js").then(wardrobe => wardrobe.save(look)).catch(() => {});
   return look;
 }
 
@@ -160,11 +161,15 @@ async function load() {
   if (fresh) state.dots = await api("dots");
   if (first && !serious) {
     const { dieter } = state.settings;
-    if (dieter.name !== called && sessionStorage.called !== dieter.name) {   // wer sich hier angemeldet hat, nennt es anders
-      sessionStorage.called = dieter.name;
+    // Wer sich hier angemeldet hat, nennt es anders: einmal neu laden. Der Vermerk hängt an der Seite, nicht im Speicher des Browsers.
+    if (dieter.name === called) {
+      if (history.state?.called) history.replaceState(null, "");
+    } else if (history.state?.called !== dieter.name) {
+      history.replaceState({ called: dieter.name }, "");
       return location.reload();
     }
-    dieter.on ??= await firstDress(dieter);
+    if (!dieter.on) dieter.on = await firstDress(dieter);
+    else if (!dieter.photo) import("./wardrobe.js").then(wardrobe => wardrobe.portrait(dieter.on)).catch(() => {});
   }
   $("login").hidden = true;
   $("app").hidden = false;

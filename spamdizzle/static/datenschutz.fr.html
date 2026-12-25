@@ -35,6 +35,7 @@
         Les mails écartés figurent aussi dans le journal du système, tant que celui-ci les conserve. Pour les boîtes mail qui <a href="#andere">appartiennent à quelqu’un d’autre</a>, moins de choses sont notées.</td></tr>
       <tr><td><b>Contacts :</b> les adresses mail auxquelles tu as écrit et celles des carnets d’adresses auxquels tu es abonné</td><td>Ne jamais écarter les personnes connues</td><td>jusqu’à ce que tu supprimes tout,
         pour les carnets d’adresses jusqu’à la fin de l’abonnement</td></tr>
+      <tr><td><b>Newsletters :</b> expéditeurs dont tu as glissé des mails dans le dossier des newsletters, ou de là dans la boîte de réception</td><td>Bien ranger les prochains mails</td><td>jusqu’à ce que tu supprimes tout</td></tr>
       <tr><td><b>Identifiants</b> des boîtes mail et des carnets d’adresses, en clair dans le fichier de configuration</td><td>Se connecter au serveur mail</td><td>jusqu’à ce que tu retires la boîte mail</td></tr>
     </tbody>
   </table></div>
@@ -53,7 +54,7 @@
   <ul class="points">
     <li><b>À ton serveur mail,</b> avec chiffrement, pour lire, marquer et déplacer les mails.</li>
     <li><b>Au serveur de ton carnet d’adresses,</b> si tu es abonné à l’un d’eux : une fois par jour, avec chiffrement et en lecture seule.</li>
-    <li><b>À un serveur ntfy,</b> si tu te fais signaler les pannes sur ton téléphone. Il apprend le nom de la boîte mail, la raison, le nom de cette machine et son adresse IP, mais rien de tes mails. Par défaut, c’est le service public ntfy.sh ; ton propre serveur convient aussi.</li>
+    <li><b>À un serveur ntfy,</b> si tu te fais signaler les pannes sur ton téléphone. Il apprend le nom de la boîte mail, la raison (qui peut contenir un nom de dossier), le nom de cette machine et son adresse IP, mais rien de tes mails. Par défaut, c’est le service public ntfy.sh ; ton propre serveur convient aussi.</li>
   </ul>
   <p>Il n’y a pas d’autres connexions. En particulier, le filtre n’ouvre aucun lien et ne charge aucune image des mails. {{Dieter mange de tout, mais ne raconte rien.|}}</p>
 </section>
@@ -70,7 +71,7 @@
   <ul class="points">
     <li><b>Usage purement privé :</b> si tu ne filtres que ta propre boîte mail privée, le RGPD ne s’applique pas (art. 2, par. 2, point c).</li>
     <li><b>Usage professionnel :</b> le filtre protège contre le courrier indésirable et frauduleux. C’est en règle générale un intérêt légitime au sens de l’art. 6, par. 1, point f RGPD, et en même temps une
-      mesure de sécurité au sens de l’art. 32. Le filtre n’entraîne aucun recours à un sous-traitant, car il ne transmet rien.</li>
+      mesure de sécurité au sens de l’art. 32. Le filtre n’entraîne aucun recours à un sous-traitant, car il ne transmet rien, sauf si tu te fais signaler les pannes par le serveur ntfy d’un tiers.</li>
     <li><b>La seule décision automatique</b> porte sur le dossier où se trouve un mail. Chaque décision est motivée et s’annule d’un geste.</li>
   </ul>
 </section>

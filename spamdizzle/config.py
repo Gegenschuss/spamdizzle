@@ -264,11 +264,18 @@ def _nearby(host):
         return "." not in host or host.endswith((".local", ".lan", ".internal", ".home.arpa", ".fritz.box"))
 
 
+def _is_ipv6(text):
+    try:
+        return bool(ipaddress.IPv6Address(text))
+    except ValueError:
+        return False
+
+
 def check_alert(value):
     if "://" not in value:   # der Name eines Postfachs. Gibt es das nicht mehr, ist das kein Grund, nicht zu filtern.
         return
     m = re.match(r"(https?)://([^/\s@:\[\]]+|\[[0-9a-fA-F:.]+\])(:[0-9]{1,5})?/[^\s/]\S*$", value)
-    if not m or re.search(r"[^\x21-\x7e]", value):
+    if not m or re.search(r"[^\x21-\x7e]", value) or m.group(2).startswith("[") and not _is_ipv6(m.group(2)[1:-1]):
         raise ConfigError("[filter] alert muss der Name eines Postfachs sein oder eine Adresse wie https://ntfy.example/thema")
     if m.group(1) == "http" and not _nearby(m.group(2).strip("[]")):
         raise ConfigError("[filter] alert muss mit https:// beginnen, unverschlüsselt geht es nur im eigenen Netz")
@@ -349,7 +356,7 @@ def load(path):
         if account.report and account.report not in language.LANGUAGES:
             raise ConfigError("[%s] report muss leer sein oder eine dieser Sprachen: %s" % (name, ", ".join(language.LANGUAGES)))
         for key, folder in (("maybe_folder", account.maybe_folder), ("news_folder", account.news_folder)):
-            if re.search(r"[\x00-\x1f\x7f]", folder) or len(folder) > 100:
+            if re.search(r"[\x00-\x1f\x7f]", folder) or len(folder) > 100 or folder.lower() == account.inbox.lower():
                 raise ConfigError("[%s] %s ist kein brauchbarer Ordnername" % (name, key))
         if account.news_folder and account.news_folder.lower() == account.maybe_folder.lower():
             raise ConfigError("[%s] maybe_folder und news_folder müssen verschiedene Ordner sein" % name)

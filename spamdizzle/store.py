@@ -255,8 +255,8 @@ class Store:
                 for table in ("wanted", "handled", "junked", "verdicts", "habits"):
                     db.execute("DELETE FROM %s WHERE account=?" % table, (account,))
                 boot = "boot:%s:" % account
-                db.execute("DELETE FROM meta WHERE key IN (?,?,?,?,?,?) OR substr(key,1,?)=?",
-                           ("ok:" + account, "nomarks:" + account, "dieter:" + account, "dieter-photo:" + account, "flood:" + account, "strangers:" + account, len(boot), boot))
+                db.execute("DELETE FROM meta WHERE key IN (?,?,?,?,?,?,?) OR substr(key,1,?)=?",
+                           ("ok:" + account, "nomarks:" + account, "dieter:" + account, "dieter-photo:" + account, "flood:" + account, "strangers:" + account, "recent:" + account, len(boot), boot))
                 db.execute("INSERT OR REPLACE INTO meta SELECT 'private:', '1' FROM meta WHERE key=? AND value='1'", ("private:" + account,))
             db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", ("owner:" + account, owner))
         if before is not None:

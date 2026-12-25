@@ -16,14 +16,14 @@ export function drawOverview() {
       t("Danach lernt der Filter aus deinen Ordnern. Verschoben wird erst etwas, wenn du oben auf „{0}“ stellst.", tone("Fressen", "Aktiv")));
   } else if (!counted.length) {
     $("headline").textContent = !ready ? tone("Dieter geht noch zur Schule.", "Der Filter lernt noch.") :
-      tone(all.length ? t("Frisch gedeckt.") : t("Der Teller ist leer."), o.active ? t("Noch keine Mail aussortiert.") : t("Noch keine Mail im Probelauf."));
+      serious ? o.active ? t("Noch keine Mail aussortiert.") : t("Noch keine Mail im Probelauf.") : all.length ? t("Frisch gedeckt.") : t("Der Teller ist leer.");
     $("subline").textContent = ready ? sentences(o.active ? t("Ab jetzt kommt Spam in den Spamordner.") : t("Ab jetzt bleibt alles liegen."),
       all.length ? t("Unten siehst du die Post von vorher.") : t("Sobald neue Post kommt, erscheint sie hier.")) :
       t("Der Filter kennt {0} und {1} erwünschte, nötig sind je {2}.", plural(learned.spam, "Spam-Mail", "Spam-Mails"), number.format(learned.ham), number.format(o.need));
   } else {
     const part = [number.format(spam), plural(counted.length, "Mail", "Mails").replace("-", "-\u2060")];   // „e-mails“ nicht umbrechen
-    $("headline").textContent = o.active ? tone(t("{0} von {1} verputzt.", ...part), t("{0} von {1} aussortiert.", ...part)) :
-      tone(t("{0} von {1} zum Fressen gern.", ...part), t("{0} von {1} hätte der Filter aussortiert.", ...part));
+    $("headline").textContent = o.active ? tone("{0} von {1} verputzt.", "{0} von {1} aussortiert.", ...part) :
+      tone("{0} von {1} zum Fressen gern.", "{0} von {1} hätte der Filter aussortiert.", ...part);
     $("subline").textContent = sentences(
       serious ? t("In den letzten {0} Tagen.", o.days) : o.active ? t("So viel Spam hat der Filter in den letzten {0} Tagen aussortiert.", o.days) : t("So viel Spam hätte der Filter in den letzten {0} Tagen aussortiert.", o.days),
       o.active ? "" : t("Im Probelauf bleibt alles liegen."),
@@ -234,8 +234,8 @@ let asked = "";
 async function drawWaiting(open) {
   const doubts = state.account ? 0 : state.overview.doubts;
   $("waiting-doubts").hidden = !doubts;
-  $("waiting-doubts").firstChild.textContent = tone(plural(doubts, "gelernte Mail liegt Dieter noch quer im Magen", "gelernte Mails liegen Dieter noch quer im Magen"),
-    plural(doubts, "gelernte Mail passt nicht zu ihrer Sorte", "gelernte Mails passen nicht zu ihrer Sorte"));
+  $("waiting-doubts").firstChild.textContent = serious ? plural(doubts, "gelernte Mail passt nicht zu ihrer Sorte", "gelernte Mails passen nicht zu ihrer Sorte") :
+    plural(doubts, "gelernte Mail liegt Dieter noch quer im Magen", "gelernte Mails liegen Dieter noch quer im Magen");
   $("waiting-box").hidden = !state.overview.accounts.length || !state.dots.length && !doubts;
   const key = [open, state.account, state.overview.stamp].join();
   if (key === asked) return;

@@ -424,8 +424,15 @@ class NewsletterTest(unittest.TestCase):
     def test_business_stays(self):
         for subject in ("Ihre Rechnung Nr. 12", "Bestellbestätigung", "Versandbestätigung", "Dein Paket ist da", "Terminerinnerung", "Passwort zurücksetzen", "Ihr Konto wurde geändert",
                         "Your order #12", "Invoice 12", "Your verification code", "Sign in from a new device", "Booking confirmed", "Your trial expires", "=?utf-8?Q?Deine_Buchung_ist_best=C3=A4tigt?=",
+                        "Ihre Lastschrift vom 3.1.", "Überweisung eingegangen", "Kreditkarte belastet", "Ihr Auftrag 4711", "Ihr Kontoauszug ist da", "Dein Abo läuft bald ab",
                         "Tu pedido va en camino", "Factura de enero", "Votre commande", "Réinitialiser le mot de passe", "Sua fatura chegou", "Seu pedido foi enviado", "Einladung zur Versammlung"):
             self.assertEqual(self.kinds(self.OFF, subject=subject), (False, True), subject)
+
+    def test_endless_subject(self):
+        """Eine einzige solche Mail hielt den ganzen Filter an, sekundenlang"""
+        start = time.monotonic()
+        self.assertEqual(self.kinds(self.OFF, subject="läuft " * 40_000), (True, False))
+        self.assertLess(time.monotonic() - start, 1)
 
     def test_talk_and_machines_stay(self):
         for header, personal in (("List-Post: <mailto:liste@verein.example>", False), ("In-Reply-To: <a@b.example>", True), ("References: <a@b.example>", True), ("Auto-Submitted: auto-generated", False)):
@@ -1086,6 +1093,7 @@ class ConfigTest(TempCase):
             for key in ("maybe_folder", "news_folder"):
                 self.assertRaisesRegex(config.ConfigError, key, self.load, self.GOOD + "%s = %s\n" % (key, bad))
         self.assertRaisesRegex(config.ConfigError, "verschiedene", self.load, self.GOOD + "maybe_folder = Neues\nnews_folder = neues\n")
+        self.assertRaisesRegex(config.ConfigError, "news_folder ist kein", self.load, self.GOOD + "news_folder = inbox\n")
         self.assertEqual(self.load(self.GOOD + "news_folder = Blätter\n").accounts[0].news_folder, "Blätter")
 
     def test_example_is_valid(self):
@@ -1838,6 +1846,15 @@ class TransferTest(TempCase):
             config.edit(self.new, {"filter": {"ham_days": "5"}})
         self.assertEqual(sorted(self.there.db.execute("SELECT * FROM learned")), before)
 
+    def test_the_ntfy_address_is_a_secret(self):
+        """Wer das Thema kennt, liest mit: Es zieht nur zusammen mit den Passwörtern um"""
+        for alert, secrets_, stays in (("https://ntfy.sh/spamdizzle-x1", False, False), ("https://ntfy.sh/spamdizzle-x1", True, True), ("studio", False, True)):
+            config.edit(self.old, {"filter": {"alert": alert}})
+            transfer.export(self.here, self.old, self.box, secrets=secrets_)
+            with zipfile.ZipFile(self.box) as z:
+                self.assertEqual("alert" in json.loads(z.read(transfer.ABOUT))["sections"]["filter"], stays, alert)
+            os.unlink(self.box)
+
     def test_no_half_copy_is_left(self):
         path = os.path.join(self.dir, "kopie.db")
         self.here.copy_to(path)
@@ -2182,10 +2199,20 @@ class FloodTest(TempCase):
         self.assertFalse(self.watch.see([(self.now, "spaet.example")]))
         again = flood.Watch(self.db, "t")   # neu gestartet, und es geht noch einmal los
         self.assertTrue(again.see([(self.now + i, "n%d.example" % i) for i in range(40)]))
-        self.assertEqual((flood.last(self.db, "t")["from"], flood.last(self.db, "t")["told"], flood.last(self.db, "t")["mails"]), (found["from"], True, 140))
+        self.assertEqual((flood.last(self.db, "t")["from"], flood.last(self.db, "t")["told"], flood.last(self.db, "t")["mails"]), (found["from"], True, 141))   # mit der einen von eben
         self.now += 3 * 86400
         self.assertTrue(again.see([(self.now + i, "m%d.example" % i) for i in range(40)]))
         self.assertEqual((flood.last(self.db, "t")["told"], flood.last(self.db, "t")["mails"]), (False, 40))
+
+    def test_across_many_short_runs(self):
+        """run --once aus der Aufgabenplanung: jeder Lauf ist ein neuer Prozess"""
+        states = [flood.Watch(self.db, "t").see([(self.now + 60 * run, "n%d-%d.example" % (run, i)) for i in range(6)]) for run in range(6)]
+        self.assertEqual((states, flood.last(self.db, "t")["mails"]), ([False] * 4 + [True] * 2, 36))
+        self.assertLess(len(json.loads(self.db.get("recent:t"))), 40)
+
+    def test_told_only_what_is_there(self):
+        flood.told(self.db, "t")   # inzwischen steht unter dem Namen ein anderes Postfach
+        self.assertIsNone(flood.last(self.db, "t"))
 
     def test_a_busy_mailbox_needs_more(self):
         for day in range(20):
@@ -2203,9 +2230,9 @@ class FloodTest(TempCase):
 
     def test_what_stays_in_the_inbox(self):
         for subject in ("Ihre Bestellung 12", "Überweisung ausgeführt", "Your order has shipped", "Security alert", "Neues Passwort", "Su pedido", "Votre commande", "Seu pagamento"):
-            self.assertTrue(flood.precious(subject), subject)
+            self.assertTrue(tokenizer.precious(subject), subject)
         for subject in ("Willkommen!", "Confirm your subscription", "Bitte bestätige deine Anmeldung", "Welcome to our newsletter", "Bordeaux im Angebot"):
-            self.assertFalse(flood.precious(subject), subject)
+            self.assertFalse(tokenizer.precious(subject), subject)
 
 
 class FakeWorker:
@@ -2295,7 +2322,7 @@ class AlarmTest(TempCase):
     def test_a_message_that_does_not_arrive(self):
         a, watch = FakeWorker("a", "Weg"), alarm.Watch(self.db)
         self.round(watch, [a])
-        for error in (OSError("kein Netz"), alarm.AlarmError("Nein."), imapbox.MailboxError("voll"), imaplib.IMAP4.abort("weg")):
+        for error in (OSError("kein Netz"), alarm.AlarmError("Nein."), imapbox.MailboxError("voll"), imaplib.IMAP4.abort("weg"), config.ConfigError("Schlüsselbund gesperrt"), KeyError("was?")):
             self.assertEqual(len(self.round(watch, [a], 4, error)), 1)
             self.assertEqual([self.round(watch, [a], h) for h in (0, 2)], [[], []])   # nicht alle fünf Sekunden wieder
         self.assertEqual(len(self.round(watch, [a], 2)), 1)
@@ -2313,6 +2340,9 @@ class AlarmTest(TempCase):
         self.assertEqual(self.round(watch, [a, b]), [])
         self.db.set("flood:b", json.dumps({"from": now, "until": now, "mails": 80, "told": False}))
         self.assertEqual([len(self.round(watch, [a, b], 0, OSError("kein Netz"))) for _ in range(2)], [1, 0])
+        self.db.set("flood:a", json.dumps({"from": now + 1, "until": now, "mails": 80, "told": False}))
+        with mock.patch.object(Store, "set", side_effect=sqlite3.OperationalError("database or disk is full")):
+            self.assertEqual([len(self.round(watch, [a, b])) for _ in range(3)], [1, 0, 0])
 
     def test_a_broken_store_is_no_obstacle(self):
         with mock.patch.object(Store, "get", side_effect=sqlite3.DatabaseError("malformed")), mock.patch.object(Store, "set", side_effect=sqlite3.OperationalError("full")):
@@ -2328,7 +2358,7 @@ class AlarmTest(TempCase):
                 for some, kind in (([], "down"), (workers[:1], "down"), (workers, "down"), (workers[:1], "up"), (workers[:1], "flood")):
                     title, text, key = alarm.message(cfg, self.db, some, kind)
                     keys.add(key)
-                    self.assertRegex(key, report._ID)
+                    self.assertRegex("<%s20261225101112@spamdizzle.invalid>" % key, report._ID)
                     self.assertEqual("Helga" in title, not serious, title)
                     self.assertNotRegex(title + text, "Dieter|chef@|AUTHENTICATION|%d|\ue000")
                     self.assertNotIn("\n", title)
@@ -2348,7 +2378,8 @@ class AlarmTest(TempCase):
         with mock.patch.object(alarm, "put", lambda account, *_: put.append(account.name)):
             for alert, workers, to in (("b", [FakeWorker("a"), FakeWorker("b")], "b"), ("b", [FakeWorker("a"), FakeWorker("b", "Weg")], "a"),
                                        ("b", [FakeWorker("a", private=True), FakeWorker("b", private=True)], "b"),
-                                       ("b", [FakeWorker("a", private=True), FakeWorker("b", "Weg")], None), ("weg", [FakeWorker("a")], None)):
+                                       ("b", [FakeWorker("a", private=True), FakeWorker("b", "Weg")], None),
+                                       ("b", [FakeWorker("a", web_password="annas-zugang"), FakeWorker("b", "Weg")], None), ("weg", [FakeWorker("a")], None)):
                 if to:
                     self.assertEqual(alarm.send(self.config(alert), workers, "t", "x", "k"), to)
                 else:
@@ -2359,7 +2390,7 @@ class AlarmTest(TempCase):
         for good in ("", "büro", "https://ntfy.sh/spamdizzle-x1", "https://ntfy.example:8443/a?auth=QmFz", "http://nas/thema", "http://192.168.1.5:80/x", "http://nas.local/x",
                      "http://[fd00::1]/x", "http://127.0.0.1:8080/x", "http://100.64.0.7/x"):
             config.check_alert(good)
-        for bad in ("http://ntfy.sh/x", "https://ntfy.sh", "https://ntfy.sh/", "ftp://ntfy.sh/x", "https://a:b@ntfy.sh/x", "https://ntfy.sh/ä", "https://ntfy.sh/x y", "http://8.8.8.8/x", "://x", "file:///etc/passwd"):
+        for bad in ("http://ntfy.sh/x", "https://ntfy.sh", "https://ntfy.sh/", "ftp://ntfy.sh/x", "https://a:b@ntfy.sh/x", "https://ntfy.sh/ä", "https://ntfy.sh/x y", "http://8.8.8.8/x", "https://[1.2.3]/x", "https://[::::]/x", "://x", "file:///etc/passwd"):
             self.assertRaises(config.ConfigError, config.check_alert, bad)
 
     def test_to_the_phone(self):
@@ -2697,6 +2728,8 @@ class WebTest(TempCase):
         text = "".join(body.decode() for kind, body, _ in list(self.site.files.values()) if not kind.startswith(("font", "image/png")))
         text += "".join(self.site.page(name, code, serious).decode() for name in web.PAGES for code in language.LANGUAGES for serious in (False, True))
         self.assertNotRegex(text, r"innerHTML *=[^=]|outerHTML|insertAdjacentHTML|document\.write|\beval\b")   # fremde Betreffzeilen
+        self.assertNotRegex(text, r"\b(local|session)Storage\b|indexedDB")   # die Datenschutzseite sagt: nur das Cookie
+        self.assertNotRegex(text, r"\btone\((?!funny, plain)[^\"]")   # zweimal übersetzt, und ein Postfach namens Dieter hieße wie das Maskottchen
         for harmless in ("http://www.w3.org/2000/svg", "https://ntfy.sh/spamdizzle-", "https://ntfy.example/"):   # ein Name, ein Vorschlag im Eingabefeld, ein Beispiel
             text = text.replace(harmless, "")
         self.assertNotRegex(text, r"https?://\w")   # nichts aus dem Netz
@@ -2805,7 +2838,7 @@ class WebTest(TempCase):
 
     def test_wardrobe(self):
         """Was das Maskottchen trägt und welche Kostüme im Schrank hängen, hat jeder Zugang für sich"""
-        bare, king = {"name": "Dieter", "on": {}, "looks": [], "names": list(mascot.NAMES)}, {"hat": "crown#f7c232", "tin": "gold", "extras": ["bow#2f4a80", "medal#d8342f"]}
+        bare, king = {"name": "Dieter", "on": {}, "looks": [], "names": list(mascot.NAMES), "photo": True}, {"hat": "crown#f7c232", "tin": "gold", "extras": ["bow#2f4a80", "medal#d8342f"]}
         self.assertEqual(self.ask("/api/dieter", {"on": king})[0].status, 401)
         self.login()
         self.assertEqual(self.ask("/api/settings")[1]["dieter"], bare)
@@ -2813,13 +2846,13 @@ class WebTest(TempCase):
                     {"on": {"extras": ["bow"] * 11}}, {"on": {chr(97 + i) + chr(97 + j): "" for i in range(6) for j in range(6)}}, {"keep": "", "look": {}}, {"keep": "a\u202eb", "look": {}},
                     {"keep": "x" * 41, "look": {}}, {"keep": "Gala"}, {"keep": ["Gala"], "look": {}}, {"rename": "Gala", "to": "x"}, {"drop": "Gala"}, {"drop": ["Gala"]}, {"drop": None}):
             self.assertIn(self.ask("/api/dieter", bad)[0].status, (400, 404), bad)
-        self.assertEqual(self.ask("/api/dieter", {"on": king}), (mock.ANY, dict(bare, on=king)))
+        self.assertEqual(self.ask("/api/dieter", {"on": king}), (mock.ANY, dict(bare, on=king, photo=False)))
         self.ask("/api/dieter", {"keep": "  Gala \n Abend ", "look": king})
         self.ask("/api/dieter", {"keep": "Pur", "look": {}})
         self.assertEqual(self.ask("/api/dieter", {"rename": "Gala Abend", "to": "Pur"})[0].status, 409)
-        self.assertEqual(self.ask("/api/dieter", {"rename": "Gala Abend", "to": "Ötzi 👑"})[1], dict(bare, on=king, looks=[["Ötzi 👑", king], ["Pur", {}]]))   # an derselben Stelle
+        self.assertEqual(self.ask("/api/dieter", {"rename": "Gala Abend", "to": "Ötzi 👑"})[1], dict(bare, on=king, photo=False, looks=[["Ötzi 👑", king], ["Pur", {}]]))   # an derselben Stelle
         self.assertEqual(self.ask("/api/dieter", {"drop": "Pur"})[1]["looks"], [["Ötzi 👑", king]])
-        self.assertEqual(self.ask("/api/settings")[1]["dieter"], dict(bare, on=king, looks=[["Ötzi 👑", king]]))
+        self.assertEqual(self.ask("/api/settings")[1]["dieter"], dict(bare, on=king, photo=False, looks=[["Ötzi 👑", king]]))
         self.assertEqual(self.site.wardrobe("büro"), dict(bare, on=king, names=mascot.NAMES))   # bis dort jemand etwas anderes will
         self.site.dress({"on": {"can": "#e2402f"}}, "büro")
         self.assertEqual((self.site.wardrobe()["on"], self.site.wardrobe("büro")["on"]), (king, {"can": "#e2402f"}))
@@ -2887,6 +2920,14 @@ class WebTest(TempCase):
         self.assertEqual((mascot.photo(self.db), mascot.photo(self.db, "gast")), (big, b""))
         self.site.dress({"on": {"can": "#ffffff"}})
         self.assertIsNone(mascot.photo(self.db))
+        # Fehlt eins, soll der Browser es nachreichen: nach einem Update, oder wenn ein Gast nur den Namen geändert hat
+        missing = lambda who="": not self.site.wardrobe(who)["photo"]
+        self.site.dress({"photo": base64.b64encode(big).decode()})
+        self.assertEqual((missing(), missing("gast"), missing("neu")), (False, False, False))
+        self.site.dress({"name": "Kim"}, "neu")
+        self.assertEqual((missing(), missing("neu")), (False, True))
+        self.site.dress({"photo": base64.b64encode(big).decode()}, "neu")
+        self.assertEqual((missing("neu"), mascot.photo(self.db, "neu")), (False, big))
 
     def test_drawing_of_dieter(self):
         """dieter.html ist die Zeichnung aus parts.js. Nach Änderungen dort neu erzeugen, der Befehl steht hier."""

@@ -2,13 +2,13 @@
 etwa die Bestätigung einer Bestellung, die niemand aufgegeben hat.
 
 Gezählt wird, wie viele verschiedene Domains, von denen noch nie etwas Erwünschtes kam, binnen einer Stunde schreiben. In
-drei Jahren echter Post waren das nie mehr als fünf.
+drei Jahren echter Post waren das nie mehr als neun, auch wenn man den Spam mitzählt.
 """
 
 import datetime
 import json
-import re
 import statistics
+import threading
 import time
 
 HOUR = 3600
@@ -17,17 +17,9 @@ TIMES = 4          # und so viel mehr als sonst muss es sein, falls in einem Pos
 DAYS = 15          # mit heute, daran misst sich, was sonst üblich ist
 SAME = 24 * HOUR   # beginnt es bis dahin wieder, ist es dieselbe Flut
 SHOWN = 72 * HOUR  # so lange nach der letzten Mail steht die Warnung in der Weboberfläche
+MOST = 2000        # Mails, mehr muss er sich nicht merken
 
-# Worum es dem Betrüger gehen könnte. Das bleibt auch in der Flut im Posteingang.
-_PRECIOUS = re.compile(
-    r"rechnung|bestellung|auftrag|zahlung|überweis|abbuch|lastschrift|kreditkarte|passwor[dt]|sicherheit|warnung|\bbank|"
-    r"\border\b|invoice|payment|purchase|transaction|transfer|credit card|security|alert|"
-    r"factura|pedido|\bpago|transferencia|tarjeta|contraseña|seguridad|facture|commande|paiement|virement|\bcarte\b|mot de passe|sécurité|"
-    r"fatura|pagamento|transferência|cartão|\bsenha\b|segurança", re.I)
-
-
-def precious(subject):
-    return bool(_PRECIOUS.search(subject))
+_LOCK = threading.Lock()   # Während das Postfach weiterzählt, vermerkt der Dienst, dass er Bescheid gesagt hat
 
 
 def last(store, account):
@@ -35,32 +27,41 @@ def last(store, account):
     return json.loads(store.get("flood:" + account) or "null")
 
 
+def told(store, account):
+    """Davon weiß jetzt jemand"""
+    with _LOCK:
+        found = last(store, account)
+        if found:
+            store.set("flood:" + account, json.dumps(dict(found, told=True)))
+
+
 class Watch:
+    """Jede Maschine zählt, was sie selbst beurteilt. Teilen sich zwei die Post, fällt es also erst etwas später auf."""
+
     def __init__(self, store, account):
         self.store, self.account = store, account
-        self.recent = []      # [(Zeitpunkt, fremde Domain)] der letzten Stunde
-        self.on = False
 
     def see(self, arrivals):
         """arrivals: [(Zeitpunkt, fremde Domain)] neuer Mails. -> Läuft gerade eine Flut?"""
         if not arrivals:
-            return self.on
-        now = time.time()
-        self.recent = sorted(self.recent + [(min(when, now), domain) for when, domain in arrivals])
-        latest = self.recent[-1][0]
-        self.recent = [(when, domain) for when, domain in self.recent if when > latest - HOUR]
-        many = len({domain for _, domain in self.recent})
-        limit = max(LEAST, TIMES * self.usual())
-        before, self.on = self.on, many >= (limit / 2 if self.on else limit)
-        if self.on:
+            return False
+        now, key = time.time(), "recent:" + self.account   # gespeichert, denn mit run --once ist jeder Lauf ein neuer Prozess
+        recent = sorted([(when, domain) for when, domain in json.loads(self.store.get(key) or "[]")] + [(min(when, now), domain) for when, domain in arrivals])
+        latest = recent[-1][0]
+        recent = [(when, domain) for when, domain in recent if when > latest - HOUR]
+        many, limit = len({domain for _, domain in recent}), max(LEAST, TIMES * self.usual())
+        self.store.set(key, json.dumps(recent[-MOST:]))
+        with _LOCK:
             flood = last(self.store, self.account)
-            if not flood or latest - flood["until"] > SAME:
-                flood = {"from": self.recent[0][0], "mails": 0, "told": False}
-            flood.update(until=latest, mails=flood["mails"] + (len(arrivals) if before else len(self.recent)))
-            self.store.set("flood:" + self.account, json.dumps(flood))
-        else:
-            self.note(many)
-        return self.on
+            going = bool(flood) and latest - flood["until"] < HOUR
+            if many >= (limit / 2 if going else limit):
+                if not flood or latest - flood["until"] > SAME:
+                    flood = {"from": recent[0][0], "mails": 0, "told": False}
+                flood.update(until=max(latest, flood.get("until", 0)), mails=flood["mails"] + (len(arrivals) if going else len(recent)))
+                self.store.set("flood:" + self.account, json.dumps(flood))
+                return True
+        self.note(many)
+        return False
 
     def usual(self):
         """Der mittlere Tag: Wie viele Fremde schrieben in seiner vollsten Stunde? Ohne heute, sonst zählte der Anfang der Flut mit."""

@@ -162,11 +162,11 @@ function drawEditor() {
       el("small", { textContent: tone("Dann schaut Dieter weg, und du siehst von diesem Postfach nur Zahlen. Absender und Betreff erwünschter Mails werden gar nicht erst aufgeschrieben, vorhandene gelöscht.",
         "Du siehst von diesem Postfach dann nur Zahlen. Absender und Betreff erwünschter Mails werden gar nicht erst aufgeschrieben, vorhandene gelöscht.") })),
     el("label", { className: "line whose" }, el("input", { type: "checkbox", name: "maybe_folder", value: aside, checked: Boolean(a.maybe_folder) }), el("span", { textContent: t("Unsicheres beiseitelegen") }),
-      el("small", { textContent: tone(t("Riecht eine Mail komisch und stammt von Unbekannten, legt Dieter sie in den Ordner „{0}“ statt in den Posteingang. Im Test kam so nur noch halb so viel Spam dorthin. Sieh aber ab und zu hinein: Etwa jede achte Mail darin war erwünscht.", aside),
-        t("Unsichere Mails von unbekannten Absendern kommen in den Ordner „{0}“ statt in den Posteingang. Im Test kam so nur noch halb so viel Spam dorthin. Sieh aber regelmäßig hinein: Etwa jede achte Mail darin war erwünscht.", aside)) })),
+      el("small", { textContent: tone("Riecht eine Mail komisch und stammt von Unbekannten, legt Dieter sie in den Ordner „{0}“ statt in den Posteingang. Im Test kam so nur noch halb so viel Spam dorthin. Sieh aber ab und zu hinein: Etwa jede achte Mail darin war erwünscht.",
+        "Unsichere Mails von unbekannten Absendern kommen in den Ordner „{0}“ statt in den Posteingang. Im Test kam so nur noch halb so viel Spam dorthin. Sieh aber regelmäßig hinein: Etwa jede achte Mail darin war erwünscht.", aside) })),
     el("label", { className: "line whose" }, el("input", { type: "checkbox", name: "news_folder", value: news, checked: Boolean(a.news_folder) }), el("span", { textContent: t("Newsletter in einen eigenen Ordner") }),
-      el("small", { textContent: tone(t("Werbung, die du bestellt hast, trägt Dieter in den Ordner „{0}“. Rechnungen, Termine und Codes bleiben im Posteingang, Post von deinen Kontakten auch. Liegt etwas falsch, zieh es hinüber: Dann weiß Dieter für diesen Absender Bescheid.", news),
-        t("Erwünschte Werbung und Rundbriefe kommen in den Ordner „{0}“. Rechnungen, Termine und Codes bleiben im Posteingang, Post von deinen Kontakten auch. Liegt etwas falsch, zieh es hinüber, dann gilt das künftig für diesen Absender.", news)) })),
+      el("small", { textContent: tone("Werbung, die du bestellt hast, trägt Dieter in den Ordner „{0}“. Rechnungen, Termine und Codes bleiben im Posteingang, Post von deinen Kontakten auch. Liegt etwas falsch, zieh es hinüber: Dann weiß Dieter für diesen Absender Bescheid.",
+        "Erwünschte Werbung und Rundbriefe kommen in den Ordner „{0}“. Rechnungen, Termine und Codes bleiben im Posteingang, Post von deinen Kontakten auch. Liegt etwas falsch, zieh es hinüber, dann gilt das künftig für diesen Absender.", news) })),
     el("label", { className: "line whose" }, el("input", { type: "checkbox", name: "report", value: a.report || document.documentElement.lang, checked: Boolean(a.report) }), el("span", { textContent: t("Wochenbericht") }),
       el("small", { textContent: tone("Montags legt Dieter eine kurze Mail in dieses Postfach: was verputzt wurde und was nur knapp auf dem Teller gelandet ist. Nur, solange auch wirklich aussortiert wird.",
         "Montags liegt eine kurze Mail in diesem Postfach: Zahlen der Woche und die knappsten Urteile. Nur, solange der Filter aktiv ist.") })),
@@ -323,7 +323,7 @@ const save = (data, button) => once(button, async () => {
     state.settings = await api("accounts", data);
     await refresh();
     toast(data.active ? t("{0} filtert mit, sobald der Filter aktiv ist.", data.name) :
-      tone(t("{0}: Dieter schnuppert nur, dort bleibt alles liegen.", data.name), t("{0} bleibt im Probelauf.", data.name)));
+      tone("{0}: Dieter schnuppert nur, dort bleibt alles liegen.", "{0} bleibt im Probelauf.", data.name));
   } catch (error) {
     complain(error);
   }

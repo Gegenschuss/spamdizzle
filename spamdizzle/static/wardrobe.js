@@ -133,12 +133,19 @@ async function flush() {
   }
 }
 
-/** Dazu ein kleines Bild für den Wochenbericht, denn der Filter selbst kann nicht zeichnen */
 export async function save(next) {
   state.settings.dieter = await api("dieter", { on: next });
-  if (!Object.keys(next).length) return;
-  const bytes = new Uint8Array(await (await pixels(picture(next, { zoom: .85, size: 288 }), 288)).arrayBuffer());
-  await api("dieter", { photo: btoa(String.fromCharCode(...bytes)) });
+  await portrait(next);
+}
+
+/** Ein kleines Bild für den Wochenbericht, denn der Filter selbst kann nicht zeichnen. Angezogen ist es auch ohne, misslingt es, kommt der Bericht ohne Bild. */
+export async function portrait(worn) {
+  if (!Object.keys(worn).length) return;
+  try {
+    const bytes = new Uint8Array(await (await pixels(picture(worn, { zoom: .85, size: 288 }), 288)).arrayBuffer());
+    await api("dieter", { photo: btoa(String.fromCharCode(...bytes)) });
+    state.settings.dieter.photo = true;
+  } catch { /* beim nächsten Laden der Seite noch einmal */ }
 }
 
 function step(from, to) {
@@ -153,7 +160,8 @@ function step(from, to) {
 
 export function enter() {
   if ($("mirror")) return;
-  look = clean(state.settings.dieter.on);
+  const { on, dice } = state.settings.dieter;
+  look = on ? clean(on) : dice ? born(dice) : {};
   past = [];
   future = [];
   watch = new IntersectionObserver(entries => {
@@ -200,7 +208,7 @@ function nameplate() {
       } catch (error) {
         return complain(error);
       }
-      sessionStorage.baptized = 1;
+      history.replaceState({ baptized: true }, "");
       location.reload();
     });
   } } }, name, el("button", { type: "button", className: "tool", title: t("Namen auslosen"), "aria-label": t("Namen auslosen"), on: { click: () => {
@@ -210,15 +218,15 @@ function nameplate() {
   } } }, graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), DIE)), done);
 }
 function greeting() {
-  const fresh = sessionStorage.baptized;
-  delete sessionStorage.baptized;
+  const fresh = history.state?.baptized;
+  if (fresh) history.replaceState(null, "");
   return fresh ? t("Dieter. Das klingt nach mir.") : t("Na dann: Mach mich schön.");
 }
 
 export function leave() {
   if (!$("mirror")) return;
   flush();
-  clearInterval(show);
+  curtain();
   watch.disconnect();
   watch = null;
   updates = [];
@@ -245,7 +253,7 @@ function browse(event) {
 
 function open(id) {
   tab = id;
-  clearInterval(show);
+  curtain();
   for (const [one] of TABS) {
     $("tab-" + one).setAttribute("aria-selected", one === id);
     $("tab-" + one).tabIndex = one === id ? 0 : -1;
@@ -475,9 +483,17 @@ function costumes() {
   ];
 }
 
+/** Schluss mit der Modenschau: Es trägt wieder, was gewählt ist */
+function curtain() {
+  if (!show) return;
+  clearInterval(show);
+  show = 0;
+  dress(look);
+}
+
 /** Führt alle Kostüme einmal vor. Gespeichert wird dabei nichts. */
 function runway(button) {
-  const stop = () => { clearInterval(show); show = 0; button.textContent = t("Modenschau"); dress(look); };
+  const stop = () => { curtain(); button.textContent = t("Modenschau"); };
   if (show) return stop();
   const all = [...own().map(([, value]) => value), ...Object.values(COSTUMES)];
   button.textContent = t("Schluss jetzt");
