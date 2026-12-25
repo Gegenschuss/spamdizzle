@@ -1,7 +1,7 @@
 // Die Regeln von Dosenrausch: node tests/test_match.mjs. Aus test_unit.py heraus läuft das mit, wenn es node gibt.
 import assert from "node:assert/strict";
 
-const { CELLS, DEAR, HURRY, KINDS, LEARNS, Match, NEED, OFFERS, PRICE, SINCE, SIZE, SLIP, SOLID, SPELLS, dice, known, level, near } = await import("../spamdizzle/static/match.js");
+const { CELLS, DEAR, HURRY, KINDS, LEARNS, Match, NEED, OFFERS, PRICE, SINCE, SIZE, SLIP, SOLID, SPELLS, SUSPECT, dice, known, level, near } = await import("../spamdizzle/static/match.js");
 
 /** Ein Spielfeld aus Text: 0 bis 5 sind Teile, S eine Spammail, k ein Kettenbrief, u etwas Unverdauliches. Der Rest ist so gefüllt, dass nichts zusammenpasst. */
 function field(...lines) {
@@ -13,10 +13,25 @@ function field(...lines) {
 }
 const cleared = steps => steps.filter(({ what }) => what === "clear");
 const tests = {
+  /** Die Sorte auf dem Filter: eine Reihe weniger, Ketten zählen mit, doppelte Kalorien, und ein Irrtum kostet einen Zug mehr */
+  suspects() {
+    const learned = (suspect, taught, ...lines) => { const match = field(...lines); match.goal = { ...match.goal, number: 9 }; match.suspect = suspect; match.taught[0] = taught; const steps = match.swap(2, 10); return [match, steps.find(({ what }) => what === "learned"), steps]; };
+    assert.equal(learned(-1, NEED - 2, "0010", "..0", "", "", "", "", "0", "")[1], undefined);
+    const [, early, steps] = learned(0, NEED - 2, "0010", "..0", "", "", "", "", "0", "");
+    assert.ok(early.sure && early.kind === 0 && steps[steps.indexOf(early) + 1].chain === 2);
+    const [, plain, usual] = learned(-1, NEED - 1, "0010", "..0", "", "", "", "", "0", "");
+    assert.ok(!plain.sure && usual[usual.indexOf(plain) + 1].chain === 1);
+    const chained = field(""), kinds = [{ what: "clear", chain: 2, groups: [[5, 6, 7], [1, 2, 3]], gone: [{ at: 5, kind: 0 }, { at: 1, kind: 2 }] }];
+    chained.goal = { ...chained.goal, number: 9 };
+    chained.suspect = 0;
+    chained.learn(kinds, [3]);
+    assert.deepEqual(chained.taught.slice(0, 4), [1, 0, 0, 1]);
+    for (let n = SUSPECT; n < 50; n++) { const match = new Match(level(n), dice(n)), { eat, kinds: many } = match.goal, kind = match.guess(); assert.ok(kind >= 0 && kind < many && (!eat.length || kind === eat[0][0])); }
+  },
   levels() {
     for (let n = 1; n <= 500; n++) {
       const goal = level(n), match = new Match(goal, dice(n));
-      assert.ok(goal.moves >= (n > 36 ? 7 : 13) && (goal.eat.length || goal.spam || goal.aspic || goal.locks || goal.offers || goal.solid || goal.boss), `Level ${n}`);
+      assert.ok(goal.moves >= (n > 36 ? 7 : 12) && (goal.eat.length || goal.spam || goal.aspic || goal.locks || goal.offers || goal.solid || goal.boss), `Level ${n}`);
       assert.equal(new Set(goal.eat.map(([kind]) => kind)).size, goal.eat.length);
       assert.ok(goal.eat.every(([kind, many]) => kind < goal.kinds && many > 0 && Number.isInteger(many)));
       assert.ok(match.possible().length && !match.groups().length && !match.won, `Level ${n}`);
@@ -143,6 +158,11 @@ const tests = {
       const slip = near.swap(2, 3).find(({ what }) => what === "learned");
       assert.deepEqual([slip.slip, slip.id, slip.lost, near.count("dear")], [17, before, lost, 0], String(moves));
     }
+    const eager = lesson("00.0", "", "0u");
+    eager.cells[17].dear = true;
+    eager.moves = 10;
+    eager.suspect = 0;
+    assert.equal(eager.swap(2, 3).find(({ what }) => what === "learned").lost, SLIP + 1);
     const far = lesson("00.0", "", "0..u");
     far.cells[19].dear = true;
     assert.equal(far.swap(2, 3).find(({ what }) => what === "learned").slip, undefined);

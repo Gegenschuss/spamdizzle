@@ -11,6 +11,9 @@ export const OFFERS = 19, SOLID = 26, HURRY = 9, PRICE = 2;
 /** Ab Level LEARNS lernt Dieter mit: Nach NEED Reihen derselben Sorte holt sich Dieter alle davon allein. Ab Level DEAR liegt Omas Brief
  * dazwischen. Grenzt der Brief dabei an die Beute, geht er mit unter, und das kostet SLIP Züge. Unten im Eingang ist er sicher und bringt einen. */
 export const LEARNS = 3, NEED = 4, DEAR = 8, SLIP = 2;
+/** Ab Level SUSPECT setzt man eine Sorte auf den Filter: Davon reicht eine Reihe weniger, Ketten zählen mit, und der Fang gilt doppelt.
+ * Dafür ist Dieter dann übereifrig: Geht Omas Brief mit unter, kostet das einen Zug mehr. */
+export const SUSPECT = 5;
 const CROWDED = 26;   // so viele Spammails und Ketten höchstens, sonst ginge irgendwann gar nichts mehr
 const row = at => Math.floor(at / SIZE), col = at => at % SIZE;
 export const near = (a, b) => Math.abs(row(a) - row(b)) + Math.abs(col(a) - col(b)) === 1;
@@ -40,18 +43,18 @@ export function level(n) {
     { moves: 14, spam: 7 },
     { moves: 13, eat: eat(2, 15) },
     { moves: 13, locks: 6, eat: eat(1, 14) },
-    { moves: 13, spam: 10 },
-    { moves: 14, aspic: 12 },
-    { moves: 14, spam: 7, eat: eat(2, 14) },
-    { moves: 15, locks: 8, eat: eat(1, 18) },
+    { moves: 12, spam: 10 },
+    { moves: 12, aspic: 12 },
+    { moves: 13, spam: 7, eat: eat(2, 14) },
+    { moves: 13, locks: 8, eat: eat(1, 18) },
     { moves: 16, aspic: 15 },
     { moves: 14, locks: 7, spam: 8 },
     { moves: 17, aspic: 11, locks: 5, spam: 6 },
   ][n - 1] : [
     offers ? { moves: 19, offers: grow(3, 6), eat: eat(1, grow(12, 17)) } : { moves: 15, eat: eat(2, grow(15, 20)) },
-    solid ? { moves: 23, solid: n > SOLID ? 3 : 2, eat: eat(1, grow(8, 15)) } : { moves: 16, spam: grow(9, 19) },
+    solid ? { moves: 22, solid: n > SOLID ? 3 : 2, eat: eat(1, grow(8, 15)) } : { moves: 16, spam: grow(9, 19) },
     { moves: 20, aspic: grow(14, 22) },
-    solid ? { moves: 20, locks: grow(5, 8), solid: 2 } : offers ? { moves: 18, locks: grow(5, 8), offers: grow(3, 6) } : { moves: 18, locks: grow(6, 11), eat: eat(1, grow(16, 24)) },
+    solid ? { moves: 18, locks: grow(5, 8), solid: 2 } : offers ? { moves: 18, locks: grow(5, 8), offers: grow(3, 6) } : { moves: 16, locks: grow(6, 11), eat: eat(1, grow(16, 24)) },
     { moves: 18, spam: grow(7, 13), eat: eat(2, grow(14, 20)) },
     solid ? { moves: 22, aspic: grow(8, 12), offers: 3, solid: 2 } : offers ? { moves: 20, aspic: grow(10, 15), offers: 3, spam: grow(5, 9) } : { moves: 21, aspic: grow(12, 18), locks: grow(5, 8), spam: grow(6, 11) },
   ][kind], ease = late ? 2 - Math.floor(late / 3) : 0, boss = late || n % 12 ? null : { moves: 21, eat: [], spam: 0, aspic: 0, locks: 0, offers: 0, solid: 0, dear: true, boss: 100 * grow(96, 142), stars: [100 * grow(122, 170), 100 * grow(180, 240)] };
@@ -80,6 +83,7 @@ export class Match {
     this.caught = 0;  // Angebote, die rechtzeitig weg waren
     this.passed = 0;  // Unverdauliches, das unten angekommen ist
     this.taught = Array(KINDS).fill(0);   // wie oft es jede Sorte schon zu üben gab
+    this.suspect = -1;   // welche Sorte auf dem Filter steht
     do this.lay(); while (this.count("locked") < goal.locks || this.possible().length < 3);
     this.whole = this.todo();
     this.sticky = this.left().aspic * 1.6;
@@ -212,21 +216,31 @@ export class Match {
     return steps;
   }
 
+  /** Nach wie vielen Reihen Dieter eine Sorte kann */
+  need(kind) { return kind === this.suspect ? NEED - 1 : NEED; }
+  /** Was sich als Verdacht anbietet: das Ziel, sonst wovon gerade am meisten daliegt */
+  guess() {
+    if (this.goal.eat.length) return this.goal.eat[0][0];
+    const often = Array(KINDS).fill(0);
+    for (const { kind } of this.cells) if (kind >= 0) often[kind]++;
+    return often.indexOf(Math.max(...often));
+  }
   /** Dieter merkt sich, was es zu fressen gab, siehe LEARNS */
   learn(steps, lessons) {
     if (this.goal.number < LEARNS || !lessons.length || this.won) return;
+    for (const { what, chain, groups = [], gone } of steps) if (what === "clear" && chain > 1) lessons.push(...groups.map(cells => gone.find(({ at }) => at === cells[0])?.kind).filter(kind => kind === this.suspect && kind >= 0));
     for (const kind of lessons) this.taught[kind]++;
     steps.push({ what: "taught", taught: [...this.taught] });
     for (const kind of new Set(lessons)) {
-      if (this.taught[kind] < NEED) continue;
+      if (this.taught[kind] < this.need(kind)) continue;
       this.taught[kind] = 0;
       const cells = [...this.cells.keys()].filter(at => this.cells[at].kind === kind);
       if (!cells.length || this.won) continue;
-      const slip = cells.flatMap(at => this.beside(at)).find(at => this.cells[at].dear), lost = slip === undefined ? 0 : Math.min(SLIP, Math.max(0, this.moves - 1));   // den letzten Zug frisst der Irrtum nie
-      steps.push({ what: "learned", kind, cells, slip, id: this.cells[slip]?.id, lost, taught: [...this.taught] });
+      const slip = cells.flatMap(at => this.beside(at)).find(at => this.cells[at].dear), sure = kind === this.suspect, lost = slip === undefined ? 0 : Math.min(SLIP + sure, Math.max(0, this.moves - 1));   // den letzten Zug frisst der Irrtum nie
+      steps.push({ what: "learned", kind, cells, slip, sure, id: this.cells[slip]?.id, lost, taught: [...this.taught] });
       this.moves -= lost;
       if (slip !== undefined) this.cells[slip] = null;
-      steps.push(this.clear(cells, 1), this.fall());
+      steps.push(this.clear(cells, 1 + sure), this.fall());
       this.settle(steps);
     }
   }
