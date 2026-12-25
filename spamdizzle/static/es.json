@@ -902,6 +902,7 @@
 "bekannter Kontakt": "contacto conocido",
 "bekannter Spam-Absender": "remitente de spam conocido",
 "das Programm wurde aktualisiert, dieser ältere Prozess beendet sich": "el programa se ha actualizado, este proceso antiguo se detiene",
+"der Rechner war vermutlich im Ruhezustand (%d min), verbinde neu": "el equipo estaba probablemente en reposo (%d min), volviendo a conectar",
 "die Lerndaten sind beschädigt, beende mich für einen Neustart": "los datos aprendidos están dañados, me cierro para que se me reinicie",
 "die Lerndaten waren beschädigt, es gilt wieder die Sicherung vom %s": "los datos aprendidos estaban dañados, vuelve a usarse la copia de seguridad del %s",
 "die Lerndaten waren beschädigt, und es gab keine Sicherung: lerne aus den Ordnern neu": "los datos aprendidos estaban dañados y no había copia de seguridad: se aprende de nuevo a partir de las carpetas",

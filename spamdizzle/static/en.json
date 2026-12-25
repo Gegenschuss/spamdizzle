@@ -902,6 +902,7 @@
 "bekannter Kontakt": "known contact",
 "bekannter Spam-Absender": "known spam sender",
 "das Programm wurde aktualisiert, dieser ältere Prozess beendet sich": "the program was updated, this older process is stopping",
+"der Rechner war vermutlich im Ruhezustand (%d min), verbinde neu": "the computer was probably asleep (%d min), reconnecting",
 "die Lerndaten sind beschädigt, beende mich für einen Neustart": "the learned data is damaged, exiting so that I can be restarted",
 "die Lerndaten waren beschädigt, es gilt wieder die Sicherung vom %s": "the learned data was damaged, using the backup from %s again",
 "die Lerndaten waren beschädigt, und es gab keine Sicherung: lerne aus den Ordnern neu": "the learned data was damaged and there was no backup: learning afresh from the folders",

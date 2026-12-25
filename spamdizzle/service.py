@@ -20,6 +20,7 @@ from .store import damaged
 LOG = logging.getLogger("spamdizzle")
 WATCH_SECONDS = 5     # so oft nachsehen, ob die Konfiguration geändert wurde
 STOP_SECONDS = 20     # so lange warten alle Postfächer zusammen auf hängende Verbindungen
+SLEPT_SECONDS = 60    # stand das Programm länger still, hat der Rechner geschlafen
 SETTLE_SECONDS = 60   # so lange nach einer Änderung gilt ein noch nicht verbundenes Postfach nicht als gestört
 
 
@@ -34,6 +35,7 @@ class Service:
         self.syncing = None     # gleicht gerade Adressbücher ab
         self.keeping = None     # legt gerade die Sicherung an
         self.saved = False      # die Weboberfläche hat gerade gespeichert
+        self.clock = time.time() - time.monotonic()   # im Ruhezustand läuft nur die Uhrzeit weiter
         self.again = False      # alle Postfächer neu verbinden, weil sich die Lerndaten geändert haben
 
     @property
@@ -113,6 +115,7 @@ class Service:
             self.signal.drain()
             if self.signal.is_set():
                 break
+            self.wake_up()
             if self.saved or self.watch.changed():
                 self.saved = False
                 return True
@@ -123,6 +126,15 @@ class Service:
                 LOG.warning("das Programm wurde aktualisiert, dieser ältere Prozess beendet sich")
                 break
         return False
+
+    def wake_up(self):
+        """War der Rechner im Ruhezustand, sind alle Verbindungen tot. Ohne das fiele es erst nach Minuten auf."""
+        clock = time.time() - time.monotonic()
+        slept, self.clock = clock - self.clock, clock
+        if slept > SLEPT_SECONDS:
+            LOG.info("der Rechner war vermutlich im Ruhezustand (%d min), verbinde neu", round(slept / 60))
+            for worker in self.workers:
+                worker.awake()
 
     @staticmethod
     def finish(workers):

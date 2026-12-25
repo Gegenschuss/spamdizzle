@@ -955,6 +955,14 @@ class Worker(threading.Thread):
         self.due = True
         self.stop.wake()
 
+    def awake(self):
+        """Der Rechner hat geschlafen: Die Verbindung ist vermutlich tot, und auf den nächsten Versuch wurde lange genug gewartet."""
+        self.delay = self.RETRY
+        box = self.box
+        if box:
+            box.cut()
+        self.learn_soon()   # vor dem Lernen fällt auch auf, dass die Verbindung nicht mehr steht
+
     def finish(self, seconds):
         """Anhalten und bis zu seconds warten. -> False, wenn er noch am Postfach arbeitet
 
@@ -970,10 +978,10 @@ class Worker(threading.Thread):
             self.join(0.2)
         return not self.is_alive()
 
-    RETRY = 10   # Sekunden bis zum ersten neuen Versuch, danach jeweils doppelt so lang
+    RETRY, PATIENCE = 10, 300   # Sekunden bis zum ersten neuen Versuch, danach jeweils doppelt so lang, höchstens aber so lang
 
     def run(self):
-        delay = self.RETRY
+        self.delay = self.RETRY
         while not self.stop.is_set():
             box = None
             try:
@@ -989,7 +997,8 @@ class Worker(threading.Thread):
             except ERRORS as e:
                 self.store.broken = self.store.broken or damaged(e)
                 if self.healthy:
-                    delay = self.RETRY
+                    self.delay = self.RETRY
+                delay = self.delay
                 self.filter.log.warning("%s: %s; neuer Versuch in %d s", type(e).__name__, e, delay)
                 self.problem = trouble(e)
             except Exception as e:
@@ -1001,9 +1010,9 @@ class Worker(threading.Thread):
                     box.close()
                 self.box = None
             self.healthy = False
+            self.delay = min(delay * 2, self.PATIENCE)
             pause(delay, self.stop.fd)
             self.stop.drain()
-            delay = min(delay * 2, 900)
 
     def session(self, box):
         cfg, worker = self.basis, self.filter

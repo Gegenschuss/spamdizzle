@@ -34,8 +34,12 @@ users = itertools.count()
 def server(**options):
     from tests.server import Dovecot
     key = tuple(sorted(options.items()))
-    if key not in servers:
-        servers[key] = Dovecot(**options)
+    while key not in servers:
+        try:
+            servers[key] = Dovecot(**options)
+        except RuntimeError as e:   # ein anderer Testlauf hat den Port im selben Moment genommen
+            if "already in use" not in str(e):
+                raise
     return servers[key]
 
 
@@ -2014,6 +2018,28 @@ class ServiceTest(ImapCase):
             self.assertEqual([w.basis.spam_threshold for w in one.workers], [.95])
             self.wait(lambda: not one.store.training.locked())
 
+    def test_after_sleeping_it_reconnects_at_once(self):
+        one = self.one()
+        one.adapt(0)
+        worker = one.worker("t")
+        self.wait(lambda: worker.healthy and worker.box)
+        box = worker.box
+        for slept in (0, 50):      # die Uhr wird auch einmal gestellt
+            one.clock -= slept
+            one.wake_up()
+        self.assertIs(worker.box, box)
+        one.clock -= 8 * 3600
+        with self.assertLogs("spamdizzle", "INFO") as log:
+            one.wake_up()
+            self.wait(lambda: worker.box not in (None, box) and worker.healthy, worker.RETRY / 2)
+        self.assertIn("(480 min)", log.output[0])
+        with mock.patch.object(engine, "Mailbox", side_effect=OSError("kein Netz")) as missing:
+            worker.box.cut()
+            worker.learn_soon()
+            self.wait(lambda: missing.called and not worker.healthy)
+        worker.awake()             # auch wer gerade auf den nächsten Versuch wartet
+        self.wait(lambda: worker.healthy, worker.RETRY / 2)
+
     def test_look_reaches_the_weekly_report_at_once(self):
         one = self.one("report = de\n")
         one.adapt(0)
@@ -2239,7 +2265,7 @@ class CliTest(ImapCase):
         with open(path, "wb") as f:
             f.write(mail("spam", 5))
         self.assertIn("spam (", self.run_cli("explain", path)[1])
-        self.assertEqual(self.run_cli("run", "--for", "4")[0], 0)   # Zeit genug auch auf ausgelasteten Rechnern
+        self.assertEqual(self.run_cli("run", "--for", "8")[0], 0)   # Zeit genug auch auf ausgelasteten Rechnern
         change = threading.Timer(1, self.write_config, kwargs={"active": "no"})
         change.start()
         with mock.patch.object(service, "WATCH_SECONDS", 0.1):
