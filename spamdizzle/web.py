@@ -7,6 +7,7 @@ Betreffzeilen und Absender stammen von Fremden. Der Server liefert sie nur als J
 Text ein, und die Content-Security-Policy verbietet dem Browser alles, was nicht aus diesem Programm kommt.
 """
 
+import base64
 import dataclasses
 import gzip
 import hashlib
@@ -22,13 +23,14 @@ import socket
 import shutil
 import socketserver
 import sqlite3
+import struct
 import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, addressbook, config, corpus, engine, language, palette, tokenizer, transfer
+from . import __version__, addressbook, config, corpus, engine, language, mascot, palette, tokenizer, transfer
 from .imapbox import Mailbox
 from .store import CORPUS, damaged
 
@@ -45,6 +47,8 @@ HEADERS = {
 }
 SESSION_SECONDS = 30 * 86400
 MAX_BODY = 10_000
+MAX_PHOTO = 90_000
+NAME = "\ue000".encode()   # steht in fertigen Seiten, wo der Name des Maskottchens hinkommt
 MAX_CLIENTS = 64
 MOST_LOOKS = 40
 DAYS = 30
@@ -202,15 +206,26 @@ def _look(value):
     part = lambda one: isinstance(one, str) and re.fullmatch(r"[a-z]{0,20}(#[0-9a-f]{6})?", one)
     if not (isinstance(value, dict) and len(value) <= 30 and all(re.fullmatch(r"[a-z]{1,12}", slot) and (
             all(map(part, one)) if isinstance(one, list) and len(one) <= 10 else part(one)) for slot, one in value.items())):
-        raise Problem(400, "Das ist kein Kostüm für Dieter.")
+        raise Problem(400, "Das ist kein Kostüm.")
     return value
 
 
-def _called(name):
+def _called(name, most=40):
     name = " ".join(name.split()) if isinstance(name, str) else ""
-    if not 1 <= len(name) <= 40 or not name.isprintable():
-        raise Problem(400, "Bitte einen Namen mit höchstens 40 Zeichen eingeben.")
+    if not 1 <= len(name) <= most or not name.isprintable():
+        raise Problem(400, "Bitte einen Namen mit höchstens %d Zeichen eingeben." % most)
     return name
+
+
+def _photo(text):
+    """Ein kleines PNG in base64, wie es wardrobe.js für den Wochenbericht macht"""
+    try:
+        raw = base64.b64decode(text, validate=True)
+    except (TypeError, ValueError):
+        raw = b""
+    if raw[:16] != b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" or len(raw) > 60_000 or max(struct.unpack(">II", raw[16:24].ljust(8, b"\xff"))) > 480:
+        raise Problem(400, "Das ist kein brauchbares Bild.")
+    return text
 
 
 class Site:
@@ -258,6 +273,7 @@ class Site:
                     license_ = f.read().strip()
             except OSError:
                 license_ = b"MIT"
+            page = page.replace(b"Dieter", NAME)
             for mark, part in ((b"dieter", self.parts["dieter"]), (b"version", __version__.encode()), (b"lizenz", license_)):
                 page = page.replace(b"<!--%s-->" % mark, part)
             self.pages[key] = page
@@ -268,14 +284,17 @@ class Site:
         wanted = self.cfg.web.language
         return language.preferred(header) if wanted == "auto" else wanted
 
-    def file(self, path, query="", code="de"):
-        """-> (Typ, Inhalt, Kennung) oder None. Nichts davon ist geheim, es kommt auch ohne Anmeldung."""
+    def file(self, path, query="", code="de", who=""):
+        """-> (Typ, Inhalt, Kennung) oder None. Nichts davon ist geheim, es kommt auch ohne Anmeldung.
+        who: wer angemeldet ist, bei dem kann das Maskottchen anders heißen"""
         name = "index" if path == "/" else path[1:]
         if name in PAGES and path != "/index":
-            body = self.page(name, code, self.cfg.web.serious).replace(b"<!--impressum-->", self.imprint(self.words[code]))
+            called = html.escape(mascot.load(self.store, who)["name"]).encode()
+            body = self.page(name, code, self.cfg.web.serious).replace(NAME, called).replace(b"<!--impressum-->", self.imprint(self.words[code]))
             return TYPES["html"], body, _tag(body)
-        if path == "/dieter.json":   # damit er schon an der Tür angezogen ist
-            body = json.dumps(self.wardrobe()["on"]).encode()
+        if path == "/dieter.json":   # was es trägt, sieht man schon an der Tür
+            kept = mascot.load(self.store)
+            body = json.dumps(kept["on"] if "on" in kept else {"dice": kept["dice"]}).encode()
             return TYPES["json"], body, _tag(body)
         if path == "/farbe.css":
             body = self.paint(parse_qs(query)).encode()
@@ -555,23 +574,29 @@ class Site:
         LOG.info("Weboberfläche: Absender auf die Liste %s gesetzt", listed)
         return {"address": address}
 
-    # --- Dieters Garderobe ---
+    # --- Garderobe ---
     #
-    # Was er trägt und welche Kostüme im Schrank hängen, hat jeder Zugang für sich. Hier zählt nur, ob etwas die Form
-    # eines Aussehens hat. Welche Teile es gibt, weiß static/parts.js und lässt alles andere weg.
+    # Hier zählt nur, ob etwas die Form eines Aussehens hat. Welche Teile es gibt, weiß static/parts.js und lässt alles
+    # andere weg.
 
     def wardrobe(self, who=""):
-        """-> {"on": was er trägt, "looks": [[Name, Aussehen]]}"""
-        return json.loads(self.store.get("dieter:" + who) or '{"on": {}, "looks": []}')
+        return dict(mascot.load(self.store, who), names=mascot.NAMES)
 
     def dress(self, data, who=""):
-        """Anziehen: {"on": Aussehen}. Weghängen: {"keep": Name, "look": Aussehen}. Umbenennen: {"rename": Name, "to": Name}.
-        Wegwerfen: {"drop": Name}"""
+        """Taufen: {"name": Name}. Anziehen: {"on": Aussehen}, danach das Bild davon: {"photo": PNG in base64}.
+        Weghängen: {"keep": Name, "look": Aussehen}. Umbenennen: {"rename": Name, "to": Name}. Wegwerfen: {"drop": Name}"""
         with self.dressing:
-            kept = self.wardrobe(who)
+            if "photo" in data:
+                self.store.set("dieter-photo:" + who, _photo(data["photo"]))
+                return {}
+            kept = mascot.load(self.store, who)
             looks, name = dict(kept["looks"]), next((data[key] for key in ("keep", "rename", "drop") if key in data), "")
-            if "on" in data:
+            if "name" in data:
+                kept["name"] = _called(data["name"], 24)
+            elif "on" in data:
                 kept["on"] = _look(data["on"])
+                kept.pop("dice", None)
+                self.store.set("dieter-photo:" + who, "")
             elif "keep" in data:
                 looks[_called(name)] = _look(data.get("look"))
                 if len(looks) > MOST_LOOKS:
@@ -586,8 +611,8 @@ class Site:
                     raise Problem(409, "Ein Kostüm mit diesem Namen gibt es schon.")
                 looks = {new if one == name else one: look for one, look in looks.items()}
             kept["looks"] = [list(pair) for pair in looks.items()]
-            self.store.set("dieter:" + who, json.dumps(kept, ensure_ascii=False))
-        return kept
+            mascot.save(self.store, kept, who)
+        return self.wardrobe(who)
 
     def _mailbox(self, data):
         """-> (bisheriges Konto oder None, neues Konto, was sich daran ändert)"""
@@ -866,13 +891,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         site, url = self.server.site, urlsplit(self.path)
-        found = site.file(url.path, url.query, self.spoken)
+        found = site.file(url.path, url.query, self.spoken, site.known(self.session()) or "")
         if found:
             kind, body, tag = found
             fresh = self.headers.get("If-None-Match") == tag
             # Der Browser fragt jedes Mal nach, ob sich etwas geändert hat: Nach einem Update passt alles zusammen.
             return self.reply(304 if fresh else 200, b"" if fresh else body, kind, not kind.startswith(("font", "image/png")), ETag=tag, Cache_Control="no-cache",
-                              Vary="Accept-Language, Accept-Encoding")
+                              Vary="Accept-Language, Accept-Encoding, Cookie")
         if not url.path.startswith("/api/"):
             return self.reply(404, {"error": "Diese Seite gibt es nicht."})
         who = site.known(self.session())
@@ -932,7 +957,7 @@ class Handler(BaseHTTPRequestHandler):
         mail = url.path == "/api/sniff" and self.headers.get("Content-Type") == "message/rfc822"
         if mail and site.known(self.session()) != "":
             return self.refuse(401, "Bitte anmelden.")
-        if not re.fullmatch(r"[0-9]{1,6}", length) or int(length) > (tokenizer.MAX_BYTES if mail else MAX_BODY):
+        if not re.fullmatch(r"[0-9]{1,6}", length) or int(length) > (tokenizer.MAX_BYTES if mail else MAX_PHOTO if self.path == "/api/dieter" else MAX_BODY):
             return self.refuse(413, "Die Anfrage ist zu groß.")
         body = self.rfile.read(int(length))
         if mail:

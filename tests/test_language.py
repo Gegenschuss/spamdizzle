@@ -141,6 +141,22 @@ class LanguageTest(unittest.TestCase):
                     if "Dieter" not in text:
                         self.assertNotIn("Dieter", new, (code, text))
 
+    def test_any_name_fits(self):
+        """Das Maskottchen heißt, wie man will, und trägt, was man will. Also kein „er“, „ihm“ oder „o Dieter“, und im
+        Französischen nichts, was sich vor einem Vokal verkürzt: „de Emma“ geht nicht."""
+        gendered = {"de": r"\b(er|ihn|ihm|sein|seine[mnrs]?|Dieters)\b", "en": r"\b(he|him|his|himself)\b", "es": r"\b(él|el Dieter|del Dieter)\b",
+                    "fr": r"\b(de|que|le|lorsque|jusque|puisque) Dieter\b|\blui\b", "pt": r"\b(o|do|ao|no|um|pelo|para o) Dieter\b|\bele\b"}
+        other = r"wo er wohnt|auf der er läuft|em que ele roda|hat seine eigene Verbindung|où il habite|onde ele mora"
+        for code in language.LANGUAGES:
+            have = json.loads(read(code + ".json")) if code != "de" else {"page": dict(zip(page_texts(), page_texts())), "server": dict(zip(server_texts(), server_texts()))}
+            texts = [new for part in ("page", "server") for new in have[part].values() if "Dieter" in new]
+            for name in ("hilfe", "datenschutz", "impressum"):
+                page = read(name + (".html" if code == "de" else ".%s.html" % code))
+                texts += [funny for funny in re.findall(r"\{\{(.*?)\|", page, re.S) if "Dieter" in funny]
+            self.assertGreater(len(texts), 45, code)
+            for text in texts:
+                self.assertNotRegex(re.sub(other, "", text), "(?i)" + gendered[code], code)
+
     def test_long_pages_match(self):
         for name in (name for name, title in web.PAGES.items() if title):
             for serious in (False, True):

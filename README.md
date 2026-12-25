@@ -4,6 +4,7 @@
 
 Lernender Spamfilter für IMAP-Postfächer. Er läuft auf dem NAS oder der Workstation, nicht auf dem
 Mailserver, und braucht nur Python ab 3.8: kein Docker, kein Datenbankserver, keine Zusatzpakete.
+Mit rund 100 MB Arbeitsspeicher sollte ihm auch ein Raspberry Pi ab Modell 3 reichen, ausprobiert ist das noch nicht.
 
 | Mit Dieter | Schlicht |
 |---|---|
@@ -92,14 +93,15 @@ was dort nicht mehr liegt. Einen Import dann mit `import --replace` wiederholen.
 
 ## Weboberfläche
 
-Hausherr ist Dieter, die Dose. Er frisst den Spam, kommentiert die Lage und verträgt Anstupsen. Was der Filter wirklich
-getan hat, steht immer in schlichten Worten daneben. Wem das zu bunt ist: Der **Serious Mode** zeigt dieselbe Oberfläche
-ohne Dieter und ohne Witze. Er steht in den Einstellungen, oder gleich beim Installieren: `deploy/install.sh --serious`.
+Hier wohnt Dieter, die Dose: frisst Spam, kommentiert die Lage und verträgt Anstupsen. Was der Filter wirklich getan hat,
+steht immer in schlichten Worten daneben. Wem das zu bunt ist: Der **Serious Mode** zeigt dieselbe Oberfläche ohne Dose
+und ohne Witze. Einschalten lässt er sich in den Einstellungen, oder gleich beim Installieren: `deploy/install.sh --serious`.
 
 ![Die Umkleide: Dieter mit Krone vor dem Spiegel, daneben die Regale mit Kostümen](docs/umkleide.png)
 
-In der **Umkleide** bekommt Dieter Farbe, Frisur, Hut und Kleidung. Eigene Kostüme lassen sich aufheben und als kurzer
-Text weitergeben, und im Fotostudio wird ein Bild daraus (PNG bis 2048 Pixel oder SVG), etwa als Avatar.
+Beim ersten Start entscheidet das Los, wie die Dose heißt und aussieht: Klaus mit Federboa, Helga mit Vollbart. In der
+**Umkleide** änderst du beides, vom Namen bis zu den Socken. Eigene Kostüme lassen sich aufheben und als kurzer Text
+weitergeben, und im Fotostudio wird ein Bild daraus (PNG bis 2048 Pixel oder SVG), etwa als Avatar.
 
 - **Übersicht:** jede Mail der letzten 30 Tage zwischen erwünscht (Brief), unsicher (Ei) und Spam (Fleisch), dazu Post
   pro Tag, Zustand der Postfächer und woher der Spam kommt.

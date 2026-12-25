@@ -430,7 +430,7 @@ function drawSniff() {
   open(
     el("button", { className: "plain close", type: "button", textContent: t("Schließen"), on: { click: close } }),
     el("h2", { textContent: tone("Riechprobe", "Mail prüfen") }),
-    el("p", { className: "help", textContent: tone("Halt Dieter eine Mail unter die Nase, und er sagt, was er davon hält. Er behält nichts davon und lernt auch nichts daraus.",
+    el("p", { className: "help", textContent: tone("Halt Dieter eine Mail unter die Nase und hör dir das Urteil an. Behalten oder gelernt wird davon nichts.",
       "Der Filter beurteilt eine Mail und nennt seine Gründe. Sie wird weder gespeichert noch gelernt.") }),
     el("form", { className: "sniffing", on: { submit: event => { event.preventDefault(); if (source.value.trim()) sniff(new Blob([source.value])); else source.focus(); } } }, source,
       el("div", { className: "actions" }, button, el("button", { className: "plain", type: "button", textContent: t("Datei auswählen"), on: { click: () => file.click() } }), file)),

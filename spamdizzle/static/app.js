@@ -1,11 +1,11 @@
 // Anmeldung, Bereiche und der regelmäßige Abgleich mit dem Filter
 
-import { $, api, ask, chosen, clock, complain, el, isOpen, isWrong, longDay, number, serious, state, t, toast, tone } from "./core.js";
+import { $, api, ask, called, chosen, clock, complain, el, isOpen, isWrong, longDay, number, serious, state, t, toast, tone } from "./core.js";
 import { drawOverview, drawSieve } from "./overview.js";
 import { drawDoubts, drawMails, resetMails } from "./mails.js";
 import { drawMailboxes, openMailboxes, resetMailboxes } from "./mailboxes.js";
 import { openSettings, undress } from "./settings.js";
-import { chomp, dress, placeDieter, refuse } from "./dieter.js";
+import { chomp, dress, dressed, placeDieter, refuse } from "./dieter.js";
 
 const VIEWS = ["uebersicht", "mails", "postfaecher", "einstellungen", ...serious ? [] : ["umkleide"]];
 const POLL = 10000;
@@ -19,7 +19,7 @@ function showLogin(text = "") {
   $("app").hidden = true;
   $("login").hidden = false;
   placeDieter("door");
-  if (!serious) fetch("/dieter.json").then(response => response.json()).then(dress).catch(() => {});
+  if (!serious) fetch("/dieter.json").then(response => response.json()).then(dressed).then(dress).catch(() => {});
   $("login-error").textContent = text;
   $("password").focus();
 }
@@ -104,9 +104,9 @@ function drawBar() {
   const since = repaired && `${longDay.format(repaired * 1000)}, ${clock.format(repaired * 1000)}`;
   $("trouble").hidden = !error && repaired === null;
   $("trouble").textContent = error ? t("Die Konfigurationsdatei hat einen Fehler, es gelten die bisherigen Werte. {0}", error) :
-    repaired ? tone(t("Dieter hatte einen Filmriss: Seine Lerndaten waren beschädigt, etwa nach einem Stromausfall. Er macht mit der Sicherung vom {0} weiter und lernt den Rest von selbst nach.", since),
+    repaired ? tone(t("Dieter hatte einen Filmriss: Die Lerndaten waren beschädigt, etwa nach einem Stromausfall. Jetzt geht es mit der Sicherung vom {0} weiter, und der Rest wird von selbst nachgelernt.", since),
       t("Die Lerndaten waren beschädigt, etwa nach einem Stromausfall. Es gilt wieder die Sicherung vom {0}. Was seitdem dazukam, lernt der Filter von selbst nach.", since)) :
-    repaired === 0 ? tone("Dieter hat das Gedächtnis verloren: Seine Lerndaten waren beschädigt, und eine Sicherung gab es noch nicht. Er lernt gerade neu aus deinen Ordnern.",
+    repaired === 0 ? tone("Dieter hat das Gedächtnis verloren: Die Lerndaten waren beschädigt, und eine Sicherung gab es noch nicht. Gerade wird neu aus deinen Ordnern gelernt.",
       "Die Lerndaten waren beschädigt, und eine Sicherung gab es noch nicht. Der Filter lernt gerade neu aus deinen Ordnern.") : "";
   if (accounts.length !== $("account").length - 1 || accounts.some((a, i) => $("account").options[i + 1].value !== a.name)) {
     $("account").replaceChildren(el("option", { value: "", textContent: t("alle") }),
@@ -126,6 +126,12 @@ function drawBar() {
 /** Gerade füllt niemand etwas aus: Dann stört es nicht, wenn die Seite neu lädt */
 const idle = () => ["uebersicht", "mails"].includes(view()) && !document.querySelector("dialog[open]") && !document.activeElement?.matches("input, textarea, select");
 
+async function firstDress(dieter) {
+  const look = await dressed(dieter);
+  import("./wardrobe.js").then(wardrobe => wardrobe.save(look)).catch(() => {});
+  return look;
+}
+
 async function load() {
   const before = state.overview?.stamp, known = state.dots.map(d => d.truth).join();
   const asked = changed, [overview, settings] = await Promise.all([api("overview"), first && api("settings")]);
@@ -136,6 +142,14 @@ async function load() {
   if (settings) state.settings = settings;
   const fresh = first || overview.stamp !== before;
   if (fresh) state.dots = await api("dots");
+  if (first && !serious) {
+    const { dieter } = state.settings;
+    if (dieter.name !== called && sessionStorage.called !== dieter.name) {   // wer sich hier angemeldet hat, nennt es anders
+      sessionStorage.called = dieter.name;
+      return location.reload();
+    }
+    dieter.on ??= await firstDress(dieter);
+  }
   $("login").hidden = true;
   $("app").hidden = false;
   if (first) {

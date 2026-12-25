@@ -33,8 +33,8 @@ import zlib
 from unittest import mock
 from xml.etree import ElementTree
 
-from spamdizzle import (addressbook, bayes, cli, config, corpus, engine, evaluate, imapbox, language, model, palette, report,
-                         service, store, tokenizer, transfer, web)
+from spamdizzle import (addressbook, bayes, cli, config, corpus, engine, evaluate, imapbox, language, mascot, model, palette,
+                        report, service, store, tokenizer, transfer, web)
 from spamdizzle.store import CORPUS, FORMER, LIVE, Store
 from tests import merkmale
 from tests.mails import mail
@@ -1991,6 +1991,18 @@ class ReportTest(TempCase):
         self.assertEqual(numbers, ["12", "4", "2", "1"])
         self.assertNotIn("www.shop.example", msg.get_body(("html",)).get_content())   # sonst machte das Mailprogramm einen Link daraus
 
+    def test_own_name_and_picture(self):
+        account = config.Account(name="t", host="h", user="max@example.de", report="de")
+        for photo, shown in ((b"PNG...", 1), (None, 0), (b"", 1)):
+            raw = report.write(account, language.catalog("de"), False, self.MONDAY, self.ROWS, 'Käthe "K%s"', photo)
+            msg = email.message_from_bytes(raw, policy=email.policy.default)
+            self.assertEqual((msg["From"].addresses[0].display_name, msg["Subject"]), ('Käthe "K%s"', 'Wochenbericht von Käthe "K%s": 4 Mal Dosenfleisch'))
+            page, pictures = msg.get_body(("html",)).get_content(), [p.get_content() for p in msg.walk() if p.get_content_type() == "image/png"]
+            self.assertEqual((len(pictures), page.count("cid:dieter"), page.count('height="144"')), (shown, shown, int(bool(photo))))
+            self.assertNotIn("Dieter", raw.decode() + page + msg.get_body(("plain",)).get_content())
+            if photo:
+                self.assertEqual(pictures, [photo])
+
     def test_page_is_whole(self):
         """Mailprogramme verzeihen wenig: alles, was aufgeht, geht wieder zu, und jede Zahl steht neben ihrem Namen."""
         class Reader(html.parser.HTMLParser):
@@ -2213,6 +2225,7 @@ class WebTest(TempCase):
         self.db = self.store()
         self.service = service.Service(self.config, self.db)
         self.site = web.Site(self.service)
+        mascot.save(self.db, {"name": "Dieter", "on": {}, "looks": []})   # sonst entschiede das Los
         server = web.Server(self.site, "127.0.0.1", 0)
         threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()
         self.addCleanup(server.server_close)
@@ -2475,7 +2488,7 @@ class WebTest(TempCase):
             self.assertTrue(all(abs(int(color[i:i + 2], 16) - int(back[i:i + 2], 16)) <= 1 for i in (1, 3, 5)), (color, back))
 
     def test_serious_mode(self):
-        funny, plain = (self.site.page("index", "de", serious).decode() for serious in (False, True))
+        funny, plain = (self.site.page("index", "de", serious).replace(web.NAME, b"Dieter").decode() for serious in (False, True))
         self.assertNotRegex(funny + plain, r"\{\{|\}\}")
         self.assertIn("dieter.css", funny)
         self.assertNotRegex(plain, r"(?i)dieter|dose|schnupper|fressen")
@@ -2495,8 +2508,8 @@ class WebTest(TempCase):
         self.assertFalse(self.ask("/api/settings", {"serious": False})[1]["general"]["serious"])
 
     def test_wardrobe(self):
-        """Was Dieter trägt und welche Kostüme im Schrank hängen, hat jeder Zugang für sich"""
-        bare, king = {"on": {}, "looks": []}, {"hat": "crown#f7c232", "tin": "gold", "extras": ["bow#2f4a80", "medal#d8342f"]}
+        """Was das Maskottchen trägt und welche Kostüme im Schrank hängen, hat jeder Zugang für sich"""
+        bare, king = {"name": "Dieter", "on": {}, "looks": [], "names": list(mascot.NAMES)}, {"hat": "crown#f7c232", "tin": "gold", "extras": ["bow#2f4a80", "medal#d8342f"]}
         self.assertEqual(self.ask("/api/dieter", {"on": king})[0].status, 401)
         self.login()
         self.assertEqual(self.ask("/api/settings")[1]["dieter"], bare)
@@ -2508,10 +2521,10 @@ class WebTest(TempCase):
         self.ask("/api/dieter", {"keep": "  Gala \n Abend ", "look": king})
         self.ask("/api/dieter", {"keep": "Pur", "look": {}})
         self.assertEqual(self.ask("/api/dieter", {"rename": "Gala Abend", "to": "Pur"})[0].status, 409)
-        self.assertEqual(self.ask("/api/dieter", {"rename": "Gala Abend", "to": "Ötzi 👑"})[1], {"on": king, "looks": [["Ötzi 👑", king], ["Pur", {}]]})   # an derselben Stelle
+        self.assertEqual(self.ask("/api/dieter", {"rename": "Gala Abend", "to": "Ötzi 👑"})[1], dict(bare, on=king, looks=[["Ötzi 👑", king], ["Pur", {}]]))   # an derselben Stelle
         self.assertEqual(self.ask("/api/dieter", {"drop": "Pur"})[1]["looks"], [["Ötzi 👑", king]])
-        self.assertEqual(self.ask("/api/settings")[1]["dieter"], {"on": king, "looks": [["Ötzi 👑", king]]})
-        self.assertEqual(self.site.wardrobe("büro"), bare)
+        self.assertEqual(self.ask("/api/settings")[1]["dieter"], dict(bare, on=king, looks=[["Ötzi 👑", king]]))
+        self.assertEqual(self.site.wardrobe("büro"), dict(bare, on=king, names=mascot.NAMES))   # bis dort jemand etwas anderes will
         self.site.dress({"on": {"can": "#e2402f"}}, "büro")
         self.assertEqual((self.site.wardrobe()["on"], self.site.wardrobe("büro")["on"]), (king, {"can": "#e2402f"}))
         for i in range(web.MOST_LOOKS - 1):
@@ -2521,8 +2534,63 @@ class WebTest(TempCase):
         self.site.dress({"keep": "7", "look": king})   # ersetzen geht auch im vollen Schrank
         self.assertEqual(len(self.site.wardrobe()["looks"]), web.MOST_LOOKS)
         self.cookie = ""
-        answer, there = self.ask("/dieter.json")   # an der Tür ist er schon angezogen, mehr erfährt man dort nicht
+        answer, there = self.ask("/dieter.json")   # was es trägt, sieht man schon an der Tür, mehr erfährt man dort nicht
         self.assertEqual((answer.status, there), (200, king))
+
+    def test_name(self):
+        """Überall steht der gewählte Name, für jeden Zugang ein eigener, und in fremden Texten ändert sich nichts"""
+        self.login()
+        for bad in ("", "  ", None, 5, ["Klaus"], "x" * 25, "a\u202eb"):
+            self.assertEqual(self.ask("/api/dieter", {"name": bad})[0].status, 400, bad)
+        self.ask("/api/settings", {"imprint": "Dieter Müller\nHof 1"})
+        self.assertEqual(self.ask("/api/dieter", {"name": " Kim  <b> & %s {0} "})[1]["name"], "Kim <b> & %s {0}")
+        self.site.dress({"name": "Helga"}, "t")
+        for path in ("/", "/hilfe", "/datenschutz", "/impressum"):
+            page = self.ask(path)[1].decode()
+            self.assertIn('data-name="Kim &lt;b&gt; &amp; %s {0}"', page)
+            self.assertEqual((page.count("Dieter"), web.NAME.decode() in page), (int(path == "/impressum"), False), path)
+            self.assertIn('data-name="Helga"', self.site.file(path, who="t")[1].decode())
+        self.assertIn("Dieter Müller", page)
+        self.service.cfg.web.serious = True
+        self.assertNotIn("Kim", self.ask("/")[1].decode())
+
+    def test_first_day(self):
+        """Beim ersten Start entscheidet das Los, danach bleibt es dabei"""
+        def fresh(number):
+            db = self.store(name="n%d.db" % number)
+            return db, mascot.load(db)
+        for number in range(3):
+            db, first = fresh(number)
+            self.assertIn(first["name"], mascot.NAMES)
+            self.assertEqual((set(first), first["looks"], mascot.load(db), mascot.load(db, "gast")), ({"name", "dice", "looks"}, [], first, first))
+            self.assertIsNone(mascot.photo(db))
+        self.assertGreater(len({mascot.load(fresh(3 + n)[0])["dice"] for n in range(4)}), 1)
+        self.db.set("dieter:", json.dumps(first))
+        self.assertEqual(self.ask("/dieter.json")[1], {"dice": first["dice"]})
+        self.assertIn('data-name="%s"' % first["name"], self.ask("/")[1].decode())
+        worn = self.site.dress({"on": {"can": "#e2402f"}})
+        self.assertEqual((worn["name"], worn["on"], "dice" in worn), (first["name"], {"can": "#e2402f"}, False))
+        self.assertEqual(self.ask("/dieter.json")[1], {"can": "#e2402f"})
+        with mock.patch.object(self.db, "get", side_effect=sqlite3.OperationalError("database or disk is full")):
+            self.assertEqual(mascot.load(self.db)["name"], "Dieter")
+
+    def test_photo(self):
+        """Das Bild für den Wochenbericht zeichnet der Browser, und es passt immer zu dem, was gerade getragen wird"""
+        png = lambda wide, more=b"": b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + wide.to_bytes(4, "big") * 2 + more
+        self.assertEqual(self.ask("/api/dieter", {"photo": base64.b64encode(png(288)).decode()})[0].status, 401)
+        self.login()
+        self.assertEqual(mascot.photo(self.db), b"")   # trägt nichts Eigenes: dieter.png
+        self.site.dress({"on": {"can": "#e2402f"}})
+        self.assertIsNone(mascot.photo(self.db))
+        for bad in (None, 5, "", "äöü", "AAAA", base64.b64encode(png(481)).decode(), base64.b64encode(png(288)[:20]).decode(), base64.b64encode(png(9, b"x" * 60_000)).decode()):
+            self.assertEqual(self.ask("/api/dieter", {"photo": bad})[0].status, 400, str(bad)[:30])
+        big = png(288, b"x" * 59_000)
+        self.assertEqual(self.ask("/api/dieter", {"photo": base64.b64encode(big).decode()})[0].status, 200)
+        self.assertEqual((mascot.photo(self.db), mascot.photo(self.db, "gast")), (big, big))
+        self.site.dress({"on": {}}, "gast")
+        self.assertEqual((mascot.photo(self.db), mascot.photo(self.db, "gast")), (big, b""))
+        self.site.dress({"on": {"can": "#ffffff"}})
+        self.assertIsNone(mascot.photo(self.db))
 
     def test_drawing_of_dieter(self):
         """dieter.html ist die Zeichnung aus parts.js. Nach Änderungen dort neu erzeugen, der Befehl steht hier."""
@@ -2536,6 +2604,13 @@ class WebTest(TempCase):
             code = ("import(process.argv[1]).then(({ draw, clean, COSTUMES }) => { process.stdout.write(draw({})); for (const look of Object.values(COSTUMES)) if (JSON.stringify(clean(look)) !== JSON.stringify(clean(clean(look))) || "
                     "Object.keys(look).some(slot => !(slot in clean(look)) && look[slot] !== '#fff0d2') || /undefined|NaN/.test(draw(look))) throw look; })")
             run = subprocess.run([node, "-e", code, "file://" + os.path.join(web.STATIC, "parts.js")], stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+            # Auf einer fremden Seite ohne alles läuft auch die Umkleide so weit, dass sie würfeln kann
+            code = ("Object.assign(globalThis, { document: { documentElement: { lang: 'de', dataset: { name: 'X' }, classList: { contains: () => false } }, getElementById: () => null, addEventListener() {} }, "
+                    "matchMedia: () => ({}), addEventListener() {} }); Promise.all([import(process.argv[1]), import(process.argv[1].replace('wardrobe', 'parts'))]).then(([{ born }, { draw }]) => { const seen = new Set(); "
+                    "for (let i = 1; i <= 300; i++) { const look = JSON.stringify(born(i * 7919)); seen.add(look); if (look !== JSON.stringify(born(i * 7919)) || /undefined|NaN/.test(draw(JSON.parse(look)))) throw look; } "
+                    "process.stdout.write(String(seen.size)); })")
+            dice = subprocess.run([node, "-e", code, "file://" + os.path.join(web.STATIC, "wardrobe.js")], stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+            self.assertEqual(dice.stdout, "300", dice.stderr[-600:])
             self.assertEqual(drawing, '    <svg id="dieter" class="dieter" viewBox="0 0 240 256" data-mood="happy" aria-hidden="true">%s</svg>\n' % run.stdout, run.stderr)
 
     def test_addressbooks(self):
@@ -3004,7 +3079,7 @@ class WebTest(TempCase):
             answer, page = self.ask("/", headers={"Accept-Language": header})
             self.assertIn('<html lang="%s"' % code, page.decode())
             self.assertIn(title, page.decode())
-            self.assertEqual(answer.getheader("Vary"), "Accept-Language, Accept-Encoding")
+            self.assertEqual(answer.getheader("Vary"), "Accept-Language, Accept-Encoding, Cookie")
         self.assertEqual(self.ask("/api/overview", headers={"Accept-Language": "en"})[1], {"error": "Please sign in."})
         self.login()
         for code, text in (("de", "Unbekannte Einstellung: quatsch"), ("en", "Unknown setting: quatsch")):

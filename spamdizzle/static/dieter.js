@@ -149,7 +149,10 @@ const festive = today.getMonth() === 11 && today.getDate() >= 24 && today.getDat
 /** Die Weihnachtsmütze trägt er nur, wenn er nichts anderes auf dem Kopf hat und nicht gerade vor dem Spiegel steht */
 const festoon = () => dieter.classList.toggle("xmas", festive && !dieter.querySelector(".own-hat") && !dieter.closest("#mirror"));
 
-/** look: ein Aussehen aus parts.js. Das ist erst nötig, wenn er etwas anderes trägt als in dieter.html. */
+/** Beim allerersten Mal gibt es statt eines Aussehens nur eine Zahl, aus der die Umkleide eins würfelt */
+export const dressed = async look => look.dice ? (await import("./wardrobe.js")).born(look.dice) : look;
+
+/** look: ein Aussehen aus parts.js. Das ist erst nötig, wenn es vom Original in dieter.html abweicht. */
 export async function dress(look) {
   const next = JSON.stringify(look || {});
   if (!dieter || next === worn) return;

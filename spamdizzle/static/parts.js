@@ -174,6 +174,8 @@ export const HATS = {
   bunny: c => both(path("M98 50C70 22 68 -30 88 -33C106 -30 112 12 110 46Z", c) + path("M97 34C82 14 80 -14 88 -18C97 -14 102 12 102 34Z", "#ffb1bd", 0)),
   cat: c => both(path("M66 62L62 14L102 42Z", c) + path("M73 46L71 28L88 41Z", "#ffb1bd", 0)),
   horns: c => both(path("M74 58C52 44 50 16 68 -2C68 16 80 28 100 36Z", c)),
+  tiara: c => path("M74 58L70 40L88 44L96 22L108 38L120 8L132 38L144 22L152 44L170 40L166 58Q120 36 74 58Z", c) + path("M120 22L127 32L120 43L113 32Z", "#8ccbf5", 3) + [92, 148].map(x => oval(x, 43, 3, 3, "#e23f83", 0)).join(""),
+  sunhat: c => path("M14 58Q46 30 120 30T226 58Q196 78 120 62T14 58Z", c) + path("M72 44Q74 -4 120 -4T168 44Q120 58 72 44Z", c) + path("M71 34Q120 50 169 34V46Q120 62 71 46Z", "#e23f83", 3) + path("M168 40L196 28L190 44L198 58Z", "#e23f83", 3),
   halo: c => line("M76 4A44 12 0 1 0 164 4A44 12 0 1 0 76 4", 14) + line("M76 4A44 12 0 1 0 164 4A44 12 0 1 0 76 4", 7, c),
 };
 const BEHIND_HEAD = ["halo"];
@@ -208,6 +210,9 @@ export const EXTRAS = {   // Einzelteile auf der Brust und im Gesicht
   belt: c => line("M56 214Q120 244 184 214", 13) + line("M56 214Q120 244 184 214", 6, c) + box(109, 221, 22, 15, 3, GOLD),
   scarf: c => path("M48 178Q120 222 192 178V200Q120 244 48 200Z", c) + path("M76 212L98 219L94 250L70 244Z", c) + line("M74 236L96 241", 3) + line("M78 192L74 212M104 200L102 221M134 200L136 221M160 193L166 211", 3),
   bandana: c => path("M52 176Q120 220 188 176L186 190Q160 208 120 238Q80 208 54 190Z", c) + [[82, 202], [102, 212], [120, 222], [138, 212], [158, 202]].map(([x, y]) => oval(x, y, 3, 3, "#fff", 0)).join(""),
+  skirt: c => path("M51 188Q120 224 189 188L209 221Q120 247 31 221Z", c) + line("M74 203L62 229M98 208L93 234M142 208L147 234M166 203L178 229", 3) + line("M51 188Q120 224 189 188", 7) + line("M51 188Q120 224 189 188", 2.5, "#ffffffa0"),
+  tutu: c => path("M49 190Q120 226 191 190L226 204Q222 218 208 214Q198 230 182 224Q168 240 150 232Q136 246 120 236Q104 246 90 232Q72 240 58 224Q42 230 32 214Q18 218 14 204Z", c) + line("M34 206Q46 214 60 208Q72 222 92 216Q104 228 120 221Q136 228 148 216Q168 222 180 208Q194 214 206 206", 3) + line("M49 190Q120 226 191 190", 7) + line("M49 190Q120 226 191 190", 2.5, "#ffffffc0"),
+  boa: c => cloud([[56, 232, 8], [54, 220, 10], [57, 208, 9], [55, 196, 11], ...Array.from({ length: 14 }, (_, i) => [+(50 + i * 10.8).toFixed(1), +(172 + i * (13 - i) * .92).toFixed(1), i % 2 ? 10 : 12])], c),
   chain: c => line("M64 186Q120 236 176 186", 9) + line("M64 186Q120 236 176 186", 4.5, c) + oval(120, 218, 9, 9, c),
   pearls: c => [[66, 188], [76, 198], [88, 205], [102, 210], [117, 212], [132, 211], [146, 207], [159, 200], [170, 191]].map(([x, y]) => oval(x, y, 6.5, 6.5, c, 3)).join(""),
   medal: c => path("M140 196L150 214L160 212L156 192ZM172 186L160 212L168 208L180 182Z", c, 3) + oval(158, 217, 9, 9, GOLD, 3),
@@ -241,6 +246,7 @@ export const PROPS = {   // in der linken Hand. Auf Gabel und Löffel landet das
   microphone: c => path("M17 128L15 78H31L29 128Z", INK) + oval(23, 64, 14, 15, c) + line("M10 60H36M11 70H35M23 50V79", 2),
   flag: c => line("M23 128V14", 5) + path("M23 18Q8 8 -18 20V54Q8 42 23 52Z", c) + oval(23, 12, 4, 4, GOLD, 3),
   umbrella: c => line("M23 128V24", 5) + path("M-18 42A41 40 0 0 1 64 42Q50 33 37 42Q23 33 9 42Q-4 33 -18 42Z", c) + line("M23 4Q8 18 9 42M23 4Q38 18 37 42M23 4V-4", 3),
+  handbag: c => line("M4 142Q8 112 23 112T42 142", 5) + path("M-6 140H52L58 174Q23 184 -12 174Z", c) + line("M-8 152Q23 162 54 152", 3) + oval(23, 157, 5, 5, GOLD, 3),
   letter: c => box(-8, 66, 58, 40, 4, c) + line("M-6 69L21 90L48 69", 3.5),
   trident: c => line("M23 134V52", 6, c) + path("M23 18L30 32H26V50H36V34H32L38 20L44 34H41V58H5V34H2L8 20L14 34H10V50H20V32H16Z", c, 3),
   none: () => "",
@@ -250,7 +256,7 @@ export const PROPS = {   // in der linken Hand. Auf Gabel und Löffel landet das
 
 const TABLES = { print: PRINTS, tin: TINS, teeth: TEETH, hair: HAIR, beard: BEARDS, brows: BROWS, glasses: { ...GLASSES, mask: 1 }, lashes: { long: 1 }, top: { long: 1, short: 1, bare: 1 }, pattern: PATTERNS, extras: EXTRAS,
   hat: HATS, back: BACKS, prop: PROPS };
-const COLORS = ["can", "meat", "cheeks", "eyes", "sleeves", "trousers", "socks", "shoes", "gloves"];   // Teile, von denen es nur die Farbe gibt
+const COLORS = ["can", "meat", "cheeks", "eyes", "lips", "sleeves", "trousers", "socks", "shoes", "gloves"];   // Teile, von denen es nur die Farbe gibt
 const COLORLESS = ["tin", "teeth", "lashes"];
 export const BASE = { can: "#fff0d2", meat: "#ff9db0", tin: "silver", teeth: "below", prop: "fork" + INK, shoes: INK, gloves: "#ffffff" };
 export const MOST_EXTRAS = 8;
@@ -289,6 +295,7 @@ export function draw(look, mood = "") {
   const [top, cloth] = split(z.top), [pattern, ink] = split(z.pattern), [glasses, frame] = split(z.glasses), [prop] = split(z.prop), hat = split(z.hat)[0], beard = split(z.beard)[0];
   const [wall, rim, lid, groove] = TINS[z.tin], shade = CANS[z.can]?.[0] || darker(z.can), sleeve = z.sleeves || cloth, sleeved = top && top !== "bare";
   const arm = (long, short) => { const d = top === "short" ? short : long; return round(line(d, 21) + line(d, 13, sleeve)) + (pattern === "rings" ? line(d, 13, ink).replace("/>", ' stroke-dasharray="6 7" stroke-dashoffset="3"/>') : ""); };
+  const kissed = (d, width) => z.lips ? round(line(d, width, z.lips)) : "";   // Lippenstift, unter dem Mund
   const eyes = z.eyes ? [97, 143].map(x => oval(x, 148, 12.5, 12.5, z.eyes, 0)).join("") : "";
   return oval(120, 246, 80, 8, INK, 0).replace("/>", ' opacity=".16"/>') + put(BACKS, z.back) + `<g class="hair">${put(HAIR_BACK, z.hair)}</g>` +
     `<g class="limbs" stroke-linecap="round">${line("M98 218v20M142 218v20", 7)}${z.trousers ? line("M98 218v16M142 218v16", 19) + line("M98 214v18M142 214v18", 11, z.trousers) : ""}${
@@ -313,9 +320,9 @@ export function draw(look, mood = "") {
     face(["laugh"], "shut", round(line(mood ? "M82 152c7-14 23-14 30 0M128 152c7-14 23-14 30 0" : "M82 148c7 8 23 8 30 0M128 148c7 8 23 8 30 0", 5))) + (mood === "wink" ? round(line("M128 152c7-14 23-14 30 0", 5)) : "") +
     (z.lashes ? round(both(line("M81 133L70 127M86 127L78 118M94 124L90 113", 4))) : "") + (GLASSES[glasses] ? `<g class="own-glasses">${put(GLASSES, z.glasses)}</g>` : "") +
     face(["learn"], "glasses", glasses && glasses !== "mask" ? "" : oval(96, 146, 26, 26, "none", 5) + oval(144, 146, 26, 26, "none", 5) + line("M116 140q4-4 8 0", 5)) + put(BROWS, z.brows) +
-    face(["happy", "laugh", "wink"], "mouth-happy", path(MOUTH, THROAT, 0) + clip("m", path("M106 194c8-6 22-6 28-1-6 5-21 5-28 1z", TONGUE, 0) + TEETH[z.teeth]()) + path(MOUTH).replace("/>", ' stroke-linejoin="round"/>') + (OVER_LIP[z.teeth]?.() || "")) +
-    face(["sniff", "learn"], "mouth-flat", round(line("M106 186q14 7 28 0", 5))) + face(["sick"], "mouth-sick", round(line("M92 192q7-12 14-3t14 0 14 0 14 3", 5))) +
-    face(["hungry"], "mouth-hungry", oval(120, 188, 17, 14, THROAT) + path("M110 196c6-5 14-5 20 0-5 6-15 6-20 0z", TONGUE, 0)) +
+    face(["happy", "laugh", "wink"], "mouth-happy", kissed(MOUTH, 13) + path(MOUTH, THROAT, 0) + clip("m", path("M106 194c8-6 22-6 28-1-6 5-21 5-28 1z", TONGUE, 0) + TEETH[z.teeth]()) + path(MOUTH).replace("/>", ' stroke-linejoin="round"/>') + (OVER_LIP[z.teeth]?.() || "")) +
+    face(["sniff", "learn"], "mouth-flat", kissed("M106 186q14 7 28 0", 13) + round(line("M106 186q14 7 28 0", 5))) + face(["sick"], "mouth-sick", round(line("M92 192q7-12 14-3t14 0 14 0 14 3", 5))) +
+    face(["hungry"], "mouth-hungry", (z.lips ? oval(120, 188, 19, 16, "none", 9, z.lips) : "") + oval(120, 188, 17, 14, THROAT) + path("M110 196c6-5 14-5 20 0-5 6-15 6-20 0z", TONGUE, 0)) +
     face([], "sniffs", round(line("M64 194q-7 5-3 12M176 194q7 5 3 12", 3.5))) + (beard && !UNDER_MOUTH.includes(beard) ? put(BEARDS, z.beard) : "") +
     some(name => !ON_BODY.includes(name) && !ON_FACE.includes(name)) + "</g>";
 }
@@ -342,9 +349,9 @@ export function sketch(slot, value, look) {
       const [top, cloth] = split(slot === "top" ? value : z.top), sleeve = top === "long" ? "M54 158c-24 2-33-12-31-24" : "M58 158q-10 0-17-7";
       return [slot === "top" ? "4 86 232 160" : "58 136 124 124", both(["long", "short"].includes(top) ? round(line(sleeve, 21) + line(sleeve, 13, z.sleeves || cloth)) : "") + can + (top ? clip(BODY, path(COLLAR, cloth, 0) + `<g>${slot === "pattern" ? clip(COLLAR, part(PATTERNS)).replaceAll(id, id + "p") : ""}</g>` + path(COLLAR)) : "") + smile];
     }
-    case "extras": return [ON_CHEEK.includes(name) ? "104 112 90 90" : name === "freckles" ? "54 110 132 132" : ON_POCKET.includes(name) ? "106 162 86 86" : ON_CHEST.includes(name) ? "74 158 98 98" : "34 84 172 172", can + (ON_BODY.includes(name) ? clip(BODY, part(EXTRAS)) + path(BODY) : part(EXTRAS)) + smile];
+    case "extras": return [["skirt", "tutu", "boa"].includes(name) ? "14 62 212 212" : ON_CHEEK.includes(name) ? "104 112 90 90" : name === "freckles" ? "54 110 132 132" : ON_POCKET.includes(name) ? "106 162 86 86" : ON_CHEST.includes(name) ? "74 158 98 98" : "34 84 172 172", can + (ON_BODY.includes(name) ? clip(BODY, part(EXTRAS)) + path(BODY) : part(EXTRAS)) + smile];
     case "back": return ["-28 10 296 296", part(BACKS) + can + smile];
-    case "prop": return [["balloon", "umbrella"].includes(name) ? "-58 -36 162 162" : name === "flag" ? "-40 6 126 126" : "-33 20 112 112", part(PROPS) + oval(23, 118, 10, 10, z.gloves)];
+    case "prop": return [name === "handbag" ? "-39 84 124 124" : ["balloon", "umbrella"].includes(name) ? "-58 -36 162 162" : name === "flag" ? "-40 6 126 126" : "-33 20 112 112", part(PROPS) + oval(23, 118, 10, 10, z.gloves)];
   }
   return ["0 0 1 1", ""];
 }
@@ -375,5 +382,8 @@ export const COSTUMES = {
   vampire: { can: "#ffffff", hair: "side#1f1c26", back: "bat#3c3844", extras: ["bow#d8342f"], teeth: "vampire", eyes: "#d8342f", prop: "none#ffffff", brows: "angry#1f1c26" },
   viking: { can: "#e0c08f", hat: "viking#a9b4bd", hair: "braids#e2902f", beard: "walrus#e2902f", extras: ["belt#8a5433"], teeth: "chipped", prop: "sausage#c0563f" },
   tourist: { can: "#ff9c80", hat: "straw#f0cf7a", top: "short#1f9a94", pattern: "flowers#ff8fb0", extras: ["collar#1f9a94"], glasses: "shades#3b0a18", teeth: "row", socks: "#ffffff", prop: "ice#ffa9c4" },
+  ballet: { can: "#ffa9c4", lips: "#d8342f", shoes: "#e23f83", hair: "bun#5b3219", hat: "tiara#f7c232", extras: ["tutu#ffffff"], lashes: "long", teeth: "row", prop: "wand#f7c232" },
+  premiere: { can: "#b3203f", lips: "#d8342f", gloves: "#3c3844", hair: "wavy#2f1c14", top: "bare#3c3844", extras: ["skirt#3c3844", "pearls#ffffff", "earrings#f7c232"], lashes: "long", teeth: "row", prop: "handbag#f7c232" },
+  street: { can: "#2fb5ac", lips: "#e23f83", beard: "full#2f1c14", hat: "flowers#e23f83", extras: ["skirt#f7c232", "boa#e23f83"], lashes: "long", teeth: "gap", prop: "balloon#d8342f" },
   angel: { can: "#ffffff", back: "angel#ffffff", hat: "halo#f7c232", hair: "curls#f0c04a", lashes: "long", eyes: "#8ccbf5", prop: "wand#f7c232", tin: "gold" },
 };

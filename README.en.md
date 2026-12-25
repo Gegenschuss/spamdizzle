@@ -4,6 +4,7 @@
 
 A learning spam filter for IMAP mailboxes. It runs on your NAS or workstation, not on the mail server, and needs nothing
 but Python 3.8 or later: no Docker, no database server, no extra packages.
+With about 100 MB of memory, a Raspberry Pi from model 3 on should do as well, but nobody has tried that yet.
 
 | With Dieter | Plain |
 |---|---|
@@ -94,15 +95,16 @@ with `import --replace` in that case.
 
 ## Web interface
 
-The landlord is Dieter, a tin of canned meat. He eats the spam, comments on the situation and doesn't mind being poked. What
+This is the home of Dieter, a tin of canned meat that eats spam, comments on the situation and doesn't mind being poked. What
 the filter actually did is always stated next to it in plain words. If that is too colourful for you: **Serious Mode** shows
-the same interface without Dieter and without jokes. You find it in the settings, or right at installation:
+the same interface without the tin and without jokes. You find it in the settings, or right at installation:
 `deploy/install.sh --serious`.
 
 ![The dressing room: Dieter wearing a crown in front of the mirror, next to the shelves of costumes](docs/wardrobe.png)
 
-In the **dressing room** Dieter gets colour, hair, a hat and clothes. You can keep your own costumes and pass them on as a
-short text, and the photo studio turns him into a picture (PNG up to 2048 pixels, or SVG), for example as an avatar.
+On the first start, the tin's name and looks are drawn by lot: Klaus with a feather boa, Helga with a full beard. In the
+**dressing room** you change both, from the name down to the socks. You can keep your own costumes and pass them on as a
+short text, and the photo studio turns the result into a picture (PNG up to 2048 pixels, or SVG), for example as an avatar.
 
 - **Overview:** every email of the last 30 days between wanted (letter), unsure (egg) and spam (meat), plus mail per day,
   the state of the mailboxes and where the spam comes from.

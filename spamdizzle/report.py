@@ -4,6 +4,7 @@ Beide Maschinen berichten über dieselbe volle Woche unter derselben Message-ID,
 """
 
 import datetime
+import email.headerregistry
 import email.message
 import email.policy
 import hashlib
@@ -48,13 +49,14 @@ def _defused(text):
     return re.sub(r"(?<=\w)([.@])(?=\w)|(:)(?=//)", lambda m: m.group() + "\u2060", text)
 
 
-def write(account, words, serious, monday, rows):
-    """rows: [(label, action, truth, score, sender, subject)] dieser Woche. -> Mail als Bytes, oder None, wenn nichts war"""
+def write(account, words, serious, monday, rows, name="Dieter", photo=b""):
+    """rows: [(label, action, truth, score, sender, subject)] dieser Woche. name, photo: siehe mascot.py
+    -> Mail als Bytes, oder None, wenn nichts war"""
     if not rows:
         return None
 
     def tell(funny, plain, *values):
-        return words.fill(plain if serious else funny, values)
+        return words.fill(plain if serious else funny, values, name)
 
     moved = [r for r in rows if r[0] == "spam" and r[1] in ("verschoben", "andere Maschine")]
     unsure = [r for r in rows if r[0] == "unsure"]
@@ -64,7 +66,7 @@ def write(account, words, serious, monday, rows):
     waiting = sorted(named(r for r in unsure if r[2] is None), key=lambda r: -r[3])[:CLOSEST]
     form = _DAYS.get(account.report, "%d/%m")
     first, last = (d.strftime(form) for d in (monday, monday + datetime.timedelta(days=6)))
-    title = tell("Dieters Wochenbericht: %s Mal Dosenfleisch", "Wochenbericht: %s Mails als Spam aussortiert", len(moved))
+    title = tell("Wochenbericht von Dieter: %s Mal Dosenfleisch", "Wochenbericht: %s Mails als Spam aussortiert", len(moved))
     hello = tell("Moin, hier ist Dieter. Das war meine Woche vom %s bis %s:", "Die Woche vom %s bis %s in Zahlen:", first, last)
     figures = [(tell("Beschnuppert", "Geprüft"), len(rows)), (tell("Verputzt", "In den Spamordner verschoben"), len(moved)),
                (tell("Magengrummeln", "Unsicher"), len(unsure)),
@@ -83,13 +85,13 @@ def write(account, words, serious, monday, rows):
     elif waiting:
         parts.append((tell("Die hier liegen mir noch quer. Ist etwas davon Spam, zieh es in den Spamordner.",
                            "Diese Mails blieben unsicher im Posteingang. Ist etwas davon Spam, zieh es in den Spamordner."), waiting))
-    foot = tell("Diese Mail hat niemand verschickt. Dieter hat sie selbst hier hingelegt, und zwar nur hier. Abbestellen: in der Weboberfläche beim Postfach.",
+    foot = tell("Diese Mail hat niemand verschickt. Dieter hat sie hier hingelegt, und zwar nur hier. Abbestellen: in der Weboberfläche beim Postfach.",
                 "Diese Mail wurde nicht verschickt, spamdizzle hat sie direkt in dieses Postfach gelegt. Abbestellen: in der Weboberfläche beim Postfach.")
     nothing = tell("(ohne Betreff)", "(ohne Betreff)")
     lists = [(text, [(_defused(r[4]) or "?", _defused(r[5]) or nothing) for r in some]) for text, some in parts]
 
     msg = email.message.EmailMessage(policy=email.policy.SMTP.clone(cte_type="7bit"))
-    msg["From"] = "spamdizzle <spamdizzle@spamdizzle.invalid>" if serious else "Dieter <dieter@spamdizzle.invalid>"
+    msg["From"] = email.headerregistry.Address("spamdizzle" if serious else name, "spamdizzle" if serious else "dieter", "spamdizzle.invalid")
     to = account.user if re.fullmatch(r"[\x21-\x7e]+@[\w.-]+", account.user, re.A) else ""
     if to:
         msg["To"] = to
@@ -99,22 +101,25 @@ def write(account, words, serious, monday, rows):
     msg["Auto-Submitted"] = "auto-generated"
     msg.set_content("\n\n".join([hello, "\n".join("%s: %d" % f for f in figures)] + [
         "\n".join([text] + ["\n- %s\n  %s" % mail for mail in some]) for text, some in lists] + ["-- \n" + foot]) + "\n")
-    msg.add_alternative(_page(account.report, serious, title, hello, figures, lists, foot), subtype="html")
-    if not serious:
-        name = "dieter-dezember.png" if datetime.date.today().month == 12 else "dieter.png"
-        with open(os.path.join(language.FOLDER, name), "rb") as f:
-            msg.get_payload()[1].add_related(f.read(), "image", "png", cid="<dieter>", disposition="inline", filename="dieter.png")
+    own = bool(photo)
+    if not serious and photo == b"":
+        with open(os.path.join(language.FOLDER, "dieter-dezember.png" if datetime.date.today().month == 12 else "dieter.png"), "rb") as f:
+            photo = f.read()
+    pictured = 0 if serious or not photo else 144 if own else 128   # Höhe. Um ein eigenes Kostüm ist etwas mehr Rand.
+    msg.add_alternative(_page(account.report, serious, pictured, title, hello, figures, lists, foot), subtype="html")
+    if pictured:
+        msg.get_payload()[1].add_related(photo, "image", "png", cid="<dieter>", disposition="inline", filename="dieter.png")
     return msg.as_bytes()
 
 
-def _page(code, serious, title, hello, figures, lists, foot):
+def _page(code, serious, pictured, title, hello, figures, lists, foot):
     """Mailprogramme können wenig: Tabellen, Stile an jedem Element, keine Stilvorlagen."""
     e = html.escape
     ink, dim, line, tint = ("#1f2a24", "#5d6a63", "#d9dfdb", "#f1f4f2") if serious else ("#3b0a18", "#80505e", "#f3cdd5", "#ffe9ed")
     out = ['<!DOCTYPE html><html lang="%s"><head><meta charset="utf-8"><title>%s</title></head><body style="margin:0;padding:24px 16px;background:#ffffff;color:%s;'
            'font:16px/1.5 -apple-system,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif"><div style="max-width:600px;margin:0 auto">' % (code, e(title), ink)]
-    if not serious:
-        out.append('<img src="cid:dieter" width="120" height="128" alt="" style="display:block;margin:0 0 12px">')
+    if pictured:
+        out.append('<img src="cid:dieter" height="%d" alt="" style="display:block;margin:0 0 12px">' % pictured)
     out.append('<h1 style="margin:0 0 8px;font-size:24px;line-height:1.25">%s</h1><p style="margin:0 0 16px">%s</p>' % (e(title), e(hello)))
     out.append('<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%%;background:%s;border-radius:8px;margin:0 0 24px">' % tint)
     for i, (name, number) in enumerate(figures):

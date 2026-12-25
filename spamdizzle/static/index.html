@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de"{{| class="serious"}}>
+<html lang="de"{{ data-name="Dieter"| class="serious"}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,7 +19,7 @@
 {{  <div id="door" class="door">
 <!--dieter-->  </div>
 |}}  <h1>spamdizzle</h1>
-{{  <p class="help">Halt, wer da? Dieter lässt nur rein, wer das Passwort kennt. Beim Tippen schaut er weg.</p>
+{{  <p class="help">Halt, wer da? Dieter lässt nur rein, wer das Passwort kennt, und schaut beim Tippen weg.</p>
 |}}  <input type="text" autocomplete="username" value="spamdizzle" hidden>
   <label for="password">Passwort</label>
   <input id="password" type="password" autocomplete="current-password" required>
@@ -89,7 +89,7 @@
 {{        <p class="help">Hier ist sich der Filter unsicher. Sag ihm, was es ist, dann lernt er daraus.</p>
 |}}        <ol id="waiting" class="mails"></ol>
         <p id="waiting-doubts" class="help" hidden><a href="#mails/zweifel"></a></p>
-        <p id="waiting-empty" class="empty" hidden>{{Nichts Verdächtiges. Dieter poliert seinen Deckel.|Keine unsichere Mail offen.}}</p>
+        <p id="waiting-empty" class="empty" hidden>{{Nichts Verdächtiges. Dieter poliert den Deckel.|Keine unsichere Mail offen.}}</p>
       </section>
     </div>
     <div>
@@ -127,7 +127,7 @@
         <input id="search" type="search" placeholder="Absender oder Betreff" aria-label="Suchen nach Absender oder Betreff">
         <button id="sniff" class="plain" type="button">{{Riechprobe|Mail prüfen}}</button>
       </div>
-      <p id="doubt-help" class="help" hidden>{{So hat Dieter diese Mails gelernt, aber irgendwas stößt ihm daran auf. Sag ihm, was stimmt, dann fragt er bei ihnen nie wieder.|Ihrem Inhalt nach gehören diese Mails eher zur anderen Sorte, als sie gelernt wurden. Sag dem Filter, was stimmt, dann fragt er bei ihnen nie wieder.}}</p>
+      <p id="doubt-help" class="help" hidden>{{So hat Dieter diese Mails gelernt, aber irgendwas daran stößt sauer auf. Sag, was stimmt, dann kommt dazu keine Frage mehr.|Ihrem Inhalt nach gehören diese Mails eher zur anderen Sorte, als sie gelernt wurden. Sag dem Filter, was stimmt, dann fragt er bei ihnen nie wieder.}}</p>
       <ol id="list" class="mails"></ol>
       <p id="empty" class="empty" hidden></p>
       <button id="more" class="plain" type="button" hidden>Ältere anzeigen</button>
@@ -172,7 +172,7 @@
     </section>
     <section id="move" class="group admin">
       <h2>{{Dieter zieht um|Umzug}}</h2>
-      <p class="help">{{Eine Kiste für alles: was er gelernt hat, die Einstellungen und das Protokoll.|Eine Datei enthält alles Gelernte, die Einstellungen und das Protokoll.}}
+      <p class="help">{{Eine Kiste für alles: das Gelernte, die Einstellungen und das Protokoll.|Eine Datei enthält alles Gelernte, die Einstellungen und das Protokoll.}}
         Auf der neuen Maschine einspielen, dann geht es dort weiter, wo es hier aufgehört hat. Passwörter sind nicht darin, danach fragt die neue Maschine.</p>
       <div class="actions">
         <a class="verdict" id="export" href="/api/export" download>{{Kiste packen|Exportieren}}</a>

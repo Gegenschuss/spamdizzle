@@ -236,6 +236,12 @@ class Store:
         with self.transaction() as db:
             db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", (key, str(value)))
 
+    def first(self, key, value):
+        """Schreibt nur, wenn dort noch nichts steht. -> was jetzt dort steht"""
+        with self.transaction() as db:
+            db.execute("INSERT OR IGNORE INTO meta VALUES(?,?)", (key, str(value)))
+        return self.get(key)
+
     def settle(self, account, owner):
         """Steht unter dieser Bezeichnung jetzt ein anderes Postfach, gilt nichts mehr, was über das frühere vermerkt
         ist: Sonst hielte der Filter das neue für bekannt und sortierte sofort aus, und der neue Besitzer sähe die Mails
@@ -248,8 +254,8 @@ class Store:
                 for table in ("wanted", "handled", "junked", "verdicts"):
                     db.execute("DELETE FROM %s WHERE account=?" % table, (account,))
                 boot = "boot:%s:" % account
-                db.execute("DELETE FROM meta WHERE key IN (?,?,?) OR substr(key,1,?)=?",
-                           ("ok:" + account, "nomarks:" + account, "dieter:" + account, len(boot), boot))
+                db.execute("DELETE FROM meta WHERE key IN (?,?,?,?) OR substr(key,1,?)=?",
+                           ("ok:" + account, "nomarks:" + account, "dieter:" + account, "dieter-photo:" + account, len(boot), boot))
                 db.execute("INSERT OR REPLACE INTO meta SELECT 'private:', '1' FROM meta WHERE key=? AND value='1'", ("private:" + account,))
             db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", ("owner:" + account, owner))
         if before is not None:

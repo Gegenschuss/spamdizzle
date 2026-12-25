@@ -22,6 +22,7 @@ FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 _TAG = re.compile(r"(<[^>]*>)")
 _SHOWN = re.compile(r'\b(title|aria-label|placeholder|data-busy)="([^"]*)"')
 _HOLE = re.compile(r"(%[sdr])")
+_FILL = re.compile(r"%[sdr%]|Dieter")
 
 
 def preferred(header):
@@ -74,9 +75,9 @@ class Catalog:
                 return self.fill(new, [self.say(part, depth - 1) for part in m.groups()])
         return text
 
-    def fill(self, text, values):
+    def fill(self, text, values, name="Dieter"):
         values = iter(values)
-        return _HOLE.sub(lambda _: str(next(values)), self.server_words.get(text, text)).replace("%%", "%")
+        return _FILL.sub(lambda m: {"%%": "%", "Dieter": name}.get(m.group()) or str(next(values)), self.server_words.get(text, text))
 
     def tell(self, text, *values):
         """Eine Zeile fürs Terminal oder Protokoll, mit denselben Platzhaltern in derselben Reihenfolge"""

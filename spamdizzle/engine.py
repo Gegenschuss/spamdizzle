@@ -38,7 +38,7 @@ import threading
 import time
 from dataclasses import dataclass, field, replace
 
-from . import addressbook, bayes, language, model, report, tokenizer
+from . import addressbook, bayes, language, mascot, model, report, tokenizer
 from .config import FULL, ConfigError, disk_full
 from .imapbox import LoginError, Mailbox, MailboxError, imap_date, imap_day, pause
 from .store import CORPUS, damaged
@@ -859,13 +859,14 @@ class Filter:
     def report(self, box):
         """Legt auf Wunsch einmal in der Woche einen Bericht in den Posteingang, auch bei zwei Maschinen nur einen."""
         account, monday = self.account, report.week()
-        done = "report:" + account.name
+        done, who = "report:" + account.name, account.name if account.web_password else ""
         if not account.report or not self.cfg.active or self.store.get(done) == str(monday):
             return
         self.store.set(done, monday)   # schon vorher: Geht dabei etwas schief, soll das nicht bei jedem Versuch passieren
         try:
             raw = report.write(account, language.catalog(account.report), self.cfg.web.serious, monday,
-                               self.store.period(account.name, *report.span(monday)))
+                               self.store.period(account.name, *report.span(monday)),
+                               mascot.load(self.store, who)["name"], mascot.photo(self.store, who))
         except Exception:   # am Bericht darf das Filtern nicht scheitern
             self.log.exception("Wochenbericht misslungen, nächste Woche wieder")
             return

@@ -22,7 +22,7 @@ import time
 import unittest
 from unittest import mock
 
-from spamdizzle import cli, config, engine, imapbox, model, report, service, tokenizer, web
+from spamdizzle import cli, config, engine, imapbox, mascot, model, report, service, tokenizer, web
 from spamdizzle.config import Account, Config
 from spamdizzle.store import Store
 from tests.mails import mail
@@ -1551,11 +1551,13 @@ class ReportTest(ImapCase):
 
     def test_one_a_week(self):
         (a, box_a), (b, box_b) = self.machine("a"), self.machine("b")
+        mascot.save(a.store, {"name": "Klaus", "on": {}, "looks": []})
         for worker, box in ((a, box_a), (b, box_b), (a, box_a), (b, box_b)):
             worker.report(box)
             self.assertEqual(len(self.reports()), 1)
         _, data = self.me.uid("FETCH", self.reports()[0], "(FLAGS BODY.PEEK[])")
-        self.assertIn(b"Dieters Wochenbericht", data[0][1])
+        self.assertIn(b"Wochenbericht von Klaus", data[0][1])
+        self.assertIn(b"From: Klaus <", data[0][1])
         self.assertNotIn(b"\\Seen", data[0][0])
         with mock.patch.object(report, "week", lambda: datetime.date(2020, 1, 6)):   # eine Woche, in der nichts war
             a.report(box_a)

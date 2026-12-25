@@ -59,7 +59,7 @@ function drawSettings() {
     el("section", { className: "group" }, el("h2", { tabIndex: -1, textContent: tone("Haltbarkeit", "Fristen") }), ...NUMBERS.times.map(count)),
     el("section", { className: "group" }, el("h2", { tabIndex: -1, textContent: t("Aussehen") }),
       el("label", { className: "line" }, el("input", { type: "checkbox", name: "serious", checked: g.serious }), el("span", { textContent: t("Serious Mode") }),
-        el("small", { textContent: tone("Ohne Dieter, ohne Witze, ohne Schinken. Für Vorgesetzte und Bildschirmfotos.", "Schlichte Oberfläche. Ausgeschaltet kommt Dieter zurück, und mit ihm die Witze.") })),
+        el("small", { textContent: tone("Ohne Dieter, ohne Witze, ohne Schinken. Für Vorgesetzte und Bildschirmfotos.", "Schlichte Oberfläche. Ausgeschaltet kommen das Maskottchen und die Witze zurück.") })),
       serious ? null : el("p", { className: "help" }, t("Neue Frisur, neuer Hut?"), " ", el("a", { href: "#umkleide", textContent: t("Dieter umziehen") })),
       drawColors(g),
       el("label", { className: "line" }, el("span", { textContent: t("Sprache") }), el("select", { name: "language" }, ...LANGUAGES.map(([value, label]) =>

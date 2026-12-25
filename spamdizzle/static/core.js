@@ -10,10 +10,9 @@ export const $ = id => document.getElementById(id);
 export const lang = document.documentElement.lang;
 export const locale = { de: "de-DE", en: "en-GB", fr: "fr-FR", pt: "pt-BR" }[lang] || lang;
 const words = lang === "de" ? {} : await fetch(`/${lang}.json`).then(response => response.json()).then(all => all.page).catch(() => ({}));
-export const t = (text, ...values) => {
-  const found = words[text] || text;
-  return values.length ? found.replace(/\{(\d)\}/g, (_, at) => values[at]) : found;
-};
+// Und in allen steht Dieter, gezeigt wird dafür der Name, den das Maskottchen hier wirklich trägt.
+export const called = document.documentElement.dataset.name;
+export const t = (text, ...values) => (words[text] || text).replace(/Dieter|\{(\d)\}/g, (all, at) => at ? values[at] ?? all : called || all);
 
 const decimals = (least, most) => new Intl.NumberFormat(locale, { minimumFractionDigits: least, maximumFractionDigits: most });
 export const number = new Intl.NumberFormat(locale);

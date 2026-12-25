@@ -3,7 +3,7 @@
 // Alles hier entsteht beim Hineingehen und verschwindet beim Verlassen wieder. Die Regale zeichnen nur, was gerade zu sehen
 // ist, und was er trägt, sind ein paar kurze Wörter.
 
-import { $, api, ask, complain, el, graft, once, state, svg, t, toast } from "./core.js";
+import { $, api, ask, called, complain, el, graft, once, state, svg, t, toast } from "./core.js";
 import { dress, feed, hop, placeDieter } from "./dieter.js";
 import { BASE, CANS, COSTUMES, INK, MOST_EXTRAS, cheeksOf, clean, draw, picture, sketch, split } from "./parts.js";
 
@@ -22,21 +22,21 @@ const PARTS = {
   brows: [["", t("Keine")], ["thin", t("Dünn")], ["bushy", t("Buschig")], ["angry", t("Grimmig")], ["raised", t("Skeptisch")]],
   hair: [["", t("Glatze")], ["quiff", t("Tolle")], ["side", t("Seitenscheitel")], ["parted", t("Mittelscheitel")], ["fringe", t("Topfschnitt")], ["bob", t("Bob")], ["long", t("Lange Haare")], ["wavy", t("Wellen")], ["curls", t("Locken")], ["afro", t("Afro")],
     ["blowdry", t("Föhnwelle")], ["mohawk", t("Irokese")], ["spikes", t("Stachelkopf")], ["messy", t("Strubbelkopf")], ["mullet", t("Vokuhila")], ["dreads", t("Dreads")], ["elvis", t("Tolle mit Koteletten")], ["bunches", t("Zöpfchen")], ["braids", t("Geflochtene Zöpfe")],
-    ["bun", t("Dutt")], ["ponytail", t("Pferdeschwanz")], ["palm", t("Palme")], ["professor", t("Professor")], ["wreath", t("Haarkranz")], ["comb", t("Quer gekämmt")], ["three", t("Drei Haare")], ["kiss", t("Eine Locke")], ["stubble", t("Stoppeln")]],
+    ["bun", t("Dutt")], ["ponytail", t("Pferdeschwanz")], ["palm", t("Palme")], ["professor", t("Zerstreut")], ["wreath", t("Haarkranz")], ["comb", t("Quer gekämmt")], ["three", t("Drei Haare")], ["kiss", t("Eine Locke")], ["stubble", t("Stoppeln")]],
   beard: [["", t("Rasiert")], ["mustache", t("Schnauzer")], ["twirl", t("Zwirbelbart")], ["walrus", t("Walrossbart")], ["full", t("Vollbart")], ["sailor", t("Seemannsbart")], ["goatee", t("Ziegenbart")]],
   hat: [["", t("Ohne")], ["chef", t("Kochmütze"), "#ffffff"], ["cap", t("Baseballkappe"), "#d8342f"], ["beanie", t("Wollmütze"), "#2f7a5a"], ["santa", t("Weihnachtsmütze"), "#c01038"], ["topper", t("Zylinder"), "#3c3844"], ["straw", t("Strohhut"), "#f0cf7a"],
     ["cowboy", t("Cowboyhut"), "#8a5433"], ["flat", t("Schiebermütze"), "#7a6a52"], ["beret", t("Baskenmütze"), "#2f4a80"], ["post", t("Postmütze"), "#f7c232"], ["captain", t("Kapitänsmütze"), "#ffffff"], ["crown", t("Krone"), "#f7c232"], ["viking", t("Wikingerhelm"), "#a9b4bd"],
-    ["party", t("Partyhut"), "#e23f83"], ["propeller", t("Propellermütze"), "#f7c232"], ["pot", t("Kochtopf"), "#a9b4bd"], ["headband", t("Stirnband"), "#d8342f"], ["headphones", t("Kopfhörer"), "#ffffff"], ["ribbon", t("Schleife"), "#e23f83"], ["flowers", t("Blumenkranz"), "#e23f83"],
+    ["party", t("Partyhut"), "#e23f83"], ["propeller", t("Propellermütze"), "#f7c232"], ["pot", t("Kochtopf"), "#a9b4bd"], ["headband", t("Stirnband"), "#d8342f"], ["headphones", t("Kopfhörer"), "#ffffff"], ["ribbon", t("Schleife"), "#e23f83"], ["tiara", t("Diadem"), "#f7c232"], ["sunhat", t("Sommerhut"), "#fff0d2"], ["flowers", t("Blumenkranz"), "#e23f83"],
     ["bunny", t("Hasenohren"), "#ffffff"], ["cat", t("Katzenohren"), "#3c3844"], ["horns", t("Hörner"), "#d8342f"], ["halo", t("Heiligenschein"), "#f7c232"]],
   top: [["", t("Nackt")], ["long", t("Lange Ärmel"), "#3f7be0"], ["short", t("Kurze Ärmel"), "#ffffff"], ["bare", t("Ohne Ärmel"), "#ff8a2b"]],
   pattern: [["", t("Einfarbig")], ["rings", t("Ringel"), "#2f4a80"], ["stripes", t("Streifen"), "#8ccbf5"], ["pinstripes", t("Nadelstreifen"), "#a9b4bd"], ["dots", t("Punkte"), "#d8342f"], ["plaid", t("Karos"), "#d8342f"], ["flowers", t("Blumen"), "#ffa9c4"],
     ["knit", t("Strickmuster"), "#ffffff"], ["hivis", t("Warnstreifen"), "#f3f6c8"], ["camo", t("Tarnflecken"), "#6d6e2d"]],
   extras: [["bow", t("Fliege"), "#d8342f"], ["tie", t("Krawatte"), "#d8342f"], ["loosetie", t("Lose Krawatte"), "#2f4a80"], ["collar", t("Kragen"), "#ffffff"], ["buttons", t("Knöpfe"), INK], ["zip", t("Reißverschluss"), "#a9b4bd"], ["lapels", t("Sakko"), "#2f4a80"], ["vest", t("Weste"), "#3c3844"],
-    ["braces", t("Hosenträger"), "#d8342f"], ["bib", t("Latzhose"), "#3f7be0"], ["lacing", t("Lederhose"), "#8a5433"], ["apron", t("Schürze"), "#ffffff"], ["belt", t("Gürtel"), "#8a5433"], ["scarf", t("Schal"), "#d8342f"], ["bandana", t("Halstuch"), "#d8342f"],
+    ["braces", t("Hosenträger"), "#d8342f"], ["bib", t("Latzhose"), "#3f7be0"], ["lacing", t("Lederhose"), "#8a5433"], ["apron", t("Schürze"), "#ffffff"], ["skirt", t("Rock"), "#e23f83"], ["tutu", t("Tutu"), "#ffa9c4"], ["belt", t("Gürtel"), "#8a5433"], ["scarf", t("Schal"), "#d8342f"], ["bandana", t("Halstuch"), "#d8342f"], ["boa", t("Federboa"), "#e23f83"],
     ["chain", t("Goldkette"), "#f7c232"], ["pearls", t("Perlenkette"), "#ffffff"], ["medal", t("Orden"), "#3f7be0"], ["star", t("Sheriffstern"), "#f7c232"], ["heart", t("Herz"), "#e23f83"], ["number", t("Rückennummer"), "#d8342f"], ["pocket", t("Brusttasche"), "#ffffff"],
     ["sale", t("Sonderangebot"), "#d8342f"], ["barcode", t("Strichcode"), "#ffffff"], ["earrings", t("Ohrringe"), "#f7c232"], ["plaster", t("Pflaster"), "#e0a878"], ["freckles", t("Sommersprossen"), "#c98a5a"], ["spot", t("Schönheitsfleck"), INK]],
   prop: [["fork", t("Gabel"), INK], ["spoon", t("Löffel"), "#dfe7eb"], ["sausage", t("Wurst"), "#c0563f"], ["ice", t("Eis"), "#ffa9c4"], ["flower", t("Blume"), "#e23f83"], ["balloon", t("Luftballon"), "#d8342f"], ["wand", t("Zauberstab"), "#f7c232"], ["microphone", t("Mikrofon"), "#dfe7eb"],
-    ["flag", t("Weiße Fahne"), "#ffffff"], ["umbrella", t("Regenschirm"), "#3f7be0"], ["letter", t("Brief"), "#ffffff"], ["trident", t("Mistgabel"), "#8a5433"], ["none", t("Leere Hand"), "#ffffff"]],
+    ["flag", t("Weiße Fahne"), "#ffffff"], ["umbrella", t("Regenschirm"), "#3f7be0"], ["handbag", t("Handtasche"), "#d8342f"], ["letter", t("Brief"), "#ffffff"], ["trident", t("Mistgabel"), "#8a5433"], ["none", t("Leere Hand"), "#ffffff"]],
   back: [NONE, ["cape", t("Umhang"), "#d8342f"], ["angel", t("Engelsflügel"), "#ffffff"], ["butterfly", t("Schmetterlingsflügel"), "#c3a6ee"], ["bat", t("Fledermausflügel"), "#3c3844"]],
 };
 const COLOR_NAMES = { "#fff0d2": t("Creme"), "#ffd21f": t("Dosengelb"), "#ffffff": t("Weiß"), "#ffc79c": t("Pfirsich"), "#ff9c80": t("Lachs"), "#ff8a2b": t("Orange"), "#e2402f": t("Tomate"), "#b3203f": t("Kirsche"), "#ffa9c4": t("Rosa"), "#e23f83": t("Himbeere"),
@@ -45,8 +45,8 @@ const COLOR_NAMES = { "#fff0d2": t("Creme"), "#ffd21f": t("Dosengelb"), "#ffffff
   "#a8502a": t("Rotbraun"), "#d8652f": t("Karotte"), "#f0c04a": t("Blond"), "#f4f1ee": t("Schlohweiß"), "#ff4f8b": t("Pink"), "#ff9db0": t("Frühstücksfleisch"), "#e58a72": t("Corned Beef"), "#c98a5a": t("Leberwurst"), "#b9cf5a": t("Abgelaufen") };
 const CLOTH = ["#ffffff", INK, "#3c3844", "#a9b4bd", "#8a5433", "#d8342f", "#ff8a2b", "#f7c232", "#63b34b", "#2f7a5a", "#2fb5ac", "#8ccbf5", "#3f7be0", "#2f4a80", "#7b4fa8", "#ffa9c4", "#e23f83"];
 const TINTS = ["#2f1c14", "#5b3219", "#a8502a", "#d8652f", "#f0c04a", "#e0c08f", "#a9b4bd", "#f4f1ee", "#ff4f8b", "#7b4fa8", "#3f7be0", "#63b34b"];
-const NAMES = { original: t("Dieter pur"), butcher: t("Metzger"), uncle: t("Onkel"), rocker: t("Rocker"), punk: t("Punk"), lady: t("Frau Dieter"), boss: t("Chef"), captain: t("Käpt’n"), hippie: t("Hippie"), farmer: t("Bauer"), king: t("König"),
-  hero: t("Superheld"), professor: t("Professor"), vampire: t("Vampir"), viking: t("Wikinger"), tourist: t("Tourist"), angel: t("Engel") };
+const NAMES = { original: t("Dieter pur"), butcher: t("Metzgerei"), uncle: t("Familienfeier"), rocker: t("Rock ’n’ Roll"), punk: t("Punk"), lady: t("Kaffeekränzchen"), boss: t("Büro"), captain: t("Hohe See"), hippie: t("Flower-Power"), farmer: t("Bauernhof"),
+  king: t("Thronsaal"), hero: t("Weltrettung"), professor: t("Hörsaal"), vampire: t("Mitternacht"), viking: t("Drachenboot"), tourist: t("Strandurlaub"), ballet: t("Ballett"), premiere: t("Premiere"), street: t("Straßenfest"), angel: t("Wolke sieben") };
 
 // Was er dazu sagt
 const LINES = {
@@ -62,7 +62,7 @@ const PAINT = (slot, title, colors, none) => ({ slot, title, colors, none });
 const TABS = [
   ["costumes", t("Kostüme")],
   ["can", t("Dose"), [PAINT("can", t("Etikett"), Object.keys(CANS)), SHELF("print", t("Muster")), SHELF("tin", t("Blech")), PAINT("meat", t("Inhalt"), ["#ff9db0", "#ffc79c", "#e58a72", "#c98a5a", "#f7c232", "#b9cf5a", "#8ccbf5", "#c3a6ee", "#ffffff"])]],
-  ["face", t("Gesicht"), [SHELF("teeth", t("Zähne")), SHELF("glasses", t("Brille")), PAINT("eyes", t("Augen"), ["#8ccbf5", "#3f7be0", "#2fb5ac", "#63b34b", "#8a5433", "#f7c232", "#7b4fa8", "#d8342f"], t("Schwarz")), SHELF("lashes", t("Wimpern")), SHELF("brows", t("Augenbrauen"), TINTS),
+  ["face", t("Gesicht"), [SHELF("teeth", t("Zähne")), SHELF("glasses", t("Brille")), PAINT("eyes", t("Augen"), ["#8ccbf5", "#3f7be0", "#2fb5ac", "#63b34b", "#8a5433", "#f7c232", "#7b4fa8", "#d8342f"], t("Schwarz")), SHELF("lashes", t("Wimpern")), PAINT("lips", t("Lippenstift"), ["#d8342f", "#b3203f", "#e23f83", "#ff4f8b", "#ff8a2b", "#8a5433", "#7b4fa8", INK], t("Ohne")), SHELF("brows", t("Augenbrauen"), TINTS),
     PAINT("cheeks", t("Wangen"), ["#ff9aa2", "#ff7d95", "#ff8a2b", "#e23f83", "#d67bc4", "#8ccbf5", "#b9cf5a"], t("Passend zur Dose"))]],
   ["hair", t("Haare"), [SHELF("hair", t("Frisur"), TINTS), SHELF("beard", t("Bart"), TINTS)]],
   ["hat", t("Hüte"), [SHELF("hat", t("Auf dem Kopf"))]],
@@ -78,9 +78,12 @@ function stockColor(slot, part) {
   const color = PARTS[slot].find(([id]) => id === part)?.[2] || TINTS[2];
   return slot === "pattern" && color === split(look.top)[1] || slot === "print" && color === (look.can || BASE.can) ? "#ffffff" : color;
 }
-const pick = list => list[Math.floor(Math.random() * list.length)];
+let chance = Math.random;
+const pick = list => list[Math.floor(chance() * list.length)];
 
-// --- Zustand: was er trägt, und wie man zurückkommt ---
+const DIE = '<path d="M4 8.500 12 4l8 4.500v7L12 20l-8-4.500z"/><path d="M4 8.500 12 13l8-4.500M12 13v7"/><path d="M12 8.500h.01M8 14h.01M16 14h.01" class="pips"/>';
+
+// --- Zustand: was es trägt, und wie man zurückkommt ---
 
 let look = {}, past = [], future = [], tab = "costumes", held = "", updates = [], watch = null, saving = 0, shown = 0, show = 0;
 const photo = { mood: "happy", zoom: 1, circle: false, color: "#ffb1bd", size: 512 };
@@ -124,10 +127,18 @@ async function flush() {
   if (!saving) return;
   saving = 0;
   try {
-    state.settings.dieter = await api("dieter", { on: look });
+    await save(look);
   } catch (error) {
     complain(error);
   }
+}
+
+/** Dazu ein kleines Bild für den Wochenbericht, denn der Filter selbst kann nicht zeichnen */
+export async function save(next) {
+  state.settings.dieter = await api("dieter", { on: next });
+  if (!Object.keys(next).length) return;
+  const bytes = new Uint8Array(await (await pixels(picture(next, { zoom: .85, size: 288 }), 288)).arrayBuffer());
+  await api("dieter", { photo: btoa(String.fromCharCode(...bytes)) });
 }
 
 function step(from, to) {
@@ -156,9 +167,10 @@ export function enter() {
     el("div", { className: "closet" },
       el("div", { className: "booth" },
         el("div", { className: "frame" }, el("button", { id: "mirror", type: "button", "aria-label": t("Dieter anstupsen"), on: { click: () => { hop(); $("remark").textContent = t("He! Ich ziehe mich gerade um."); } } })),
-        el("p", { id: "remark", role: "status", textContent: t("Na dann: Mach mich schön.") }),
+        nameplate(),
+        el("p", { id: "remark", role: "status", textContent: greeting() }),
         el("div", { className: "tools" },
-          tool('<path d="M4 8.500 12 4l8 4.500v7L12 20l-8-4.500z"/><path d="M4 8.500 12 13l8-4.500M12 13v7"/><path d="M12 8.500h.01M8 14h.01M16 14h.01" class="pips"/>', t("Würfeln"), () => { wear(surprise(), "dice"); }),
+          tool(DIE, t("Würfeln"), () => { wear(surprise(), "dice"); }),
           tool('<path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3"/>', t("Zurück"), () => step(past, future), { id: "undo" }),
           tool('<path d="M15 5l5 5-5 5M20 10H10a5 5 0 0 0 0 10h3"/>', t("Vor"), () => step(future, past), { id: "redo" }),
           tool('<path d="M7 3v7a2 2 0 0 0 4 0V3M9 3v18M17 3c-3 2-3 8 0 10v8"/>', t("Füttern"), async () => { const line = await feed(); if (line && $("remark")) $("remark").textContent = line; }),
@@ -172,6 +184,35 @@ export function enter() {
   addEventListener("keydown", hotkey);
   document.addEventListener("visibilitychange", flush);
   open(tab);
+}
+
+/** Das Schild unter dem Spiegel. Der Name steht in allen Texten der Seite, deshalb lädt sie danach neu. */
+function nameplate() {
+  const name = el("input", { id: "called", value: called, required: true, maxLength: 24, autocomplete: "off", spellcheck: false, "aria-label": t("Name") });
+  const done = el("button", { className: "verdict", textContent: t("Taufen"), hidden: true }), ready = () => { done.hidden = name.value.trim() === called; };
+  name.addEventListener("input", ready);
+  return el("form", { className: "plate", on: { submit: event => {
+    event.preventDefault();
+    if (name.value.trim() !== called) once(done, async () => {
+      await flush();
+      try {
+        await api("dieter", { name: name.value });
+      } catch (error) {
+        return complain(error);
+      }
+      sessionStorage.baptized = 1;
+      location.reload();
+    });
+  } } }, name, el("button", { type: "button", className: "tool", title: t("Namen auslosen"), "aria-label": t("Namen auslosen"), on: { click: () => {
+    name.value = pick(state.settings.dieter.names.filter(one => ![called, name.value].includes(one)));
+    $("remark").textContent = name.value === "Rainer" ? t("Rainer Zufall, angenehm.") : t("{0}? Damit kann ich leben.", name.value);
+    ready();
+  } } }, graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), DIE)), done);
+}
+function greeting() {
+  const fresh = sessionStorage.baptized;
+  delete sessionStorage.baptized;
+  return fresh ? t("Dieter. Das klingt nach mir.") : t("Na dann: Mach mich schön.");
 }
 
 export function leave() {
@@ -269,7 +310,7 @@ const sketchSoon = () => { cancelAnimationFrame(sketching); sketching = requestA
 function take(slot, part) {
   if (slot === "extras") {
     const now = look.extras || [], on = now.some(one => split(one)[0] === part);
-    if (!on && now.length >= MOST_EXTRAS) return toast(t("Mehr als {0} Extras kann er nicht tragen.", MOST_EXTRAS), true);
+    if (!on && now.length >= MOST_EXTRAS) return toast(t("Mehr als {0} Extras gehen nicht.", MOST_EXTRAS), true);
     held = on ? "" : part;
     return wear({ ...look, extras: on ? now.filter(one => split(one)[0] !== part) : [...now, part + stockColor(slot, part)] }, on ? "" : "extras");
   }
@@ -330,9 +371,22 @@ function chips() {
   if (focus) box.querySelector("[aria-pressed=true]")?.focus();
 }
 
+/** Das Aussehen vom ersten Tag. Dieselbe Zahl ergibt überall dasselbe. */
+export function born(number) {
+  chance = () => {   // Mulberry32
+    number = number + 0x6d2b79f5 | 0;
+    let n = Math.imul(number ^ number >>> 15, 1 | number);
+    n = n + Math.imul(n ^ n >>> 7, 61 | n) ^ n;
+    return ((n ^ n >>> 14) >>> 0) / 2 ** 32;
+  };
+  const found = clean(surprise());
+  chance = Math.random;
+  return found;
+}
+
 /** Ein zufälliges Kostüm, das halbwegs zusammenpasst: wenige Farben, nicht alles auf einmal */
 function surprise() {
-  const maybe = chance => Math.random() < chance, any = slot => pick(PARTS[slot].filter(([part]) => part && part !== "none"))[0];
+  const maybe = part => chance() < part, any = slot => pick(PARTS[slot].filter(([part]) => part && part !== "none"))[0];
   const [one, two] = [pick(CLOTH), pick(CLOTH)], tintOf = pick(TINTS), out = { can: pick(Object.keys(CANS)), teeth: any("teeth") };
   if (maybe(.7)) out.hair = any("hair") + tintOf;
   if (maybe(.3)) out.beard = any("beard") + tintOf;
@@ -347,10 +401,12 @@ function surprise() {
   if (maybe(.3)) out.shoes = two;
   if (maybe(.15)) out.gloves = two;
   if (maybe(.2)) out.eyes = pick(["#3f7be0", "#63b34b", "#8a5433", "#2fb5ac"]);
+  if (maybe(.2)) out.lips = pick(["#d8342f", "#e23f83", "#7b4fa8"]);
+  if (maybe(.2)) out.lashes = "long";
   if (maybe(.2)) out.tin = any("tin");
   if (maybe(.15)) { const back = any("back"); out.back = back + (maybe(.5) ? stockColor("back", back) : two); }
   if (maybe(.5)) { const prop = any("prop"); out.prop = prop + stockColor("prop", prop); }
-  out.extras = PARTS.extras.map(([part, , color]) => [Math.random(), part + color]).sort((a, b) => a[0] - b[0]).slice(0, pick([0, 1, 1, 2])).map(([, extra]) => extra);
+  out.extras = PARTS.extras.map(([part, , color]) => [chance(), part + color]).sort((a, b) => a[0] - b[0]).slice(0, pick([0, 1, 1, 2])).map(([, extra]) => extra);
   return out;
 }
 
@@ -383,13 +439,13 @@ function costumes() {
   const name = el("input", { id: "costume-name", required: true, maxLength: 40, autocomplete: "off", placeholder: t("Dieter am Sonntag"), "aria-label": t("Name des Kostüms") });
   const keep = el("form", { className: "keep", on: { submit: event => {
     event.preventDefault();
-    const called = name.value.trim().replace(/\s+/g, " ");
+    const title = name.value.trim().replace(/\s+/g, " ");
     once(event.submitter || name, async () => {
-      if (own().some(([one]) => one === called) && !await ask(t("„{0}“ ersetzen?", called), t("Unter diesem Namen hängt schon ein Kostüm im Schrank."), t("Ersetzen"))) return;
-      selected = called;
-      await closetRequest({ keep: called, look }, pick(LINES.keep));
+      if (own().some(([one]) => one === title) && !await ask(t("„{0}“ ersetzen?", title), t("Unter diesem Namen hängt schon ein Kostüm im Schrank."), t("Ersetzen"))) return;
+      selected = title;
+      await closetRequest({ keep: title, look }, pick(LINES.keep));
     });
-  } } }, el("label", { textContent: t("So, wie er jetzt ist, aufheben als"), htmlFor: "costume-name" }), name, el("button", { className: "solid", textContent: t("In den Schrank") }));
+  } } }, el("label", { textContent: t("Dieses Kostüm aufheben als"), htmlFor: "costume-name" }), name, el("button", { className: "solid", textContent: t("In den Schrank") }));
   const manage = el("div", { className: "chips" });
   const drawManage = () => {
     manage.hidden = !selected;
@@ -399,23 +455,23 @@ function costumes() {
     manage.replaceChildren(el("strong", { textContent: now }),
       el("button", { type: "button", className: "verdict", textContent: t("Mit dem jetzigen ersetzen"), on: { click: event => once(event.target, () => closetRequest({ keep: now, look }, pick(LINES.keep))) } }),
       el("form", { on: { submit: event => { event.preventDefault(); selected = rename.value.trim(); closetRequest({ rename: now, to: rename.value }).then(done => { if (!done) selected = now; }); } } }, rename, el("button", { className: "verdict", textContent: t("Umbenennen") })),
-      el("button", { type: "button", className: "verdict", textContent: t("Wegwerfen"), on: { click: async () => { if (await ask(t("„{0}“ wegwerfen?", now), t("Das Kostüm verschwindet aus dem Schrank. Was Dieter gerade trägt, behält er an."), t("Wegwerfen"))) { selected = ""; closetRequest({ drop: now }); } } } }));
+      el("button", { type: "button", className: "verdict", textContent: t("Wegwerfen"), on: { click: async () => { if (await ask(t("„{0}“ wegwerfen?", now), t("Das Kostüm verschwindet aus dem Schrank. Was Dieter gerade trägt, bleibt an."), t("Wegwerfen"))) { selected = ""; closetRequest({ drop: now }); } } } }));
   };
   updates.push(drawManage);
   const pattern = el("input", { autocomplete: "off", spellcheck: false, placeholder: t("Schnittmuster hier einfügen"), "aria-label": t("Schnittmuster hier einfügen"), on: { input: () => {
     const found = unfold(pattern.value);
-    if (!found) return pattern.value.trim() && toast(t("Das ist kein Schnittmuster von Dieter."), true);
+    if (!found) return pattern.value.trim() && toast(t("Das ist kein Schnittmuster."), true);
     pattern.value = "";
     wear(found, "costume");
   } } });
   const code = el("input", { readOnly: true, "aria-label": t("Schnittmuster von diesem Kostüm"), on: { focus: () => code.select() } });
   updates.push(() => { code.value = fold(look); });
   return [
-    el("section", { className: "rack" }, el("h2", { textContent: t("Dein Schrank") }), keep, own().length ? el("div", { className: "shelf wide" }, ...own().map(([called, value]) => card(called, value, () => { selected = called; }))) :
+    el("section", { className: "rack" }, el("h2", { textContent: t("Dein Schrank") }), keep, own().length ? el("div", { className: "shelf wide" }, ...own().map(([title, value]) => card(title, value, () => { selected = title; }))) :
       el("p", { className: "help", textContent: t("Noch leer. Zieh Dieter an und häng das Ergebnis hier auf.") }), manage),
     el("section", { className: "rack" }, el("h2", { textContent: t("Von der Stange") }), el("div", { className: "shelf wide" }, ...Object.entries(COSTUMES).map(([id, value]) => card(NAMES[id], value, () => { selected = ""; }))),
       el("button", { type: "button", className: "plain", textContent: t("Modenschau"), on: { click: event => runway(event.target) } })),
-    el("details", { className: "rack" }, el("summary", { textContent: t("Schnittmuster tauschen") }), el("p", { className: "help", textContent: t("Diese Zeile enthält das ganze Kostüm. Schick sie jemandem, der auch einen Dieter hat, oder füge eine ein.") }), code, pattern),
+    el("details", { className: "rack" }, el("summary", { textContent: t("Schnittmuster tauschen") }), el("p", { className: "help", textContent: t("Diese Zeile enthält das ganze Kostüm. Schick sie an andere, die auch so eine Dose haben, oder füge eine ein.") }), code, pattern),
   ];
 }
 
@@ -468,11 +524,24 @@ function studio() {
     el("div", { className: "knobs" },
       el("p", { className: "help", textContent: t("Ein Bild von Dieter zum Mitnehmen, etwa als Avatar für den Chat.") }),
       el("h3", { textContent: t("Miene") }), choice(t("Miene"), "mood", MOODS),
-      el("h3", { textContent: t("Ausschnitt") }), el("label", { className: "zoom" }, el("span", { textContent: t("nur das Gesicht") }), zoom, el("span", { textContent: t("der ganze Dieter") })),
+      el("h3", { textContent: t("Ausschnitt") }), el("label", { className: "zoom" }, el("span", { textContent: t("nur das Gesicht") }), zoom, el("span", { textContent: t("die ganze Dose") })),
       el("h3", { textContent: t("Form") }), choice(t("Form"), "circle", [[false, t("Quadrat")], [true, t("Kreis")]]),
       el("h3", { textContent: t("Hintergrund") }), wall,
       el("div", { className: "actions" }, el("button", { type: "button", className: "solid", textContent: t("Bild herunterladen"), on: { click: take("png") } }), size, el("button", { type: "button", className: "verdict", textContent: t("Als SVG"), on: { click: take("svg") } })),
       el("p", { id: "developed", className: "help", hidden: true })))];
+}
+
+async function pixels(drawing, size) {
+  const image = new Image(), canvas = el("canvas", { width: size, height: size }), url = URL.createObjectURL(new Blob([drawing], { type: "image/svg+xml" }));
+  try {
+    image.src = url;
+    await image.decode();
+    canvas.getContext("2d").drawImage(image, 0, 0, size, size);
+    return await new Promise(done => canvas.toBlob(done, "image/png"));
+  } finally {
+    canvas.width = canvas.height = 0;   // gibt die Pixel sofort frei
+    URL.revokeObjectURL(url);
+  }
 }
 
 /** Aus der Zeichnung wird erst jetzt ein Bild, und davon bleibt nichts im Speicher liegen */
@@ -480,15 +549,9 @@ async function develop(kind) {
   const vector = new Blob([picture(look, photo)], { type: "image/svg+xml" }), urls = [URL.createObjectURL(vector)];
   try {
     if (kind === "png") {
-      const image = new Image(), canvas = el("canvas", { width: photo.size, height: photo.size });
-      image.src = urls[0];
-      await image.decode();
-      canvas.getContext("2d").drawImage(image, 0, 0, photo.size, photo.size);
-      const pixels = await new Promise(done => canvas.toBlob(done, "image/png"));
-      canvas.width = canvas.height = 0;   // gibt die Pixel sofort frei
-      urls.push(URL.createObjectURL(pixels));
+      urls.push(URL.createObjectURL(await pixels(picture(look, photo), photo.size)));
     }
-    const name = "dieter" + (selected ? "-" + selected.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") : ""), link = el("a", { href: urls.at(-1), download: `${name}.${kind}` });
+    const name = `${called} ${selected}`.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "spamdizzle", link = el("a", { href: urls.at(-1), download: `${name}.${kind}` });
     document.body.append(link);
     link.click();
     link.remove();
