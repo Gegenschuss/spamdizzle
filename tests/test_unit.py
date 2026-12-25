@@ -1638,6 +1638,11 @@ class RepairTest(TempCase):
 class TransferTest(TempCase):
     """Umzug: von self.old nach self.new"""
 
+    @staticmethod
+    def text(path):
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+
     def setUp(self):
         super().setUp()
         self.old, self.new, self.box = (os.path.join(self.dir, n) for n in ("alt.ini", "neu.ini", "umzug.zip"))
@@ -1764,7 +1769,7 @@ class TransferTest(TempCase):
             z.writestr("umzug.json", json.dumps(about))
             z.writestr("gelernt.db", learned)
         transfer.restore(self.there, self.new, self.box)
-        self.assertNotIn("touch", open(self.new).read())   # aus einer fremden Datei kommt kein Befehl
+        self.assertNotIn("touch", self.text(self.new))   # aus einer fremden Datei kommt kein Befehl
         self.write(self.new, "[account:studio]\nhost = anderer\nuser = u\npassword = p\n")
         self.assertEqual(transfer.restore(self.there, self.new, self.box)["added"], ["account:boese", "addressbook:b"])
         self.assertEqual(config.load(self.new).accounts[0].host, "anderer")   # was hier schon steht, bleibt
@@ -1778,7 +1783,7 @@ class TransferTest(TempCase):
             db.execute("CREATE VIEW learned AS SELECT 1 AS key, 2 AS label, 3 AS layer, 4 AS tokens")
         with open(fake, "rb") as f:
             view = f.read()
-        before = [self.there.totals(), open(self.new).read()]
+        before = [self.there.totals(), self.text(self.new)]
         other = json.loads(about)
         bad = [b"", b"kein zip", {}, {"umzug.json": b"{", "gelernt.db": learned}, {"umzug.json": about},
                {"umzug.json": about, "gelernt.db": b"unsinn" * 1000}, {"umzug.json": about, "gelernt.db": learned[:len(learned) // 2]},
@@ -1795,7 +1800,7 @@ class TransferTest(TempCase):
                             z.writestr(name, data)
             with self.assertRaises((transfer.TransferError, config.ConfigError), msg=i):
                 transfer.restore(self.there, self.new, self.box)
-            self.assertEqual([self.there.totals(), open(self.new).read()], before, i)
+            self.assertEqual([self.there.totals(), self.text(self.new)], before, i)
         with zipfile.ZipFile(self.box, "w") as z:   # eine Sicht statt einer Tabelle wird nicht gelesen
             z.writestr("umzug.json", about)
             z.writestr("gelernt.db", view)
@@ -2040,8 +2045,15 @@ class AddressbookTest(TempCase):
         FakeDav.cards = {}
         self.assertIn("leer", addressbook.sync(db, book))
         self.assertEqual((db.book_count("b"), addressbook.due(cfg, db)), (120, []))   # erst in einer Stunde wieder
+        with self.assertNoLogs() if hasattr(self, "assertNoLogs") else contextlib.nullcontext():   # steht schon im Protokoll
+            addressbook.sync(db, book)
+        with mock.patch("time.time", return_value=time.time() + addressbook.RETRY_SECONDS + 9):
+            self.assertEqual(addressbook.due(cfg, db), [book])
         FakeDav.cards = {"/books/a%20b/1.vcf": "EMAIL:neu@kunde.example"}
         self.assertEqual(addressbook.sync(db, book), "")
+        for later, wanted in ((addressbook.RETRY_SECONDS + 9, []), (addressbook.SYNC_SECONDS + 9, [book])):
+            with mock.patch("time.time", return_value=time.time() + later):
+                self.assertEqual(addressbook.due(cfg, db), wanted)
         self.assertEqual((db.is_contact("neu@kunde.example"), db.is_contact("n7@kunde.example"), db.is_contact("n1@kunde.example")),
                          (True, False, True))
         elsewhere = self.book(user="otto")
@@ -2455,7 +2467,7 @@ class WebTest(TempCase):
         with mock.patch.object(web.Site, "look", return_value={"problem": ""}):
             answer, settings = self.ask("/api/accounts", {"name": "t", "new": True, "password": "geheim", "port": 993})
         self.assertEqual((answer.status, settings["moving"]["accounts"], settings["accounts"][0]["host"]), (200, [], "localhost"))
-        self.ask("/api/accounts/delete", {"name": "t"})
+        self.assertEqual(self.ask("/api/accounts/delete", {"name": "t"})[1]["moving"]["accounts"], [])   # fragt nicht wieder nach dem Passwort
         self.assertEqual(self.ask("/api/restore", box, kind="application/zip")[1]["missing"], ["account:t"])
         self.assertEqual(self.ask("/api/accounts/delete", {"name": "t"})[1]["moving"]["accounts"], [])   # nicht übernehmen
         self.assertEqual([n for n in os.listdir(os.path.dirname(self.db.path)) if n.startswith(".umzug")], [])
