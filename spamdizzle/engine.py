@@ -1154,9 +1154,10 @@ class Worker(threading.Thread):
                 next_learn = time.monotonic() + (min(cfg.learn_interval, STUCK_SECONDS + 1) if worker.waiting else cfg.learn_interval)
                 if box.glance(inbox, not cfg.active) != before:   # währenddessen war ein anderer Ordner offen, da meldet der Server nichts
                     told.add("EXPUNGE")
-            box.reset_news()
+            came = box.has_news() or "EXISTS" in told
             found = worker.check(box)
-            if box.disturbed() or "EXPUNGE" in told or "EXISTS" in told and not found:   # etwas kam dazu, war aber nicht neu
+            news = box.has_news()
+            if box.disturbed() or "EXPUNGE" in told or (came or news) and not found:   # etwas kam dazu, war aber nicht neu
                 next_learn = soon()
             told = set()
             self.healthy = not worker.refused
@@ -1165,12 +1166,12 @@ class Worker(threading.Thread):
                 self.store.set("ok:" + self.account.name, time.time())
                 worker.report(box)
             # Während der Arbeit kam etwas dazu, oder es ist noch der Spamordner offen: gleich noch einmal
-            # nachsehen. Begrenzt, weil manche Server die Anzahl bei jedem Befehl melden.
+            # nachsehen.
             again += 1
             self.stop.drain()
             if self.due:
                 continue
-            if (box.has_news() or box.folder != inbox) and again < 5:
+            if (news or box.folder != inbox) and again < 5:
                 continue
             again = 0
             wait = max(1.0, min(cfg.check_interval, next_learn - time.monotonic()))

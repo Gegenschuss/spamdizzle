@@ -2506,6 +2506,24 @@ class DaemonTest(ImapCase):
                 stop()
                 thread.join(5)
 
+    def test_a_mail_brought_back_during_the_check_is_not_missed(self):
+        """Der Server erzählt davon erst auf eine Frage des Filters hin, und neu ist sie für ihn nicht"""
+        self.train()
+        with mock.patch.multiple(engine.Worker, SETTLE=.2, PAUSE=.5):
+            thread, _ = self.start()
+            store, wrong = thread.store, self.new("spam")
+            self.wait(lambda: wrong in self.content("Junk"))
+            time.sleep(1)
+            ham, work = store.totals()[1], thread.filter.check
+
+            def meanwhile(box, once=[wrong]):
+                if once:
+                    self.user_move(once.pop(), "Junk", "INBOX")
+                return work(box)
+            with mock.patch.object(thread.filter, "check", meanwhile):
+                thread.stop.wake()
+                self.wait(lambda: store.totals()[1] == ham + 1, 15)
+
     def test_mail_whose_move_was_cut_off_is_looked_at_again_soon(self):
         """Reservieren ging noch, beim Verschieben riss die Leitung ab: nicht bis zum nächsten Lernen (15 min) liegen lassen"""
         self.train()

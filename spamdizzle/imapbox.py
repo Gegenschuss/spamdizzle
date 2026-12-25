@@ -156,6 +156,7 @@ def reach(account):
 
 class Mailbox:
     stirred = False   # hat jemand anderes etwas aus einem offenen Ordner genommen?
+    count = 0         # so viele Mails liegen im offenen Ordner, soweit der Server das erzählt hat
 
     def __init__(self, account):
         _known(account.host)
@@ -291,7 +292,9 @@ class Mailbox:
         self.validity = _number(validity[-1] or b"0")
         permanent = b" ".join(x for x in self.imap.untagged_responses.get("PERMANENTFLAGS", []) if x)
         self.can_mark = rb"\*" in permanent
-        return _number(data[0] or b"0") if data else 0
+        self.imap.response("EXISTS")   # die Anzahl gehört zum Öffnen, das ist keine Neuigkeit
+        self.count = _number(data[0] or b"0") if data else 0
+        return self.count
 
     def glance(self, folder, readonly):
         """Öffnet den Ordner. -> woran man später erkennt, ob dort etwas dazukam oder verschwand"""
@@ -467,7 +470,9 @@ class Mailbox:
 
     def _vanished(self):
         """Meldete der Server seit der letzten Frage, dass etwas aus dem offenen Ordner verschwand?"""
-        return self.imap.response("EXPUNGE")[1] != [None]
+        gone = [line for line in self.imap.response("EXPUNGE")[1] if line is not None]
+        self.count -= len(gone)
+        return bool(gone)
 
     def _notice(self):
         """Vor allem, was selbst etwas entfernt: Bis hierher war es jemand anderes"""
@@ -481,21 +486,35 @@ class Mailbox:
 
     # --- Warten auf neue Post ---
 
-    def reset_news(self):
-        self.imap.response("EXISTS")
-
     def has_news(self):
-        return self.imap.response("EXISTS")[1] != [None]
+        """Meldete der Server seit der letzten Frage, dass im offenen Ordner etwas dazukam? Manche nennen die Anzahl bei jedem
+        Befehl, das allein sagt noch nichts."""
+        self._notice()
+        told = self.imap.response("EXISTS")[1][-1]
+        return told is not None and self._changed(told)
+
+    def _changed(self, told):
+        before = self.count
+        if re.fullmatch(rb"[0-9]{1,10}", told):
+            self.count = int(told)
+        return self.count != before
 
     def idle(self, seconds, wake_fd):
         """Wartet per IDLE auf neue Post. Kehrt zurück bei Meldung, Zeitablauf oder Wecksignal. -> was der Server dabei gemeldet hat, etwa {"EXISTS"}"""
         imap = self.imap
         tag = imap._new_tag()
         imap.send(tag + b" IDLE\r\n")
-        told = set()
+        told, heard = set(), set()
 
         def hear(line):
-            told.update({"EXISTS", "EXPUNGE"} & set(line.decode("ascii", "replace").upper().split()))
+            words = line.upper().split()[1:3]
+            if words[1:] == [b"EXPUNGE"]:
+                self.count -= 1
+                told.add("EXPUNGE")
+            elif words[1:] == [b"EXISTS"]:
+                heard.add("EXISTS")
+                if self._changed(words[0]):
+                    told.add("EXISTS")
         while True:
             line = self._line()
             if line.startswith(b"+"):
@@ -505,7 +524,7 @@ class Mailbox:
                 return told
             hear(line)
         # Eine Meldung kann zusammen mit dem "+" angekommen sein und schon in Pythons Puffer liegen.
-        if "EXISTS" not in told and not self._buffered():
+        if not heard and not self._buffered():
             select.select([imap.socket(), wake_fd], [], [], seconds)
         imap.send(b"DONE\r\n")
         while True:

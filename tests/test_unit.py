@@ -1398,6 +1398,18 @@ class ImapHelperTest(unittest.TestCase):
         self.assertEqual(imapbox._ranges([5, 1, 2, 3, 9]), "1:3,5,9")
         self.assertEqual(imapbox._ranges([4]), "4")
 
+    def test_only_a_new_number_is_news(self):
+        """Manche Server nennen die Anzahl bei jedem Befehl, und was der Filter selbst wegräumt, zählt er mit"""
+        box, answers = imapbox.Mailbox.__new__(imapbox.Mailbox), {}
+        box.imap, box.count = mock.Mock(), 30
+        box.imap.response = lambda code: (code, answers.pop(code, None) or [None])
+        for told, news in (({}, False), ({"EXISTS": [b"30", b"30"]}, False), ({"EXISTS": [b"31"]}, True), ({"EXISTS": [b"31"]}, False),
+                           ({"EXPUNGE": [b"4", b"4"]}, False), ({"EXISTS": [b"30"]}, True), ({"EXPUNGE": [b"4"], "EXISTS": [b"30"]}, True), ({"EXISTS": [b"9" * 5000]}, False)):
+            answers.update(told)
+            self.assertEqual(box.has_news(), news, told)
+        self.assertTrue(box.disturbed())
+        self.assertEqual(box.count, 30)
+
     def test_where_moved_mails_ended_up(self):
         box, answers = imapbox.Mailbox.__new__(imapbox.Mailbox), {}
         box.caps, box.imap = {"MOVE", "UIDPLUS"}, mock.Mock()
