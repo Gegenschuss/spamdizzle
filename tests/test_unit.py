@@ -7,6 +7,7 @@ import email
 import email.policy
 import errno
 import gzip
+import html.parser
 import http.client
 import http.server
 import imaplib
@@ -29,6 +30,7 @@ from unittest import mock
 from spamdizzle import (addressbook, bayes, cli, config, corpus, engine, evaluate, imapbox, language, model, palette, report,
                          service, store, tokenizer, transfer, web)
 from spamdizzle.store import CORPUS, FORMER, LIVE, Store
+from tests import merkmale
 from tests.mails import mail
 
 
@@ -49,6 +51,16 @@ class TempCase(unittest.TestCase):
 
 
 class TokenizerTest(unittest.TestCase):
+    def test_features_stay_what_they_were(self):
+        """Dieselben auf jeder Python-Version und nach jeder Änderung. Sonst passt das Gelernte nicht mehr zu neuen Mails."""
+        with open(merkmale.PATH, encoding="utf-8") as f:
+            then = json.load(f)
+        now = merkmale.now()
+        for name in merkmale.MAILS:
+            old, new = (set(state["mails"].get(name, ())) for state in (then, now))
+            self.assertEqual((sorted(old - new), sorted(new - old)), ([], []), "%s: tokenizer.VERSION erhöhen, dann python3 -m tests.merkmale" % name)
+        self.assertEqual(then["version"], now["version"], "python3 -m tests.merkmale")
+
     def test_words_umlauts_and_encodings(self):
         raw = ("Subject: =?iso-8859-1?Q?Gr=FC=DFe_aus_M=FCnchen?=\r\nFrom: a@b.de\r\n"
                "Content-Type: text/plain; charset=iso-8859-1\r\n\r\nSchöne Straße").encode("latin-1")
@@ -1625,6 +1637,28 @@ class TransferTest(TempCase):
                          {"host": "imap.x.example", "user": "u@x.example", "inbox": "Eingang"})
         self.assertEqual(sorted(os.listdir(os.path.join(self.dir, "drueben"))), ["vorher.db", "x.db", "x.db-shm", "x.db-wal"])
 
+    def test_commands_and_accesses_stay_here(self):
+        with open(self.old, "a", encoding="utf-8") as f:
+            f.write("[account:z]\nhost = h\nuser = u\npassword_command = hole-geheimnis\nweb_password = zugang-9\n")
+        for secrets_, left in ((False, []), (True, [b"zugang-9"])):
+            transfer.export(self.here, self.old, self.box, secrets=secrets_)
+            with zipfile.ZipFile(self.box) as z:
+                about = z.read("umzug.json")
+            self.assertEqual([s for s in (b"hole-geheimnis", b"password_command", b"zugang-9") if s in about], left)
+            self.assertIn(b"account:z", about)
+        self.assertEqual([n for n in os.listdir(self.dir) if n.startswith(".umzug")], [])
+
+    def test_oversized_file_is_turned_away(self):
+        transfer.export(self.here, self.old, self.box)
+        with zipfile.ZipFile(self.box) as z:
+            size = z.getinfo(transfer.LEARNED).file_size
+        for limit, fits in ((size, True), (size - 1, False)):
+            with mock.patch.object(transfer, "MAX_BYTES", limit):
+                if fits:
+                    transfer.restore(self.there, self.new, self.box)
+                else:
+                    self.assertRaisesRegex(transfer.TransferError, "zu groß", transfer.restore, self.there, self.new, self.box)
+
     def test_with_passwords_it_is_ready_at_once(self):
         transfer.export(self.here, self.old, self.box, secrets=True)
         self.write(self.new, "[web]\npassword = neues-passwort\n[account:hier]\nhost = h\nuser = u\npassword = p\n")
@@ -1721,6 +1755,35 @@ class ReportTest(TempCase):
         numbers = [line.split(": ")[1] for line in text.splitlines() if re.search(r": \d+$", line)]
         self.assertEqual(numbers, ["12", "4", "2", "1"])
         self.assertNotIn("www.shop.example", msg.get_body(("html",)).get_content())   # sonst machte das Mailprogramm einen Link daraus
+
+    def test_page_is_whole(self):
+        """Mailprogramme verzeihen wenig: alles, was aufgeht, geht wieder zu, und jede Zahl steht neben ihrem Namen."""
+        class Reader(html.parser.HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.open, self.words, self.images = [], [], []
+
+            def handle_starttag(self, tag, attrs):
+                if tag == "img":
+                    self.images.append(dict(attrs)["src"])
+                elif tag not in ("meta", "br"):
+                    self.open.append(tag)
+
+            def handle_endtag(self, tag):
+                assert self.open.pop() == tag, tag
+
+            def handle_data(self, data):
+                self.words.append(data)
+        for serious in (False, True):
+            msg, reader = self.write("de", serious)[1], Reader()
+            reader.feed(msg.get_body(("html",)).get_content()), reader.close()
+            self.assertEqual((reader.open, reader.images), ([], [] if serious else ["cid:dieter"]))
+            table = [reader.words[i:i + 2] for i, word in enumerate(reader.words) if word in ("Geprüft", "Unsicher", "Beschnuppert", "Magengrummeln")]
+            self.assertEqual([number for _, number in table], ["12", "2"])
+            self.assertEqual(reader.words.count(msg["Subject"]), 2)   # im Titel und als Überschrift
+            for piece in ("vom 14.12. bis 20.12.", "ist etwas davon Spam", "Abbestellen: in der"):
+                self.assertTrue(any(piece.lower() in word.lower() for word in reader.words), (piece, reader.words))
+            self.assertEqual(msg["To"], "max@example.de")
 
     def test_where_unsure_mail_is(self):
         for code in language.LANGUAGES:
@@ -1828,6 +1891,14 @@ class AddressbookTest(TempCase):
         for url in (self.url, self.url + "dav/anna/", self.url + "books/a%20b/"):
             self.assertEqual(addressbook.fetch(self.book(url=url)), found, url)
         self.assertEqual({command for command, _, _ in FakeDav.seen}, {"PROPFIND", "REPORT"})   # nur lesend
+
+    def test_password_goes_nowhere_else_and_never_in_the_clear(self):
+        client = addressbook.Client(self.book(url="https://dav.kunde.example/"))
+        with mock.patch("http.client.HTTPConnection.connect", side_effect=AssertionError("nicht einmal verbinden")):
+            for url in ("http://dav.kunde.example/", "https://fremd.example/", "ftp://dav.kunde.example/", "http://127.0.0.1/", "//dav.kunde.example/"):
+                self.assertRaisesRegex(addressbook.BookError, "fremde oder unverschlüsselte", client.ask, "PROPFIND", url, "", "0")
+            for url in ("https://dav.kunde.example/x", "https://andere.kunde.example/x"):
+                self.assertRaisesRegex(AssertionError, "nicht einmal", client.ask, "PROPFIND", url, "", "0")
 
     def test_useless_address_from_the_server(self):
         real = addressbook.Client.ask
