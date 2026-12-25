@@ -43,7 +43,10 @@ const opened = async () => { for (let i = 0; i < 500 && !stage(); i++) await run
 const meal = async () => { while (card().hidden) await run(33); await run(100); };
 /** Der Verdauungsplan oder was sonst gerade darüberliegt. Nach einem Sieg geht es dort ein Feld weiter. */
 const sheet = () => document.body.querySelector("dialog[open]");
-const onto = async () => { byText("Nächstes Level").click(); for (let i = 0; i < 90 && sheet(); i++) await run(33); assert.ok(!sheet()); await run(50); };
+/** Die Karte wird erst geladen, wenn sie jemand aufschlägt. was: die, die eben noch dalag */
+const ground = () => sheet()?.querySelector(".land"), unrolled = async (was = null) => { for (let i = 0; i < 500 && (!ground() || ground() === was); i++) await run(1, 1); assert.ok(ground() && ground() !== was); };
+const walked = async () => { await unrolled(); for (let i = 0; i < 90 && sheet(); i++) await run(33); assert.ok(!sheet()); await run(50); };
+const onto = async () => { byText("Nächstes Level").click(); await walked(); };
 
 const tests = {
   async a_win_counts_even_if_you_leave_during_dessert() {
@@ -257,9 +260,9 @@ const tests = {
     $("beware").click();
     $("beware").click();   // ein Doppelklick verschluckt nur einmal
     await run(600);
-    assert.deepEqual([location.hash.replace("#", ""), dark(), root.classList.contains("gulp"), moves.length], ["spiel", true, true, 2]);
+    assert.deepEqual([location.hash.replace("#", ""), dark(), root.classList.contains("gulp"), moves.length], ["spiel", true, true, 3]);
     // Solange das Bild vergrößert ist, misst das Spiel ein riesiges Feld aus, und kein Zug trifft mehr
-    assert.ok(moves.every(({ frames, gone }) => gone || !frames.some?.(({ transform }) => transform)));
+    assert.ok(moves.every(({ frames, gone }) => gone || !frames.translate && !frames.some?.(({ transform }) => transform)));
     location.hash = "#spiel";
     await game.enter();
     dieter.surface();
@@ -357,7 +360,7 @@ const tests = {
   /** Klickt sich zufällig durch alles, auch mitten in Animationen. Danach muss das Bild zu den Regeln passen, und nichts darf übrig bleiben. */
   async the_story() {
     const { game, story, peek } = await load(stand({ level: 1, stars: "", seen: 0, day: 0 }));
-    assert.deepEqual(Object.keys(story.SCENES).map(Number).filter(n => n < 84), game.SCENES);
+    assert.deepEqual(Object.keys(story.SCENES).map(Number).filter(n => n <= game.LAST + 1), game.SCENES);
     for (const [key, [, ...lines]] of Object.entries(story.SCENES)) {
       assert.ok(lines.length >= 4 && lines.length <= 6 && lines.some(([who]) => who === "dieter") && lines.some(([who]) => who !== "dieter"), key);
       assert.ok(lines.every(([, text]) => text.length < 125), key);
@@ -484,27 +487,49 @@ const tests = {
     assert.equal(await done, null);
   },
   async new_game_plus() {
-    const { game, peek } = await load(stand({ level: 37, stars: "3".repeat(36), seen: 36 }));
+    const { game, peek, story } = await load(stand({ level: 37, stars: "3".repeat(36), seen: 36 })), dealt = async () => { for (let i = 0; i < 500 && card().hidden; i++) await run(1, 1); await run(50); };
+    const through = async key => { await opened(); assert.equal(stage().querySelector(".talk").querySelector("p").textContent, story.SCENES[key][1][1]); for (const _ of story.SCENES[key].slice(1)) onward(); };
+    // Hinter jeder Karte gibt es etwas geschenkt
     await game.enter();
-    await opened();
-    for (let i = 0; i < 6; i++) onward();
-    await run(50);
-    assert.match(card().textContent, /^New Game\+Geschichte geschafft!/);
+    await through(37);
+    await dealt();
+    assert.match(card().textContent, /^Bad KlischeeNeue Karte!/);
     assert.deepEqual([server.games[""].spells, server.games[""].seen], [{ search: 3, move: 3, expunge: 3, store: 2, idle: 2, sort: 2 }, 37]);
     byText("Weiter fressen").click();
-    assert.equal(peek().run.title.textContent, "Level 37, New Game+");
+    assert.equal(peek().run.title.textContent, "Level 37");
+    game.leave();
+    await run(50);
+    // Ganz am Ende: Schluss, Abspann, noch eine Szene. Wer im Abspann geht, sieht alles noch einmal und verpasst nichts.
+    server.games[""] = stand({ level: 109, stars: "3".repeat(108), seen: 108 });
+    await game.enter();
+    await through(109);
+    await dealt();
+    assert.match(card().textContent, /^Abspann/);
+    game.leave();
+    await run(50);
+    assert.equal(server.games[""].seen, 108);
+    await game.enter();
+    await through(109);
+    await dealt();
+    byText("Weiter").click();
+    await through(110);
+    await dealt();
+    assert.match(card().textContent, /^New Game\+Geschichte geschafft!/);
+    assert.deepEqual([server.games[""].spells, server.games[""].seen], [{ search: 3, move: 3, expunge: 3, store: 2, idle: 2, sort: 2 }, 109]);
+    byText("Weiter fressen").click();
+    assert.equal(peek().run.title.textContent, "Level 109, New Game+");
     game.leave();
     await run(50);
     await game.enter();   // geschenkt wird nur einmal
     assert.deepEqual([stage(), peek().saved.spells.sort], [null, 2]);
     game.leave();
     await run(50);
-    for (const [level, who] of [[48, "Das Modem"], [60, "Großrechner"], [72, "Wikingerchor"], [73, "Norbert"], [84, "Norbert"], [96, "Angela Haken"], [108, "Prinz Vorkasse"], [109, "Elfriede"], [120, "Norbert"], [999, ""]]) {
+    for (const [level, who] of [[48, "Das Modem"], [60, "Großrechner"], [72, "Wikingerchor"], [73, "Norbert"], [84, "Sodbrennen"], [96, "Die Blähung"], [108, "Noreply"], [120, "Norbert"], [132, "Angela Haken"], [144, "Prinz Vorkasse"], [145, "Elfriede"], [156, "Prinz Vorkasse"], [168, "Norbert"], [217, "Elfriede"], [999, ""]]) {
       server.games[""] = stand({ level, stars: "", seen: 37 });
       await game.enter();
       if (who) await opened();
       assert.equal(stage()?.querySelector(".speaker").textContent || "", who, level);
-      if (who) { onward(true); await run(50); }
+      if (who) { onward(true); await dealt(); }
       assert.equal(card().hidden, false);
       game.leave();
       await run(50);
@@ -554,47 +579,50 @@ const tests = {
   /** Karte: zeigt den Weg, lässt Geschafftes noch einmal spielen und fragt mitten im Level nach */
   async the_map() {
     const { game, peek } = await load(stand({ level: 40, stars: "3".repeat(39) })), node = n => sheet().querySelector(`[aria-label^="Level ${n},"]`) || [...sheet().all()].find(one => one.attrs["aria-label"]?.startsWith(`Level ${n},`)), pill = () => peek().run.title.click();
-    const stops = () => [...sheet().all()].filter(one => one.classList.contains("stop"));
+    const stops = () => [...sheet().all()].filter(one => one.classList.contains("stop")), open = async () => { pill(); await unrolled(); }, leaf = async sign => { const was = ground(); byText(sign).click(); await unrolled(was); }, there = () => run(1200);
     await game.enter();
-    pill();
+    await open();
     assert.deepEqual([stops().length, stops()[0].textContent, node(40).disabled, node(41).disabled, node(39).disabled, $("dieter").parentNode.id], [36, "37", false, true, false, "map-dieter"]);
-    byText("‹").click();
+    await leaf("‹");
     assert.deepEqual([stops()[0].textContent, byText("‹").disabled, byText("›").disabled], ["1", true, false]);
     node(12).click();
-    await run(50);
+    await run(200);
+    assert.ok(sheet().open && $("map-dieter").classList.contains("walks"));   // Dieter ist noch unterwegs
+    await there();
     assert.deepEqual([sheet(), card().querySelector("h2").textContent, $("dieter").parentNode.id], [null, "Level 12", "stand"]);
     await start(peek);
-    pill();
+    await open();
     node(12).click();   // dasselbe Level: nichts passiert
     await run(50);
     assert.ok(peek().run.started && card().hidden);
-    pill();
-    byText("›").click();
+    await open();
+    await leaf("›");
     node(38).click();
-    await run(50);
+    await there();
     byText("Weiterspielen").click();
     assert.deepEqual([peek().run.number, peek().run.started], [12, true]);
-    pill();
-    byText("›").click();
+    await open();
+    await leaf("›");
     node(38).click();
-    await run(50);
+    await there();
     byText("Trotzdem gehen").click();
     assert.deepEqual([peek().run.number, card().querySelector("h2").textContent], [38, "Level 38"]);
-    pill();
+    await open();
     game.leave();
     await run(50);
+    assert.equal(sheet(), null);
     // Auch wenn mitten im Level eine Karte offen ist, geht es nicht stillschweigend verloren
     await game.enter();
     const match = await start(peek), title = () => card().querySelector("h2").textContent, { number } = peek().run;
     peek().run.lid.click();
-    pill();
+    await open();
     node(number).click();
     await run(50);
     assert.deepEqual([peek().match === match, title()], [true, "Züge nachlegen"]);
     for (let i = 0; i < 2; i++) {
-      pill();
+      await open();
       node(number - 1).click();
-      await run(50);
+      await there();
       assert.deepEqual([peek().match === match, title()], [true, "Mitten im Essen aufstehen?"]);
     }
     byText("Weiterspielen").click();   // zurück zur Karte davor, denn auf der könnten gekaufte Züge liegen
@@ -658,6 +686,7 @@ const tests = {
     assert.equal(document.activeElement.textContent, "Nächstes Level");
     assert.equal(card().querySelector(".tin").querySelectorAll("code").length, 2);
     peek().run.title.click();
+    await unrolled();
     [...sheet().all()].filter(n => n.classList.contains("tent"))[1].click();
     byText("Mit dem Dosenöffner knacken").click();
     assert.equal(document.activeElement.textContent, "Zurück zur Karte");   // der Knopf ist jetzt gesperrt, mit der Tastatur geht es daneben weiter
@@ -685,6 +714,7 @@ const tests = {
     await game.enter();
     await start(peek);
     peek().run.title.click();
+    await unrolled();
     tent(1);
     server.overview.total.eaten = 20;
     await run(1500);
@@ -697,6 +727,7 @@ const tests = {
     server.overview.total.eaten = 0;
     Object.assign(peek().saved, { pig: 30, moves: 0 });
     peek().run.title.click();
+    await unrolled();
     tent(1);
     Object.assign(peek().saved, { pig: 0, moves: 30 });
     byText("Mit dem Dosenöffner knacken").click();
@@ -714,6 +745,7 @@ const tests = {
     while (card().hidden) await run(33);
     assert.ok(!byText("5 Züge aus dem Vorrat"));
     peek().run.title.click();
+    await unrolled();
     [...sheet().all()].filter(n => n.classList.contains("tent"))[1].click();
     byText("Mit dem Dosenöffner knacken").click();
     sheet().close();
@@ -725,6 +757,7 @@ const tests = {
     assert.deepEqual([match.moves, peek().run.started, Boolean(byText("5 Züge aus dem Vorrat"))], [0, false, false]);
     peek().saved.moves = 7;
     peek().run.title.click();
+    await unrolled();
     sheet().close();
     await run(50);
     byText("5 Züge aus dem Vorrat").click();
@@ -737,6 +770,7 @@ const tests = {
     const { game, peek } = await load(stand({ day: 0 })), spells = () => Object.values(peek().saved.spells).reduce((a, b) => a + b), angle = () => Number(/[\d.]+/.exec(sheet().querySelector(".wheel").children[0].style.transform || "0")[0]);
     await game.enter();
     byText("Zum Glücksrad").click();
+    for (let i = 0; i < 500 && !sheet(); i++) await run(1, 1);
     const before = spells();
     byText("Drehen").click();
     assert.deepEqual([spells(), peek().saved.wheel, byText("Drehen").disabled], [before + 1, today(), true]);
@@ -754,6 +788,7 @@ const tests = {
     time += 24 * HOUR;
     await game.enter();
     byText("Zum Glücksrad").click();
+    for (let i = 0; i < 500 && !sheet(); i++) await run(1, 1);
     byText("Drehen").click();
     await run(700);
     game.leave();
@@ -764,6 +799,7 @@ const tests = {
     server.games[""] = { ...server.games[""], wheel: 0, rev: 90 };
     peek().saved.wheel = 0;
     peek().run.title.click();
+    await unrolled();
     [...sheet().all()].find(n => n.classList.contains("tent")).click();
     byText("Drehen").click();
     await run(700);
@@ -803,8 +839,7 @@ const tests = {
         assert.deepEqual([peek().saved.spells.search, stars[0].disabled], [before + 1, true]);
       }
       byText("Weiter").click();
-      for (let i = 0; i < 90 && sheet(); i++) await run(33);
-      await run(50);
+      await walked();
       assert.equal(card().querySelector("h2").textContent, `Level ${level + 1}`);
       game.leave();
     }

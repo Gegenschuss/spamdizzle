@@ -3232,7 +3232,7 @@ class WebTest(TempCase):
             text = "".join(source[name] for name in names)
             quoted = re.findall(r'class(?:Name: |=|List\.\w+\()\\?"([^"]+)"', text) + re.findall(r'className: [^",}]+\? "([^"]+)" : "([^"]+)"', text)
             return {word for part in quoted for word in " ".join([part] if isinstance(part, str) else part).split()}
-        game = {"game.js", "fair.js", "story.js", "micro.js", "match.js", "noise.js", "shell.js"}
+        game = {"game.js", "fair.js", "story.js", "micro.js", "match.js", "noise.js", "shell.js", "atlas.js", "pen.js", "sea.js", "town.js", "guts.js"}
         own = {"wardrobe.js", "medals.js"}
         rest = {name for name in source if not name.endswith(".css")} - game - own
         self.assertGreater(min(len(used(game)), len(used(own)), len(used(rest)), len(styled("game.css")), len(styled("dieter.css"))), 20)

@@ -135,14 +135,16 @@ vergleicht den Highscore mit den anderen Zugängen auf derselben Maschine. Das S
 arbeitet der Filter weiter. Wer nur die Dose will, schaltet das Spiel in den Einstellungen ab.
 
 Vor jedem Zauber steht eins von zwanzig Minispielen, drei Sekunden lang, spielbar mit Maus, Finger oder Tastatur. Wie es
-ausgeht, bestimmt die Stärke des Zaubers. Zwischen den Leveln erzählen eine Dose, ein Briefkasten und ein Prinz mit
-Geldsorgen, wer den ganzen Spam eigentlich verschickt. Nach 36 Leveln ist die Geschichte zu Ende und New Game+ beginnt.
+ausgeht, bestimmt die Stärke des Zaubers. Zwischen den Leveln suchen eine Dose, ein Briefkasten und ein Prinz mit
+Geldsorgen den, der den ganzen Spam eigentlich verschickt. Die Antwort steht nach 108 Leveln ganz am Ende, und mit ihr
+rechnet keiner der drei. Danach beginnt New Game+.
 
-![Der Verdauungsplan: Level als Stationen in einem gelben Magen, darüber Glücksrad, Sparschwein und Fleischpass](docs/verdauungsplan.png)
+![Die erste Weltkarte: Inseln, Leuchtturm, Eisberg und Vulkan im Spam-Meer, dazwischen die Level als Stationen](docs/weltkarte.png)
 
-Der Weg von Level zu Level führt auf dem Verdauungsplan einmal durch den ganzen Körper. Dazu kommt, was Handyspiele sonst so
-auffahren: Siegesserie, Glücksrad, Sparschwein, Monatspass, Überraschungsdosen, Feiertage und eine Reklame, deren X wegläuft.
-Hier kostet das alles nichts, niemand muss warten, und das Glücksrad sagt selbst, dass es geschoben ist.
+Der Weg führt über drei gezeichnete Weltkarten, die sich ziehen und zoomen lassen: durch das Spam-Meer, durch Bad Klischee,
+wo alle alten und neuen Maschen wohnen, und am Ende durch die Dose selbst. Dazu kommt, was Handyspiele sonst so auffahren:
+Siegesserie, Glücksrad, Sparschwein, Monatspass, Überraschungsdosen, Feiertage und eine Reklame, deren X wegläuft. Hier
+kostet das alles nichts, niemand muss warten, und das Glücksrad sagt selbst, dass es geschoben ist.
 
 ![Eine Szene aus der Geschichte: Dieter und ein Fisch mit Kopfhörer, der sagt: Klicken Sie zur Bestätigung einfach auf diesen Haken](docs/geschichte.png)
 

@@ -5,6 +5,7 @@
 import { ART, CREAM, INK, MAIL, foe, foeName, paint, picture, sheet } from "./art.js";
 import { $, api, complain, el, graft, kindOf, locale, number, shortDay, state, svg, t } from "./core.js";
 import { calm, chomp, hop, placeDieter, spit, spitOut, welcome } from "./dieter.js";
+import { ROUND, world } from "./atlas.js";
 import * as fair from "./fair.js";
 import { CELLS, Match, SIZE, SPELLS, level, near } from "./match.js";
 import * as noise from "./noise.js";
@@ -1171,7 +1172,7 @@ function give(names) {
   drawSpells();
 }
 /** Was der Jahrmarkt in fair.js vom Spiel braucht */
-const g = { FULL, card, button: (...all) => button(...all), glide, rest: long => rest(long), today: () => daysNow(), stars: n => stars(n), scene: n => scene(n), plusName: n => plusName(n), playing: () => Boolean(run),
+const g = { FULL, card, button: (...all) => button(...all), glide, rest: long => rest(long), today: () => daysNow(), stars: n => stars(n), scene: n => scene(n), plusName: n => plusName(n), playing: () => Boolean(run), crash: error => crash(error),
   give: names => { give(names); keep(); }, touch: () => { dirty = true; keep(); }, renew: () => run?.renew?.(), get saved() { return saved; } };
 
 /** Die Tagesration: beim ersten Besuch am Tag ein Zauberbefehl, am siebten Tag in Folge von jedem einer */
@@ -1204,36 +1205,47 @@ const button = (text, click, className = "solid go") => el("button", { type: "bu
 
 // --- Die Geschichte ---
 
-export const LAST = 36, SCENES = [1, 3, 6, 9, 12, 13, 16, 19, 22, 24, 25, 28, 31, 34, 36, 37, 40, 44, 48, 49, 54, 60, 61, 66, 72, 73];
-/** Welche Szene vor Level n kommt, 0 heißt: keine. Nach dem Ende geht es als New Game+ weiter: erst mit der Zeitreise, ab der dritten Runde mit einer Szene vor jedem Endgegner. */
-const scene = n => n <= 2 * LAST + 1 ? SCENES.includes(n) && n : n % LAST === 1 ? 109 : n % 12 ? 0 : 84 + (n / 12 + 2) % 3 * 12;
+export const LAST = 108, SCENES = [1, 4, 6, 8, 11, 12, 13, 15, 18, 21, 23, 24, 25, 28, 30, 32, 34, 36, 37, 39, 41, 43, 44, 46, 48, 50, 52, 54, 56, 58, 59, 60, 61, 63, 65, 66, 69, 72, 73, 76, 80, 84, 88, 92, 96, 97, 98, 100, 102, 104, 108, 109];
+/** Welche Szene vor Level n kommt, 0 heißt: keine. Nach dem Ende geht es als New Game+ weiter, mit einer Szene vor jedem Endgegner. */
+const scene = n => n <= LAST + 1 ? SCENES.includes(n) && n : n % ROUND === 1 ? 168 : n % 12 ? 0 : 120 + (n / 12 + 2) % 4 * 12;
 const plus = n => Math.floor((n - 1) / LAST), plusName = n => t("New Game+") + (plus(n) > 1 ? " " + number.format(plus(n)) : "");
 /** Zeigt, was vor Level n noch nicht erzählt ist, und danach dessen Karte. -> ob es etwas zu erzählen gibt */
 function plot(n) {
   const first = !saved.seen && n > 1, key = first ? 1 : scene(n);   // wer schon vor der Geschichte gespielt hat, bekommt erst einmal den Anfang
   if (!key) return false;
-  watch(key).then(shown => {
-    if (!shown) return;
+  watch(key, first ? 1 : n).then(async shown => {
+    if (!shown || !first && saved.seen < n && !await credits(n)) return;
     const before = saved.seen;   // vielleicht hat ein anderes Gerät schon weitererzählt
     saved.seen = Math.max(before, first ? 1 : n);
     dirty = true;
-    if (first || before >= n || n % LAST !== 1 || n < LAST) return invite(n);
+    if (first || before >= n || n % ROUND !== 1 || n < ROUND) return invite(n);
+    const here = run, over = n % LAST === 1, { name } = await world(n);
+    if (run !== here) return;
     give(SPELLS);
     noise.win();
     rain(true);
-    card(el("h2", { textContent: plusName(n) }), el("p", {}, el("strong", { textContent: plus(n) > 1 ? t("Noch eine Runde geschafft!") : t("Geschichte geschafft!") })), el("p", { textContent: t("Und schon ist das Postfach wieder voll. Deine Sterne, Zauber und Rekorde behältst du, die Minispiele werden flotter, und von jedem Zauber gibt es einen dazu.") }),
+    card(el("h2", { textContent: over ? plusName(n) : name }), el("p", {}, el("strong", { textContent: !over ? t("Neue Karte!") : plus(n) > 1 ? t("Noch eine Runde geschafft!") : t("Geschichte geschafft!") })), el("p", { textContent: !over ? t("36 Level liegen hinter dir, 36 neue vor dir. Zur Stärkung gibt es von jedem Zauber einen dazu.") : t("Und schon ist das Postfach wieder voll. Deine Sterne, Zauber und Rekorde behältst du, die Minispiele werden flotter, und von jedem Zauber gibt es einen dazu.") }),
       el("p", { className: "gifts" }, ...SPELLS.map(name => el("code", { textContent: name.toUpperCase() }))), button(t("Weiter fressen"), () => invite(n)));
     keep();
   }).catch(crash);
   return true;
 }
+/** Ganz am Schluss: was aus allen wurde, und noch eine Szene. -> ob es weitergeht */
+async function credits(n) {
+  if (n !== LAST + 1) return true;
+  const here = run;
+  await new Promise(done => card(el("h2", { textContent: t("Abspann") }),
+    ...[t("Angela Haken bewacht jetzt Passwörter. Beruflich."), t("Jack Pott hat endlich gewonnen: zwei Paar Schuhe. Der Versand läuft noch."), t("Prinz Vorkasse wartet auf 4,19 Euro. Sein Vetter im Weltraum wartet auf Prinz Vorkasse."), t("Bella ist jetzt 29."), t("Die Gummiente ist wieder in der Wanne. Über den Rückweg spricht sie nicht."), t("Die Bakterien haben der Erbse ein Denkmal gebaut."), t("„Allen antworten“ läuft noch. Zuletzt schrieb jemand: „Bitte nicht allen antworten.“ An alle."), t("Bei den Dreharbeiten kam keine Dose zu Schaden. Eine wurde geöffnet.")].map(textContent => el("p", { textContent })),
+    button(t("Weiter"), done)));
+  return run === here && watch(LAST + 2, n);
+}
 /** -> ob sie bis zum Ende lief. Klemmt die Geschichte, geht es ohne sie weiter. */
-async function watch(key) {
+async function watch(key, n) {
   const here = run;
   run.card.hidden = true;
   try {
     story ??= await import("./story.js");
-    if (run === here) await story.tell(key, $("view-spiel"));
+    if (run === here) await story.tell(key, $("view-spiel"), n, () => run === here);
   } catch (error) {
     console.error(error);
   }
@@ -1255,9 +1267,9 @@ function invite(n) {
     n === 42 ? el("p", { className: "perk", textContent: t("Die Antwort hat 42 Züge. Die Frage ist noch offen.") }) : null,
     bonus() ? el("p", { className: "perk", textContent: t("Siegesserie: {0}. Der Sprengstoff liegt schon bereit.", number.format(saved.wins)) }) : null,
     button(t("Los geht’s"), start),
-    el("div", { className: "actions" }, button(t("Zur Karte"), () => chart(), "plain"), scene(n) && saved.seen >= n ? button(t("Szene noch mal ansehen"), () => watch(scene(n)).then(shown => { if (shown) invite(n); }).catch(crash), "plain") : null));
+    el("div", { className: "actions" }, button(t("Zur Karte"), () => chart(), "plain"), scene(n) && saved.seen >= n ? button(t("Szene noch mal ansehen"), () => watch(scene(n), n).then(async shown => { if (shown && await credits(n)) invite(n); }).catch(crash), "plain") : null));
 }
-/** Der Verdauungsplan. Mitten im Level wird erst gefragt, ob es wirklich weg soll. first: "wheel" öffnet gleich das Glücksrad */
+/** Die Weltkarte. Mitten im Level wird erst gefragt, ob es wirklich weg soll. first: "wheel" öffnet gleich das Glücksrad */
 function chart(first) {
   if (run.tied || (run.started ? run.busy : run.card.hidden)) return;
   noise.open();
@@ -1268,7 +1280,7 @@ function chart(first) {
     const open = run.started ? null : [...run.card.children], { renew } = run;   // eine Karte mitten im Level, vielleicht mit gekauften Zügen darauf
     run.started = false;
     card(el("h2", { textContent: t("Mitten im Essen aufstehen?") }), el("p", { textContent: t("Dieses Level fängt dann von vorn an, und eine Siegesserie wäre auch weg.") }), button(t("Weiterspielen"), () => { if (open) { card(...open); run.renew = renew; } else resume(); }), button(t("Trotzdem gehen"), () => { giveUp(); invite(n); }, "plain"));
-  }, first);
+  }, first).catch(crash);
 }
 /** Nach dem Sieg. Handyspiele zeigen jetzt alles auf einmal, hier kommt höchstens eine Nummer, und die nur alle paar Level. */
 function onwards(n, first) {
@@ -1506,7 +1518,7 @@ export async function enter() {
   const spells = Object.fromEntries(SPELLS.map(name => [name, spell(name, MAGIC[name].does, MAGIC[name].icon)]));
   const field = el("canvas", { id: "field", tabIndex: 0, role: "application", "aria-label": t("Spielfeld. Mit den Pfeiltasten wählen, mit der Leertaste greifen, dann mit einer Pfeiltaste tauschen."), on: { pointerdown: press, pointermove: drag, pointerup: letGo, pointercancel: letGo, pointerleave: () => { if (run) run.over = -1; }, keydown: keys } });
   const part = (tagName, className, more = {}) => el(tagName, { className, ...more });
-  const title = el("button", { type: "button", className: "level", title: t("Verdauungsplan"), "aria-haspopup": "dialog", on: { click: () => chart() } }), banter = part("p", "banter", { role: "status" }), aims = part("ul", "aims"), left = el("b"), lid = el("button", { type: "button", className: "canlid", title: t("Züge nachlegen"), on: { click: reload } }, left, el("span", { textContent: t("Züge") }), el("em", { textContent: "+", "aria-hidden": "true" })), needle = el("i"), figure = el("strong", { textContent: "0" }), bar = el("i"),
+  const title = el("button", { type: "button", className: "level", title: t("Zur Karte"), "aria-haspopup": "dialog", on: { click: () => chart() } }), banter = part("p", "banter", { role: "status" }), aims = part("ul", "aims"), left = el("b"), lid = el("button", { type: "button", className: "canlid", title: t("Züge nachlegen"), on: { click: reload } }, left, el("span", { textContent: t("Züge") }), el("em", { textContent: "+", "aria-hidden": "true" })), needle = el("i"), figure = el("strong", { textContent: "0" }), bar = el("i"),
     trophy = el("button", { type: "button", className: "trophy", title: t("Highscore"), on: { click: highscore } }, graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.500q0 5 4 5M17 6h3.500q0 5-4 5M12 15v4M8 20h8"/>'), el("span", { className: "unseen", textContent: t("Highscore") + ": " }), el("b", { textContent: "–" })),
     marks = [part("em", "mark"), part("em", "mark")], panel = part("div", "card", { hidden: true }), tray = el("div", { className: "tray" }, field, panel), terminal = part("div", "terminal", { role: "log", "aria-live": "off", "aria-label": t("Terminal"), tabIndex: 0 }), sky = el("canvas", { id: "sky", "aria-hidden": "true" }),
     cli = el("input", { type: "text", maxLength: 60, placeholder: t("HELP eintippen"), "aria-label": t("Befehl ans Terminal"), autocomplete: "off", autocapitalize: "none", spellcheck: false, enterKeyHint: "send", on: { keydown: event => { if (event.key === "Escape") run.field.focus({ preventScroll: true }); } } }), spoken = part("p", "unseen", { role: "status" });

@@ -2,9 +2,10 @@
 // Bewertung, Wartezeit und Feiertage. Hier ist es Theater und gibt das auch zu: Nichts kostet etwas, niemand muss
 // warten, und hinaus geht gar nichts. g sind die Handgriffe aus game.js.
 
-import { ART, INK, foe, picture } from "./art.js";
+import { ART, INK, picture } from "./art.js";
+import { ROUND, unroll, world } from "./atlas.js";
 import { $, el, graft, locale, number, svg, t } from "./core.js";
-import { calm, hop, placeDieter } from "./dieter.js";
+import { calm, placeDieter } from "./dieter.js";
 import { SPELLS } from "./match.js";
 import * as noise from "./noise.js";
 
@@ -35,15 +36,7 @@ export const DRESS = {
   sale: [["M58 4H92V34H72L58 20Z", GOLD], ["M70 26L82 12M69 13h.1M83 25h.1", "", INK, 6]],
 };
 
-// --- Die Karte: der Weg, den alles nimmt, was hier hineinfällt ---
-
-const STEP = 78, WIDE = 300, ROUND = 36;
-const bend = i => [WIDE / 2 + (58 + i * 1.1) * Math.sin(i * .92 + .6), 96 + i * STEP];
-const tube = (from, to) => { let d = ""; for (let i = from; i <= to + .01; i += .125) d += (d ? "L" : "M") + bend(i).map(one => one.toFixed(1)).join(" "); return d; };
-const ORGANS = [[t("Speiseröhre"), -1, 11.5, 66, "#ffb0c0"], [t("Magen"), 11.5, 23.5, 124, "#ffe07a"], [t("Darm"), 23.5, 36, 84, "#e89a7c"]];
-const EXIT = 96 + ROUND * STEP;
-const drawing = () => ORGANS.map(([, from, to, wide]) => `<path d="${tube(from, to)}" stroke="${INK}" stroke-width="${wide + 9}"/>`).join("") + ORGANS.map(([, from, to, wide, color]) => `<path d="${tube(from, to)}" stroke="${color}" stroke-width="${wide}"/>`).join("") +
-  `<path d="${tube(0, ROUND)}" stroke="#fff" stroke-width="7" stroke-dasharray="1 17"/>`;
+// --- Die Karte mit ihren Buden. Wie sie aussieht und sich bedienen lässt, steht in atlas.js ---
 
 let sheet = null;
 /** Offen ist sie höchstens einmal. Dieter steht so lange darauf. */
@@ -62,59 +55,48 @@ function unfold(g, className, ...content) {
   return box;
 }
 
-/** Zeichnet die Runde, in der Level n liegt. pick(n) wählt eins aus. */
-function path(g, n, pick) {
-  const { saved } = g, base = Math.floor((n - 1) / ROUND) * ROUND, put = (node, x, y) => { node.style.setProperty("--x", x.toFixed(1)); node.style.setProperty("--y", y.toFixed(1)); return node; };
-  const nodes = Array.from({ length: ROUND }, (_, i) => {
-    const at = base + i + 1, boss = at % 12 === 0, got = g.stars(at), open = at <= saved.level;
-    const label = [t("Level {0}", number.format(at)), boss && t("Endgegner"), got ? t("{0} von {1} Sternen", got, 3) : open ? t("noch offen") : t("noch verschlossen")].filter(Boolean).join(", ");
-    return put(el("button", { type: "button", className: ["stop", boss && "foe", got && "done", at === saved.level && "now", g.scene(at) && "told"].filter(Boolean).join(" "), disabled: !open, "aria-label": label, title: label, on: { click: () => pick(at) } },
-      boss ? picture(foe(at)) : null, el("b", { textContent: number.format(at) }), got ? el("span", { className: "rating", "aria-hidden": "true" }, ...[1, 2, 3].map(one => el("i", { className: one <= got ? "lit" : "" }))) : null), ...bend(i));
-  });
-  const token = put(el("div", { id: "map-dieter", "aria-hidden": "true" }), ...bend((n - 1) % ROUND));
-  const signs = ORGANS.map(([name, from]) => { const [x, y] = bend(Math.max(-.62, from)); return put(el("p", { className: "organ", textContent: name }), from < 0 ? WIDE / 2 : x + (x < WIDE / 2 ? 100 : -100), y); });
-  const land = el("div", { className: "land" }, graft(svg("svg", { viewBox: `0 0 ${WIDE} ${EXIT + 110}`, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" }), drawing()), ...signs, ...nodes,
-    put(el("p", { className: "organ way-out" }, el("strong", { textContent: t("Ausgang") }), el("span", { textContent: t("mündet im Spamordner") })), WIDE / 2, EXIT + 48), token);
-  return { land, token, nodes, show: at => { const [x, y] = bend((at - 1) % ROUND); put(token, x, y); }, see: at => nodes[(at - 1) % ROUND].scrollIntoView({ block: "center" }) };
-}
-
-/** Der Verdauungsplan mit allen Buden. n: welches Level gerade dran ist, pick(n): ein anderes ist gewünscht */
-export function map(g, n, pick, first = "") {
-  const inner = el("div", { className: "stall" }), box = unfold(g, "atlas", el("div", { className: "pager" }, el("h2", { id: "chart-title", textContent: t("Verdauungsplan") }), el("button", { type: "button", className: "round", "aria-label": t("Zuklappen"), title: t("Zuklappen"), textContent: "×", on: { click: () => box.close() } })), inner);
-  let turned = n;
+/** Die Karte mit allen Buden. n: welches Level gerade dran ist, pick(n): ein anderes ist gewünscht */
+export async function map(g, n, pick, first = "") {
+  let turned = n, land = await world(n), chart = null;
+  if (!g.playing()) return;
+  const inner = el("div", { className: "stall" }), heading = el("h2", { id: "chart-title" }), strip = el("div", { className: "strip" }), box = unfold(g, "atlas", el("div", { className: "pager" }, heading, strip, el("button", { type: "button", className: "round", "aria-label": t("Zuklappen"), title: t("Zuklappen"), textContent: "×", on: { click: () => box.close() } })), inner);
   const booth = (name, note, shapes, go, fresh) => el("button", { type: "button", className: fresh ? "tent fresh" : "tent", on: { click: () => { noise.open(); noise.pick(); go(); } } }, picture(shapes), el("strong", { textContent: name }), el("small", { textContent: note }));
-  const back = () => el("button", { type: "button", className: "solid pale", textContent: t("Zurück zur Karte"), on: { click: () => { plan(); inner.querySelector(".tent").focus({ preventScroll: true }); } } });
-  const enter = view => { if ($("map-dieter")?.firstChild) placeDieter("stand"); inner.replaceChildren(...view); inner.querySelector("button:not([disabled])")?.focus({ preventScroll: true }); };
+  const back = () => el("button", { type: "button", className: "solid pale", textContent: t("Zurück zur Karte"), on: { click: () => { plan(); strip.querySelector(".tent").focus({ preventScroll: true }); } } });
+  const enter = view => { strip.replaceChildren(); if ($("map-dieter")?.firstChild) placeDieter("stand"); inner.replaceChildren(...view); inner.querySelector("button:not([disabled])")?.focus({ preventScroll: true }); };
   const plan = () => {
-    const { saved } = g, last = Math.ceil(saved.level / ROUND), round = Math.ceil(turned / ROUND), { land, see } = path(g, turned, at => { box.close(); pick(at); }), today = feast();
-    const leaf = (by, label) => el("button", { type: "button", className: "turn", "aria-label": label, title: label, textContent: by < 0 ? "‹" : "›", disabled: round + by < 1 || round + by > last, on: { click: () => { turned = Math.min(saved.level, (round + by) * ROUND); plan(); inner.querySelector(".roll").focus({ preventScroll: true }); } } });
-    inner.replaceChildren(...[
-      today ? el("p", { className: "feast", textContent: FEASTS[today] }) : null,
+    const { saved } = g, last = Math.ceil(saved.level / ROUND), round = Math.ceil(turned / ROUND), today = feast();
+    const leaf = (by, label) => el("button", { type: "button", className: "turn", "aria-label": label, title: label, textContent: by < 0 ? "‹" : "›", disabled: round + by < 1 || round + by > last, on: { click: () => {
+      turned = Math.min(saved.level, by < 0 ? (round - 1) * ROUND : round * ROUND + 1);
+      world(turned).then(next => { if (!box.open) return; land = next; plan(); }).catch(g.crash);
+    } } });
+    chart = unroll(g, land, turned, at => { box.close(); pick(at); });
+    heading.textContent = land.name;
+    strip.replaceChildren(...[
       el("div", { className: "tents" }, booth(t("Glücksrad"), ready(g) ? t("heute gratis") : t("morgen wieder"), WHEEL, () => enter(wheel(g, back)), ready(g)),
         booth(t("Sparschwein"), t("{0} von {1}", number.format(saved.pig), PIG), PIGGY, () => enter(pig(g, back)), saved.pig >= PIG),
         booth(t("Fleischpass"), t("Stufe {0} von {1}", stage(g), STAGES), PASS, () => enter(pass(g, back)))),
-      saved.wins ? el("p", { className: "won-row", textContent: t("Siegesserie: {0}", number.format(saved.wins)) }) : null,
-      last > 1 ? el("div", { className: "pager" }, leaf(-1, t("Vorige Runde")), el("strong", { textContent: round > 1 ? g.plusName((round - 1) * ROUND + 1) : t("Erste Runde") }), leaf(1, t("Nächste Runde"))) : null,
-      el("div", { className: "roll", tabIndex: 0, role: "region", "aria-labelledby": "chart-title" }, land)].filter(Boolean));
-    see(turned);
+      el("div", { className: "pager legs" }, last > 1 ? leaf(-1, t("Vorige Karte")) : null, el("p", { className: "where" }, el("strong", { textContent: t("Level {0} bis {1}", number.format((round - 1) * ROUND + 1), number.format(round * ROUND)) }),
+        saved.wins ? el("span", { className: "won-row", textContent: t("Siegesserie: {0}", number.format(saved.wins)) }) : null), last > 1 ? leaf(1, t("Nächste Karte")) : null), today ? el("p", { className: "feast", textContent: FEASTS[today] }) : null].filter(Boolean));
+    inner.replaceChildren(chart.view);
     placeDieter("map-dieter");
+    chart.ready();
   };
   plan();
-  if (first === "wheel") enter(wheel(g, back)); else inner.querySelector(".now")?.focus({ preventScroll: true });
+  if (first === "wheel") enter(wheel(g, back));
 }
 
 /** Nach einem Sieg geht Dieter ein Feld weiter. Fertig, wenn das getan ist, ein Klick kürzt ab. */
-export function travel(g, from, to) {
-  if (calm.matches || Math.ceil(from / ROUND) !== Math.ceil(to / ROUND)) return Promise.resolve();
-  const { land, token, nodes, show, see } = path(g, from, () => {});
-  for (const node of nodes) node.tabIndex = -1;
-  const box = unfold(g, "journey", el("h2", { className: "unseen", id: "chart-title", textContent: t("Verdauungsplan") }), el("div", { className: "roll" }, land));
-  see(from);
+export async function travel(g, from, to) {
+  if (calm.matches || Math.ceil(from / ROUND) !== Math.ceil(to / ROUND)) return;
+  const land = await world(from);
+  if (!g.playing()) return;
+  const { view, ready: show, walk, reached } = unroll(g, land, from), box = unfold(g, "journey", el("h2", { className: "unseen", id: "chart-title", textContent: land.name }), view);
   placeDieter("map-dieter");
-  return new Promise(done => {
+  show();
+  await new Promise(done => {
     box.addEventListener("close", done);
     box.addEventListener("click", () => box.close());
-    g.rest(380).then(() => { token.className = "walks"; show(to); hop(); noise.star(1); return g.rest(620); }).then(() => { nodes[(to - 1) % ROUND].classList.add("reached"); noise.pick(); return g.rest(420); }).then(() => box.close());
+    g.rest(380).then(() => { noise.star(1); return walk(to, 620); }).then(() => { reached(to); noise.pick(); return g.rest(420); }).then(() => box.close());
   });
 }
 

@@ -135,6 +135,7 @@ export async function load(stand, { eaten = 0 } = {}) {
   for (const id of ["view-spiel", "poke", "beware", "say", "door", "toast", "password", "hero", "login", "app"]) { const n = new Node("div"); n.id = id; document.body.append(n); }
   document.body.append(new Node("dialog"));   // liegt in index.html, geschlossen
   for (const [id, home] of [["dieter", $("poke")], ["game-style", document.head]]) { const n = new Node("i"); n.id = id; home.append(n); }
+  const mouth = new Node("g"); mouth.className = "mouth-happy"; mouth.append(new Node("path")); $("dieter").append(mouth);
   const [core, dieter, game, noise, micro, story, fair] = await Promise.all(["core", "dieter", "game", "noise", "micro", "story", "fair"].map(name => import(pathToFileURL(join(folder, name + ".js")))));
   core.state.overview = server.overview;
   core.state.dots = [];

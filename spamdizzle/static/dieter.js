@@ -181,18 +181,26 @@ export async function swallow(words = "") {
     document.documentElement.classList.remove("gulp");
     return;
   }
-  const app = $("app"), frame = app.getBoundingClientRect(), box = dieter.getBoundingClientRect(), x = box.left + box.width * .43, y = box.top + box.height * .735;
+  const app = $("app"), frame = app.getBoundingClientRect(), [x, y] = throat();
   app.style.transformOrigin = `${x - frame.left}px ${y - frame.top}px`;
-  const flight = dark = app.animate([{ transform: "none", opacity: 1 }, { opacity: 1, offset: .7 }, { transform: `translate(${innerWidth / 2 - x}px, ${innerHeight / 2 - y}px) scale(26)`, opacity: 0 }],
+  // Erst rückt der Mund in die Mitte, dann geht es hinein. Beides zugleich sähe bis kurz vor Schluss danebengezielt aus.
+  const aim = app.animate({ translate: ["0 0", `${innerWidth / 2 - x}px ${innerHeight / 2 - y}px`] }, { duration: 400, easing: "cubic-bezier(.3, 0, .2, 1)", fill: "forwards" });
+  const flight = dark = app.animate([{ transform: "none", opacity: 1 }, { opacity: 1, offset: .7 }, { transform: "scale(26)", opacity: 0 }],
     { duration: 640, easing: "cubic-bezier(.6, 0, .9, .5)", fill: "forwards" });
   rescue = setTimeout(surface, 4000);   // falls das Spiel nicht kommt
   await flight.finished.catch(() => {});
   dieter.classList.remove("eating", "open");
+  aim.cancel();
   if (dark !== flight) return;   // inzwischen ist es wieder hell
   // Dunkel bleiben, aber in echter Größe: Das Spiel misst gleich sein Feld aus
   dark = app.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: "forwards" });
   flight.cancel();
   if (location.hash === from) location.hash = "spiel"; else surface();
+}
+/** Mitten in den Mund, knapp über dem Zahn. Gemessen, nicht gerechnet: Bei 26-facher Vergrößerung sieht man jeden Fehler. */
+function throat() {
+  const { left, top, width, height } = dieter.querySelector(".mouth-happy path").getBoundingClientRect();
+  return [left + width / 2, top + height * .22];
 }
 const pause = ms => new Promise(done => setTimeout(done, ms));
 
@@ -213,7 +221,7 @@ export function surface() {
 function iris() {
   if (calm.matches) return;
   const app = $("app"), frame = app.getBoundingClientRect(), box = dieter.getBoundingClientRect(), root = document.documentElement;
-  const at = `${box.left + box.width / 2 - frame.left}px ${box.top + box.height * .7 - frame.top}px`;
+  const at = `${box.left + box.width / 2 - frame.left}px ${box.top + box.height * .72 - frame.top}px`;   // der Mund, welchen er auch gerade macht
   root.classList.add("gulp");
   app.animate({ clipPath: [`circle(0px at ${at})`, `circle(${Math.hypot(innerWidth, innerHeight)}px at ${at})`] }, { duration: 460, easing: "cubic-bezier(.4, 0, .8, .6)" })
     .finished.catch(() => {}).then(() => { if (!gulping) root.classList.remove("gulp"); });

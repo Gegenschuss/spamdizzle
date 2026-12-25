@@ -138,14 +138,16 @@ is a boss, and if you like, you can compare your high score with the other login
 browser only: if it gets stuck, the filter keeps working. If you just want the tin, turn the game off in the settings.
 
 Before every spell comes one of twenty mini-games, three seconds long, playable with mouse, finger or keyboard. How it goes
-decides how strong the spell is. Between the levels, a tin, a letterbox and a prince with money troubles find out who is
-sending all that spam. After 36 levels the story ends and New Game+ begins.
+decides how strong the spell is. Between the levels, a tin, a letterbox and a prince with money troubles go looking for
+whoever is sending all that spam. The answer waits at the very end, after 108 levels, and none of the three sees it coming.
+Then New Game+ begins.
 
-![The digestion map: levels as stops inside a yellow stomach, with lucky wheel, piggy bank and Meat Pass above](docs/digestion-map.png)
+![The first world map: islands, a lighthouse, an iceberg and a volcano in the Spam Sea, with the levels as stops in between](docs/world-map.png)
 
-From level to level, the digestion map leads once through the whole body. It comes with everything else mobile games like to
-throw in: winning streak, lucky wheel, piggy bank, monthly pass, surprise tins, holidays and an advert whose X runs away.
-Here none of it costs anything, nobody has to wait, and the lucky wheel tells you itself that it is rigged.
+The journey runs across three drawn world maps you can drag and zoom: over the Spam Sea, through Cliché Springs, home to
+every old and new scam, and finally through the tin itself. It comes with everything else mobile games like to throw in:
+winning streak, lucky wheel, piggy bank, monthly pass, surprise tins, holidays and an advert whose X runs away. Here none
+of it costs anything, nobody has to wait, and the lucky wheel tells you itself that it is rigged.
 
 ![A scene from the story: Dieter and a fish wearing a headset who says: To confirm, simply click on this hook](docs/story.png)
 
