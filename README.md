@@ -313,9 +313,9 @@ Das ist das erste Urteil. Der zweite Blick auf noch Ungelesenes hebt die Erkennu
 
 Die Wortstatistik allein, wie sie die meisten lernenden Filter verwenden, kam bei 0.90 auf 67,3 % und 10 von 2.538.
 
-Das gilt mit einigen tausend gelernten Mails. Mit je 200 sind es 58 % erkannter Spam und 0,14 % Fehlalarme. Deshalb
-wartet der Filter auf `min_trained`, und deshalb lohnt sich ein Startbestand. Ist viel mehr Spam als Erwünschtes
-gelernt, wird er von selbst vorsichtiger.
+Das gilt mit einigen tausend gelernten Mails. Wer mit nur je 200 anfängt und von da an dazulernt, kam über dieselben elf
+Monate auf 81 bis 83 % und 1 bis 5 Fehlalarme (sieben Versuche mit verschiedenen Anfängen). Darunter beurteilt der Filter
+noch nichts (`min_trained`). Ist viel mehr Spam als Erwünschtes gelernt, wird er von selbst vorsichtiger.
 
 Was durchrutscht, ist überwiegend Werbung und Kaltakquise von neuen Absendern. Als Spam oder erwünscht gelten
 die Einstufungen aus dem laufenden Betrieb, nachgebessert und ohne unklare Fälle. Beim Nachbessern halfen auch die

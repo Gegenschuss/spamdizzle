@@ -311,9 +311,9 @@ day and 87% after three, still with 1 of 2,538.
 
 Word statistics alone, as used by most learning filters, reached 67.3% and 10 of 2,538 at 0.90.
 
-This applies with a few thousand learned emails. With 200 of each kind it is 58% of spam detected and 0.14% false alarms.
-That is why the filter waits for `min_trained`, and why it pays to import mail to start with. If far more spam than wanted
-mail has been learned, it becomes more careful by itself.
+This applies with a few thousand learned emails. Starting with only 200 of each kind and learning from there on, it reached 81
+to 83% and 1 to 5 false alarms over the same eleven months (seven runs with different starting sets). Below that the filter
+does not judge anything yet (`min_trained`). If far more spam than wanted mail has been learned, it becomes more careful by itself.
 
 What slips through is mostly advertising and cold calls from new senders. What counts as spam or wanted is the classification
 from daily use, corrected and without unclear cases. The outliers of this very filter helped with the corrections, and which
