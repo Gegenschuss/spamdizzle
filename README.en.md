@@ -126,7 +126,8 @@ hardest one takes all the others plus a thousand working days.
 
 ![The game Tin Frenzy: a tray of luncheon meat, pills, crowns, pumps and phishing fish, with magic commands and a terminal beside it](docs/tin-frenzy.png)
 
-For a break there is **Tin Frenzy**, a match-three game with everything that turns up in spam. The magic commands have names
+For a break there is **Tin Frenzy**, a match-three game with everything that turns up in spam. There is no play button,
+just a sign on the tin saying "Keep hands out of mouth!". The magic commands have names
 like EXPUNGE and SEARCH, but they don't actually run anywhere and touch no mailbox. Every real spam email the filter eats
 earns one move. The game adapts after every move, as many such games do, except that this one admits it: a pointer shows
 whether it is currently cheating for you or against you. The shop takes no money, it only pretends to. Every twelfth level

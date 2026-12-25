@@ -45,7 +45,7 @@
 .lead .solid:hover { background: #fff; }
 
 /* --- Dieter --- */
-.stage { display: grid; grid-template-columns: minmax(0, 1fr) 236px; align-items: center; padding-top: 6px; }
+.stage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 236px; align-items: center; padding-top: 6px; }
 .say { position: relative; justify-self: end; margin: 0 6px 60px 0; padding: 14px 18px; border: 3px solid var(--deep); border-radius: 24px; background: #fff;
   color: var(--deep); font-size: 18px; line-height: 1.3; font-weight: 500; text-align: left; }
 .say::after { content: ""; position: absolute; right: -13px; bottom: 20px; width: 20px; height: 20px; background: #fff; transform: rotate(-45deg);
@@ -57,6 +57,25 @@
 .doors .dress { padding: 5px 12px; }
 .dress { padding: 5px 14px; border: 3px solid var(--deep); border-radius: 20px; background: #fff; color: var(--deep); font-weight: 600; text-decoration: none; }
 .dress:hover { background: var(--label); }
+/* Der Eingang zum Spiel */
+.beware { margin: -4px -26px 18px; padding: 5px 12px 6px; border: 3px solid var(--deep); border-radius: 6px; background: var(--label); color: var(--deep); font-weight: 700; line-height: 1.15;
+  text-align: center; text-decoration: none; rotate: -3deg; box-shadow: 0 0 0 4px var(--label); transition: rotate .15s; }
+.beware:hover { rotate: 2deg; }
+.beware.urgent { animation: sway 7s ease-in-out 3s infinite; }
+@keyframes sway { 0%, 86%, 100% { transform: none; } 88%, 94% { transform: rotate(5deg); } 91%, 97% { transform: rotate(-4deg); } }
+.poke [class^="mouth"], .poke :is(.lid, .hat, .own-hat) { cursor: grab; }
+.gulp { overflow: hidden; }
+.gulp.gulp body { background: var(--deep); }   /* auch über der Tapete des Spiels, die so lange #app trägt */
+.gulp #app { min-height: 100vh; background: var(--plane); }
+.gulp .foot { visibility: hidden; }
+.advert { position: absolute; z-index: 5; width: 262px; padding: 0 0 8px; border: 3px solid var(--deep); background: #fff; color: var(--deep); text-align: center; line-height: 1.25; box-shadow: 6px 6px 0 var(--deep);
+  left: -72px; bottom: 10px; animation: pop .3s cubic-bezier(.3, 1.6, .5, 1); }
+.advert p, .advert small { margin: 0; padding: 8px 12px 0; display: block; }
+.advert .bait { display: flex; justify-content: space-between; align-items: center; padding: 3px 4px 3px 10px; background: #2456d6; color: #fff; font-weight: 700; border-bottom: 3px solid var(--deep); }
+.advert .bait button { width: 28px; height: 28px; padding: 0; border: 2px solid var(--deep); background: #fff; color: var(--deep); font: 700 18px/1 system-ui, sans-serif; }
+.advert .claim { margin-top: 10px; padding: 8px 16px; border: 3px solid var(--deep); border-radius: 8px; background: #d8342f; color: #fff; font-weight: 700; animation: blinker 1s steps(1) infinite; }
+@keyframes blinker { 50% { background: #17803f; } }
+@keyframes pop { from { transform: scale(.2) rotate(-8deg); } }
 .dieter { display: block; width: 100%; height: auto; overflow: visible; }
 .pupils { transform: translate(var(--x, 0px), var(--y, 0px)); transition: transform .12s; }
 .dieter :is(.shut, .glasses, .hat, .sniffs, .cheeks, [class^="mouth"]) { display: none; }
@@ -313,6 +332,9 @@ details.rack input { width: min(100%, 560px); }
   .lead { padding: 10px 0 4px; }
   .stage { grid-template-columns: minmax(0, 1fr) minmax(130px, 34%); padding-top: 24px; }
   .say { margin-bottom: 24px; font-size: 16px; }
+  .doors { margin: 2px -18px 16px; }
+  .beware { margin: -4px 0 18px; }
+  .advert { left: 0; width: min(262px, 62%); }
   .opening { grid-template-columns: minmax(0, 1fr) 104px; gap: 16px; align-items: start; }
   .opening h1 { font-size: min(36px, 7.5vw); }
   .sheet { border-top: 3px solid var(--deep); box-shadow: none; }
@@ -328,5 +350,5 @@ details.rack input { width: min(100%, 560px); }
   .party h2 { font-size: 28px; }
 }
 @media (max-width: 420px) { .opening { grid-template-columns: minmax(0, 1fr) 84px; gap: 12px; } }
-@media (prefers-reduced-motion: reduce) { .sieve.fresh *, .dieter, .dieter *, .hung, .medal { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .sieve.fresh *, .dieter, .dieter *, .hung, .medal, .beware, .advert, .advert * { animation: none !important; transition: none !important; } }
 @media (forced-colors: active) { .dieter, .medal, .sieve use { forced-color-adjust: none; } }

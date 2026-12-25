@@ -49,6 +49,12 @@ def game(store, who=""):
         return {}
 
 
+def belly(store, who, eaten):
+    """So viele Züge aus echtem Spam warten auf das Spiel, wie harvest() in game.js: der Vorrat und was seitdem dazukam"""
+    stand = game(store, who)
+    return min(99, stand.get("moves", 0) + max(0, eaten - stand.get("counted", 0)))
+
+
 def photo(store, who=""):
     """Sein Bild als PNG für den Wochenbericht. b"": trägt nichts Eigenes. None: Es gibt keins."""
     if not load(store, who)["on"]:

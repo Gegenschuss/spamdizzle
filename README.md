@@ -123,7 +123,8 @@ mit Konfetti aus geschreddertem Spam. Gezählt wird nur, was der Filter wirklich
 
 ![Das Spiel Dosenrausch: ein Blech mit Frühstücksfleisch, Pillen, Kronen, Pumpen und Phishing-Fischen, daneben Zauberbefehle und ein Terminal](docs/dosenrausch.png)
 
-Für die Pause gibt es **Dosenrausch**, ein Drei-gewinnt mit allem, was in Spam so vorkommt. Die Zauberbefehle heißen EXPUNGE
+Für die Pause gibt es **Dosenrausch**, ein Drei-gewinnt mit allem, was in Spam so vorkommt. Einen Knopf „Spielen“ sucht
+man vergeblich: Es hängt nur ein Schild „Nicht in den Mund fassen!“ an der Dose. Die Zauberbefehle heißen EXPUNGE
 oder SEARCH, laufen aber nirgends und fassen kein Postfach an. Jede echte Spammail, die der Filter frisst, bringt einen Zug.
 Das Spiel passt sich nach jedem Zug an, wie viele solcher Spiele, nur gibt dieses es zu: Ein Zeiger zeigt, ob es gerade für
 oder gegen dich schummelt. Der Laden nimmt kein Geld, er tut nur so. Jedes zwölfte Level ist ein Endgegner, und wer mag,

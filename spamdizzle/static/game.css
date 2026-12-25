@@ -1,7 +1,7 @@
 /* Dosenrausch. Wird erst geladen, wenn jemand spielt, und füllt dann das ganze Fenster. */
 .playing { --wall: #ffb1bd; --well: #4a1229; --mint: #a5e3c4; overscroll-behavior: none; }
 .playing.plus { --wall: #ffd08a; --well: #5a3408; }
-.playing body { background: var(--wall) url(muster.svg); }
+.playing body, .gulp.playing #app { background: var(--wall) url(muster.svg); }
 .playing .band, .playing #account-box, .playing .foot { display: none; }
 .game { --ink: var(--deep); --ink-2: var(--band-ink-2); grid-template-columns: minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; color: var(--deep);
   touch-action: manipulation; user-select: none; -webkit-user-select: none; }
@@ -259,7 +259,7 @@
 @media (prefers-color-scheme: dark) {
   .playing { --wall: #5a2636; }
   .playing.plus { --wall: #5b431b; }
-  .playing body { background-blend-mode: soft-light; }
+  .playing body, .gulp.playing #app { background-blend-mode: soft-light; }
   .game .top, .shell .help { color: #ffe9ed; }
   .round[aria-pressed="false"] { background: #ffffff59; }
 }

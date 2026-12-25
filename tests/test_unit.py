@@ -3027,7 +3027,7 @@ class WebTest(TempCase):
         self.assertNotRegex(plain, r"(?i)dieter|dose|schnupper|fressen")
         ids = [set(re.findall(r'\bid="(?!d1[a-z]")([^"]+)"', page)) for page in (funny, plain)]   # d1b und so weiter gehören zur Zeichnung
         self.assertEqual((ids[0] - ids[1], ids[1] - ids[0]),
-                         ({"door", "dieter", "say", "poke", "view-umkleide", "view-medaillen", "view-spiel", "facts-box", "facts-per", "facts", "m-ham", "m-unsure", "m-spam"}, {"learned"}))
+                         ({"door", "dieter", "say", "poke", "beware", "view-umkleide", "view-medaillen", "view-spiel", "facts-box", "facts-per", "facts", "m-ham", "m-unsure", "m-spam"}, {"learned"}))
         self.assertEqual(self.ask("/")[1].decode(), funny)
         self.login()
         tag = self.ask("/")[0].getheader("ETag")
@@ -3222,6 +3222,21 @@ class WebTest(TempCase):
         self.service.cfg.web.serious = True   # dort gibt es nur die Zahlen
         self.assertEqual((self.site.overview()["medals"], self.site.overview()["total"], self.site.overview("t")["total"]["eaten"]),
                          ([], {"eaten": 100, "kept": 0, "days": 0}, 1))
+
+    def test_spam_waits_in_the_belly(self):
+        """So viele Züge meldet auch das Spiel, wenn man es betritt: Vorrat und was seit dem letzten Besuch dazukam"""
+        belly = lambda who="": self.site.overview(who)["belly"]
+        self.assertEqual(belly(), 0)
+        self.db.note_tally("", ["eaten"], 7)
+        self.assertEqual((belly(), belly("t")), (7, 0))
+        self.db.set("game:", json.dumps({"moves": 5, "counted": 4}))
+        self.assertEqual(belly(), 8)
+        self.db.set("game:", json.dumps({"moves": 5, "counted": 90}))   # das Gelernte wurde gelöscht
+        self.assertEqual(belly(), 5)
+        self.db.set("game:", json.dumps({"moves": 98, "counted": 0}))   # mehr passt nicht hinein
+        self.assertEqual(belly(), 99)
+        self.service.cfg.web.serious = True
+        self.assertEqual(belly(), 0)
 
     def test_hardest_medal(self):
         """Alle anderen und tausend Arbeitstage, das eine reicht nicht ohne das andere"""

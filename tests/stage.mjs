@@ -128,13 +128,13 @@ export async function load(stand, { eaten = 0 } = {}) {
   win.handlers = {}; later.all = []; later.live.clear(); frames = []; errors.length = 0; location.hash = "#spiel";
   Object.assign(server, { who: "", games: stand ? { "": stand } : {}, delay: { get: 0, post: 0 }, fail: 0, reloads: 0, overview: { total: { eaten } } });
   G.document = new Doc();
-  for (const id of ["view-spiel", "poke", "say", "door", "toast", "password", "hero", "login", "app"]) { const n = new Node("div"); n.id = id; document.body.append(n); }
+  for (const id of ["view-spiel", "poke", "beware", "say", "door", "toast", "password", "hero", "login", "app"]) { const n = new Node("div"); n.id = id; document.body.append(n); }
   document.body.append(new Node("dialog"));   // liegt in index.html, geschlossen
   for (const [id, home] of [["dieter", $("poke")], ["game-style", document.head]]) { const n = new Node("i"); n.id = id; home.append(n); }
-  const [core, game, noise, micro, story] = await Promise.all(["core", "game", "noise", "micro", "story"].map(name => import(pathToFileURL(join(folder, name + ".js")))));
+  const [core, dieter, game, noise, micro, story] = await Promise.all(["core", "dieter", "game", "noise", "micro", "story"].map(name => import(pathToFileURL(join(folder, name + ".js")))));
   core.state.overview = server.overview;
   core.state.dots = [];
-  return { core, game, noise, micro, story, folder, peek: () => game.peek() };
+  return { core, dieter, game, noise, micro, story, folder, peek: () => game.peek() };
 }
 export const pointer = (type, at, more = {}) => $("field").fire(type, { clientX: 100 + (at % 8 + .5) * 60, clientY: 50 + (Math.floor(at / 8) + .5) * 60, button: 0, pointerId: 1, ...more });
 /** Ein Zug mit der Maus: zwei Klicks */

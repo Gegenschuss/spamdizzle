@@ -398,6 +398,7 @@ class Site:
             "learned": {"spam": spam, "ham": ham, "contacts": store.contact_count()}, "accounts": accounts,
             "total": {what: tally.get(what, 0) for what in ("eaten", "kept", "days")},   # über das Protokoll hinaus, siehe store.py
             "doubts": 0 if who else len(self._doubts()), "medals": [] if cfg.web.serious else self.medals(who),
+            "belly": 0 if cfg.web.serious else mascot.belly(store, who, tally.get("eaten", 0)),
             # Ändert sich dieser Wert, holt der Browser Punkte und Liste neu.
             "stamp": "%d %d %d %d" % (*store.newest(DAYS, who), spam, ham),
         }

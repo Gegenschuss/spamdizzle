@@ -4,7 +4,7 @@
 
 import { ART, BOSS, CREAM, INK, MAIL, paint, sheet } from "./art.js";
 import { $, api, complain, el, graft, locale, number, state, svg, t } from "./core.js";
-import { calm, chomp, hop, placeDieter, spit } from "./dieter.js";
+import { calm, chomp, hop, placeDieter, spit, spitOut, welcome } from "./dieter.js";
 import { CELLS, Match, SIZE, SPELLS, level, near } from "./match.js";
 import * as noise from "./noise.js";
 
@@ -1162,6 +1162,7 @@ async function start() {
   noise.music(saved.music);
   noise.pick();
   run.card.hidden = true;
+  run.fared = "left";
   say(some(SAYINGS.start));
   hop();
   print(`* 64 EXISTS`);
@@ -1176,6 +1177,7 @@ async function start() {
 
 async function finish() {
   run.started = false;
+  run.fared = "won";
   run.spare = match.moves;
   noise.rushed(false);
   shout(match.moves ? t("Nachtisch!") : t("Aufgegessen!"));
@@ -1217,6 +1219,7 @@ async function finish() {
 /** back: Die Karte war schon da, jemand kommt nur aus dem Laden zurück */
 function lose(back = false) {
   run.started = false;
+  run.fared = "lost";
   run.wish = null;
   if (!back) {
     noise.music(false);
@@ -1374,10 +1377,10 @@ export async function enter() {
   placeDieter("stand");
   print("* OK [CAPABILITY IMAP4rev1 IDLE MOVE RUELPS] " + t("Dosenserver bereit"));
   fit();
-  const more = harvest();
+  const more = harvest(), first = !saved.day;
   invite(saved.level);
   keep();
-  say(more ? t("Echter Spam, frisch gefressen! Der Vorrat wächst um {0}.", number.format(more)) : t("Hunger? Ich ja."));
+  say(welcome() || (more && !first ? t("Echter Spam, frisch gefressen! Der Vorrat wächst um {0}.", number.format(more)) : t("Willkommen in meinem Bauch. Frag nicht, wie ich selbst hier hineinpasse.")));
   run.next = requestAnimationFrame(frame);
   run.nudge = setInterval(nudge, 1000);
   addEventListener("resize", fit);
@@ -1399,6 +1402,8 @@ export function leave() {
   noise.close();
   document.querySelector("dialog.album, dialog.highscore")?.close();
   placeDieter("poke");
+  spitOut(run.fared === "won" ? t("Ahh, viel leichter. Und dich habe ich auch gleich ausgespuckt.") : run.fared === "lost" ? t("Bäh. Da drin ist jetzt mehr Unordnung als vorher.") :
+    run.fared ? t("Mitten im Essen aufstehen? Ich halte dir den Platz warm.") : t("Schon wieder draußen? Du hast da drin ja gar nichts angefasst."));
   run = match = null;
   $("view-spiel").replaceChildren();
 }

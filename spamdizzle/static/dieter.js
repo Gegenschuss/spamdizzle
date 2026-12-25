@@ -2,7 +2,7 @@
 // Was der Filter wirklich getan hat, steht immer auch in schlichten Worten daneben. Im Serious Mode fehlt er auf der Seite,
 // dann tut hier nichts etwas.
 
-import { $, chosen, graft, isOpen, isWrong, kindOf, number, state, t } from "./core.js";
+import { $, chosen, el, graft, isOpen, isWrong, kindOf, number, state, t } from "./core.js";
 
 export const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const dieter = $("dieter");
@@ -36,6 +36,7 @@ function condition() {
   for (const dot of dots) if (kindOf(dot) === "spam" && dot.from) from.set(dot.from, (from.get(dot.from) || 0) + 1);
   const [best, n] = [...from].sort((a, b) => b[1] - a[1])[0] || [];
   if (open) lines.push(open === 1 ? t("Eine Mail riecht komisch. Koste du mal.") : t("{0} Mails riechen komisch. Koste du mal.", number.format(open)));
+  if (o.belly) lines.push(o.belly === 1 ? t("Eine Spammail liegt mir quer. Da müsste mal jemand reingreifen.") : t("{0} Spammails liegen mir quer. Da müsste mal jemand reingreifen.", number.format(o.belly)));
   if (n > 4) lines.push(t("Stammlieferant des Monats: {0}. {1} Portionen!", best, number.format(n)));
   const [, , goal, eaten] = o.medals.find(([, what, goal, have, won]) => what === "eaten" && !won && goal - have > 1 && have >= goal * .9) || [];
   if (goal) lines.push(t("Noch {0} Spammails bis zur nächsten Medaille. Ich übe schon die Rede.", number.format(goal - eaten)));
@@ -58,10 +59,14 @@ export function wakeDieter() {
   if (!dieter) return;
   const [mood, facts] = condition(), key = mood + facts.join();
   treat();
+  $("beware").classList.toggle("urgent", state.overview.belly > 0);
+  if (mood === "happy" || mood === "sniff") tempt();
   if (key === before) return;
   before = key;
   const jokes = [...JOKES.slice(start), ...JOKES.slice(0, start)];
   lines = mood === "happy" || mood === "sniff" ? facts.flatMap((fact, i) => [fact, jokes[i]]).concat(jokes.slice(facts.length)) : facts;
+  if (parting) { lines = [parting, ...lines]; play("spit", 700); iris(); }
+  parting = "";
   at = 0;
   say(lines[0], mood);
 }
@@ -105,7 +110,8 @@ export function fanfare() {
   [[1.500, .12], [1.500, .12], [1.500, .12], [2, .6]].forEach(([pitch, long], i) => burp(pitch, i * .17, long));
 }
 
-function poke() {
+function poke(event) {
+  if (event.target.closest?.('[class^="mouth"], .lid, .hat, .own-hat')) return swallow();
   at = (at + 1) % lines.length;
   say(lines[at]);
   play("hop", 500);
@@ -149,6 +155,83 @@ function treat() {
   seen = newest;
 }
 
+// --- Verschluckt: So geht es ins Spiel hinein und wieder heraus ---
+
+let gulping = false, dark = null, greeting = "", parting = "";
+
+/** Der Mund geht auf, das Bild fliegt hinein. Dunkel bleibt es, bis das Spiel so weit ist. words: was er drinnen als Erstes sagt */
+export async function swallow(words = "") {
+  if (gulping) return;
+  greeting = words;
+  shoo();
+  if (calm.matches || !dieter.getBoundingClientRect().width) { location.hash = "spiel"; return; }
+  gulping = true;
+  await meal?.catch(() => {});
+  document.documentElement.classList.add("gulp");
+  dieter.style.setProperty("--x", "0px");
+  dieter.style.setProperty("--y", "7px");
+  dieter.classList.add("eating", "open");
+  burp(.8, .5, .7);
+  await pause(260);
+  const app = $("app"), frame = app.getBoundingClientRect(), box = dieter.getBoundingClientRect(), x = box.left + box.width * .43, y = box.top + box.height * .735;
+  app.style.transformOrigin = `${x - frame.left}px ${y - frame.top}px`;
+  dark = app.animate([{ transform: "none", opacity: 1 }, { opacity: 1, offset: .7 }, { transform: `translate(${innerWidth / 2 - x}px, ${innerHeight / 2 - y}px) scale(26)`, opacity: 0 }],
+    { duration: 640, easing: "cubic-bezier(.6, 0, .9, .5)", fill: "forwards" });
+  setTimeout(surface, 4000);   // falls das Spiel nicht kommt
+  await dark.finished.catch(() => {});
+  dieter.classList.remove("eating", "open");
+  if (dark) location.hash = "spiel";
+}
+const pause = ms => new Promise(done => setTimeout(done, ms));
+
+/** Es wird wieder hell, wenn es dunkel war */
+export function surface() {
+  if (!dark) return;
+  dark.cancel();
+  dark = null;
+  gulping = false;
+  $("app").style.transformOrigin = "";
+  iris();
+}
+
+/** Das Bild geht aus einem Loch heraus auf, dort, wo er steht */
+function iris() {
+  if (calm.matches) return;
+  const app = $("app"), frame = app.getBoundingClientRect(), box = dieter.getBoundingClientRect(), root = document.documentElement;
+  const at = `${box.left + box.width / 2 - frame.left}px ${box.top + box.height * .7 - frame.top}px`;
+  root.classList.add("gulp");
+  app.animate({ clipPath: [`circle(0px at ${at})`, `circle(${Math.hypot(innerWidth, innerHeight)}px at ${at})`] }, { duration: 460, easing: "cubic-bezier(.4, 0, .8, .6)" })
+    .finished.catch(() => {}).then(() => { if (!gulping) root.classList.remove("gulp"); });
+}
+
+/** Was er beim Hineinkommen sagen soll, wenn es dazu etwas gibt */
+export function welcome() {
+  const words = greeting;
+  greeting = "";
+  return words;
+}
+/** Er spuckt jemanden wieder aus, sobald die Übersicht zu sehen ist */
+export function spitOut(words) { parting = words; }
+
+let tempted = false;
+const shoo = () => document.querySelector(".advert")?.remove();
+/** Bei jedem vierten Besuch klebt nach einer Weile Reklame an der Dose. Sie geht von selbst wieder weg. */
+function tempt() {
+  if (tempted) return;
+  tempted = true;
+  if (Math.random() < .25) setTimeout(advertise, 15000 + Math.random() * 30000);
+}
+export function advertise() {
+  if (!dieter.closest("#hero:not([hidden]) #poke") || document.hidden || gulping || document.querySelector("dialog[open]")) return;
+  const ad = el("div", { className: "advert", role: "group", "aria-label": t("Reklame") },
+    el("p", { className: "bait" }, t("GLÜCKWUNSCH!!!"), el("button", { type: "button", textContent: "×", "aria-label": t("Reklame schließen"), on: { click: () => { shoo(); say(t("Weggeklickt. Genau so macht man das mit solchen Knöpfen.")); } } })),
+    el("p", { textContent: t("Sie sind der 1.000.000. Besucher dieser Dose!") }),
+    el("button", { type: "button", className: "claim", textContent: t("Gewinn abholen"), on: { click: () => swallow(t("Das war der einzige Gewinnknopf, den du je drücken solltest.")) } }),
+    el("small", { textContent: t("Reklame. Selbst geklebt von Dieter.") }));
+  $("say").closest(".stage").append(ad);
+  setTimeout(() => ad.remove(), 25000);
+}
+
 // --- Kleidung ---
 
 let worn = "{}";
@@ -173,7 +256,7 @@ export function placeDieter(where) {
   if (!dieter) return "";
   const { id } = dieter.parentNode;
   $(where).append(dieter);
-  if (where !== "poke") dieter.dataset.mood = "happy";
+  if (where !== "poke") { dieter.dataset.mood = "happy"; parting = ""; shoo(); }
   if (where === "poke") starve(9000 + Math.random() * 6000); else clearTimeout(hunger);
   before = "";
   festoon();
@@ -189,6 +272,11 @@ export const hop = () => play("hop", 500);
 if (dieter) {
   $("poke").addEventListener("click", poke);
   $("say").addEventListener("click", poke);
+  $("beware").addEventListener("click", event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    swallow();
+  });
 
   // Er schaut dem Zeiger nach
   addEventListener("pointermove", event => {

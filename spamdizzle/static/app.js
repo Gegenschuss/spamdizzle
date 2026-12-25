@@ -5,7 +5,7 @@ import { drawOverview, drawSieve } from "./overview.js";
 import { drawDoubts, drawMails, resetMails } from "./mails.js";
 import { drawMailboxes, openMailboxes, resetMailboxes } from "./mailboxes.js";
 import { openSettings, undress } from "./settings.js";
-import { chomp, dress, hop, placeDieter, refuse, say } from "./dieter.js";
+import { chomp, dress, hop, placeDieter, refuse, say, surface } from "./dieter.js";
 
 const VIEWS = ["uebersicht", "mails", "postfaecher", "einstellungen", ...serious ? [] : ["umkleide", "medaillen", "spiel"]];
 const POLL = 10000;
@@ -93,6 +93,8 @@ async function visitGame(open) {
     game?.leave();
     if (location.hash === "#spiel") location.hash = "uebersicht";
     complain(error.status ? error : new Error(t("Das Spiel klemmt. Dem Filter ist das egal, der arbeitet weiter.")));
+  } finally {
+    surface();
   }
 }
 
