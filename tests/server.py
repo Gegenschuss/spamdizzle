@@ -79,15 +79,15 @@ namespace inbox {{
 
 
 def retry(connect):
-    """Dovecot verliert auf macOS unter Last manchmal die Verbindung bei der internen Übergabe
-    direkt nach dem Login. Nur dieser Moment wird wiederholt, spätere Abbrüche fallen auf."""
-    for left in range(9, -1, -1):
+    """Dovecot verliert auf macOS etwa jede fünfte Verbindung bei der internen Übergabe direkt nach dem
+    Login, unter Last mehr. Nur dieser Moment wird wiederholt, spätere Abbrüche fallen auf."""
+    for left in range(39, -1, -1):
         try:
             return connect()
         except imaplib.IMAP4.abort as e:
             if not left or "EOF" not in str(e):
                 raise
-            time.sleep(0.3 * (10 - left))   # unter hoher Last dauert es länger
+            time.sleep(min(0.1 * (40 - left), 1))
 
 
 def free_port():

@@ -81,6 +81,46 @@ function open(name) {
   if (byName(editing)) look();   // die Ordner zum Auswählen, mit den gespeicherten Zugangsdaten
 }
 
+// --- Anbieter, bei denen der Server nicht imap.DOMAIN heißt oder das gewohnte Passwort nicht genügt ---
+
+const PROVIDERS = [
+  ["Gmail", "imap.gmail.com", "app", /^(gmail|googlemail)\.com$/],
+  ["iCloud", "imap.mail.me.com", "app", /^(icloud|me|mac)\.com$/],
+  ["Yahoo", "imap.mail.yahoo.com", "app", /^(yahoo\.(?!co\.jp)|(ymail|rocketmail)\.com$)/],
+  ["AOL", "imap.aol.com", "app", /^aol\./],
+  ["GMX", "imap.gmx.net", "allow", /^gmx\.(de|net|at|ch)$/],
+  ["GMX", "imap.gmx.com", "allow", /^gmx\.(com|us|co\.uk|fr|es)$/],
+  ["WEB.DE", "imap.web.de", "allow", /^web\.de$/],
+  ["Telekom", "secureimap.t-online.de", "own", /^(t-online|magenta)\.de$/],
+  ["Microsoft", "outlook.office365.com", "closed", /^(outlook|hotmail|live|msn)\.(com?\.)?[a-z]{2,3}$/],
+  ["freenet", "mx.freenet.de", "", /^freenet\.de$/],
+  ["Posteo", "posteo.de", "", /^posteo\./],
+];
+
+function serverOf(address) {
+  const domain = address.trim().toLowerCase().split("@")[1];
+  if (!domain?.includes(".")) return "";
+  return PROVIDERS.find(p => p[3].test(domain))?.[1] || "imap." + domain;   // stimmt bei vielen Anbietern
+}
+
+/** Was es bei diesem Server mit dem Passwort auf sich hat -> [Hinweis, geht es gar nicht?] */
+function passwordHint(host) {
+  const server = host.trim().toLowerCase(), closed = /(^|\.)(office365|outlook|office)\.com$/.test(server);
+  const [name, , kind] = PROVIDERS.find(p => p[1] === server) || [];
+  if (closed) return [t("Bei Microsoft können sich Programme nicht mehr mit einem Passwort anmelden. Dieses Postfach lässt sich deshalb leider nicht einrichten."), true];
+  if (kind === "app") return [t("{0} nimmt hier nur ein App-Passwort, nicht das gewohnte. Du legst es in deinem Konto unter „Sicherheit“ an.", name)];
+  if (kind === "allow") return [t("Bei {0} musst du den Zugang erst erlauben: in den E-Mail-Einstellungen unter „POP3/IMAP Abruf“.", name)];
+  if (kind === "own") return [t("Die Telekom verlangt hier ein eigenes „Passwort für E-Mail-Programme“. Du legst es in deinem Telekom-Konto an.")];
+  return [t("Manche Anbieter verlangen ein eigenes App-Passwort")];
+}
+
+function drawPasswordHint(form) {
+  const place = $("password-hint"), [text, bad] = passwordHint(form.elements.host.value);
+  if (!place || place.textContent === text) return;
+  place.textContent = text;
+  place.classList.toggle("bad", Boolean(bad));
+}
+
 // --- Das Formular ---
 
 const field = (label, input, help) => el("label", { className: "field" }, el("span", { textContent: label }), input,
@@ -99,7 +139,8 @@ function drawEditor() {
     a.name ? null : field(t("Bezeichnung"), text("name", "", { required: true, maxLength: 40 }), t("Kurz, etwa „studio“. Sie lässt sich später nicht ändern.")),
     field(t("Benutzer"), text("user", a.user, { required: true, autocomplete: "off" }), t("Meist die Mailadresse")),
     field(t("Passwort"), el("input", { name: "password", type: "password", autocomplete: "new-password", required: !old,
-      placeholder: old ? (old.command ? t("kommt aus einem Befehl") : t("gespeichert")) : "" }), old ? t("Leer lassen, um es zu behalten") : t("Bei Gmail ein App-Passwort")),
+      placeholder: old ? (old.command ? t("kommt aus einem Befehl") : t("gespeichert")) : "" }), old ? t("Leer lassen, um es zu behalten") : null),
+    old ? null : el("small", { id: "password-hint", role: "status" }),
     field(t("Server"), text("host", a.host, { required: true, placeholder: "imap.example.de" })),
     el("div", { className: "pair" },
       field(t("Verschlüsselung"), options("security", a.security, [["ssl", "SSL/TLS"], ["starttls", "STARTTLS"]])),
@@ -129,6 +170,7 @@ function drawEditor() {
   drawFolders(a);
   drawAuth(a);
   drawAccess();
+  drawPasswordHint(form);
   if (!old) form.elements[moved ? "password" : "name"].focus({ preventScroll: true });
 }
 
@@ -136,10 +178,10 @@ function changed(event) {
   const form = event.currentTarget, at = form.elements;
   if (event.target === at.security) at.port.value = at.security.value === "ssl" ? 993 : 143;
   if (event.target === at.user && !byName(editing) && !at.host.dataset.touched) {
-    const domain = at.user.value.split("@")[1];
-    at.host.value = domain?.includes(".") ? "imap." + domain : "";   // stimmt bei vielen Anbietern
+    at.host.value = serverOf(at.user.value);
   }
   if (event.target === at.host) at.host.dataset.touched = "1";
+  if (event.target === at.host || event.target === at.user) drawPasswordHint(form);
 }
 
 function drawFolders(a) {
