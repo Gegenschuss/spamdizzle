@@ -23,6 +23,7 @@ import re
 import shutil
 import socket
 import sqlite3
+import ssl
 import subprocess
 import tempfile
 import threading
@@ -1410,6 +1411,26 @@ class ImapHelperTest(unittest.TestCase):
             self.assertEqual(imapbox.encode_folder(name), encoded)
             self.assertEqual(imapbox.decode_folder(encoded), name)
 
+    def test_every_way_to_name_a_folder(self):
+        """Auch als Literal, mit Anführungszeichen im Namen und mit kaputtem UTF-7. Unverständliche Zeilen fallen weg."""
+        box = imapbox.Mailbox.__new__(imapbox.Mailbox)
+        box.imap = mock.Mock(list=lambda: ("OK", [b'(\\HasNoChildren \\Junk) "/" "Junk"', (b'(\\HasNoChildren) "/" {9}', b'R"S&-T\\U'), b"", b'() NIL INBOX', rb'() "\\" "a\"b\\c"', b"Unsinn", b'() "/" "&AP-x&"', None]))
+        self.assertEqual(box.folders(), [([b"\\hasnochildren", b"\\junk"], "Junk"), ([b"\\hasnochildren"], 'R"S&T\\U'), ([], "INBOX"), ([], 'a"b\\c'), ([], "&AP-x&")])
+
+    def test_busy_is_not_wrong_password(self):
+        box = imapbox.Mailbox.__new__(imapbox.Mailbox)
+        for user, password in (("anna", "geheim"), ("anna", "schlüssel")):
+            box.account = config.Account(name="a", host="h", user=user, password=password)
+            for said, kind in ((b"[AUTHENTICATIONFAILED] Invalid credentials", imapbox.LoginError), (b"[UNAVAILABLE] Temporary failure", imapbox.MailboxError), ("Too many simultaneous connections", imapbox.MailboxError),
+                               (b"[ALERT] \xff", imapbox.LoginError)):
+                box.imap = mock.Mock(**{"login.side_effect": imaplib.IMAP4.error(said), "authenticate.side_effect": imaplib.IMAP4.error(said)})
+                with self.assertRaises(imapbox.MailboxError) as caught:
+                    box._login()
+                self.assertIs(type(caught.exception), kind, said)
+                self.assertNotIn(password, str(caught.exception))
+            box.imap = mock.Mock(**{"login.side_effect": imaplib.IMAP4.abort("weg"), "authenticate.side_effect": imaplib.IMAP4.abort("weg")})
+            self.assertRaises(imaplib.IMAP4.abort, box._login)
+
     def test_ranges(self):
         self.assertEqual(imapbox._ranges([5, 1, 2, 3, 9]), "1:3,5,9")
         self.assertEqual(imapbox._ranges([4]), "4")
@@ -1606,6 +1627,14 @@ class ImapHelperTest(unittest.TestCase):
 
 
 class EngineHelperTest(unittest.TestCase):
+    def test_trouble_in_words(self):
+        """Kein englischer Text mit einer Nummer, wo ein Mensch wissen will, was er tun kann"""
+        for e, said in ((TimeoutError(errno.ETIMEDOUT, "Operation timed out"), "antwortet nicht"), (socket.timeout("timed out"), "antwortet nicht"), (OSError(errno.EHOSTUNREACH, "No route to host"), "keinen Weg"),
+                        (OSError(errno.ENETUNREACH, "Network is unreachable"), "keinen Weg"), (ConnectionResetError(errno.ECONNRESET, "Connection reset by peer"), "abgerissen"), (imaplib.IMAP4.abort("socket error: EOF"), "abgerissen"),
+                        (ConnectionRefusedError(errno.ECONNREFUSED, "Connection refused"), "keine Verbindung an"), (ssl.SSLError(1, "[SSL: WRONG_VERSION_NUMBER]"), "verschlüsselte Verbindung"), (engine.MailboxError("so steht es da"), "so steht es da")):
+            self.assertIn(said, engine.trouble(e))
+            self.assertNotIn("Errno", engine.trouble(e))
+
     def test_lists(self):
         self.assertTrue(engine.on_list(["Kunde.de"], "a@mail.kunde.de"))
         self.assertTrue(engine.on_list(["@kunde.de"], "a@kunde.de"))
@@ -1689,6 +1718,38 @@ class CommandTest(TempCase):
             self.assertIn("9 Spam, 9 erwünscht aus dem Import", self.run_cli("status", place="dort"))
         self.assertIn("keine Umzugsdatei", self.run_cli("restore", self.path("absender.txt"), place="dort", code=1))
         self.assertEqual({name: oct(os.stat(self.path(name)).st_mode & 0o777) for name in ("hier", "hier/spamdizzle.db")}, {"hier": "0o700", "hier/spamdizzle.db": "0o600"})
+
+
+    def test_errors_are_words(self):
+        closed = socket.socket()
+        closed.bind(("127.0.0.1", 0))
+        port = closed.getsockname()[1]
+        closed.close()
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeDav)
+        threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        FakeDav.cards, FakeDav.moved, FakeDav.broken, FakeDav.seen = {"/books/a%20b/1.vcf": "EMAIL:anna@kunde.example"}, "", None, []
+        book = "[addressbook:%%s]\nurl = http://127.0.0.1:%d/\nuser = anna\npassword = %%s\n" % server.server_port
+        self.write("hier.ini", ("[account:studio]\nhost = 127.0.0.1\nport = %d\nuser = ich\npassword = x\n" % port + book % ("gut", "schlüssel") + book % ("schlecht", "falsch")).encode())
+        out = self.run_cli("check", code=1)
+        self.assertRegex(out, r"== studio \(ich @ 127\.0\.0\.1\)\n   FEHLER: Der Server nimmt auf diesem Port keine Verbindung an\.\n== Adressbuch gut \(anna\)\n.*\n   Mailadressen: +1\n"
+                              r"== Adressbuch schlecht \(anna\)\n.*\n   FEHLER: .*app-spezifisch")
+        self.assertNotIn("Adressbuch", self.run_cli("check", "--account", "studio", code=1))
+        self.assertIn("Kein Konto 'büro'. Vorhanden: studio", self.run_cli("check", "--account", "büro", code=2))
+        self.assertIn("FEHLER bei studio: Der Server nimmt", self.run_cli("learn", code=1))
+        self.assertIn("Adressbuch: gut, 0 Adressen", self.run_cli("status"))
+        lock = engine.lock(self.path("hier"))
+        self.addCleanup(lock.close)
+        self.assertIn("läuft auf dieser Maschine bereits", self.run_cli("run"))
+        self.write("leer.ini", b"[web]\nlanguage = en\npassword = lang-genug\n")
+        self.assertRegex(self.run_cli("check", place="leer", code=2), "^Error: No mailbox")
+
+    def test_without_a_backup_it_starts_again(self):
+        self.write("hier.ini", b"[account:a]\nhost = 127.0.0.1\nport = 9\nuser = u\npassword = p\n")
+        self.write("hier/spamdizzle.db", os.urandom(20000))
+        self.assertIn("es gab keine Sicherung: lerne aus den Ordnern neu", self.run_cli("run", "--for", "1", code=1))
+        self.assertTrue(os.path.exists(self.path("hier/" + store.BROKEN)))
 
 
 class ClassifyTest(TempCase):
@@ -1799,6 +1860,50 @@ class AddressTest(unittest.TestCase):
             for listen, shown in (("127.0.0.1", "http://127.0.0.1:8377/"), ("0.0.0.0", "http://nas:8377/"), ("::", "http://nas:8377/"), ("", "http://nas:8377/"),
                                   ("::1", "http://[::1]:8377/")):
                 self.assertEqual(service.address(config.Web(listen=listen, port=8377)), shown)
+
+
+class WorkerTest(TempCase):
+    """Was der Dienst tut, wenn etwas ganz anderes schiefgeht"""
+
+    def test_an_unknown_mistake_is_not_the_end(self):
+        account, db = config.Account(name="a", host="h", user="u", password="p"), self.store()
+        worker, tried = engine.Worker(config.Config(accounts=[account]), account, db), []
+
+        def session(box):
+            tried.append(box)
+            if len(tried) < 3:
+                raise KeyError("Fehler im Programm")
+        with mock.patch.object(engine, "Mailbox"), mock.patch.object(worker, "session", session), self.assertLogs("spamdizzle") as log:
+            worker.start()
+            for n in (1, 2):   # wach wird er nach dem Ruhezustand des Rechners, sonst wartet er eine Viertelstunde
+                self.assertTrue(self.until(lambda n=n: len(tried) == n and "KeyError" in worker.problem and worker.is_alive()))
+                self.assertFalse(worker.healthy)
+                worker.awake()
+            worker.join(5)
+        self.assertEqual((len(tried), worker.is_alive()), (3, False))
+        self.assertIn("Fehler im Programm", log.output[0])   # im Protokoll steht, wo
+        self.assertTrue(all(box.close.called for box in tried))
+
+    def until(self, true, seconds=5):
+        end = time.monotonic() + seconds
+        while not true() and time.monotonic() < end:
+            time.sleep(0.01)
+        return true()
+
+    def test_an_older_process_steps_aside(self):
+        """Nach einer Aktualisierung gehört die Datenbank dem neuen Programm"""
+        path = os.path.join(self.dir, "c.ini")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("[web]\npassword = lang-genug\nlisten = 127.0.0.1\nport = 8399\n")
+        os.chmod(path, 0o600)
+        db = self.store()
+        with mock.patch.object(service, "WATCH_SECONDS", 0.05), mock.patch.object(service.Service, "open_web"), mock.patch.object(service.signal, "signal"), self.assertLogs("spamdizzle") as log:
+            one = service.Service(path, db)
+            db.set("signature", "neuer")
+            began = time.monotonic()
+            self.assertEqual(one.run(20), 0)
+        self.assertLess(time.monotonic() - began, 5)
+        self.assertIn("aktualisiert", "".join(log.output))
 
 
 class StopTest(TempCase):
@@ -2641,6 +2746,46 @@ class AlarmTest(TempCase):
             self.assertRaises((alarm.AlarmError, OSError), alarm.push, strange, "t", "x")
 
 
+@unittest.skipUnless(shutil.which("openssl"), "openssl fehlt")
+class CertificateTest(TempCase):
+    """Nachricht und Adressbuch über eine echte verschlüsselte Verbindung"""
+
+    def serve(self, handler):
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        server.handle_error = lambda *_: None   # wer dem Zertifikat nicht traut, legt auf
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(self.cert, self.key)
+        server.socket = context.wrap_socket(server.socket, server_side=True)
+        threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return "https://%%s:%d/" % server.server_port
+
+    def setUp(self):
+        super().setUp()
+        self.cert, self.key = (os.path.join(self.dir, name) for name in ("cert.pem", "key.pem"))
+        with open(os.path.join(self.dir, "cnf"), "w") as f:   # ohne -addext, das kennt nicht jedes openssl
+            f.write("[req]\ndistinguished_name = d\nx509_extensions = e\n[d]\n[e]\nsubjectAltName = DNS:localhost\nbasicConstraints = critical,CA:TRUE\n")
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", self.key, "-out", self.cert, "-days", "2", "-subj", "/CN=localhost", "-config", f.name], check=True, capture_output=True)
+
+    def test_what_is_wrong_is_said(self):
+        FakeDav.cards, FakeDav.moved, FakeDav.broken, FakeDav.seen = {"/books/a%20b/1.vcf": "EMAIL:anna@kunde.example"}, "", None, []
+        topic, dav = self.serve(FakeTopic), self.serve(FakeDav)
+
+        def fetch(host, **changes):
+            return addressbook.fetch(config.Book(name="b", url=dav % host, user="anna", password="schlüssel", **changes))
+        with mock.patch.multiple(FakeTopic, seen=[], status=200, raw=None):
+            for call in (lambda: alarm.push(topic % "localhost", "Titel", "Text"), lambda: fetch("localhost"), lambda: fetch("127.0.0.1", ca_file=self.cert)):
+                with self.assertRaises(ssl.SSLCertVerificationError) as caught:
+                    call()
+                self.assertIn("Zertifikat", engine.trouble(caught.exception))
+            self.assertEqual((FakeTopic.seen, FakeDav.seen), ([], []))   # kein Passwort und kein Text an jemanden, der sich nicht ausweist
+            with mock.patch.dict(os.environ, SSL_CERT_FILE=self.cert):
+                alarm.push(topic % "localhost" + "thema", "Titel", "Text")
+            self.assertEqual([(path, body) for path, _, body in FakeTopic.seen], [("/thema", "Text")])
+            self.assertEqual(fetch("localhost", ca_file=self.cert), {"anna@kunde.example"})
+
+
 class AddressbookTest(TempCase):
     def setUp(self):
         super().setUp()
@@ -2767,6 +2912,26 @@ class WebTest(TempCase):
             f.write("[filter]\nactive = no\n%s[web]\npassword = %s\n[account:t]\nhost = localhost\nuser = u@y.example\n"
                     "password = geheim\n" % (extra, password))
         os.chmod(self.config, 0o600)
+
+    def test_trouble_inside_is_no_silence(self):
+        """Was auch immer schiefgeht: Der Browser bekommt eine Antwort, und die Einzelheiten stehen nur im Protokoll"""
+        self.login()
+        for e, status, said, broken in ((RuntimeError("innen /home/x"), 500, "Unerwarteter Fehler", False), (sqlite3.OperationalError("database or disk is full"), 507, "voll", False),
+                                        (sqlite3.DatabaseError("database disk image is malformed"), 500, "Unerwarteter Fehler", True)):
+            self.db.broken = False
+            with mock.patch.object(self.site, "overview", side_effect=e), self.assertLogs("spamdizzle") as log:
+                answer, body = self.ask("/api/overview")
+            self.assertEqual((answer.status, self.db.broken), (status, broken), e)
+            self.assertIn(said, body["error"])
+            self.assertNotIn("innen", body["error"])
+            self.assertTrue(log.output)
+        self.db.broken = False
+        for e, said in ((OSError(errno.ENOSPC, "No space left on device"), "voll"), (OSError(errno.EACCES, "Permission denied"), "Permission denied"), (sqlite3.OperationalError("disk I/O error"), "disk I/O error")):
+            with mock.patch.object(transfer, "export", side_effect=e), self.assertLogs("spamdizzle"):
+                answer, body = self.ask("/api/export")
+            self.assertEqual(answer.status, 500)
+            self.assertIn(said, body["error"])
+        self.assertEqual(self.ask("/api/export")[0].status, 200)
 
     def test_the_game_can_be_switched_off(self):
         """Das Schild und der Weg hinein verschwinden, der Spielstand bleibt"""

@@ -202,7 +202,9 @@ def push(url, title, text):
         if isinstance(e, OSError):   # abgerissen
             raise
         raise AlarmError("Unter dieser Adresse antwortet nichts Brauchbares.") from None
-    except ValueError:   # unmöglicher Port, unmöglicher Name
+    except ValueError as e:   # unmöglicher Port, unmöglicher Name
+        if isinstance(e, OSError):   # ein Zertifikat, dem nicht zu trauen ist, zählt in Python zu beidem
+            raise
         raise AlarmError("Diese Adresse ist ungültig.") from None
     if not 200 <= status < 300:
         raise AlarmError("Die Adresse hat die Nachricht abgelehnt (Status %d)." % status)

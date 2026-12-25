@@ -50,7 +50,7 @@ def page_texts():
 def server_texts():
     """Alles, was der Filter melden kann und der Browser anzeigt"""
     out = {web.NO_IMPRINT, config.FULL} | set(web._FIXED.values()) | {text for _, text in web._PATTERNS}
-    for name in ("web", "config", "transfer", "addressbook", "imapbox", "engine", "service", "report", "alarm", "corpus"):
+    for name in [path[:-3] for path in sorted(os.listdir(os.path.join(ROOT, "spamdizzle"))) if path.endswith(".py")]:
         with open(os.path.join(ROOT, "spamdizzle", name + ".py"), encoding="utf-8") as f:
             tree = ast.parse(f.read())
         for node in ast.walk(tree):

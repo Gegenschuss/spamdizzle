@@ -13,7 +13,7 @@ import time
 
 from . import __version__, addressbook, config, corpus, engine, evaluate, language, service, tokenizer, transfer
 from .imapbox import Mailbox
-from .store import CORPUS, FORMER, LIVE, Store, damaged, repair
+from .store import CORPUS, FORMER, LIVE, Store, repair
 
 LOG = logging.getLogger("spamdizzle")
 HANDOVER_SECONDS = 60   # so lange wartet run --for darauf, dass der vorige Lauf endet
@@ -34,7 +34,7 @@ def say(text="", *values):
 
 def explain(error):
     """Eine Fehlermeldung oder ein Ergebnis des Filters in der Sprache des Terminals"""
-    return Voice.words.say(engine.trouble(error) if config.disk_full(error) or damaged(error) else str(error))
+    return Voice.words.say(engine.trouble(error) if isinstance(error, Exception) else error)
 
 
 def _accounts(cfg, name):
@@ -116,7 +116,7 @@ def cmd_check(args, cfg, store):
         try:
             say("   Mailadressen:    %5d", len(addressbook.fetch(book)))
         except addressbook.ERRORS as e:
-            say("   FEHLER: %s", explain(engine.trouble(e)))
+            say("   FEHLER: %s", explain(e))
             failed += 1
     return 1 if failed else 0
 

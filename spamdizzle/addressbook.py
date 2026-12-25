@@ -65,7 +65,9 @@ class Client:
         """-> (Adresse nach allen Umleitungen, [(adresse, eigenschaften)])"""
         try:
             return self._ask(method, url, body, depth)
-        except ValueError:   # unmöglicher Port, unmöglicher Name
+        except ValueError as e:   # unmöglicher Port, unmöglicher Name
+            if isinstance(e, OSError):   # ein Zertifikat, dem nicht zu trauen ist, zählt in Python zu beidem
+                raise
             raise BookError("Diese Adresse ist ungültig.") from None
         except http.client.HTTPException as e:
             if isinstance(e, OSError):   # abgerissen
@@ -169,7 +171,9 @@ def fetch(book):
     """Holt alle Mailadressen eines Abos"""
     try:
         return _collect(Client(book), book.url)
-    except ValueError:   # auch UnicodeError: aus dem, was der Server nennt, wird keine Adresse
+    except ValueError as e:   # auch UnicodeError: aus dem, was der Server nennt, wird keine Adresse
+        if isinstance(e, OSError):   # das Zertifikat
+            raise
         raise BookError("Der Server nennt eine unbrauchbare Adresse.") from None
 
 

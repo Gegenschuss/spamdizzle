@@ -24,6 +24,7 @@ bei Mails, die der Anbieter aussortiert hatte, und notfalls ganz ohne Markierung
 
 import collections
 import datetime
+import errno
 import fcntl
 import imaplib
 import logging
@@ -96,12 +97,14 @@ def trouble(e):
         return "Die Lerndaten auf der Platte sind beschädigt. Beim nächsten Start holt der Filter sie aus der Sicherung."
     for kind, text in ((socket.gaierror, "Server nicht gefunden. Stimmt der Name, und ist das Netz da?"),
                        (ConnectionRefusedError, "Der Server nimmt auf diesem Port keine Verbindung an."),
-                       (socket.timeout, "Der Server antwortet nicht. Stimmen Port und Verschlüsselung?"),
+                       ((socket.timeout, TimeoutError), "Der Server antwortet nicht. Stimmen Port und Verschlüsselung?"),
                        (ssl.SSLCertVerificationError, "Das Zertifikat gehört nicht zu diesem Servernamen, oder ihm ist nicht zu trauen."),
                        (ssl.SSLError, "Keine verschlüsselte Verbindung möglich. Passt die Verschlüsselung zum Port?"),
                        ((ConnectionError, imaplib.IMAP4.abort), "Die Verbindung zum Server ist abgerissen.")):
         if isinstance(e, kind):
             return text
+    if getattr(e, "errno", None) in (errno.EHOSTUNREACH, errno.ENETUNREACH, errno.EHOSTDOWN, errno.ENETDOWN):
+        return "Es gibt gerade keinen Weg zum Server. Ist er an, und ist das Netz da?"
     return str(e) or type(e).__name__
 
 
