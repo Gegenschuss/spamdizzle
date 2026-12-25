@@ -123,6 +123,12 @@ const tests = {
       assert.ok(clear.gone.length >= least, `${spell}: ${clear.gone.length}`);
       assert.equal(match.moves, 20);
     }
+    for (const [spell, sizes] of Object.entries({ expunge: [5, 13, 25], move: [4, 8, 16] })) assert.deepEqual([0, 1, 2].map(strength => new Match(level(1), dice(3)).reach(spell, 27, strength).length), sizes);
+    const three = [0, 1, 2].map(strength => new Match(level(1), dice(3)).reach("search", 27, strength).length);
+    assert.ok(three[0] < three[1] && three[1] < three[2], three);
+    assert.deepEqual([0, 1, 2].map(strength => new Match(level(3), dice(3)).cast("store", 0, strength)[0].made.length), [1, 3, 5]);
+    assert.deepEqual([0, 1, 2].map(strength => new Match(level(3), dice(3)).cast("sort", 0, strength)[1]?.made.length), [undefined, 1, 3]);
+    assert.deepEqual([0, 1, 2].map(strength => new Match(level(3), dice(3)).cast("idle", 0, strength)[0].more), [2, 5, 8]);
     const match = new Match(level(3), dice(3)), [{ made }] = match.cast("store");
     assert.deepEqual([made.length, match.count("power")], [3, 3]);
     match.cast("idle");
@@ -188,7 +194,7 @@ const tests = {
         follow(match.swap(a, b));
         assert.equal(match.moves, before - 1);
         check(`Spiel ${game}`);
-        if (random() < .15) { const spell = any(SPELLS); follow(match.cast(spell, Math.floor(random() * CELLS))); check(spell); }
+        if (random() < .15) { const spell = any(SPELLS); follow(match.cast(spell, Math.floor(random() * CELLS), Math.floor(random() * 3))); check(spell); }
       }
       if (match.won) { follow(match.dessert()); check("Nachtisch"); assert.equal(match.moves, 0); assert.ok(match.stars > 0); }
     }

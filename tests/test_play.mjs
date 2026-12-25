@@ -1,6 +1,6 @@
 // Dosenrausch als Ganzes, ohne Browser: node tests/test_play.mjs [Fall [Startwert]]. Aus test_unit.py heraus läuft das mit, wenn es node gibt.
 import assert from "node:assert/strict";
-import { $, byText, card, clock, errors, fireWindow, intervals, load, pointer, run, server, settle, swap, waitingFrames, windowListeners } from "./stage.mjs";
+import { $, byText, card, clock, errors, fireWindow, intervals, load, onward, pointer, run, server, settle, stage, swap, waitingFrames, windowListeners } from "./stage.mjs";
 const { dice } = await import("../spamdizzle/static/match.js");
 
 const HOUR = 36e5, Real = Date;
@@ -12,7 +12,7 @@ globalThis.Date = class extends Real {
 };
 const today = () => Math.floor((time - offset * 6e4) / (24 * HOUR));
 const stand = more => ({ level: 3, stars: "33", mails: [1, 2], spells: { search: 2, move: 2, expunge: 2, store: 1, idle: 1, sort: 1 }, sound: true, music: true, fails: 0, moves: 20, counted: 0, spent: 0,
-  day: today(), streak: 1, best: [[5000, 2, 20000]], open: false, rev: 4, ...more });
+  day: today(), streak: 1, best: [[5000, 2, 20000]], open: false, seen: 999, rev: 4, ...more });
 const start = async peek => { byText("Los geht’s").click(); assert.equal(await settle(peek), "frei"); return peek().match; };
 const hide = async () => { document.hidden = true; document.fire("visibilitychange"); await run(50); document.hidden = false; document.fire("visibilitychange"); };
 const spell = name => [...$("view-spiel").all()].find(n => n.className.split(" ")[0] === "spell" && n.textContent.startsWith(name));
@@ -24,6 +24,8 @@ async function win(peek) {
   swap(...match.possible()[0]);
   while (peek().run.started) await run(33);
 }
+/** Die Geschichte lädt erst, wenn sie gebraucht wird */
+const opened = async () => { for (let i = 0; i < 500 && !stage(); i++) await run(1, 1); assert.ok(stage()); };
 const meal = async () => { while (card().hidden) await run(33); await run(100); };
 
 const tests = {
@@ -62,7 +64,7 @@ const tests = {
       server.fail = how;
       byText("Nächstes Level").click();
       peek().run.trophy.click();
-      const tick = [...document.body.querySelector("dialog").all()].find(n => n.type === "checkbox");
+      const tick = [...document.body.querySelector("dialog[open]").all()].find(n => n.type === "checkbox");
       tick.checked = true;
       tick.fire("change");
       await run(50);
@@ -202,19 +204,131 @@ const tests = {
     delete globalThis.AudioContext;
   },
   /** Klickt sich zufällig durch alles, auch mitten in Animationen. Danach muss das Bild zu den Regeln passen, und nichts darf übrig bleiben. */
+  async the_story() {
+    const { game, story, peek } = await load(stand({ level: 1, stars: "", seen: 0, day: 0 }));
+    assert.deepEqual(Object.keys(story.SCENES).map(Number).filter(n => n < 48), game.SCENES);
+    for (const [key, [, ...lines]] of Object.entries(story.SCENES)) {
+      assert.ok(lines.length >= 4 && lines.length <= 6 && lines.some(([who]) => who === "dieter") && lines.some(([who]) => who !== "dieter"), key);
+      assert.ok(lines.every(([, text]) => text.length < 125), key);
+    }
+    const before = windowListeners(), told = [];
+    await game.enter();
+    await opened();
+    const listeners = windowListeners();
+    for (; stage(); onward()) { await run(1600); told.push(stage().querySelector(".speech").querySelector("p").textContent); assert.equal(stage().querySelector(".rest").textContent, ""); }
+    await run(50);
+    assert.deepEqual([told, card().hidden, $("dieter").parentNode.id, peek().saved.seen], [story.SCENES[1].slice(1).map(([, text]) => text), false, "stand", 1]);
+    assert.ok(byText("Szene noch mal ansehen"));
+    byText("Szene noch mal ansehen").click();
+    await opened();
+    stage().fire("keydown", { key: "Escape" });
+    await run(50);
+    await start(peek);
+    game.leave();
+    await run(50);
+    assert.equal(server.games[""].seen, 1);
+    // Wer schon weiter ist, bekommt erst den Anfang. Wer mittendrin geht, sieht die Szene beim nächsten Mal wieder.
+    Object.assign(server.games[""], { level: 12, stars: "3".repeat(11), seen: 0 });
+    await game.enter();
+    await opened();
+    onward(true);
+    await opened();
+    onward();
+    onward();
+    assert.equal(stage().querySelector(".speaker").textContent, "Noreply");
+    game.leave();
+    await run(50);
+    assert.deepEqual([stage(), waitingFrames(), intervals(), $("dieter").parentNode.id, server.games[""].seen, windowListeners()], [null, 0, 0, "poke", 1, before]);
+    await game.enter();
+    await opened();
+    assert.equal(windowListeners(), listeners);
+    onward(true);
+    await run(50);
+    assert.deepEqual([card().hidden, peek().saved.seen], [false, 12]);
+  },
+  async new_game_plus() {
+    const { game, peek } = await load(stand({ level: 37, stars: "3".repeat(36), seen: 36 }));
+    await game.enter();
+    await opened();
+    for (let i = 0; i < 6; i++) onward();
+    await run(50);
+    assert.match(card().textContent, /^New Game\+Geschichte geschafft!/);
+    assert.deepEqual([server.games[""].spells, server.games[""].seen], [{ search: 3, move: 3, expunge: 3, store: 2, idle: 2, sort: 2 }, 37]);
+    byText("Weiter fressen").click();
+    assert.equal(peek().run.title.textContent, "Level 37, New Game+");
+    game.leave();
+    await run(50);
+    await game.enter();   // geschenkt wird nur einmal
+    assert.deepEqual([stage(), peek().saved.spells.sort], [null, 2]);
+    game.leave();
+    await run(50);
+    for (const [level, who] of [[48, "Norbert"], [60, "Angela Haken"], [72, "Prinz Vorkasse"], [73, "Elfriede"], [84, "Norbert"], [109, "Elfriede"], [999, ""]]) {
+      server.games[""] = stand({ level, stars: "", seen: 37 });
+      await game.enter();
+      if (who) await opened();
+      assert.equal(stage()?.querySelector(".speaker").textContent || "", who, level);
+      if (who) { onward(true); await run(50); }
+      assert.equal(card().hidden, false);
+      game.leave();
+      await run(50);
+    }
+  },
+  async a_mini_game_decides_how_strong_a_spell_is() {
+    const { game, micro, peek } = await load(stand({ spells: { sort: 9, idle: 9 } }));
+    const before = windowListeners();
+    await game.enter();
+    const match = await start(peek), press = key => { for (const type of ["keydown", "keyup"]) fireWindow(type, { key, stopPropagation() {} }); }, idle = () => spell("IDLE").click(), seen = new Set();
+    let score = 0;
+    for (const one of Object.values(micro.GAMES)) one.start = () => ({ step(dt, hand) { if (hand.act) score = 1; }, draw() { seen.add(one); }, get score() { return score; }, over: false });
+    for (const [want, more, wait] of [[0, 2, 0], [.6, 5, 0], [1, 8, 0], [0, 8, 1]]) {
+      const { moves } = match;
+      score = want;
+      idle();
+      await run(1500);
+      assert.deepEqual([peek().run.busy, match.moves], [true, moves]);
+      if (wait) press(" ");
+      assert.equal(await settle(peek), "frei");
+      assert.equal(match.moves - moves, more);
+    }
+    assert.equal(seen.size, 4);   // jedes Mal ein anderes
+    // Wer mittendrin geht, behält den Zauber
+    const listeners = windowListeners();
+    idle();
+    await run(1500);
+    assert.equal(windowListeners(), listeners + 4);
+    game.leave();
+    await run(50);
+    assert.deepEqual([server.games[""].spells.idle, windowListeners(), waitingFrames(), $("micro")], [5, before, 0, null]);
+    // Klemmt es, wirkt der Zauber normal
+    await game.enter();
+    const { match: next } = { match: await start(peek) }, { moves } = next;
+    for (const one of Object.values(micro.GAMES)) one.start = () => ({ step() { throw new Error("Absicht"); }, draw() {}, score: 0, over: false });
+    idle();
+    await settle(peek);
+    assert.deepEqual([next.moves - moves, errors.length, $("micro")], [5, 1, null]);
+    errors.length = 0;
+    peek().saved.plain = true;   // abgeschaltet
+    idle();
+    await run(33);
+    assert.equal($("micro"), null);
+    await settle(peek);
+    assert.equal(next.moves - moves, 10);
+  },
   async random_player() {
     const random = dice(Number(process.argv[3]) || 7), any = list => list[Math.floor(random() * list.length)];
-    const { game, peek } = await load(stand({ level: 11, stars: "3".repeat(10), spells: { search: 60, move: 60, expunge: 60, store: 60, idle: 60, sort: 60 } }));
+    const { game, peek } = await load(stand({ level: 11, stars: "3".repeat(10), seen: 0, spells: { search: 60, move: 60, expunge: 60, store: 60, idle: 60, sort: 60 } }));
     await game.enter();
     const listeners = windowListeners();
     let compared = 0;
     for (let i = 0; i < 260; i++) {
       const { run: now, match } = peek();
+      if (stage()) { onward(random() < .2); await run(any([33, 200])); continue; }
       if (!now.card.hidden) {
         any([...now.card.all()].filter(n => n.tag === "button" && !n.disabled))?.click();
         await run(any([33, 100, 1500]));
         continue;
       }
+      if ($("micro") && random() < .8) for (let k = 0; k < 20 && $("micro"); k++) { fireWindow(random() < .5 ? "keydown" : "keyup", { key: any(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " ", "a"]), stopPropagation() {} }); $("micro")?.fire(any(["pointerdown", "pointermove"]), { clientX: 10 + random() * 40, clientY: 10 + random() * 40, button: 0, pointerId: 1 }); await run(any([33, 100, 300])); }
       const state = random() < .3 ? "" : await settle(peek);
       assert.notEqual(state, "HÄNGT");
       if (state === "frei") {

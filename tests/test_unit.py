@@ -2990,7 +2990,7 @@ class WebTest(TempCase):
 
     def test_game(self):
         """Jeder Zugang hat seinen eigenen Spielstand. Gemerkt wird nur, was die Form hat, und nur, was dazugehört"""
-        stand = dict(level=7, stars="321303", mails=[0, 23, 5, 5], spells={"search": 2, "idle": 0}, sound=True, music=False, fails=2, moves=99, counted=1234, spent=999999, day=20812, streak=3, best=[[12340, 7, 20812], [9000, 3, 20800]], open=False, who="", rev=0)
+        stand = dict(level=7, stars="321303", mails=[0, 23, 5, 5], spells={"search": 2, "idle": 0}, sound=True, music=False, fails=2, moves=99, counted=1234, spent=999999, day=20812, streak=3, plain=True, seen=6, best=[[12340, 7, 20812], [9000, 3, 20800]], open=False, who="", rev=0)
         kept = dict(stand, mails=[0, 5, 23], rev=1)
         self.assertEqual([self.ask("/api/game")[0].status, self.ask("/api/game", stand)[0].status], [401, 401])
         self.login()
@@ -3000,13 +3000,15 @@ class WebTest(TempCase):
             self.assertEqual(self.ask("/api/game", late)[0].status, 409, late)
         for key, values in {"level": (0, 1000, "7", True, None, 1.5), "stars": ("4", "3" * 1000, "3\n", 3, None), "mails": ([100], [-1], ["1"], [True], {"0": 1}, [0] * 100, None), "sound": (1, None), "music": ("",),
                             "spells": ({"SEARCH": 1}, {"a" * 11: 1}, {"idle": 100}, {"idle": -1}, {"idle": True}, {"idle": [1]}, {"<b>": 1}, {chr(97 + i): 1 for i in range(20)}, [], None),
-                            "fails": (100, -1, None), "moves": (100, "5"), "counted": (-1, 10 ** 10), "spent": (10 ** 16, .5), "day": (-1, 10 ** 7, "2026-12-25"), "streak": (10 ** 4, None), "open": (1, None),
+                            "fails": (100, -1, None), "moves": (100, "5"), "counted": (-1, 10 ** 10), "spent": (10 ** 16, .5), "day": (-1, 10 ** 7, "2026-12-25"), "streak": (10 ** 4, None), "seen": (1000, -1, None), "open": (1, None), "plain": (0, None),
                             "best": (None, {}, [[1, 1, 1]] * 11, [[1, 1]], [[10 ** 8, 1, 1]], [[1, 1000, 1]], [["1", 1, 1]], [None], [[1, True, 1]], [[1, 1, 1, 1]])}.items():
             for value in values:
                 self.assertEqual(self.ask("/api/game", dict(stand, **{key: value}))[0].status, 400, (key, value))
         self.assertEqual(self.ask("/api/game", [])[0].status, 400)
         self.assertEqual((self.ask("/api/game")[1], self.site.play(dict(stand, level=2, who="t"), "t"), mascot.game(self.db, "t")["level"], mascot.game(self.db, "büro")), (kept, {"rev": 1}, 2, {}))
-        self.site.play(dict(stand, open=True, who="t", rev=1), "t")   # vergleichen kann sich nur, wer selbst mitmacht, und nur, wer einen Zugang hat
+        old = {key: one for key, one in stand.items() if key not in ("plain", "seen")}   # eine Seite von vor der Aktualisierung löscht nichts, was sie nicht kennt
+        self.assertEqual((self.site.play(dict(old, level=2, who="t", rev=1), "t"), mascot.game(self.db, "t")["seen"], mascot.game(self.db, "t")["plain"]), ({"rev": 2}, 6, True))
+        self.site.play(dict(stand, open=True, who="t", rev=2), "t")   # vergleichen kann sich nur, wer selbst mitmacht, und nur, wer einen Zugang hat
         self.assertNotIn("table", self.ask("/api/game")[1])
         self.ask("/api/game", dict(stand, open=True, best=[], rev=1))
         self.assertEqual(self.ask("/api/game")[1]["table"], [["Dieter", 0, 7, 12, True]])
@@ -3021,7 +3023,7 @@ class WebTest(TempCase):
 
     @unittest.skipUnless(shutil.which("node"), "node fehlt")
     def test_game_rules(self):
-        for part in ("test_match.mjs", "test_play.mjs"):
+        for part in ("test_match.mjs", "test_micro.mjs", "test_play.mjs"):
             done = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), part)], capture_output=True, text=True, encoding="utf-8", timeout=120)
             self.assertEqual((done.returncode, done.stdout + done.stderr), (0, ""))
 

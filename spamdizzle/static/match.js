@@ -322,20 +322,31 @@ export class Match {
 
   // --- Zaubern ---
 
-  /** Kostet keinen Zug. at: das Feld, auf das gezielt wird */
-  cast(spell, at = 0) {
-    const steps = [];
-    if (spell === "idle") { this.moves += 5; return [{ what: "moves", more: 5 }]; }
-    if (spell === "sort") return [this.shuffle()];
-    if (spell === "store") {
-      const made = this.plain().slice(0, 3);
-      for (const i of made) this.cells[i].power = this.pick(["row", "col", "bomb"]);
-      return [{ what: "made", from: -1, made: made.map(i => ({ at: i, power: this.cells[i].power })) }];
-    }
-    const { kind } = this.cells[at], hit = { move: i => row(i) === row(at), search: i => this.cells[i].kind === kind }[spell];
-    const cells = spell === "expunge" ? this.around(at, 2, true) : [...this.cells.keys()].filter(hit);
-    steps.push(this.clear(cells, 1, [], { power: spell, at }), this.fall());
-    return this.settle(steps);
+  /** Kostet keinen Zug. at: das Feld, auf das gezielt wird. strength: 0 schwach, 1 normal, 2 stark, je nachdem, wie das Minispiel davor lief */
+  cast(spell, at = 0, strength = 1) {
+    if (spell === "idle") { const more = [2, 5, 8][strength]; this.moves += more; return [{ what: "moves", more }]; }
+    if (spell === "store") return [this.arm([1, 3, 5][strength])];
+    if (spell === "sort") return [this.shuffle(), ...strength ? [this.arm([0, 1, 3][strength])] : []];
+    return this.settle([this.clear(this.reach(spell, at, strength), 1, [], { power: spell, at }), this.fall()]);
+  }
+  /** Macht aus irgendwelchen Teilen Sprengsätze */
+  arm(many) {
+    const made = this.plain().slice(0, many);
+    for (const i of made) this.cells[i].power = this.pick(["row", "col", "bomb"]);
+    return { what: "made", from: -1, made: made.map(i => ({ at: i, power: this.cells[i].power })) };
+  }
+  /** Welche Felder ein Zauber trifft */
+  reach(spell, at, strength) {
+    if (spell === "expunge") return this.around(at, strength + 1, true);
+    const all = [...this.cells.keys()], here = row(at);
+    if (spell === "move") return all.filter(i => strength ? row(i) === here || strength > 1 && row(i) === (here < SIZE - 1 ? here + 1 : here - 1) : row(i) === here && col(i) >> 2 === col(at) >> 2);
+    const { kind } = this.cells[at], same = all.filter(i => this.cells[i].kind === kind), far = i => Math.abs(row(i) - here) + Math.abs(col(i) - col(at));
+    if (!strength) return same.sort((a, b) => far(a) - far(b)).slice(0, Math.ceil(same.length / 2));
+    if (strength < 2) return same;
+    const many = Array(KINDS).fill(0);   // stark: dazu noch die häufigste andere Sorte
+    for (const cell of this.cells) if (cell.kind >= 0 && cell.kind !== kind) many[cell.kind]++;
+    const next = many.indexOf(Math.max(...many));
+    return all.filter(i => this.cells[i].kind === kind || this.cells[i].kind === next);
   }
 
   // --- Schummeln ---

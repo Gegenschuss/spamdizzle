@@ -89,6 +89,8 @@ export const born = () => { for (let i = 0; i < 6; i++) clang(pitch(5 + i), i * 
 export const beam = () => { note(1500, { to: 180, long: .4, wave: "sawtooth", loud: .11 }); hiss(5200, 500, { long: .42, loud: .3 }); clang(pitch(9), 0, .18); };
 export const boom = (big = 1) => { note(130, { to: 32, long: .5 * big, loud: .75 }); hiss(1500, 70, { long: .55 * big, loud: .6, kind: "lowpass" }); hiss(5000, 900, { long: .09, loud: .3, kind: "highpass" }); };
 export const zap = wait => { note(700 + Math.random() * 500, { to: 2600, wait, long: .07, wave: "square", loud: .07 }); hiss(4200, 7600, { wait, long: .05, loud: .14, sharp: 4 }); };
+/** Eine Silbe Gebrabbel, jeder in seiner Tonlage */
+export const voice = pitch => { const from = pitch * (.85 + Math.random() * .4); note(from, { to: from * (.8 + Math.random() * .5), long: .07, wave: "triangle", loud: .16 }); };
 export const key = () => { hiss(2300 + Math.random() * 1400, 1500, { long: .022, loud: .32, sharp: 3 }); };
 export const magic = () => { for (let i = 0; i < 12; i++) note(pitch(3 + i), { wait: i * .028, long: .3, wave: "triangle", loud: .1 }); hiss(900, 9000, { long: .5, loud: .12, sharp: 3 }); };
 export const letter = isNew => { clang(1319, 0, .16); clang(isNew ? 1976 : 1047, .1, .16); if (isNew) clang(2637, .2, .14); };

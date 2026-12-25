@@ -617,20 +617,22 @@ class Site:
 
     def play(self, data, who=""):
         """Merkt sich, wie weit jemand im Spiel ist. Geprüft wird die Form, nicht ob es stimmt: Zu gewinnen gibt es nichts."""
+        kept = mascot.game(self.store, who)
+        data = {"plain": kept.get("plain", False), "seen": kept.get("seen", 0), **data}   # nach einer Aktualisierung kennt eine offene Seite die neuesten Felder noch nicht
         level, stars, mails, spells, best = (data.get(key) for key in ("level", "stars", "mails", "spells", "best"))
         whole = lambda n, most: isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= most
         if not (whole(level, 999) and level and isinstance(stars, str) and re.fullmatch(r"[0-3]{0,999}", stars)
                 and isinstance(mails, list) and len(mails) < 100 and all(whole(n, 99) for n in mails)
                 and isinstance(spells, dict) and len(spells) < 20 and all(re.fullmatch(r"[a-z]{1,10}", name) and whole(n, 99) for name, n in spells.items())
-                and all(whole(data.get(key), most) for key, most in (("fails", 99), ("moves", 99), ("counted", 10 ** 9), ("spent", 10 ** 15), ("day", 10 ** 6), ("streak", 9999)))
+                and all(whole(data.get(key), most) for key, most in (("fails", 99), ("moves", 99), ("counted", 10 ** 9), ("spent", 10 ** 15), ("day", 10 ** 6), ("streak", 9999), ("seen", 999)))
                 and isinstance(best, list) and len(best) <= 10 and all(isinstance(row, list) and len(row) == 3 and all(map(whole, row, (10 ** 7, 999, 10 ** 6))) for row in best)
-                and all(isinstance(data.get(key), bool) for key in ("sound", "music", "open"))):
+                and all(isinstance(data.get(key), bool) for key in ("sound", "music", "open", "plain"))):
             raise Problem(400, "Das ist kein Spielstand.")
         with self.playing:
             rev = mascot.game(self.store, who).get("rev", 0)
             if (data.get("who"), data.get("rev")) != (who, rev):   # ein alter Tab, ein zweites Gerät, oder inzwischen ist jemand anderes angemeldet
                 raise Problem(409, "Inzwischen wurde anderswo gespielt.")
-            self.store.set("game:" + who, json.dumps(dict({key: data[key] for key in ("sound", "music", "fails", "moves", "counted", "spent", "day", "streak", "best", "open")}, level=level, stars=stars, mails=sorted(set(mails)), spells=spells, rev=rev + 1)))
+            self.store.set("game:" + who, json.dumps(dict({key: data[key] for key in ("sound", "music", "fails", "moves", "counted", "spent", "day", "streak", "best", "open", "plain", "seen")}, level=level, stars=stars, mails=sorted(set(mails)), spells=spells, rev=rev + 1)))
         return {"rev": rev + 1}
 
     def dress(self, data, who=""):

@@ -2,12 +2,12 @@
 // Geladen wird es erst, wenn jemand spielt. Mit dem Filter hat es nichts zu tun: Die Befehle im Terminal sind Theater, es
 // geht keiner davon hinaus, und die Spammails sind erfunden. Gemerkt wird nur der Spielstand.
 
+import { ART, BOSS, CREAM, INK, MAIL, paint, sheet } from "./art.js";
 import { $, api, complain, el, graft, locale, number, state, svg, t } from "./core.js";
 import { calm, chomp, hop, placeDieter, spit } from "./dieter.js";
 import { CELLS, Match, SIZE, SPELLS, level, near } from "./match.js";
 import * as noise from "./noise.js";
 
-const INK = "#3b0a18", CREAM = "#fff6f2";
 const COLORS = ["#ff8fa8", "#4b86f5", "#ffd21f", "#2fb36a", "#9a63f0", "#f0913a", "#23c4c0"];
 const NAMES = [t("Frühstücksfleisch"), t("Blaue Pille"), t("Krone vom Prinzen"), t("Casinochip"), t("Phishing-Fisch"), t("Paket am Zoll"), t("Wunderpumpe")];
 /** Die Speisekarte: warum gerade diese Teile. Jedes steht für eine Masche, die fast jeder schon im Postfach hatte. */
@@ -64,9 +64,9 @@ const MAGIC = {
     icon: '<path d="M10 34H54V18L90 50L54 82V66H10Z" fill="#ffd21f"/>' },
   expunge: { aim: true, does: t("Sprengt ein Loch ins Postfach"), type: () => "EXPUNGE", echo: hit => hit.slice(0, 3).map(at => `${at} EXPUNGE`), answer: [t("Weg ist weg. Frag nicht, wohin."), t("Endgültig gelöscht. Es roch kurz verbrannt.")],
     icon: '<circle cx="46" cy="58" r="28" fill="#7d4452"/><path d="M64 38L74 26q10-8 16 2" fill="none"/><path d="M34 50q4-10 14-10" stroke="#fff"/><path d="M88 14v14M81 21h14" stroke="#ffd21f"/>' },
-  store: { does: t("Macht aus drei Teilen Sprengsätze"), type: () => "STORE 1:* +FLAGS (\\Boom)", echo: hit => hit.map(at => `${at} FETCH (FLAGS (\\Boom))`), answer: [t("Flagge hängt. Zündschnur auch."), t("Markiert. Bitte Abstand halten.")],
+  store: { does: t("Macht aus Teilen Sprengsätze"), type: () => "STORE 1:* +FLAGS (\\Boom)", echo: hit => hit.map(at => `${at} FETCH (FLAGS (\\Boom))`), answer: [t("Flagge hängt. Zündschnur auch."), t("Markiert. Bitte Abstand halten.")],
     icon: '<path d="M26 12V90"/><path d="M26 16Q48 4 62 16T90 18V56Q76 64 62 54T26 56Z" fill="#ff5d73"/>' },
-  idle: { does: t("Fünf Züge mehr fürs Nichtstun"), type: () => "IDLE", echo: () => ["OK Still here"], answer: [t("Fünf Minuten nichts getan. Volle Punktzahl."), t("Leerlauf beendet. Das war anstrengend.")],
+  idle: { does: t("Zwei bis acht Züge fürs Nichtstun"), type: () => "IDLE", echo: () => ["OK Still here"], answer: [t("Fünf Minuten nichts getan. Volle Punktzahl."), t("Leerlauf beendet. Das war anstrengend.")],
     icon: '<path d="M24 12H76V22Q76 38 56 50Q76 62 76 78V88H24V78Q24 62 44 50Q24 38 24 22Z" fill="#fff"/><path d="M34 80Q50 62 66 80Z" fill="#ffd21f"/>' },
   sort: { does: t("Rührt alles einmal um"), type: () => "SORT (REVERSE CHAOS) UTF-8 ALL", echo: () => ["SORT 64 1 63 2 62 3 61 4"], answer: [t("Sortiert nach Geschmack."), t("Ordnung ist das halbe Essen.")],
     icon: '<path d="M20 34H66L56 22M80 66H34L44 78" fill="none" stroke-width="12"/>' },
@@ -78,51 +78,19 @@ const SHOP = [[t("Hosentasche"), 5, 499, t("Nur heute (jeden Tag)")], [t("Famili
 const CHECKOUT = [t("Karte wird gesucht …"), t("Unterm Sofa nachgesehen …"), t("Bank angerufen. Sie lacht noch …")], money = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
 const FULL = 99, SOLD_OUT = 3;   // mehr Züge passen nicht in den Vorrat, öfter verkauft der Laden in einem Level nichts
 
+let micro = null, story = null;   // die Minispiele, geladen beim ersten Zauber, und die Geschichte
 let saved = null, match = null, run = null, generous = true, bored = 0;   // run: alles, was gerade zu sehen ist
-const spare = { level: 1, stars: "", mails: [], spells: { search: 2, move: 2, expunge: 2, store: 1, idle: 1, sort: 1 }, sound: true, music: true, fails: 0, moves: 0, counted: 0, spent: 0, day: 0, streak: 0, best: [], open: false, who: "", rev: 0 };
+const spare = { level: 1, stars: "", mails: [], spells: { search: 2, move: 2, expunge: 2, store: 1, idle: 1, sort: 1 }, sound: true, music: true, fails: 0, moves: 0, counted: 0, spent: 0, day: 0, streak: 0, best: [], open: false, plain: false, seen: 0, who: "", rev: 0 };
 
 // --- Bilder ---
 //
 // Jedes Teil ist einmal gezeichnet und wird danach nur noch kopiert. Alle Formen liegen in einem Kasten von 100 mal 100.
 
-const ART = [
-  [["M14 42Q14 25 30 25H70Q86 25 86 42V60Q86 77 70 77H30Q14 77 14 60Z", "#f2708d"], ["M14 42Q14 25 30 25H70Q86 25 86 42Q86 56 70 56H30Q14 56 14 42Z", "#ffb0c0"], ["M32 38h.1M52 45h.1M66 35h.1M44 33h.1M60 68h.1M30 67h.1", "", "#d8405f", 7]],
-  [["M31 85A17 17 0 0 1 15 61L61 15A17 17 0 0 1 85 39L39 85Q35 87 31 85Z", "#4b86f5"], ["M38 38L62 62L85 39A17 17 0 0 0 61 15Z", "#fff"], ["M27 63L34 56", "", "#fff", 7]],
-  [["M15 84L9 30L31 45L50 14L69 45L91 30L85 84Z", "#ffd21f"], ["M62 49Q52 40 43 48Q37 55 37 61Q37 67 43 74Q52 82 62 73", "", INK, 8], ["M30 57H53M30 66H51", "", INK, 6]],
-  [["M50 13A37 37 0 1 1 49.900 13Z", "#2fb36a"], ["M50 14V28M50 72V86M14 50H28M72 50H86M24.500 24.500L34.500 34.500M65.500 65.500L75.500 75.500M75.500 24.500L65.500 34.500M34.500 65.500L24.500 75.500", "", "#fff", 9], ["M50 31A19 19 0 1 1 49.900 31Z", "#fff"], ["M50 39L53.500 46.500L61.500 47.500L55.500 53L57 61L50 57L43 61L44.500 53L38.500 47.500L46.500 46.500Z", "#2fb36a", INK, 3]],
-  [["M34 48Q46 24 65 38Q74 42 91 29Q85 53 91 79Q74 64 65 72Q46 86 32 66L46 58Z", "#9a63f0"], ["M62 43Q70 56 62 68", "", INK, 5], ["M73 50L80 56L73 62", "", "#cdb0ff", 6], ["M52 46h.1", "", "#fff", 15], ["M51 47h.1", "", INK, 7], ["M14 12V62Q14 74 23 74Q31 74 31 62", "", INK, 14], ["M14 12V62Q14 74 23 74Q31 74 31 62", "", "#ffd21f", 6]],
-  [["M16 38H84V84H16Z", "#f0913a"], ["M16 38L28 19H72L84 38Z", "#ffbe7a"], ["M43 19H57L60 38H40Z", CREAM, INK, 4], ["M50 40A19 19 0 1 1 49.900 40Z", "#e0304f"], ["M50 49V60M50 69h.1", "", "#fff", 8]],
-  [["M39 25H51V46H39Z", "#dfe8ec"], ["M21 10H69V27H21Z", "#e0304f"], ["M25 40H65V80H25Z", "#23c4c0"], ["M11 74H79V91H11Z", "#e0304f"], ["M36 50V65", "", "#fff", 7], ["M65 66Q78 66 78 54", "", INK, 7], ["M78 26A14 14 0 1 1 77.900 26Z", "#fff"], ["M78 40L84 34", "", INK, 5]],
-];
 /** Sieben Teile stehen auf der Karte, höchstens sechs liegen auf dem Tisch: Für die Pumpe setzt reihum ein anderes aus. */
 let dishes = [0, 1, 2, 3, 4, 5];
 const serve = n => dishes.map((_, i) => i === [3, 4, 5, 1, 2][(n - 1) % 5] ? 6 : i);
-const MAIL = [["M9 26H91V80H9Z", "#fff"], ["M9 26L50 60L91 26Z", "#ffd9df"], ["M27 57L42 62M73 57L58 62", "", INK, 6], ["M36 68h.1M64 68h.1", "", INK, 8]];
-const BOSS = [["M20 34L6 8L38 26Z", "#e0304f"], ["M80 34L94 8L62 26Z", "#e0304f"], ["M7 28H93V90H7Z", "#fff"], ["M7 28L50 52L93 28Z", "#ffd9df"], ["M22 47L43 56M78 47L57 56", "", INK, 7], ["M35 62h.1M65 62h.1", "", "#e0304f", 9],
-  ["M28 71H72Q70 86 50 86Q30 86 28 71Z", INK], ["M36 72L41 79L46 72ZM54 72L59 79L64 72Z", "#fff", "#fff", 2]];
 const LID = [["M50 8A42 42 0 1 1 49.900 8Z", "#fff"]];
 
-function paint(ctx, shapes, sticker = true) {
-  ctx.lineJoin = ctx.lineCap = "round";
-  if (sticker) {   // heller Rand um das Ganze, so heben sich die dunklen Umrisse vom Feld ab
-    ctx.strokeStyle = CREAM;
-    ctx.lineWidth = 15;
-    for (const [d, fill] of shapes) if (fill) ctx.stroke(new Path2D(d));
-  }
-  for (const [d, fill, line = INK, wide = 6] of shapes) {
-    const path = new Path2D(d);
-    if (fill) { ctx.fillStyle = fill; ctx.fill(path); }
-    ctx.strokeStyle = line;
-    ctx.lineWidth = wide;
-    ctx.stroke(path);
-  }
-}
-function sheet(size, draw) {
-  const canvas = el("canvas", { width: Math.ceil(size), height: Math.ceil(size) }), ctx = canvas.getContext("2d");
-  ctx.scale(size / 100, size / 100);
-  draw(ctx);
-  return canvas;
-}
 const picture = shapes => graft(svg("svg", { viewBox: "0 0 100 100", "aria-hidden": "true" }), shapes.map(([d, fill, line = INK, wide = 6]) =>
   `<path d="${d}" fill="${fill || "none"}" stroke="${line}" stroke-width="${wide}" stroke-linejoin="round" stroke-linecap="round"/>`).join(""));
 const ASPIC = [["M50 14Q84 10 84 40Q90 84 52 86Q12 90 16 48Q14 14 50 14Z", "#ffb52e"], ["M32 32q8-8 20-7", "", "#fff", 7]], CHAIN = [["M34 48V38A16 16 0 0 1 66 38V48", ""], ["M24 46H76V84H24Z", "#c9d4da"], ["M50 60V70", "", INK, 8]];
@@ -865,14 +833,19 @@ function draw(a, b) {
   act(steps).then(speak);
 }
 async function cast(name, at) {
-  const { type: words, echo, answer } = MAGIC[name], mine = tag(), before = match.moves;
+  const { type: words, echo, answer } = MAGIC[name], mine = tag(), before = match.moves, here = run;
   run.busy = run.casting = true;
   run.aim = "";
+  drawSpells();
+  const strength = saved.plain ? 1 : await contest(here);
+  if (run !== here || strength === null) return;
+  run.field.focus({ preventScroll: true });
   saved.spells[name]--;
   dirty = true;
   drawSpells();
   await type(`${mine} ${words(at, match.cells[at] || {})}`);
-  const steps = match.cast(name, at), hit = steps[0].gone?.map(one => one.at + 1) || steps[0].made?.map(one => one.at + 1) || [];
+  const steps = match.cast(name, at, strength), hit = steps[0].gone?.map(one => one.at + 1) || steps[0].made?.map(one => one.at + 1) || [];
+  print(`* OK [STRENGTH ${strength + 1}/3]`);
   for (const line of echo(hit)) print("* " + line);
   noise.magic();
   shout(name.toUpperCase(), "#a5e3c4");
@@ -882,6 +855,16 @@ async function cast(name, at) {
   run.casting = false;
   print(`${mine} OK ${some(answer)}`, "good");
   speak();
+}
+/** Fünf Sekunden Können vor jedem Zauber. Klemmt das Minispiel, wirkt der Zauber ganz normal. */
+async function contest(here) {
+  try {
+    micro ??= await import("./micro.js");
+    return run === here ? await micro.duel(here.tray, { pace: Math.min(1.45, 1 + (run.number - 1) * .005), keys: run.keyed, say: text => { here.spoken.textContent = text; } }) : null;
+  } catch (error) {
+    console.error(error);
+    return 1;
+  }
 }
 /** NOOP tut nichts. Wer trotzdem dranbleibt, wird belohnt, einmal. */
 async function nothing() {
@@ -1086,7 +1069,8 @@ function begin(n) {
   run.trophy.classList.remove("lit");
   run.bar.style.width = "0";
   run.marks.forEach((mark, i) => { mark.classList.remove("lit"); mark.style.left = match.goal.stars[i] / (match.goal.stars[1] * 1.08) * 100 + "%"; });
-  run.title.textContent = t("Level {0}", number.format(n));
+  run.title.textContent = t("Level {0}", number.format(n)) + (plus(n) ? ", " + plusName(n) : "");
+  document.documentElement.classList.toggle("plus", plus(n) > 0);
   drawMoves(match.moves);
   drawSpells();
   noise.rushed(false);
@@ -1119,10 +1103,48 @@ function card(...content) {
 }
 const button = (text, click, className = "solid go") => el("button", { type: "button", className, textContent: text, on: { click } });
 
+// --- Die Geschichte ---
+
+export const LAST = 36, SCENES = [1, 3, 6, 9, 12, 13, 16, 19, 22, 24, 25, 28, 31, 34, 36, 37];
+/** Welche Szene vor Level n kommt, 0 heißt: keine. Nach dem Ende geht es als New Game+ weiter, mit einer Szene vor jedem Endgegner. */
+const scene = n => n <= LAST + 1 ? SCENES.includes(n) && n : n % LAST === 1 ? 73 : n % 12 ? 0 : 48 + (n / 12 + 2) % 3 * 12;
+const plus = n => Math.floor((n - 1) / LAST), plusName = n => t("New Game+") + (plus(n) > 1 ? " " + number.format(plus(n)) : "");
+/** Zeigt, was vor Level n noch nicht erzählt ist, und danach dessen Karte. -> ob es etwas zu erzählen gibt */
+function plot(n) {
+  const first = !saved.seen && n > 1, key = first ? 1 : scene(n);   // wer schon vor der Geschichte gespielt hat, bekommt erst einmal den Anfang
+  if (!key) return false;
+  watch(key).then(shown => {
+    if (!shown) return;
+    saved.seen = first ? 1 : n;
+    dirty = true;
+    if (first || n % LAST !== 1 || n < LAST) return invite(n);
+    for (const name of SPELLS) saved.spells[name] = Math.min(99, (saved.spells[name] || 0) + 1);
+    drawSpells();
+    noise.win();
+    rain(true);
+    card(el("h2", { textContent: plusName(n) }), el("p", {}, el("strong", { textContent: plus(n) > 1 ? t("Noch eine Runde geschafft!") : t("Geschichte geschafft!") })), el("p", { textContent: t("Und schon ist das Postfach wieder voll. Deine Sterne, Zauber und Rekorde behältst du, die Minispiele werden flotter, und von jedem Zauber gibt es einen dazu.") }),
+      el("p", { className: "gifts" }, ...SPELLS.map(name => el("code", { textContent: name.toUpperCase() }))), button(t("Weiter fressen"), () => invite(n)));
+    keep();
+  }).catch(crash);
+  return true;
+}
+/** -> ob sie bis zum Ende lief. Klemmt die Geschichte, geht es ohne sie weiter. */
+async function watch(key) {
+  const here = run;
+  run.card.hidden = true;
+  try {
+    story ??= await import("./story.js");
+    if (run === here) await story.tell(key, $("view-spiel"));
+  } catch (error) {
+    console.error(error);
+  }
+  return run === here;
+}
+
 /** Die Karte vor dem Level: worum es geht. Schon geschaffte lassen sich noch einmal spielen. */
 function invite(n) {
   begin(n);
-  if (ration(n)) return;
+  if (ration(n) || n === saved.level && saved.seen < n && plot(n)) return;
   const { goal } = match, [from, subject] = MAILS[(n - 1) % MAILS.length], turn = (by, label) => { const to = n + by, b = el("button", { type: "button", className: "turn", "aria-label": label, title: label, disabled: to < 1 || to > saved.level, textContent: by < 0 ? "‹" : "›", on: { click: () => { noise.open(); noise.pick(); invite(to); } } }); return b; };
   const how = n === 1 ? t("Zieh ein Teil neben zwei gleiche. Vier in einer Reihe räumen später eine ganze Zeile ab, eine Ecke explodiert, und fünf fressen alles von einer Sorte.") :
     goal.boss ? t("Endgegner! Jede Kalorie tut ihm weh, gefressene Spammails am meisten. Alle drei Züge schlägt er zurück.") :
@@ -1130,7 +1152,8 @@ function invite(n) {
     goal.locks && goal.aspic ? t("Alles auf einmal: Sülze, Ketten und Spam. Der Koch hatte schlechte Laune.") : goal.aspic ? t("Unter den Teilen klebt Sülze. Räum darüber ab, dann ist sie weg.") : goal.locks ? t("Kettenbriefe hängen fest. Räum daneben ab, dann springt das Schloss auf.") : t("Friss, was oben steht, bevor dir die Züge ausgehen.");
   card(el("div", { className: "pager" }, turn(-1, t("Voriges Level")), el("h2", { textContent: t("Level {0}", number.format(n)) }), turn(1, t("Nächstes Level"))), stars(n) ? rating(stars(n)) : null,
     el("p", { className: "subject" }, el("span", { textContent: t("Von: {0}", from) }), el("strong", { textContent: subject })), el("ul", { className: "aims" }, ...chips(goals())), el("p", { textContent: how }),
-    el("p", { textContent: t("Dafür hast du {0} Züge.", number.format(goal.moves)) }), button(t("Los geht’s"), start));
+    el("p", { textContent: t("Dafür hast du {0} Züge.", number.format(goal.moves)) }), button(t("Los geht’s"), start),
+    scene(n) && saved.seen >= n ? button(t("Szene noch mal ansehen"), () => watch(scene(n)).then(shown => { if (shown) invite(n); }).catch(crash), "plain") : null);
 }
 async function start() {
   noise.open();
@@ -1238,6 +1261,8 @@ function album() {
     el("div", { className: "pages", tabIndex: 0, role: "region", "aria-labelledby": "album-title" },
       el("ul", { className: "menu", "aria-label": t("Speisekarte") }, ...MENU.map((why, i) => el("li", {}, picture(ART[i] || MAIL), el("div", {}, el("strong", { textContent: NAMES[i] || t("Spammail") }), el("span", { textContent: why }))))),
       el("p", { textContent: t("{0} von {1} Spammails gekostet.", number.format(saved.mails.length), number.format(MAILS.length)) }), el("ol", {}, ...MAILS.map(([from, subject], i) => saved.mails.includes(i) ? el("li", {}, el("span", { textContent: from }), el("strong", { textContent: subject })) : el("li", { className: "missing" }, el("span", { textContent: "???" }), el("strong", { textContent: t("Noch nicht gefressen") }))))),
+    el("label", { className: "join" }, el("input", { type: "checkbox", checked: saved.plain, on: { change: event => { saved.plain = event.target.checked; dirty = true; keep(); } } }), el("span", {}, t("Zaubern ohne Minispiel"),
+      el("small", { textContent: t("Dann wirkt jeder Zauber normal stark, nie schwach und nie stark.") }))),
     el("div", { className: "actions" }, el("button", { type: "button", className: "solid", textContent: t("Zuklappen"), on: { click: () => box.close() } })));
   box.addEventListener("close", () => box.remove());
   document.body.append(box);
@@ -1249,7 +1274,7 @@ function album() {
 const whole = stand => { const all = { ...spare, ...stand, spells: { ...spare.spells, ...stand.spells }, mails: [...stand.mails || []] }; delete all.table; return all; };   // die Rekorde der anderen gehören nicht dazu
 /** Zwei Geräte haben gespielt: Der Fortschritt zählt von beiden, der Rest vom neueren Stand */
 const unite = (newer, mine) => ({
-  ...newer, level: Math.max(newer.level, mine.level), fails: mine.level > newer.level ? mine.fails : newer.fails, mails: [...new Set([...newer.mails, ...mine.mails])],
+  ...newer, level: Math.max(newer.level, mine.level), fails: mine.level > newer.level ? mine.fails : newer.fails, mails: [...new Set([...newer.mails, ...mine.mails])], seen: Math.max(newer.seen, mine.seen),
   stars: Array.from({ length: Math.max(newer.stars.length, mine.stars.length) }, (_, i) => Math.max(newer.stars[i] || 0, mine.stars[i] || 0)).join(""),
   best: [...newer.best, ...mine.best.filter(one => !newer.best.some(other => String(other) === String(one)))].sort((a, b) => b[0] - a[0]).slice(0, 10),
 });
@@ -1316,7 +1341,7 @@ export async function enter() {
   if (location.hash !== "#spiel" || run) return;
   if (!dirty || saved.who !== there.who) { saved = there; dirty = false; }
   else if (saved.rev !== there.rev) saved = unite(there, saved);   // das letzte Speichern ist gescheitert
-  const spell = (name, does, icon) => el("button", { type: "button", className: "spell", title: does, on: { click: () => choose(name) } },
+  const spell = (name, does, icon) => el("button", { type: "button", className: "spell", title: does, on: { click: event => { run.keyed = !event.detail; choose(name); } } },
     graft(svg("svg", { viewBox: "0 0 100 100", "aria-hidden": "true" }), `<g stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" fill="none">${icon}</g>`), el("code", { textContent: name.toUpperCase() }), el("small", { textContent: does }), name === "noop" ? null : el("b"));
   const spells = Object.fromEntries(SPELLS.map(name => [name, spell(name, MAGIC[name].does, MAGIC[name].icon)]));
   const field = el("canvas", { id: "field", tabIndex: 0, role: "application", "aria-label": t("Spielfeld. Mit den Pfeiltasten wählen, mit der Leertaste greifen, dann mit einer Pfeiltaste tauschen."), on: { pointerdown: press, pointermove: drag, pointerup: letGo, pointercancel: letGo, pointerleave: () => { if (run) run.over = -1; }, keydown: keys } });
@@ -1356,9 +1381,11 @@ export async function enter() {
 }
 
 export function leave() {
-  document.documentElement.classList.remove("playing");   // auch wenn beim Aufbauen etwas schiefging: Die Menüs müssen zurückkommen
+  document.documentElement.classList.remove("playing", "plus");   // auch wenn beim Aufbauen etwas schiefging: Die Menüs müssen zurückkommen
   if (!run) return;
   keep();
+  micro?.quit();
+  story?.close();
   cancelAnimationFrame(run.next);
   clearInterval(run.nudge);
   removeEventListener("resize", fit);
