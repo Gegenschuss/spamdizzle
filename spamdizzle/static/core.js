@@ -148,11 +148,13 @@ export function toast(text, bad = false, offer = null) {
 }
 export const complain = error => { if (error.status !== 401) toast(error.message, true); };
 
-export function ask(title, text, yes) {
+/** careful: Hier ginge etwas verloren, also steht die Tastatur zuerst auf „Abbrechen“ */
+export function ask(title, text, yes, careful = false) {
   $("confirm-title").textContent = title;
   $("confirm-text").textContent = text;
   $("confirm-yes").textContent = yes;
   $("confirm").showModal();
+  if (careful) $("confirm-no").focus();
   return new Promise(resolve => {
     $("confirm-yes").onclick = () => { resolve(true); $("confirm").close(); };
     $("confirm-no").onclick = () => $("confirm").close();

@@ -67,7 +67,7 @@ let typed = false;   // steht im Formular etwas, das noch nicht gespeichert ist?
 async function turn(name) {
   if (typed && editing !== null) {
     if (name === editing) return $("editor").classList.add("shown");
-    if (!await ask(t("Änderungen verwerfen?"), editing ? t("Was du bei {0} eingetragen hast, ist noch nicht gespeichert.", editing) : t("Das neue Postfach ist noch nicht gespeichert."), t("Verwerfen"))) return;
+    if (!await ask(t("Änderungen verwerfen?"), editing ? t("Was du bei {0} eingetragen hast, ist noch nicht gespeichert.", editing) : t("Das neue Postfach ist noch nicht gespeichert."), t("Verwerfen"), true)) return;
   }
   open(name);
 }
@@ -364,7 +364,7 @@ const save = (data, button) => once(button, async () => {
 
 async function remove() {
   const name = editing;
-  if (!await ask(t("{0} entfernen?", name), t("Der Filter lässt das Postfach dann in Ruhe. Mails und Gelerntes bleiben, das gespeicherte Passwort wird gelöscht."), t("Entfernen"))) return;
+  if (!await ask(t("{0} entfernen?", name), t("Der Filter lässt das Postfach dann in Ruhe. Mails und Gelerntes bleiben, das gespeicherte Passwort wird gelöscht."), t("Entfernen"), true)) return;
   try {
     state.settings = await api("accounts/delete", { name });
     toast(t("{0} ist entfernt.", name));

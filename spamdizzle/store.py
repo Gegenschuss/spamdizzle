@@ -787,12 +787,16 @@ class Store:
 
     def mails(self, kind="all", text="", before=None, limit=50, account="", without=()):
         """Entscheidungen, neueste zuerst, als Wörterbücher. without: Postfächer, die nicht dazugehören"""
-        like = "%" + re.sub(r"([\\%_])", r"\\\1", text) + "%"
+        # Jedes Wort muss irgendwo stehen, egal in welcher Reihenfolge. SQLite sieht nur bei a bis z über die Schreibweise hinweg.
+        found, words = "", []
+        for word in text.split()[:8]:
+            likes = ["%" + re.sub(r"([\\%_])", r"\\\1", one) + "%" for one in dict.fromkeys((word, word.lower(), word.upper(), word.capitalize()))]
+            found += " AND (" + " OR ".join(["sender LIKE ? ESCAPE '\\' OR subject LIKE ? ESCAPE '\\'"] * len(likes)) + ")"
+            words += [one for one in likes for _ in "ab"]
         rows = self._rows("SELECT id, ts, account, sender, subject, label, score, reason, action, truth, fixed"
-                          + self._MAILS + "WHERE " + self.KINDS[kind] + " AND id<? AND (sender LIKE ? ESCAPE '\\' "
-                          "OR subject LIKE ? ESCAPE '\\') AND ? IN ('', account) AND account NOT IN (%s) ORDER BY id DESC LIMIT ?"
+                          + self._MAILS + "WHERE " + self.KINDS[kind] + " AND id<?" + found + " AND ? IN ('', account) AND account NOT IN (%s) ORDER BY id DESC LIMIT ?"
                           % ",".join("?" * len(without)),
-                          (2**62 if before is None else before, like, like, account, *without, limit))
+                          (2**62 if before is None else before, *words, account, *without, limit))
         names = "id ts account sender subject label score reason action truth fixed".split()
         return [dict(zip(names, row)) for row in rows]
 

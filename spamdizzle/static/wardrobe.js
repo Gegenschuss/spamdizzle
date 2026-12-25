@@ -460,7 +460,7 @@ function costumes() {
     event.preventDefault();
     const title = name.value.trim().replace(/\s+/g, " ");
     once(event.submitter || name, async () => {
-      if (own().some(([one]) => one === title) && !await ask(t("„{0}“ ersetzen?", title), t("Unter diesem Namen hängt schon ein Kostüm im Schrank."), t("Ersetzen"))) return;
+      if (own().some(([one]) => one === title) && !await ask(t("„{0}“ ersetzen?", title), t("Unter diesem Namen hängt schon ein Kostüm im Schrank."), t("Ersetzen"), true)) return;
       selected = title;
       await closetRequest({ keep: title, look }, pick(LINES.keep));
     });
@@ -474,7 +474,7 @@ function costumes() {
     manage.replaceChildren(el("strong", { textContent: now }),
       el("button", { type: "button", className: "verdict", textContent: t("Mit dem jetzigen ersetzen"), on: { click: event => once(event.target, () => closetRequest({ keep: now, look }, pick(LINES.keep))) } }),
       el("form", { on: { submit: event => { event.preventDefault(); selected = rename.value.trim(); closetRequest({ rename: now, to: rename.value }).then(done => { if (!done) selected = now; }); } } }, rename, el("button", { className: "verdict", textContent: t("Umbenennen") })),
-      el("button", { type: "button", className: "verdict", textContent: t("Wegwerfen"), on: { click: async () => { if (await ask(t("„{0}“ wegwerfen?", now), t("Das Kostüm verschwindet aus dem Schrank. Was Dieter gerade trägt, bleibt an."), t("Wegwerfen"))) { selected = ""; closetRequest({ drop: now }); } } } }));
+      el("button", { type: "button", className: "verdict", textContent: t("Wegwerfen"), on: { click: async () => { if (await ask(t("„{0}“ wegwerfen?", now), t("Das Kostüm verschwindet aus dem Schrank. Was Dieter gerade trägt, bleibt an."), t("Wegwerfen"), true)) { selected = ""; closetRequest({ drop: now }); } } } }));
   };
   updates.push(drawManage);
   const pattern = el("input", { autocomplete: "off", spellcheck: false, placeholder: t("Schnittmuster hier einfügen"), "aria-label": t("Schnittmuster hier einfügen"), on: { input: () => {

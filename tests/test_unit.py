@@ -944,6 +944,15 @@ class StoreTest(TempCase):
         s.learn("c", {"brief"}, "ham")
         self.assertFalse(s.renew_model(update=True))              # das hat Zeit
 
+    def test_search(self):
+        """Jedes Wort zählt für sich, auch über Absender und Betreff verteilt, und Umlaute stören nicht"""
+        s = self.store()
+        for n, (sender, subject) in enumerate((("Müller@studio.example", "Rechnung über 100 % Übergröße"), ("shop@x.example", "ÜBERRASCHUNG_eins"), ("a@b.example", "Hallo"))):
+            s.add_verdicts("t", [engine.Judged(n, "k%d" % n, "", (), sender, subject, engine.Verdict("ham", .1, "gelernt", []))], "behalten")
+        for text, found in (("", ["Müller", "a", "shop"]), ("rechnung müller", ["Müller"]), ("MÜLLER 100", ["Müller"]), ("übergröße", ["Müller"]), ("überraschung", ["shop"]),
+                            ("müller hallo", []), ("%", ["Müller"]), ("_", ["shop"]), ("  hallo  ", ["a"]), ("\\", []), ("x " * 60, ["Müller", "a", "shop"])):
+            self.assertEqual(sorted(m["sender"].partition("@")[0] for m in s.mails(text=text)), found, text)
+
     def test_older_database_is_completed(self):
         path = os.path.join(self.dir, "state", "a.db")
         os.makedirs(os.path.dirname(path))

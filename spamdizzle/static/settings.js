@@ -181,7 +181,7 @@ function drawBooks() {
         el("button", { className: "plain", type: "button", textContent: t("Abgleichen"), "data-busy": t("Läuft …"), on: { click: act("books/sync", t("Adressbuch abgeglichen.")) } }),
         el("button", { className: "plain", type: "button", textContent: t("Entfernen"), on: { click: async event => {
           const button = event.target;
-          if (await ask(t("Adressbuch entfernen?"), t("Der Filter vergisst die Adressen aus {0}. Am Adressbuch selbst ändert sich nichts.", book.name), t("Entfernen"))) {
+          if (await ask(t("Adressbuch entfernen?"), t("Der Filter vergisst die Adressen aus {0}. Am Adressbuch selbst ändert sich nichts.", book.name), t("Entfernen"), true)) {
             act("books/delete", t("Adressbuch entfernt."))({ target: button });
           }
         } } })));

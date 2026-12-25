@@ -77,14 +77,14 @@ $("file").addEventListener("change", async () => {
   if (!file) return;
   const stand = file.size < 1e5 ? checked(chapters(await file.text().then(JSON.parse).catch(() => null))) : null;
   if (!stand) return toast(t("Diese Datei ist kein Spielstand."), true);
-  if (kept().level && !await ask(t("Spielstand ersetzen?"), t("Der jetzige ist dann weg."), t("Ersetzen"))) return;
+  if (kept().level && !await ask(t("Spielstand ersetzen?"), t("Der jetzige ist dann weg."), t("Ersetzen"), true)) return;
   replace(stand);
   state.overview.total.eaten = Math.max(state.overview.total.eaten, stand.counted || 0);
   describe();
   hop();
 });
 $("wipe").addEventListener("click", async () => {
-  if (!await ask(t("Spielstand löschen?"), t("Danach geht es wieder ganz von vorn los."), t("Löschen"))) return;
+  if (!await ask(t("Spielstand löschen?"), t("Danach geht es wieder ganz von vorn los."), t("Löschen"), true)) return;
   wipe();
   state.overview.total.eaten = GIFT;
   describe();

@@ -29,7 +29,7 @@ export function pantry(there, { go, drop }) {
       el("span", { className: "tinplate" }, graft(svg("svg", { viewBox: "0 0 100 100", "aria-hidden": "true" }), kept ? tin(ways[MASH] >= CHAPTERS[MASH].size ? GOLD : LABELS[front] || GOLD) : GAP), kept ? el("b", { "aria-hidden": "true", textContent: number.format(level - 1) }) : null),
       el("span", { className: "unseen", textContent: name + ", " }), ...lines),
     kept ? el("button", { type: "button", className: "plain", "aria-label": t("{0} wegwerfen", name), textContent: t("Wegwerfen"), on: { click: async () => {
-      if (!await ask(t("{0} wegwerfen?", name), t("{0} und alle Sterne darin sind dann weg.", plural(level - 1, "geschafftes Level", "geschaffte Level")), t("Wegwerfen")) || !box.open) return;
+      if (!await ask(t("{0} wegwerfen?", name), t("{0} und alle Sterne darin sind dann weg.", plural(level - 1, "geschafftes Level", "geschaffte Level")), t("Wegwerfen"), true) || !box.open) return;
       if (here) { drop(n); return box.close(); }
       try {
         const next = await api("game", { drop: n, who: there.who });
