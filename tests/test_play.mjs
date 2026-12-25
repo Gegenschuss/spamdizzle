@@ -769,23 +769,32 @@ const tests = {
   async typed_commands() {
     const { game, peek } = await load(stand());
     await game.enter();
-    const { terminal, cli } = peek().run, type = async line => { const { length } = terminal.children; cli.value = line; [...$("view-spiel").all()].find(n => n.className === "cli").fire("submit", {}); for (let i = 0; i < 20; i++) await run(33); return terminal.children.slice(length).map(n => n.textContent); };
+    const { terminal, cli } = peek().run, type = async line => { while (terminal.firstChild) terminal.firstChild.remove(); cli.value = line; [...$("view-spiel").all()].find(n => n.className === "cli").fire("submit", {}); for (let i = 0; i < 20; i++) await run(33); return terminal.children.map(n => n.textContent); };
     assert.deepEqual(await type("search"), ["> search", "* Erst das Level anfangen, dann zaubern."]);
     await start(peek);
     assert.deepEqual(await type("   "), []);
-    assert.deepEqual(await type("a001 Look"), ["> a001 Look", "* Speiseröhre. Es geht steil abwärts. Von oben kommt Post.", "* Geheimnis 1 von 36"]);
+    assert.deepEqual(await type("a001 Look"), ["> a001 Look", "* Speiseröhre. Es geht steil abwärts. Von oben kommt Post.", "* Geheimnis 1 von 52"]);
     assert.deepEqual(await type("LOOK"), ["> LOOK", "* Speiseröhre. Es geht steil abwärts. Von oben kommt Post."]);   // kein zweites Mal gezählt
-    assert.deepEqual((await type("sudo make me a sandwich")).at(-1), "* Geheimnis 2 von 36");
+    assert.deepEqual((await type("sudo make me a sandwich")).at(-1), "* Geheimnis 2 von 52");
     assert.deepEqual(await type("<b>constructor</b>"), ["> <b>constructor</b>", "* <B>CONSTRUCTOR</B>: Befehl nicht gefunden. Vermutlich gegessen."]);
-    assert.equal((await type("help")).at(-1), "* Gefunden: 2 von 36");
+    assert.equal((await type("help")).at(-2), "* Gefunden: 2 von 52. Dein Rang: Krümel");
     assert.deepEqual(server.games[""].lore, [0, 5]);
     const { sort } = peek().saved.spells;   // ein getippter Zauber ist ein echter
     await type("SORT");
     assert.equal(await settle(peek), "frei");
     assert.equal(peek().saved.spells.sort, sort - 1);
-    peek().saved.lore.push(...Array.from({ length: 36 }, (_, i) => i).filter(i => ![0, 5, 11].includes(i)));
+    peek().saved.lore.push(...Array.from({ length: 52 }, (_, i) => i).filter(i => ![0, 5, 11].includes(i)));
     assert.match((await type("cat")).at(-1), /Root/);
     assert.ok(cli.classList.contains("root"));
+    assert.match((await type("help")).at(-1), /52 von 52. Dein Rang: Wurzelgemüse/);
+    const { tray } = peek().run, tube = () => tray.classList.contains("tube");
+    await type("CRT");
+    assert.ok(tube());
+    await type("röhre");
+    assert.ok(!tube());
+    for (let i = 0; i < 60; i++) assert.match((await type("w20"))[1], /^\* Du würfelst eine (1?\d|20)\. /);
+    assert.match((await type("STATS"))[1], /Dose der Stufe 3\. /);
+    for (const [line, reply] of [["'; DROP TABLE mails", /Tisch/], [":(){ :|:& };:", /Gabelbombe/], ["127.0.0.1", /schönsten/], ["select * from mails", /Tisch/], ["cd", /schönsten/]]) assert.match((await type(line))[1], reply);
     game.leave();
   },
   async secret_keys() {

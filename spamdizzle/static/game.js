@@ -780,6 +780,7 @@ function blocky() {
   if (match) drawSpells();
   return pixel;
 }
+const tube = () => run.tray.classList.toggle("tube");
 /** Jemand hat selbst etwas eingetippt. Was es alles versteht, steht in shell.js. */
 async function command(event) {
   event.preventDefault();
@@ -792,7 +793,7 @@ async function command(event) {
   if (run !== here) return;
   const before = saved.lore.length;
   const lines = shell.answer(line, {
-    lore: saved.lore, moves: match.moves, place: Math.floor((run.number - 1) / 12) % 3, pixel: blocky,
+    lore: saved.lore, moves: match.moves, place: Math.floor((run.number - 1) / 12) % 3, level: run.number, pixel: blocky, tube,
     cast(name) { if (name !== "noop" && (!run.started || run.busy)) return false; choose(name); return true; },
     eat() { chomp(); noise.crunch(3, 4); }, boom() { shock(16); noise.boom(1); }, sparkle() { rain(); noise.magic(); }, cheer() { hop(); noise.cheer(2); },
   });
