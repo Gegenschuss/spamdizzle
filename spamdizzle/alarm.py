@@ -172,7 +172,8 @@ def put(account, title, text, key):
 
     def there():
         found = box.search("UNDELETED", "HEADER", "Message-ID", '"%s"' % key)
-        return sorted(m.uid for m in box.fetch(found, "BODY.PEEK[HEADER.FIELDS (DATE)]") if time.time() - when_received(m.received) < AFTER)
+        return sorted(m.uid for m in box.fetch(found, "BODY.PEEK[HEADER.FIELDS (RECEIVED)]")
+                      if not m.raw.strip() and time.time() - when_received(m.received) < AFTER)   # verschickt hat sie niemand: Sonst könnte jeder die Warnung unterdrücken
     try:
         box.select(account.inbox, readonly=False)
         if not there():

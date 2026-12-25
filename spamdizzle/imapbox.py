@@ -104,7 +104,10 @@ def imap_date(days_ago):
 def when_received(received):
     """Wann der Server die Mail bekam (INTERNALDATE), als Zeitstempel"""
     when = imaplib.Internaldate2tuple(b'INTERNALDATE "%s"' % received.encode("ascii", "replace"))
-    return time.mktime(when) if when else time.time()
+    try:
+        return time.mktime(when) if when else time.time()
+    except (OverflowError, ValueError):   # etwa aus dem Jahr 1
+        return 0.0
 
 
 def _number(raw):

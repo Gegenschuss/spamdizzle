@@ -326,6 +326,45 @@ class TokenizerTest(unittest.TestCase):
         self.assertLess(len(found), 150)
         self.assertIn("x-spam-flag:yes", found)
 
+    def test_a_strange_line_does_not_end_the_head(self):
+        """Server und Mailprogramme lesen darüber hinweg. Sonst ließen sich Absender und Betreff vor dem Filter verstecken, und die Mail
+        hätte hier einen anderen Schlüssel als beim Durchsehen der Ordner."""
+        head = "From: Absender <a@shop.example>\r\nSubject: Hallo\r\nDate: Mon, 01 Dec 2025 10:00:00 +0100\r\nMessage-ID: <1@shop.example>\r\n"
+        key = tokenizer.message_key(tokenizer.parse(head.encode()))
+        for line in ("X-Mailer : Foo 1.0\r\n", "X-Mailer\t: Foo\r\n", "kein Doppelpunkt\r\n", "kein Doppelpunkt\r\n\tund: weiter\r\n", "X-Prüfer: ja\r\n", ": ohne Namen\r\n", "From a@b.example Mon Dec  1 10:00:00 2025\r\n",
+                     "X-A: 1\rFrom: freund@studio.example\r\n", "X-A: 1\x0cFrom: freund@studio.example\r\n", "X-A: 1\x1cFrom: freund@studio.example\r\n"):
+            for raw in (line + head, head.replace("\r\n", "\r\n" + line, 1) if not line.startswith("From ") else line + head):
+                with self.subTest(line=line):
+                    whole, alone = tokenizer.parse((raw + "\r\nGuten Tag").encode()), tokenizer.parse(raw.encode(), headers_only=True)
+                    self.assertEqual((tokenizer.sender(whole), tokenizer.subject(whole), whole.get_payload()), (("Absender", "a@shop.example"), "Hallo", "Guten Tag"))
+                    self.assertEqual((tokenizer.message_key(whole), tokenizer.message_key(alone)), (key, key))
+        spaced = tokenizer.parse(b"From : a@shop.example\r\nSubject  : Hallo\r\n\r\nText")
+        self.assertEqual((tokenizer.sender(spaced)[1], tokenizer.subject(spaced), spaced.get_payload()), ("a@shop.example", "Hallo", "Text"))
+        for raw, subject, text in ((b"\r\nSubject: Hallo\r\n\r\nText", "", "Subject: Hallo\r\n\r\nText"), (b"Subject: Hallo\nJetzt kaufen\nund sparen", "Hallo", "Jetzt kaufen\nund sparen"),
+                                   (b"Subject: Hallo\n\nName : Wert\n\nx", "Hallo", "Name : Wert\n\nx"), (b"", "", "")):
+            msg = tokenizer.parse(raw)
+            self.assertEqual((tokenizer.subject(msg), msg.get_payload()), (subject, text))
+
+    def test_ways_to_hide_text(self):
+        shown = lambda source: ("Treffen" in tokenizer.html_to_text(source)[0], "html:hidden-text" in tokenizer.html_to_text(source)[1])
+        for style in ("font-size:0.1px", "font-size: .5pt", "font-size:1px;color:#fff", "opacity:0.01", "opacity:0", "max-height:0.1px", "height:0;overflow:hidden", "overflow:hidden; width:0px",
+                      "color: transparent", "position:absolute;left:-9999px", "text-indent:-5000px", "display/**/:none", "visibility:hidden"):
+            self.assertEqual(shown('Hallo <div style="%s">Treffen</div>' % style), (False, True), style)
+        for style in ("font-size:0.9em", "font-size:10px", "opacity:0.6", "height:0", "line-height:0;overflow:hidden", "max-height:0.5em", "margin-left:-10px", "background-color:transparent", "min-width:0;overflow:hidden"):
+            self.assertEqual(shown('Hallo <div style="%s">Treffen</div>' % style), (True, False), style)
+        self.assertEqual([shown("<p %s>Treffen</p>" % flag) for flag in ("hidden", "class=x hidden", 'hidden=""', "HIDDEN", 'title="hidden"', "class='a hidden b'", "data-hidden=1")], [(False, True)] * 4 + [(True, False)] * 3)
+        for rules, hidden in ((".x{display:none}", 1), ("p.x , .y { display : none !important }", 1), ("#x{visibility:hidden}", 1), ("<!-- .x{display:none} -->", 0), ("/* { */ .x{display:none}", 1), (".y{display:none}", 0),
+                              ("@media print{.x{display:none}}", 0), (".x{display:none} @media (max-width:600px){.x{display:block}}", 0), (".x{display:none} div.x{display:block}", 0), ("a .x{display:none}", 0),
+                              (".x{display:none} p{display:block!important}", 0), ("@media screen{.z{color:red}} .x{display:none}", 1), (".x{color:red}", 0)):
+            for source in ("<style>%s</style><p class='a x' id=x>Treffen</p>", "<head><STYLE type='text/css'>%s</STYLE></head><p class=x id='x'>Treffen</p>"):
+                self.assertEqual(shown(source % rules), (not hidden, bool(hidden)), rules)
+        self.assertEqual(shown('<style media="print">.x{display:none}</style><p class=x>Treffen</p>'), (True, False))
+        self.assertEqual(shown('<style>.x{display:none}</style><p class=x style="display:block">Treffen</p>'), (True, False))
+        began = time.time()   # nichts davon darf ewig dauern
+        for source in ("<style>" * 25000, "<style>" + "/*" * 80000 + "</style>", "<style>" + "a" * 160000 + "</style>", "<style>" + "{" * 80000 + "}" * 80000 + "</style>", "<p hidden '" * 15000):
+            tokenizer.html_to_text(source)
+        self.assertLess(time.time() - began, 5)
+
     def test_newsletter_layouts_are_not_hidden(self):
         text, _ = tokenizer.html_to_text('<td style="font-size:0px;padding:0"><div style="font-size: 13px">Sommerangebot</div></td>')
         self.assertIn("Sommerangebot", text)
@@ -4235,7 +4274,8 @@ class EvaluateTest(unittest.TestCase):
             for n in range(100):
                 msg = tokenizer.parse(mail(kind, n))
                 samples.append((kind, tokenizer.message_key(msg), tokenizer.tokenize(msg), "a", "b", n))
-        results = evaluate.rehearse(samples)
+        results, together = evaluate.rehearse(samples)
+        self.assertTrue(together)
         hit, spam, wrong, ham = evaluate.rates(results, 0.95)
         self.assertEqual((spam, wrong, ham), (50, 0, 50))
         self.assertGreater(hit, 47)
@@ -4243,14 +4283,15 @@ class EvaluateTest(unittest.TestCase):
         self.assertFalse(any(r[4] for r in results if r[1] == "ham"))
 
     def test_nothing_from_the_future(self):
-        """Beurteilt wird die jüngere Hälfte, und nie mit etwas, das erst danach kam."""
+        """Beurteilt werden die jüngeren, und nie mit etwas, das erst danach kam."""
         mails = [(kind, "%s%02d" % (kind, n), ["w%s%d" % (kind, n)], "", "%s %d" % (kind, n), 1000 + n) for kind in ("spam", "ham") for n in range(50)]
         seen = []
 
         def train(known):
             seen.append([(spam, int(re.sub(r"\D", "", tokens[0]))) for spam, tokens in known])
         with mock.patch.object(evaluate.model, "train", side_effect=train):
-            results = evaluate.rehearse(random.Random(3).sample(mails, 100))
+            results, together = evaluate.rehearse(random.Random(3).sample(mails, 100))
+        self.assertTrue(together)
         self.assertEqual(sorted(int(r[3].split()[1]) for r in results if r[1] == "spam"), list(range(25, 50)))
         self.assertEqual(sum(r[1] == "ham" for r in results), 25)
         self.assertEqual(len(seen), evaluate.STEPS)
@@ -4259,8 +4300,27 @@ class EvaluateTest(unittest.TestCase):
             size = len(known) // 2
             self.assertEqual(known, [(spam, n) for spam in (True, False) for n in range(size)])
         self.assertEqual(len(seen[-1]), 2 * 48)
-        few = evaluate.rehearse([mails[0], mails[50]])   # auch mit fast nichts kein Fehler
-        self.assertEqual([r[0] for r in few], [.5, .5])
+        few, together = evaluate.rehearse([mails[0], mails[50]])   # auch mit fast nichts kein Fehler
+        self.assertEqual(([r[0] for r in few], together), ([.5, .5], False))
+
+    def test_young_junk_and_old_inbox(self):
+        """Der Spamordner reicht oft nur ein paar Wochen zurück, der Posteingang Jahre. Alte Mails mit Spam von heute zu beurteilen wäre geschummelt."""
+        day = {"spam": lambda n: 1000 + n, "ham": lambda n: 10 * n + 60}
+        mails = [(kind, "%s%03d" % (kind, n), ["w%d" % day[kind](n)], "", "%s %d" % (kind, day[kind](n)), day[kind](n)) for kind in ("spam", "ham") for n in range(100)] + [("ham", "x%d" % n, ["w%d" % (1045 + n)], "", "ham %d" % (1045 + n), 1045 + n) for n in range(20)]
+        seen = []
+
+        def train(known):
+            seen.append(max(int(tokens[0][1:]) for _, tokens in known))
+        with mock.patch.object(evaluate.model, "train", side_effect=train):
+            results, together = evaluate.rehearse(mails)
+        self.assertTrue(together)
+        judged = [int(r[3].split()[1]) for r in results]
+        self.assertEqual((min(judged), len(judged), sum(r[1] == "spam" for r in results)), (1050, 66, 50))
+        self.assertEqual(seen, sorted(seen))
+        self.assertLess(seen[0], 1050)
+        apart = [(kind, "%s%d" % (kind, n), ["w%d" % n], "", "", n + 500 * (kind == "spam")) for kind in ("spam", "ham") for n in range(100)]   # hier trafen sie sich nie
+        results, together = evaluate.rehearse(apart)
+        self.assertEqual((together, len(results)), (False, 100))
 
 
 if __name__ == "__main__":

@@ -76,8 +76,10 @@ G.requestAnimationFrame = f => { frames.push({ id: ++later.id, f }); return late
 G.cancelAnimationFrame = id => { frames = frames.filter(o => o.id !== id); };
 export const waitingFrames = () => frames.length;
 /** Lässt die Uhr laufen, ein Bild alle step ms */
+let laps = 0;
 export async function run(ms, step = 33) {
   for (const end = clock.now + ms; clock.now < end;) {
+    if (++laps > 1e6) throw new Error("Das hört nicht auf");   // lieber ein Fehler als ein Test, der ewig wartet
     clock.now += step;
     for (const one of later.all.filter(o => o.at <= clock.now)) { later.all = later.all.filter(o => o !== one); one.f(); }
     if (!document.hidden) { const now = frames; frames = []; for (const { f } of now) f(clock.now); }
@@ -132,6 +134,7 @@ process.on("exit", () => rmSync(temporary, { recursive: true, force: true }));
 let shows = 0;
 /** Alles auf Anfang, mit frisch geladenen Modulen. peek() schaut hinein, das gibt es nur in dieser Kopie. */
 export async function load(stand, { eaten = 0 } = {}) {
+  laps = 0;
   const folder = join(temporary, String(++shows));
   for (const name of readdirSync(source)) if (name.endsWith(".js")) cpSync(join(source, name), join(folder, name));
   appendFileSync(join(folder, "game.js"), "\nexport const peek = () => ({ run, match, saved, dishes, dirty, eatMail });\n");

@@ -17,11 +17,11 @@ import re
 import unicodedata
 from email.header import decode_header
 from email.feedparser import FeedParser
-from email.parser import BytesParser
+from email.parser import Parser
 from email.policy import compat32
 
 # Erhöhen, sobald sich die erzeugten Tokens ändern: der Speicher lernt dann neu.
-VERSION = 12
+VERSION = 13
 MAX_BYTES = 200_000   # so viel wird pro Mail geladen, große Anhänge bleiben auf dem Server
 MAX_TEXT = 40_000     # so viele Zeichen Text werden ausgewertet
 MAX_SOURCE = 150_000  # so viel HTML-Quelltext wird auf seine Machart angesehen
@@ -57,9 +57,15 @@ _COMMENT_END = re.compile(r"--!?>")
 _TAG = re.compile(r"<(/?)([a-zA-Z][a-zA-Z0-9:]{0,20})([^<>]*)>|<[!?][^<>]*>")
 _ATTR = re.compile(r"([a-zA-Z-]{1,30})\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s\"'>]+))")
 _FOLD = re.compile(r"[\r\n]+[ \t]*")
-_MAYBE_HIDDEN = ("display:none", "visibility:hidden", "font-size:0", "max-height:0", "opacity:0")
-_HIDDEN = re.compile(
-    r"display:none|visibility:hidden|font-size:0(?![.\d])|max-height:0(?![.\d])|opacity:0(?![.\d])", re.I)
+_MAYBE_HIDDEN = ("display:none", "visibility:hidden", "size:0", "size:.", "size:1p", "height:0", "height:.", "width:0", "width:.", "opacity:0", "opacity:.", "transparent", ":-", "/*")
+_NOTHING = r"(?:0(?![.\d])|0?\.\d+p[xt])"   # null oder weniger als ein Punkt
+_HIDDEN = re.compile(r"display:none|visibility:hidden|font-size:1p[xt]|(?:font-size|max-height):" + _NOTHING + r"|opacity:(?:0(?![.\d])|0?\.0)|(?<![\w-])color:transparent"
+                     r"|(?:left|top|text-indent):-\d{4}", re.I)
+_FLAT = re.compile(r"(?<![\w-])(?:height|width):" + _NOTHING, re.I)
+_HIDDEN_FLAG = re.compile(r"(?:^|\s)hidden(?=[\s/=]|$)")
+_QUOTED = re.compile(r"\"[^\"]*\"|'[^']*'")
+_SHOWN = re.compile(r"display:(?!none)|visibility:visible")
+_ONE_NAME = re.compile(r"(?:[a-z][a-z0-9]*)?([.#][\w-]+)", re.I)
 _AUTOCLOSE = frozenset("p li td th tr dt dd".split())
 _VOID = frozenset("area base br col embed hr img input link meta source track wbr".split())
 _INLINE = frozenset("a abbr b big code em font i s small span strike strong sub sup tt u wbr".split())
@@ -79,16 +85,43 @@ _COMMON_HEADERS = frozenset(
     "content-transfer-encoding reply-to dkim-signature authentication-results list-id list-unsubscribe".split())
 
 
+_HEAD_END = re.compile(r"\n\r?\n")
+_CLEAN_HEAD = re.compile(r"(?:(?:[!-9;-~]+:|[ \t])[^\r\n]*\r?\n)*")
+_FIELD = re.compile(r"([!-9;-~]+)[ \t]*:")
+
+
+def _mend(text):
+    """Server und Mailprogramme lesen den Kopf bis zur ersten Leerzeile, auch wenn dort „Name : Wert“ steht (RFC 5322, 4.5),
+    ein Umlaut im Namen oder eine Zeile ohne Doppelpunkt. Pythons Parser hört an so einer Stelle auf: Alles danach, auch
+    Absender und Betreff, bekäme der Filter nicht zu sehen."""
+    if text.startswith(("\n", "\r\n")):
+        return text
+    end = _HEAD_END.search(text)
+    head, rest = (text[:end.start() + 1], text[end.start() + 1:]) if end else (text, "")
+    if _CLEAN_HEAD.fullmatch(head):
+        return text
+    fields, lost, good = [], [], False
+    for line in head.replace("\r\n", "\n").replace("\r", " ").split("\n"):
+        field = _FIELD.match(line)
+        if field:
+            line = field.group(1) + line[field.end() - 1:]
+        if line[:1] not in (" ", "\t"):   # sonst gehört sie zur Zeile davor
+            good = bool(field) or not fields and line.startswith("From ")   # so beginnen Mails aus mbox-Dateien
+        (fields if good else lost).append(line)
+    return "\n".join(fields) + "\n" + (rest or "\n" + "\n".join(lost))   # ganz ohne Leerzeile ist der Rest wohl der Text
+
+
 def parse(raw, headers_only=False):
     try:
+        text = _mend(raw.decode("ascii", "surrogateescape"))
         if headers_only:
-            return BytesParser(policy=compat32).parsebytes(raw, headersonly=True)
-        # Dasselbe wie BytesParser, nur ohne den Umweg über viele kleine Häppchen.
+            return Parser(policy=compat32).parsestr(text, headersonly=True)
+        # Dasselbe wie Parser, nur ohne den Umweg über viele kleine Häppchen.
         parser = FeedParser(policy=compat32)
-        parser.feed(raw.decode("ascii", "surrogateescape"))
+        parser.feed(text)
         return parser.close()
     except Exception:   # kaputte MIME-Parameter, endlose Verschachtelung
-        return BytesParser(policy=compat32).parsebytes(raw, headersonly=True)
+        return Parser(policy=compat32).parsestr(_mend(raw.decode("ascii", "surrogateescape")), headersonly=True)
 
 
 # --- Kopfzeilen -------------------------------------------------------------
@@ -660,13 +693,69 @@ def _value(values, name):
     return _unescape(values.get(name, "")).replace("\t", "").replace("\r", "").replace("\n", "")
 
 
-def _hides(attrs):
-    """Macht das style-Attribut den Inhalt unsichtbar? -> gefundene Angabe oder None
+def _uncommented(css):
+    out, pos = [], 0
+    while True:   # von Hand: Ein Muster bräuchte bei zehntausend Anfängen ohne Ende ewig
+        start = css.find("/*", pos)
+        if start < 0:
+            return "".join(out) + css[pos:]
+        out.append(css[pos:start])
+        pos = css.find("*/", start + 2) + 2
+        if pos < 2:
+            return "".join(out)
+
+
+def _styles(source):
+    """[(Attribute, Regeln)] aller <style>"""
+    lower, pos, out = source.lower(), 0, []
+    while True:
+        start = lower.find("<style", pos)
+        opened, end = lower.find(">", start), lower.find("</style", start)
+        if start < 0 or opened < 0 or end < 0:
+            return out
+        out.append((lower[start + 6:opened], source[opened + 1:end]))
+        pos = end
+
+
+def _hiding_names(source):
+    """{".klasse", "#kennung"}, die ein <style> überall unsichtbar macht. Zeigt eine andere Regel dasselbe doch, etwa auf dem Handy
+    oder beim Drucken, gilt es als sichtbar: Text, den jemand sieht, darf hier nicht verschwinden."""
+    hiding, showing = set(), set()
+    for attrs, css in _styles(source):
+        outer, rule = int("media" in attrs), ""
+        parts = re.split(r"([{}])", _uncommented(css))
+        for text, brace in zip(parts[::2], parts[1::2]):
+            if brace == "{":
+                outer += bool(rule)   # ein @media um die eigentliche Regel
+                rule = text.strip() or "?"
+            elif rule:
+                what = "".join(text.lower().split())
+                if _SHOWN.search(what):
+                    names = re.findall(r"[.#][\w-]+", rule)
+                    if not names and "!important" in what:   # etwa div {display: block !important}
+                        return set()
+                    showing.update(names)
+                elif not outer and ("display:none" in what or "visibility:hidden" in what):
+                    hiding.update(m.group(1) for m in map(_ONE_NAME.fullmatch, map(str.strip, rule.split(","))) if m)
+                rule = ""
+            else:
+                outer = max(0, outer - 1)
+    return hiding - showing
+
+
+def _hides(attrs, names=()):
+    """Macht das style-Attribut den Inhalt unsichtbar, oder eine Klasse aus names? -> gefundene Angabe oder None
 
     Die Vorprüfung am rohen Text ist nur für die Geschwindigkeit da und darf nie etwas übersehen:
     bei Entities und Sonderzeichen wird deshalb immer genau nachgesehen.
     """
     lower = attrs.lower()
+    if "hidden" in lower and _HIDDEN_FLAG.search(_QUOTED.sub("", lower)):
+        return "hidden"
+    if names and ("class" in lower or "id" in lower):
+        values = _attributes(attrs)
+        if not names.isdisjoint(["." + one for one in _value(values, "class").split()] + ["#" + _value(values, "id")]) and not _SHOWN.search("".join(_value(values, "style").lower().split())):
+            return "class"
     if "style" not in lower:
         return None
     if attrs.isascii() and "&" not in attrs:
@@ -676,7 +765,8 @@ def _hides(attrs):
                 break
         else:
             return None
-    found = _HIDDEN.search(re.sub(r"\s+", "", _value(_attributes(attrs), "style")))
+    style = re.sub(r"\s+", "", _uncommented(_value(_attributes(attrs), "style")))
+    found = _HIDDEN.search(style) or "overflow:hidden" in style.lower() and _FLAT.search(style)
     return found.group().lower() if found else None
 
 
@@ -705,6 +795,7 @@ def html_to_text(source):
     hidden_depth = images = 0
     hidden_by_size = False
     link_host, link_text = "", []
+    names = _hiding_names(source)
 
     def end_link():
         nonlocal link_host, link_text
@@ -764,7 +855,7 @@ def html_to_text(source):
                 end_link()
             continue
         if not hidden and attrs not in harmless and name not in _VOID and not attrs.endswith("/"):
-            sign = _hides(attrs)
+            sign = _hides(attrs, names)
             if sign:
                 hidden, hidden_depth, hidden_by_size = name, 1, sign.startswith("font")
                 continue

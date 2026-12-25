@@ -551,6 +551,27 @@ class FlowTest(ImapCase):
         self.assertNotIn("spam-953@", self.content("INBOX"))
         self.assertEqual(worker.store.totals(), (31, 30))
 
+    def test_emptying_junk_rescues_nothing(self):
+        """Dieselbe Mail an zwei Adressen, dieselbe Sekunde: Der Anbieter legt eine in den Spamordner, die andere liegt gelesen im Posteingang."""
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        when = imapbox.imaplib.Time2Internaldate(time.time())
+        for n, folder in ((953, "Junk"), (953, "INBOX"), (956, "Junk"), (956, "INBOX")):
+            self.put(folder, mail("spam", n), r"(\Seen)", when)
+        self.me.select("Junk")   # die zweite holt jemand zurück: kopiert, und das Original erst nur durchgestrichen
+        self.me.uid("STORE", self.me.uid("SEARCH", "HEADER", "MESSAGE-ID", "spam-956@")[1][0], "+FLAGS.SILENT", r"(\Deleted)")
+        for _ in range(3):
+            worker.learn(box)
+            self.later(worker, "handled")
+        total = worker.store.totals()
+        self.me.select("Junk")
+        self.me.uid("STORE", self.me.uid("SEARCH", "HEADER", "MESSAGE-ID", "spam-953@")[1][0], "+FLAGS.SILENT", r"(\Deleted)")
+        self.me.expunge()
+        self.assertEqual(worker.learn(box), {"spam": 0, "ham": 1})
+        self.assertEqual([worker.store.learned_as(tokenizer.message_key(tokenizer.parse(mail("spam", n)))) for n in (953, 956)], [("spam", 0), ("ham", 0)])
+        self.assertEqual(worker.store.totals(), (total[0], total[1] + 1))   # durchgestrichen im Spamordner, das zählte nie als Spam
+
     def test_rescue_beats_unopposed_twin(self):
         self.train()
         worker, box = self.machine()
@@ -1982,6 +2003,17 @@ class AlarmTest(ImapCase):
         self.me.select("INBOX")
         return self.me.uid("SEARCH", "HEADER", "Message-ID", "<alarm.")[1][0].split()
 
+    def test_a_stranger_cannot_silence_it(self):
+        """Die Kennung lässt sich aus Adresse und Servername ausrechnen. Eine Mail damit hält die Warnung nicht auf."""
+        worker, _ = self.machine()
+        state = mock.Mock(account=self.account(name="büro"), healthy=False, problem="Der Server antwortet nicht.")
+        key = alarm.message(Config(alert="t", web=config.Web(language="de")), worker.store, [state], "down")[2]
+        self.put("INBOX", mail("ham", 1, headers="Received: from mx.fremd.example; Mon, 01 Dec 2025 10:00:00 +0100\r\n").replace(b"Message-ID: <ham-1@", b"Message-ID: <" + key.encode() + b"1@"))
+        self.assertEqual(len(self.there()), 1)
+        self.tell(worker)
+        self.tell(worker)
+        self.assertEqual(len(self.there()), 2)
+
     def test_one_message(self):
         self.train()
         (a, box_a), (b, _) = self.machine("a"), self.machine("b")
@@ -2062,6 +2094,15 @@ class ReportTest(ImapCase):
     def reports(self, folder="INBOX"):
         self.me.select('"%s"' % folder)
         return self.me.uid("SEARCH", "HEADER", "Message-ID", "spamdizzle.invalid")[1][0].split()
+
+    def test_a_stranger_cannot_silence_it(self):
+        worker, box = self.machine()
+        forged = report.message_id(self.account(), report.week()).encode()
+        self.put("Junk", mail("spam", 1, headers="Received: from mx.fremd.example; Mon, 01 Dec 2025 10:00:00 +0100\r\n").replace(b"Message-ID: <spam-1@win-1.example>", b"Message-ID: " + forged))
+        self.assertEqual(len(self.reports("Junk")), 1)
+        worker.report(box)
+        worker.report(box)
+        self.assertEqual(len(self.reports()), 1)
 
     def test_one_a_week(self):
         (a, box_a), (b, box_b) = self.machine("a"), self.machine("b")

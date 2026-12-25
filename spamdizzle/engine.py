@@ -550,7 +550,22 @@ class Filter:
             junked = [m for m in messages if self.store.junked(self.account.name, keys[m.uid], m.received)]
             rescued |= {m.uid for m in junked if self.was_junked(keys[m.uid], m.received)}
             self.store.mark_handled("key", *where, set(batch) - ({m.uid for m in junked} - learned.keys()))
+            self.part_twins(box, {m.uid: (keys[m.uid], m.received) for m in junked if m.uid not in rescued and m.uid not in learned})
         return sorted(u for u in rescued if u not in learned)
+
+    def part_twins(self, box, mails):
+        """Diese Zustellungen {uid: (key, received)} liegen hier und im Spamordner. Ist das beim nächsten Nachsehen noch genauso, waren es
+        von Anfang an zwei. Wer dann den Spamordner leert, holt damit nichts zurück."""
+        where = self.account.name, box.folder, box.validity
+        since = self.store.handled("twin", *where) if mails else {}
+        self.store.mark_handled("twin", *where, [u for u in mails if u not in since])
+        again = [u for u in mails if u in since and time.time() - since[u] > TWIN_SECONDS]
+        if again:
+            folder, readonly = box.folder, box.readonly
+            box.select(self.spam_folder)
+            there = {(box.validity, u) for u in box.search("UNDELETED")}   # manche Programme holen zurück, indem sie kopieren und hier nur durchstreichen
+            box.select(folder, readonly)
+            self.store.mark_handled("key", *where, [u for u in again if not there.isdisjoint(self.store.junked(self.account.name, *mails[u]))])
 
     def was_junked(self, key, received, box=None):
         """Lag diese Zustellung im Spamordner und ist dort jetzt weg? Dann hat der Nutzer sie zurückgeholt.
@@ -998,7 +1013,9 @@ class Filter:
             self.log.warning("Wochenbericht abgelehnt: %s", e)
 
     def find_report(self, box, monday, *criteria):
-        return box.search(*criteria, "HEADER", "Message-ID", '"%s"' % report.message_id(self.account, monday))
+        """Nur, was nie verschickt wurde: Die Kennung ließe sich erraten, und eine fremde Mail damit hielte den Bericht auf"""
+        found = box.search(*criteria, "HEADER", "Message-ID", '"%s"' % report.message_id(self.account, monday))
+        return [m.uid for m in box.fetch(found, "BODY.PEEK[HEADER.FIELDS (MESSAGE-ID RECEIVED)]") if report.is_report(tokenizer.parse(m.raw))]
 
     def reported(self, box, monday):
         """Hat die andere Maschine ihn schon abgelegt? Auch gelöscht oder weggeräumt gilt das."""

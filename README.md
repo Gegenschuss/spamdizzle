@@ -208,7 +208,7 @@ Konfiguration `ca_file` im Abschnitt `[addressbook:NAME]` angeben.
 | --- | --- |
 | `check` | Verbindung, Ordner und Fähigkeiten des Servers anzeigen |
 | `learn` | einmal aus den Ordnern lernen |
-| `evaluate` | Probe an der jüngeren Hälfte der eigenen Post: erkannter Spam und Fehlalarme je Schwelle |
+| `evaluate` | Probe an den jüngeren Mails der eigenen Post: erkannter Spam und Fehlalarme je Schwelle |
 | `run` | Dauerbetrieb mit Weboberfläche: filtern und laufend lernen (`--once` ein Durchgang, `--for S` nach S Sekunden beenden) |
 | `status` | Lernstand und letzte Entscheidungen |
 | `explain NR` | eine Entscheidung aus `status` begründen, alternativ eine `.eml`-Datei |
@@ -384,8 +384,9 @@ also eher etwas zu günstig.
 Zum Vergleich der öffentliche SpamAssassin-Bestand (6.046 Mails, frühe 2000er, englisch, fünffache
 Kreuzvalidierung): bei 0.90 werden 96 % erkannt und je nach Aufteilung der Mails 3 bis 6 von 4.150 fälschlich verschoben.
 
-Was für dein Postfach gilt, misst `evaluate`: Es beurteilt die jüngere Hälfte deiner Post, jede Mail nur mit dem, was der
-Filter bis dahin gelernt hätte. An der Post von oben ergibt das 81 %, etwas weniger als im Betrieb, denn dort lernt er täglich dazu.
+Was für dein Postfach gilt, misst `evaluate`: Es beurteilt die jüngeren Mails, jede nur mit dem, was der Filter bis dahin gelernt
+hätte, und beginnt damit, sobald von beiden Sorten die Hälfte da war. An der Post von oben ergibt das 86 % und eine fälschlich
+verschobene von 1.493.
 
 ## Technik
 

@@ -1,8 +1,8 @@
-"""Probe an der eigenen Post: Wie gut hätte der Filter die jüngere Hälfte beurteilt, jede Mail nur mit dem, was bis dahin da war?
+"""Probe an der eigenen Post: Wie gut hätte der Filter die jüngeren Mails beurteilt, jede nur mit dem, was bis dahin da war?
 
 Die Reihenfolge ist wichtig. Spam kommt in Wellen: Wer die Mails zufällig aufteilt, hat von fast jeder schon ein Geschwister
-gelernt und misst an echter Post 94 % statt der 84 %, die es Tag für Tag wirklich waren. So herum sind es 81 %, weil der
-Filter im Betrieb öfter dazulernt als hier.
+gelernt und misst an echter Post 94 % statt der 84 %, die es Tag für Tag wirklich waren. So herum sind es 86 %, gemessen an
+den letzten Wochen, in denen er schon viel kannte.
 """
 
 from collections import Counter
@@ -32,11 +32,22 @@ def collect(box, worker, limit):
 
 
 def rehearse(samples):
-    """[(wert, label, absender, betreff, fremd)] für die jüngere Hälfte jeder Sorte, in STEPS Schritten: beurteilen, dann lernen"""
+    """-> ([(wert, label, absender, betreff, fremd)], alle auf einer Zeitachse?)
+
+    Beurteilt wird ab dem Tag, an dem von beiden Sorten die Hälfte da war, in STEPS Schritten: beurteilen, dann lernen. Reicht der
+    Spamordner drei Monate zurück und der Posteingang drei Jahre, wüsste der Filter sonst schon, was erst noch kommt. Haben
+    sich beide Sorten zeitlich kaum getroffen, geht es nur für jede einzeln, dann ist es die jüngere Hälfte jeder Sorte."""
     lines = {label: sorted((s for s in samples if s[0] == label), key=lambda s: (s[5], s[1])) for label in ("spam", "ham")}
     counts, known, results = {label: Counter() for label in lines}, {label: 0 for label in lines}, []
+    start = max(line[len(line) // 2][5] for line in lines.values())
+    later = sorted(s[5] for s in samples if s[5] >= start)
+    together = all(sum(s[5] >= start for s in line) >= 10 for line in lines.values()) and later[0] < later[-1]
     for step in range(STEPS + 1):
-        until = {label: len(line) * (STEPS + step) // (2 * STEPS) for label, line in lines.items()}
+        if together:
+            end = start if not step else later[len(later) * step // STEPS] if step < STEPS else float("inf")
+            until = {label: sum(s[5] < end for s in line) for label, line in lines.items()}
+        else:
+            until = {label: len(line) * (STEPS + step) // (2 * STEPS) for label, line in lines.items()}
         news = [s for label, line in lines.items() for s in line[known[label]:until[label]]]
         if step and news:
             practised = model.train((s[0] == "spam", s[2]) for label, line in lines.items() for s in line[:known[label]])
@@ -51,7 +62,7 @@ def rehearse(samples):
         for label, _, tokens, *_ in news:
             counts[label].update(t for t in tokens if t[0] != "+")
         known = until
-    return results
+    return results, together
 
 
 def rates(results, threshold):
