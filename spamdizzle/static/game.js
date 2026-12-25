@@ -31,6 +31,7 @@ const MAILS = [
 
 const SAYINGS = {
   inside: [t("Willkommen in meinem Bauch. Frag nicht, wie ich selbst hier hineinpasse."), t("Du schon wieder. Schuhe aus, bitte."), t("Pass auf, wo du hintrittst. Das da war mal ein Gewinnspiel."), t("Hier unten gibt es keinen Empfang. Nur Empfänger.")],
+  belly: [t("Kein Erdbeben. Nur Verdauung."), t("Das war mein Magen. Also das hier alles."), t("Da arbeitet noch ein Gewinnspiel von Dienstag.")],
   start: [t("Serviette um. Es geht los."), t("Ich habe extra nicht gefrühstückt."), t("Ziehen, kauen, schlucken. Mehr ist es nicht."), t("Drei gleiche in eine Reihe, den Rest macht mein Magen.")],
   big: [t("Vier auf einmal. Das ist kein Snack, das ist ein Menü."), t("Da ist Druck auf der Dose!"), t("Oh, das Gute hebe ich mir auf.")],
   huge: [t("Fünf! Ruf jemand die Kantine."), t("Fünf in einer Reihe. Mir ist ganz blechern vor Glück.")],
@@ -963,7 +964,8 @@ function nudge() {
   bored = 0;
   const [best] = match.possible();
   if (!best) return;
-  if (Math.random() < .5) say(some(SAYINGS.hint));
+  const dice = Math.random();
+  if (dice < .2) { noise.rumble(); shock(7); say(some(SAYINGS.belly)); } else if (dice < .6) say(some(SAYINGS.hint));
   for (const at of best.slice(0, 2)) { const piece = run.pieces.get(run.board[at]); glide(900, z => { piece.turn = Math.sin(z * Math.PI * 6) * .2 * (1 - z); }); }
 }
 

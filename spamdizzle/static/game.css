@@ -2,6 +2,13 @@
 .playing { --wall: #ffb1bd; --well: #4a1229; --mint: #a5e3c4; overscroll-behavior: none; }
 .playing.plus { --wall: #ffd08a; --well: #5a3408; }
 .playing body, .gulp.playing #app { background: var(--wall) url(muster.svg); }
+/* Die Magenwände: Sie schieben alles langsam nach unten, wie im echten Leben. Neben dem Spiel (siehe .table) bleibt nur --free, nie ragen sie in die Texte. */
+@media (min-width: 1100px) {
+  .playing #app::before, .playing #app::after { --free: calc((100vw - 560px - min(100vw - 640px, 100vh - 124px, 780px)) / 2 - 8px);
+    content: ""; position: fixed; z-index: -1; top: -320px; bottom: 0; left: min(0px, var(--free) - 80px); width: 96px; background: url(magen.svg) repeat-y; pointer-events: none; animation: gut 16s linear infinite; }
+  .playing #app::after { left: auto; right: min(0px, var(--free) - 80px); scale: -1 1; animation-delay: -7s; }
+}
+@keyframes gut { to { transform: translateY(320px); } }
 .playing .band, .playing #account-box, .playing .foot { display: none; }
 .game { --ink: var(--deep); --ink-2: var(--band-ink-2); grid-template-columns: minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; color: var(--deep);
   touch-action: manipulation; user-select: none; -webkit-user-select: none; }
@@ -263,5 +270,5 @@
   .game .top, .shell .help { color: #ffe9ed; }
   .round[aria-pressed="false"] { background: #ffffff59; }
 }
-@media (prefers-reduced-motion: reduce) { .letter, .card { animation: none; } .actor { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .letter, .card, .playing #app::before, .playing #app::after { animation: none; } .actor { transition: none; } }
 @media (forced-colors: active) { .mark, .rating i { forced-color-adjust: none; } }
