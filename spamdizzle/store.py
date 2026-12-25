@@ -4,6 +4,7 @@ Jede Maschine hat ihren eigenen. Abgeglichen wird nichts: beide lernen aus dense
 Ordnern auf dem Server und kommen so zum gleichen Stand.
 """
 
+import collections
 import json
 import os
 import re
@@ -42,6 +43,7 @@ CREATE TABLE IF NOT EXISTS books(name TEXT PRIMARY KEY, source TEXT, tried REAL,
 CREATE TABLE IF NOT EXISTS verdicts(id INTEGER PRIMARY KEY, ts REAL, account TEXT,
     sender TEXT, subject TEXT, label TEXT, score REAL, reason TEXT, action TEXT, clues TEXT,
     key TEXT, received TEXT, fixed TEXT);
+CREATE TABLE IF NOT EXISTS tally(account TEXT, what TEXT, n INT NOT NULL, PRIMARY KEY(account, what)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS model(token TEXT PRIMARY KEY, weight REAL NOT NULL, mails BLOB NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS doubts(key TEXT PRIMARY KEY, label TEXT NOT NULL, doubt REAL NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS settled(key TEXT PRIMARY KEY, label TEXT) WITHOUT ROWID;
@@ -53,6 +55,8 @@ _COUNTS = "SELECT token, spam, ham FROM tokens WHERE token IN (%s)" % ",".join("
 _MODEL = "SELECT token, weight, mails FROM model WHERE token IN (%s)" % ",".join("?" * _CHUNK)
 MODEL_MAILS = 10_000   # so viele der neuesten je Sorte gehen ins Modell ein, damit es auch auf dem NAS schnell bleibt
 MODEL_PAUSE = 20       # Neu gerechnet wird höchstens ein Zwanzigstel der Zeit
+DONE = ("verschoben", "andere Maschine")   # damit liegt Spam wirklich im Spamordner
+FORGED = {"auth:fail", "name:!other-address", "+re:own-name"}   # Merkmale eines falschen Absenders
 DOUBT = 0.9            # So sicher muss er sich sein, dass eine gelernte Mail zur anderen Sorte gehört, um nachzufragen
 CHECKED, MODEL_DOUBTS = 150, 40   # so viele sieht er sich dafür genauer an, und nach so vielen fragt er höchstens
 
@@ -252,7 +256,7 @@ class Store:
             return
         with self.transaction() as db:
             if before is not None:
-                for table in ("wanted", "handled", "junked", "verdicts", "habits"):
+                for table in ("wanted", "handled", "junked", "verdicts", "habits", "tally"):
                     db.execute("DELETE FROM %s WHERE account=?" % table, (account,))
                 boot = "boot:%s:" % account
                 db.execute("DELETE FROM meta WHERE key IN (?,?,?,?,?,?,?) OR substr(key,1,?)=?",
@@ -344,6 +348,10 @@ class Store:
                 results.append("new" if not row else "same" if row[0] == label else "changed")
                 if results[-1] == "changed":   # die jüngste Entscheidung gilt
                     db.execute("UPDATE settled SET label=? WHERE key=?", (label, key))
+                if results[-1] != "same" and layer == LIVE:
+                    judged = db.execute("SELECT account, label FROM verdicts WHERE key=? ORDER BY id DESC LIMIT 1", (key,)).fetchone()
+                    if judged and judged[1] != label:   # unsicher oder falsch beurteilt: Hier hatte ein Mensch das letzte Wort
+                        self._count_up(db, judged[0], collections.Counter(decided=1))
             if any(total):
                 self._count(db, counts, total, layer)
             if set(results) - {"same"}:
@@ -651,7 +659,50 @@ class Store:
                             + (m.verdict.label, m.verdict.score, m.verdict.reason, action,
                                json.dumps([] if m.verdict.label in hush else m.verdict.clues[:25], ensure_ascii=False),
                                m.key, m.received) for m in mails])
+            if action != "Probelauf":
+                found = self._deeds((m.verdict.label, action, time.time()) for m in mails)
+                found["fakes"] = sum(m.verdict.label != "ham" and (m.verdict.reason == "Doppelgänger" or any(
+                    token in FORGED and p > 0.5 for token, p in m.verdict.clues)) for m in mails)
+                self._count_up(db, account, found)
         self.expire()
+
+    # --- Mitzählen ---
+    #
+    # Das Protokoll wird nach 90 Tagen gelöscht, für die Medaillen aus mascot.py zählt aber, was der Filter je getan hat:
+    # nur Zahlen, je Postfach und unter "" für alle zusammen.
+
+    @staticmethod
+    def _deeds(verdicts):
+        """[(label, action, ts)] -> {"eaten": Spam weggeräumt, "night": davon nachts, "today": davon heute, "kept": Erwünschtes durchgelassen}"""
+        found, today = collections.Counter(), time.localtime(time.time())[:3]
+        for label, action, ts in verdicts:
+            if label == "ham":
+                found["kept"] += action != "Probelauf"
+            elif label == "spam" and action in DONE:
+                then = time.localtime(ts)
+                found.update({"eaten": 1, "night": then.tm_hour < 5, "today": then[:3] == today})
+        return found
+
+    @staticmethod
+    def _count_up(db, account, found, by=1):
+        """days: an wie vielen Tagen er gearbeitet hat, feast: das meiste an einem Tag"""
+        day = int(time.strftime("%Y%m%d", time.localtime(time.time())))
+        for who in (account, ""):
+            have = collections.Counter(dict(db.execute("SELECT what, n FROM tally WHERE account=?", (who,))))
+            if by > 0 and have["day"] != day and (found["kept"] or found["eaten"]):
+                have.update({"days": 1, "day": day - have["day"], "today": -have["today"]})
+            for what, n in found.items():
+                have[what] = max(0, have[what] + by * n)
+            have["feast"] = max(have["feast"], have["today"])
+            db.executemany("INSERT OR REPLACE INTO tally VALUES(?,?,?)", [(who, what, n) for what, n in have.items()])
+
+    def tally(self, account):
+        """{was: Anzahl}"""
+        return dict(self._rows("SELECT what, n FROM tally WHERE account=?", (account,)))
+
+    def note_tally(self, account, whats, n):
+        with self.transaction() as db:
+            db.executemany("INSERT OR IGNORE INTO tally VALUES(?,?,?)", [(account, what, n) for what in whats])
 
     def expire(self):
         """Das Protokoll wird nicht länger aufbewahrt als versprochen"""
@@ -674,6 +725,8 @@ class Store:
     def forget_verdicts(self, account, mails):
         """Über diese Zustellungen [(key, received)] gibt es gleich ein neues Urteil"""
         with self.transaction() as db:
+            before = [row for mail in mails for row in db.execute("SELECT label, action, ts FROM verdicts WHERE account=? AND key=? AND received=?", (account, *mail))]
+            self._count_up(db, account, self._deeds(before), -1)
             db.executemany("DELETE FROM verdicts WHERE account=? AND key=? AND received=?", [(account, *mail) for mail in mails])
 
     def verdicts(self, limit=20, only=None):

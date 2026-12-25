@@ -1883,6 +1883,17 @@ class AlarmTest(ImapCase):
                 self.me.uid("STORE", uid, "+FLAGS", "(\\Deleted)")
             self.me.expunge()
 
+    def test_the_other_was_a_blink_faster(self):
+        """Zwischen Nachsehen und Ablegen kam ihre Mail an: Eine von beiden muss weg"""
+        a, _ = self.machine("a")
+        real = imapbox.Mailbox.put
+        with mock.patch.object(imapbox.Mailbox, "put", lambda box, folder, raw: (real(box, folder, raw), real(box, folder, raw))):
+            self.tell(a)
+        self.assertEqual(len(self.there()), 1)
+        self.me.select("INBOX")
+        _, data = self.me.uid("FETCH", self.there()[0], "(BODY.PEEK[])")
+        self.assertEqual(email.message_from_bytes(data[0][1], policy=email.policy.default)["To"], self.account().user if "@" in self.account().user else None)
+
     def test_both_at_once(self):
         (a, _), (b, _) = self.machine("a"), self.machine("b")
         ready, errors = threading.Barrier(2), []

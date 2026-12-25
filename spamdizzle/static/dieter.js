@@ -4,7 +4,7 @@
 
 import { $, chosen, graft, isOpen, isWrong, kindOf, number, state, t } from "./core.js";
 
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
+export const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const dieter = $("dieter");
 
 const JOKES = [
@@ -75,14 +75,14 @@ export const chomp = () => play("chomp", 1300);
 export const spit = () => play("spit", 700);
 
 /** Rülpser, frisch gerechnet. Nur wenn ihn jemand anstupst, und nicht laut. */
-function burp() {
+function burp(pitch = 1, wait = 0, long = .32 + Math.random() * .3) {
   try {
-    const audio = new AudioContext(), now = audio.currentTime, long = .32 + Math.random() * .3;
+    const audio = new AudioContext(), now = audio.currentTime + wait;
     const voice = audio.createOscillator(), wobble = audio.createOscillator(), depth = audio.createGain(),
       throat = audio.createBiquadFilter(), volume = audio.createGain();
     voice.type = "sawtooth";
-    voice.frequency.setValueAtTime(95 + Math.random() * 30, now);
-    voice.frequency.exponentialRampToValueAtTime(48, now + long);
+    voice.frequency.setValueAtTime((pitch === 1 ? 95 + Math.random() * 30 : 100) * pitch, now);
+    voice.frequency.exponentialRampToValueAtTime(48 * pitch ** 2, now + long);
     wobble.frequency.value = 27;
     depth.gain.value = 22;
     throat.type = "lowpass";
@@ -96,6 +96,11 @@ function burp() {
     for (const one of [voice, wobble]) { one.start(now); one.stop(now + long); }
     voice.onended = () => audio.close();
   } catch { /* ohne Ton ist er auch nett */ }
+}
+
+/** Ein Tusch, geblasen von dem, was gerade da ist */
+export function fanfare() {
+  [[1.500, .12], [1.500, .12], [1.500, .12], [2, .6]].forEach(([pitch, long], i) => burp(pitch, i * .17, long));
 }
 
 function poke() {
@@ -146,11 +151,8 @@ function treat() {
 
 let worn = "{}";
 const festive = today.getMonth() === 11 && today.getDate() >= 24 && today.getDate() <= 26;
-/** Die Weihnachtsmütze trägt er nur, wenn er nichts anderes auf dem Kopf hat und nicht gerade vor dem Spiegel steht */
-const festoon = () => dieter.classList.toggle("xmas", festive && !dieter.querySelector(".own-hat") && !dieter.closest("#mirror"));
-
-/** Beim allerersten Mal gibt es statt eines Aussehens nur eine Zahl, aus der die Umkleide eins würfelt */
-export const dressed = async look => look.dice ? (await import("./wardrobe.js")).born(look.dice) : look;
+/** Die Weihnachtsmütze trägt er nur, wenn er nichts anderes auf dem Kopf hat und nicht gerade vor dem Spiegel oder auf dem Podest steht */
+const festoon = () => dieter.classList.toggle("xmas", festive && !dieter.querySelector(".own-hat") && !dieter.closest("#mirror, #podium"));
 
 /** look: ein Aussehen aus parts.js. Das ist erst nötig, wenn es vom Original in dieter.html abweicht. */
 export async function dress(look) {
@@ -164,14 +166,16 @@ export async function dress(look) {
   festoon();
 }
 
-/** where: "door", "poke" oder "mirror". Es gibt ihn nur einmal, also steht er nie an zwei Orten zugleich. */
+/** where: "door", "poke", "mirror" oder "podium". Es gibt ihn nur einmal, also steht er nie an zwei Orten zugleich. -> wo er vorher stand */
 export function placeDieter(where) {
-  if (!dieter) return;
+  if (!dieter) return "";
+  const { id } = dieter.parentNode;
   $(where).append(dieter);
   if (where !== "poke") dieter.dataset.mood = "happy";
   if (where === "poke") starve(9000 + Math.random() * 6000); else clearTimeout(hunger);
   before = "";
   festoon();
+  return id;
 }
 export function refuse() {
   if (!dieter) return;

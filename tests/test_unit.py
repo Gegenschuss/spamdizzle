@@ -13,6 +13,7 @@ import http.client
 import http.server
 import imaplib
 import io
+import itertools
 import json
 import logging
 import os
@@ -992,6 +993,103 @@ class StoreTest(TempCase):
         self.store()
         for name in os.listdir(os.path.join(self.dir, "state")):
             self.assertEqual(os.stat(os.path.join(self.dir, "state", name)).st_mode & 0o077, 0, name)
+
+
+class TallyTest(TempCase):
+    """Was für die Medaillen zählt, siehe mascot.py"""
+
+    def setUp(self):
+        super().setUp()
+        self.db, self.number = self.store(), itertools.count()
+        self.now = time.mktime((2026, 12, 1, 12, 0, 0, 0, 0, -1))
+        clock = mock.patch.object(time, "time", side_effect=lambda: self.now)
+        clock.start()
+        self.addCleanup(clock.stop)
+
+    def judge(self, label, action, account="t", reason="gelernt", clues=(), key=None, count=1):
+        self.db.add_verdicts(account, [engine.Judged(1, key or "k%d" % next(self.number), "", (), "a@x.example", "x", engine.Verdict(label, .5, reason, list(clues)))
+                                       for _ in range(count)], action)
+
+    def have(self, account="t"):
+        return {what: n for what, n in self.db.tally(account).items() if n and what != "day"}
+
+    def test_only_real_deeds(self):
+        for label in ("spam", "ham", "unsure"):
+            self.judge(label, "Probelauf", reason="Doppelgänger")
+        self.assertEqual((self.have(), self.have("")), ({}, {}))
+        self.judge("spam", "nicht verschiebbar")
+        self.judge("unsure", "beiseitegelegt")
+        self.assertEqual(self.have(), {})
+        self.judge("spam", "verschoben", count=2)
+        self.judge("spam", "andere Maschine")
+        self.judge("ham", "behalten", count=4)
+        self.judge("ham", "einsortiert", account="b")
+        self.assertEqual(self.have(), {"eaten": 3, "today": 3, "feast": 3, "kept": 4, "days": 1})
+        self.assertEqual((self.have("b"), self.have("")), ({"kept": 1, "days": 1}, {"eaten": 3, "today": 3, "feast": 3, "kept": 5, "days": 1}))
+
+    def test_days_nights_and_feasts(self):
+        for hour, eaten, night, feast, days in ((15, 5, 0, 5, 1), (4, 7, 2, 5, 2), (17, 13, 2, 8, 2), (12, 14, 2, 8, 3)):
+            while time.localtime(self.now).tm_hour != hour:
+                self.now += 3600
+            self.judge("spam", "verschoben", count=eaten - self.have().get("eaten", 0))
+            have = self.have()
+            self.assertEqual((have["eaten"], have.get("night", 0), have["feast"], have["days"]), (eaten, night, feast, days))
+        self.assertEqual(have["today"], 1)
+
+    def test_second_look(self):
+        """Ein neues Urteil über dieselbe Mail ersetzt das alte auch hier"""
+        self.judge("ham", "behalten", key="a")
+        self.judge("spam", "andere Maschine", key="b")
+        self.db.forget_verdicts("t", [("a", ""), ("b", ""), ("fehlt", "")])
+        self.assertEqual(self.have(), {"feast": 1, "days": 1})
+        self.judge("spam", "verschoben", key="a")
+        self.judge("spam", "verschoben", key="b")
+        self.assertEqual((self.have(), self.have("")), ({"eaten": 2, "today": 2, "feast": 2, "days": 1},) * 2)
+        self.now += 100 * 86400
+        self.db.expire()   # das Protokoll ist weg, die Zahlen bleiben
+        self.assertEqual((self.db.verdicts(), self.have()["eaten"]), ([], 2))
+
+    def test_unmasked(self):
+        self.judge("unsure", "behalten", reason="Doppelgänger")
+        self.judge("spam", "verschoben", clues=[("auth:fail", .97)])
+        self.judge("spam", "verschoben", clues=[("+re:own-name", .8), ("name:!other-address", .9)])
+        self.judge("spam", "verschoben", clues=[("auth:fail", .4), ("rechnung", .9)])
+        self.judge("ham", "behalten", clues=[("auth:fail", .97)])
+        self.assertEqual(self.have()["fakes"], 3)
+
+    def test_last_word(self):
+        """Gemeinsam geklärt ist, was unsicher oder falsch beurteilt war und dann gelernt wurde"""
+        for key, label, action in (("u", "unsure", "behalten"), ("s", "spam", "verschoben"), ("h", "ham", "behalten"), ("fremd", "unsure", "Probelauf")):
+            self.judge(label, action, key=key)
+        self.db.learn("s", {"a"}, "spam")
+        self.db.learn("h", {"a"}, "ham")
+        self.db.learn("nie gesehen", {"a"}, "ham")
+        self.db.learn("fremd", {"a"}, "spam", CORPUS)
+        self.assertNotIn("decided", self.have())
+        self.db.learn("u", {"a"}, "spam")
+        self.db.learn("u", {"a"}, "spam")
+        self.assertEqual(self.have()["decided"], 1)
+        self.db.learn("s", {"a"}, "ham")
+        self.assertEqual((self.have()["decided"], self.have("")["decided"]), (2, 2))
+
+    def test_new_owner(self):
+        """Wer ein Postfach übernimmt, fängt bei null an. Was der Filter insgesamt geleistet hat, bleibt."""
+        self.db.settle("t", "anna")
+        self.judge("spam", "verschoben", count=3)
+        mascot.cheer(self.db, "t", ["butcher"])
+        self.db.settle("t", "anna")
+        self.assertEqual(self.have()["eaten"], 3)
+        self.db.settle("t", "ben")
+        self.assertEqual((self.have(), self.have("")["eaten"]), ({}, 3))
+
+    def test_moves_along(self):
+        self.judge("spam", "verschoben", count=3)
+        mascot.cheer(self.db, "", ["butcher"])
+        copy, there = os.path.join(self.dir, "kopie.db"), self.store(name="b.db")
+        self.db.copy_to(copy)
+        there.take(copy)
+        self.assertEqual((there.tally(""), there.tally("t")), (self.db.tally(""), self.db.tally("t")))
+        self.assertIn("won:butcher", there.tally(""))
 
 
 class ConfigTest(TempCase):
@@ -2335,7 +2433,8 @@ class AlarmTest(TempCase):
         now = time.time()
         self.db.set("flood:a", json.dumps({"from": now - 900, "until": now, "mails": 80, "told": False}))
         self.assertEqual([self.round(watch, [a, b]) for _ in range(2)], [["Mailflut: a"], []])
-        self.assertEqual(flood.last(self.db, "a")["mails"], 80)
+        self.assertEqual((flood.last(self.db, "a")["mails"], flood.last(self.db, "a")["told"]), (80, True))
+        self.assertEqual(self.round(alarm.Watch(self.db), [a, b]), [])   # auch nach einem Neustart
         self.db.set("flood:b", json.dumps({"from": 5, "until": now - 2 * flood.SAME, "mails": 80, "told": False}))   # längst vorbei
         self.assertEqual(self.round(watch, [a, b]), [])
         self.db.set("flood:b", json.dumps({"from": now, "until": now, "mails": 80, "told": False}))
@@ -2823,7 +2922,7 @@ class WebTest(TempCase):
         self.assertNotRegex(plain, r"(?i)dieter|dose|schnupper|fressen")
         ids = [set(re.findall(r'\bid="(?!d1[a-z]")([^"]+)"', page)) for page in (funny, plain)]   # d1b und so weiter gehören zur Zeichnung
         self.assertEqual((ids[0] - ids[1], ids[1] - ids[0]),
-                         ({"door", "dieter", "say", "poke", "view-umkleide", "facts-box", "facts-per", "facts", "m-ham", "m-unsure", "m-spam"}, {"learned"}))
+                         ({"door", "dieter", "say", "poke", "view-umkleide", "view-medaillen", "facts-box", "facts-per", "facts", "m-ham", "m-unsure", "m-spam"}, {"learned"}))
         self.assertEqual(self.ask("/")[1].decode(), funny)
         self.login()
         tag = self.ask("/")[0].getheader("ETag")
@@ -2853,7 +2952,8 @@ class WebTest(TempCase):
         self.assertEqual(self.ask("/api/dieter", {"rename": "Gala Abend", "to": "Ötzi 👑"})[1], dict(bare, on=king, photo=False, looks=[["Ötzi 👑", king], ["Pur", {}]]))   # an derselben Stelle
         self.assertEqual(self.ask("/api/dieter", {"drop": "Pur"})[1]["looks"], [["Ötzi 👑", king]])
         self.assertEqual(self.ask("/api/settings")[1]["dieter"], dict(bare, on=king, photo=False, looks=[["Ötzi 👑", king]]))
-        self.assertEqual(self.site.wardrobe("büro"), dict(bare, on=king, names=mascot.NAMES))   # bis dort jemand etwas anderes will
+        fresh = self.site.wardrobe("büro")   # fängt für sich an, mit ausgelostem Namen
+        self.assertEqual((fresh, self.site.wardrobe("büro")), (dict(bare, name=fresh["name"], names=mascot.NAMES), fresh))
         self.site.dress({"on": {"can": "#e2402f"}}, "büro")
         self.assertEqual((self.site.wardrobe()["on"], self.site.wardrobe("büro")["on"]), (king, {"can": "#e2402f"}))
         for i in range(web.MOST_LOOKS - 1):
@@ -2884,21 +2984,18 @@ class WebTest(TempCase):
         self.assertNotIn("Kim", self.ask("/")[1].decode())
 
     def test_first_day(self):
-        """Beim ersten Start entscheidet das Los, danach bleibt es dabei"""
-        def fresh(number):
-            db = self.store(name="n%d.db" % number)
-            return db, mascot.load(db)
-        for number in range(3):
-            db, first = fresh(number)
-            self.assertIn(first["name"], mascot.NAMES)
-            self.assertEqual((set(first), first["looks"], mascot.load(db), mascot.load(db, "gast")), ({"name", "dice", "looks"}, [], first, first))
-            self.assertIsNone(mascot.photo(db))
-        self.assertGreater(len({mascot.load(fresh(3 + n)[0])["dice"] for n in range(4)}), 1)
-        self.db.set("dieter:", json.dumps(first))
-        self.assertEqual(self.ask("/dieter.json")[1], {"dice": first["dice"]})
-        self.assertIn('data-name="%s"' % first["name"], self.ask("/")[1].decode())
+        """Beim ersten Mal entscheidet das Los über den Namen, für jeden Zugang, und dabei bleibt es. Angezogen ist noch nichts."""
+        db = self.store(name="neu.db")
+        with mock.patch.object(mascot.random, "choice", side_effect=["Helga", "Kim"]) as dice:
+            self.assertEqual([mascot.load(db, who) for who in ("", "gast", "", "gast")],
+                             [{"name": name, "on": {}, "looks": []} for name in ("Helga", "Kim", "Helga", "Kim")])
+            dice.assert_called_with(mascot.NAMES)
+        self.assertEqual((mascot.photo(db), mascot.photo(db, "gast")), (b"", b""))
+        self.db.set("dieter:", json.dumps({"name": "Helga"}))
+        self.assertEqual(self.ask("/dieter.json")[1], {})
+        self.assertIn('data-name="Helga"', self.ask("/")[1].decode())
         worn = self.site.dress({"on": {"can": "#e2402f"}})
-        self.assertEqual((worn["name"], worn["on"], "dice" in worn), (first["name"], {"can": "#e2402f"}, False))
+        self.assertEqual((worn["name"], worn["on"]), ("Helga", {"can": "#e2402f"}))
         self.assertEqual(self.ask("/dieter.json")[1], {"can": "#e2402f"})
         with mock.patch.object(self.db, "get", side_effect=sqlite3.OperationalError("database or disk is full")):
             self.assertEqual(mascot.load(self.db)["name"], "Dieter")
@@ -2915,7 +3012,7 @@ class WebTest(TempCase):
             self.assertEqual(self.ask("/api/dieter", {"photo": bad})[0].status, 400, str(bad)[:30])
         big = png(288, b"x" * 59_000)
         self.assertEqual(self.ask("/api/dieter", {"photo": base64.b64encode(big).decode()})[0].status, 200)
-        self.assertEqual((mascot.photo(self.db), mascot.photo(self.db, "gast")), (big, big))
+        self.assertEqual((mascot.photo(self.db), mascot.photo(self.db, "gast")), (big, b""))
         self.site.dress({"on": {}}, "gast")
         self.assertEqual((mascot.photo(self.db), mascot.photo(self.db, "gast")), (big, b""))
         self.site.dress({"on": {"can": "#ffffff"}})
@@ -2924,10 +3021,48 @@ class WebTest(TempCase):
         missing = lambda who="": not self.site.wardrobe(who)["photo"]
         self.site.dress({"photo": base64.b64encode(big).decode()})
         self.assertEqual((missing(), missing("gast"), missing("neu")), (False, False, False))
-        self.site.dress({"name": "Kim"}, "neu")
+        self.site.dress({"on": {"can": "#ffffff"}}, "neu")
         self.assertEqual((missing(), missing("neu")), (False, True))
         self.site.dress({"photo": base64.b64encode(big).decode()}, "neu")
         self.assertEqual((missing("neu"), mascot.photo(self.db, "neu")), (False, big))
+
+    def test_medals(self):
+        """Gefeiert wird jede einmal, für jeden Zugang für sich, und nur, was erreicht ist"""
+        won = lambda who="": {row[0]: row[4] for row in self.site.medals(who) if row[4]}
+        have = lambda who="": {row[1]: row[3] for row in self.site.medals(who)}
+        self.login()
+        self.db.note_tally("", ["eaten"], 100)
+        self.db.note_tally("t", ["eaten"], 1)
+        self.assertEqual((have()["eaten"], have("t")["eaten"], have("t")["kept"]), (100, 1, 0))
+        self.assertEqual(self.ask("/api/overview")[1]["medals"], self.site.medals())
+        for wrong in (None, "punk", {"punk": 1}, 5, [["punk"]], ["street", "gibt es nicht"]):
+            self.assertEqual((self.ask("/api/dieter", {"cheered": wrong})[0].status, won()), (200, {}), wrong)
+        self.assertEqual(self.ask("/api/dieter", {"cheered": ["punk", "king", "punk"]})[0].status, 200)
+        self.assertEqual((list(won()), won("t")), (["punk"], {}))
+        self.assertAlmostEqual(won()["punk"], time.time(), delta=5)
+        with mock.patch.object(mascot.time, "time", return_value=5):   # der Tag der Feier bleibt
+            self.site.dress({"cheered": ["punk", "butcher"]})
+            self.site.dress({"cheered": ["punk", "butcher"]}, "t")
+        self.assertEqual((won()["punk"] > 5, won()["butcher"], won("t")), (True, 5, {"butcher": 5}))
+        self.site.cfg.min_trained = 3
+        self.assertEqual(have()["learned"], 0)
+        for i in range(4):
+            self.db.learn("s%d" % i, {"a"}, "spam")
+            self.db.learn("h%d" % i, {"b"}, "ham")
+            self.assertEqual(have()["learned"], (33, 66, 100, 100)[i])
+        self.service.cfg.web.serious = True
+        self.assertEqual(self.site.overview()["medals"], [])
+
+    def test_medals_and_costumes(self):
+        """Zu jeder Medaille gibt es ein Kostüm, einen Namen und eine Beschreibung, und zu jedem Kostüm eine Medaille"""
+        read = lambda name: self.site.files["/" + name][1].decode()
+        costumes = re.findall(r"^  (\w+): \{", read("parts.js").split("export const COSTUMES")[1], re.M)
+        names = re.findall(r"(\w+): \[t\(", read("medals.js").split("export const NAMES")[1].split("};")[0])
+        deeds = re.findall(r"^  (\w+): ", read("medals.js").split("const DEEDS")[1].split("};")[0], re.M)
+        self.assertEqual((sorted(names), sorted(costumes)), (sorted(list(mascot.MEDALS) + ["original"]),) * 2)
+        self.assertEqual(sorted(deeds), sorted({what for what, _ in mascot.MEDALS.values()}))
+        for what in deeds:
+            self.assertIn('"%s"' % what, read("medals.js").split("const SHELVES")[1].split(";")[0])
 
     def test_drawing_of_dieter(self):
         """dieter.html ist die Zeichnung aus parts.js. Nach Änderungen dort neu erzeugen, der Befehl steht hier."""
@@ -2941,13 +3076,6 @@ class WebTest(TempCase):
             code = ("import(process.argv[1]).then(({ draw, clean, COSTUMES }) => { process.stdout.write(draw({})); for (const look of Object.values(COSTUMES)) if (JSON.stringify(clean(look)) !== JSON.stringify(clean(clean(look))) || "
                     "Object.keys(look).some(slot => !(slot in clean(look)) && look[slot] !== '#fff0d2') || /undefined|NaN/.test(draw(look))) throw look; })")
             run = subprocess.run([node, "-e", code, "file://" + os.path.join(web.STATIC, "parts.js")], stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
-            # Auf einer fremden Seite ohne alles läuft auch die Umkleide so weit, dass sie würfeln kann
-            code = ("Object.assign(globalThis, { document: { documentElement: { lang: 'de', dataset: { name: 'X' }, classList: { contains: () => false } }, getElementById: () => null, addEventListener() {} }, "
-                    "matchMedia: () => ({}), addEventListener() {} }); Promise.all([import(process.argv[1]), import(process.argv[1].replace('wardrobe', 'parts'))]).then(([{ born }, { draw }]) => { const seen = new Set(); "
-                    "for (let i = 1; i <= 300; i++) { const look = JSON.stringify(born(i * 7919)); seen.add(look); if (look !== JSON.stringify(born(i * 7919)) || /undefined|NaN/.test(draw(JSON.parse(look)))) throw look; } "
-                    "process.stdout.write(String(seen.size)); })")
-            dice = subprocess.run([node, "-e", code, "file://" + os.path.join(web.STATIC, "wardrobe.js")], stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
-            self.assertEqual(dice.stdout, "300", dice.stderr[-600:])
             self.assertEqual(drawing, '    <svg id="dieter" class="dieter" viewBox="0 0 240 256" data-mood="happy" aria-hidden="true">%s</svg>\n' % run.stdout, run.stderr)
 
     def test_addressbooks(self):

@@ -5,9 +5,9 @@ import { drawOverview, drawSieve } from "./overview.js";
 import { drawDoubts, drawMails, resetMails } from "./mails.js";
 import { drawMailboxes, openMailboxes, resetMailboxes } from "./mailboxes.js";
 import { openSettings, undress } from "./settings.js";
-import { chomp, dress, dressed, placeDieter, refuse } from "./dieter.js";
+import { chomp, dress, placeDieter, refuse } from "./dieter.js";
 
-const VIEWS = ["uebersicht", "mails", "postfaecher", "einstellungen", ...serious ? [] : ["umkleide"]];
+const VIEWS = ["uebersicht", "mails", "postfaecher", "einstellungen", ...serious ? [] : ["umkleide", "medaillen"]];
 const POLL = 10000;
 let first = true;
 let build;   // zu welcher Fassung des Filters diese Seite gehört
@@ -19,7 +19,7 @@ function showLogin(text = "") {
   $("app").hidden = true;
   $("login").hidden = false;
   placeDieter("door");
-  if (!serious) fetch("/dieter.json").then(response => response.json()).then(dressed).then(dress).catch(() => {});
+  if (!serious) fetch("/dieter.json").then(response => response.json()).then(dress).catch(() => {});
   $("login-error").textContent = text;
   $("password").focus();
 }
@@ -54,7 +54,10 @@ function show() {
   for (const id of VIEWS) $("view-" + id).hidden = id !== name;   // sonst spränge der Browser zum Ziel des Verweises
   $("hero").hidden = name !== "uebersicht";
   if (name !== "einstellungen") undress();
-  if (!serious) visitWardrobe(name === "umkleide" && Boolean(state.overview));
+  if (!serious) {
+    visitWardrobe(name === "umkleide" && Boolean(state.overview));
+    if (name !== "medaillen") medals?.clearMedals();
+  }
   for (const link of $("nav").children) {
     if (link.hash === "#" + name) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
   }
@@ -74,8 +77,24 @@ async function visitWardrobe(open) {
   if (view() === "umkleide") wardrobe.enter();
 }
 
+/** Was mit Medaillen zu tun hat, kommt auch erst, wenn es gebraucht wird: für die Vitrine oder eine Siegesfeier */
+let medals = null;
+async function withMedals(work) {
+  try {
+    medals ??= await import("./medals.js");
+    await work(medals);
+  } catch (error) {
+    complain(error);
+  }
+}
+/** Gefeiert wird nur, wenn gerade jemand zusieht und nichts anderes tut */
+function celebrate() {
+  if (!document.hidden && idle() && view() !== "mails" && state.overview.medals.some(([, , goal, have, won]) => have >= goal && !won)) withMedals(({ celebrate }) => celebrate());
+}
+
 function draw(entering) {
   const name = view();
+  if (name === "medaillen") withMedals(({ drawMedals }) => { if (view() === name) drawMedals(); });
   if (name === "uebersicht") {
     drawOverview();
     if (entering) drawSieve();   // solange die Übersicht verborgen war, fehlte ihr die Breite
@@ -140,14 +159,7 @@ function drawBar() {
 // --- Abgleich ---
 
 /** Gerade füllt niemand etwas aus: Dann stört es nicht, wenn die Seite neu lädt */
-const idle = () => ["uebersicht", "mails"].includes(view()) && !document.querySelector("dialog[open]") && !document.activeElement?.matches("input, textarea, select");
-
-/** Am ersten Tag hat das Los entschieden. Erst speichern, dann weiter: Sonst holt sich ein anderer Bereich noch den Stand ohne Kleider. */
-async function firstDress(dieter) {
-  const look = await dressed(dieter);
-  await import("./wardrobe.js").then(wardrobe => wardrobe.save(look)).catch(() => {});
-  return look;
-}
+const idle = () => ["uebersicht", "mails", "medaillen"].includes(view()) && !document.querySelector("dialog[open]") && !document.activeElement?.matches("input, textarea, select");
 
 async function load() {
   const before = state.overview?.stamp, known = state.dots.map(d => d.truth).join();
@@ -168,8 +180,7 @@ async function load() {
       history.replaceState({ called: dieter.name }, "");
       return location.reload();
     }
-    if (!dieter.on) dieter.on = await firstDress(dieter);
-    else if (!dieter.photo) import("./wardrobe.js").then(wardrobe => wardrobe.portrait(dieter.on)).catch(() => {});
+    if (!dieter.photo) import("./wardrobe.js").then(wardrobe => wardrobe.portrait(dieter.on)).catch(() => {});
   }
   $("login").hidden = true;
   $("app").hidden = false;
@@ -187,6 +198,7 @@ async function load() {
     draw(false);
     if (view() === "uebersicht" && (fresh || state.dots.map(d => d.truth).join() !== known)) drawSieve();
   }
+  setTimeout(celebrate, 900);   // erst soll die Seite zu sehen sein
 }
 // Nach eigenen Änderungen alles neu holen, auch wenn der Filter selbst noch nichts Neues weiß
 addEventListener("refresh", async event => {

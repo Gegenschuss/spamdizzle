@@ -14,6 +14,7 @@ import re
 import time
 
 from . import language
+from .store import DONE
 
 HOUR = 7       # montags ab sieben
 CLOSEST = 8    # so viele knappe Fälle stehen höchstens darin
@@ -58,7 +59,7 @@ def write(account, words, serious, monday, rows, name="Dieter", photo=b""):
     def tell(funny, plain, *values):
         return words.fill(plain if serious else funny, values, name)
 
-    moved = [r for r in rows if r[0] == "spam" and r[1] in ("verschoben", "andere Maschine")]
+    moved = [r for r in rows if r[0] == "spam" and r[1] in DONE]
     unsure = [r for r in rows if r[0] == "unsure"]
     wrong = [r for r in rows if r[0] != "unsure" and r[2] not in (None, r[0])]
     named = lambda some: [r for r in some if r[4] or r[5]]   # in fremden Postfächern steht beides nicht immer fest

@@ -1,31 +1,39 @@
 """Das Maskottchen. In allen Texten heißt es Dieter, gezeigt wird dafür der Name, den es hier wirklich trägt.
 
-Angezogen wird es, wie man will, deshalb ist nirgends von „er“ oder „sie“ die Rede, in keiner Sprache.
+Angezogen wird es, wie man will, deshalb ist nirgends von „er“ oder „sie“ die Rede, in keiner Sprache. Alle Einzelteile
+gibt es von Anfang an, die fertigen Kostüme verdient es sich: eins je Medaille.
 """
 
 import base64
 import json
 import random
 import sqlite3
+import time
 
 NAMES = ("Dieter", "Klaus", "Hans", "Rainer", "Horst", "Günther", "Heinz", "Uwe", "Helga", "Gerda", "Heidi", "Renate", "Ursula", "Hildegard",
          "Elfriede", "Wilma", "Uli", "Toni", "Conny", "Kim", "Kai", "Sascha", "Robin", "Luca")
+# Kostüm aus static/parts.js: (was dafür zählt, wie viel davon). Es zählt nur, was der Filter von sich aus tut oder was ihm
+# beim Lernen hilft. Nichts davon soll jemanden dazu bringen, mehr zu klicken oder einen Irrtum lieber nicht zu melden.
+# "learned": 100 von 100 heißt, dass er genug gelernt hat, um zu urteilen. Der Rest steht in store.py unter „Mitzählen“.
+MEDALS = {
+    "butcher": ("eaten", 1), "rocker": ("eaten", 10), "punk": ("eaten", 100), "street": ("eaten", 500), "premiere": ("eaten", 1000), "king": ("eaten", 5000),
+    "uncle": ("kept", 100), "angel": ("kept", 1000), "ballet": ("kept", 10000),
+    "tourist": ("days", 7), "farmer": ("days", 30), "captain": ("days", 100), "boss": ("days", 365),
+    "professor": ("learned", 100), "lady": ("decided", 1), "hippie": ("decided", 25),
+    "hero": ("fakes", 1), "vampire": ("night", 10), "viking": ("feast", 15),
+}
 
 
 def load(store, who=""):
     """-> {"name": ..., "on": was es trägt, "looks": [[Name, Aussehen]]}
 
-    Was es trägt und was im Schrank hängt, hat jeder Zugang für sich, und solange nichts Eigenes da ist, gilt das des
-    Betreibers. Beim allerersten Mal entscheidet das Los: über den Namen hier, über die Kleidung static/wardrobe.js. Dafür
-    steht dann statt "on" eine Zahl in "dice", aus der jeder Browser dasselbe würfelt, bis einer es speichert."""
+    Jeder Zugang hat sein eigenes. Beim ersten Mal ist es die Dose, wie sie aus der Fabrik kommt, nur über den Namen
+    entscheidet das Los."""
+    bare = {"name": "Dieter", "on": {}, "looks": []}
     try:
-        kept = store.get("dieter:" + who)
-        if not kept and who:
-            return dict(load(store), looks=[])
-        kept = kept or store.first("dieter:", json.dumps({"name": random.choice(NAMES), "dice": random.randrange(1, 2**31), "looks": []}))
-        return dict({"name": "Dieter"}, **json.loads(kept))
+        return dict(bare, **json.loads(store.get("dieter:" + who) or store.first("dieter:" + who, json.dumps(dict(bare, name=random.choice(NAMES))))))
     except sqlite3.Error:   # Platte voll oder Datenbank beschädigt: Die Seite, auf der das steht, muss trotzdem kommen
-        return {"name": "Dieter", "on": {}, "looks": []}
+        return bare
 
 
 def save(store, kept, who=""):
@@ -34,8 +42,17 @@ def save(store, kept, who=""):
 
 def photo(store, who=""):
     """Sein Bild als PNG für den Wochenbericht. b"": trägt nichts Eigenes. None: Es gibt keins."""
-    if who and not store.get("dieter:" + who):
-        who = ""
-    if load(store, who).get("on") == {}:
+    if not load(store, who)["on"]:
         return b""
     return base64.b64decode(store.get("dieter-photo:" + who) or "") or None
+
+
+def medals(store, who, learned):
+    """-> [[Kostüm, was zählt, wie viel nötig, wie viel bisher, wann gefeiert oder 0]]"""
+    have = dict(store.tally(who), learned=learned)
+    return [[costume, what, goal, have.get(what, 0), have.get("won:" + costume, 0)] for costume, (what, goal) in MEDALS.items()]
+
+
+def cheer(store, who, costumes):
+    """Gefeiert ist gefeiert: Diese Medaillen bleiben, auch wenn jemand das Gelernte löscht."""
+    store.note_tally(who, ["won:" + one for one in costumes], int(time.time()))

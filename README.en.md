@@ -113,9 +113,15 @@ the same interface without the tin and without jokes. You find it in the setting
 
 ![The dressing room: Dieter wearing a crown in front of the mirror, next to the shelves of costumes](docs/wardrobe.png)
 
-On the first start, the tin's name and looks are drawn by lot: Klaus with a feather boa, Helga with a full beard. In the
-**dressing room** you change both, from the name down to the socks. You can keep your own costumes and pass them on as a
-short text, and the photo studio turns the result into a picture (PNG up to 2048 pixels, or SVG), for example as an avatar.
+On the first start, the tin's name is drawn by lot, separately for everyone with a password of their own: Klaus, Helga,
+Rainer, whoever happens to be free. In the **dressing room** you change everything, from the name down to the socks: Klaus
+with a feather boa, Helga with a full beard. You can keep your own costumes and pass them on as a short text, and the photo
+studio turns the result into a picture (PNG up to 2048 pixels, or SVG), for example as an avatar.
+
+![The medals: tin lids on colourful ribbons, the missing ones as dashed outlines](docs/medals.png)
+
+Ready-made costumes have to be earned: each of the 19 **medals** comes with one, presented with confetti made of shredded
+spam. Only what the filter really did counts, from the first spam eaten to 10,000 good emails let through.
 
 - **Overview:** every email of the last 30 days between wanted (letter), unsure (egg) and spam (meat), plus mail per day,
   the state of the mailboxes and where the spam comes from.

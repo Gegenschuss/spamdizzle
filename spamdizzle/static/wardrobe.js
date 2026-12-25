@@ -5,6 +5,7 @@
 
 import { $, api, ask, called, complain, el, graft, once, state, svg, t, toast } from "./core.js";
 import { dress, feed, hop, placeDieter } from "./dieter.js";
+import { NAMES, missing } from "./medals.js";
 import { BASE, CANS, COSTUMES, INK, MOST_EXTRAS, cheeksOf, clean, draw, picture, sketch, split } from "./parts.js";
 
 // --- Was es gibt: [Teil, Name, Farbe von der Stange] ---
@@ -45,8 +46,6 @@ const COLOR_NAMES = { "#fff0d2": t("Creme"), "#ffd21f": t("Dosengelb"), "#ffffff
   "#a8502a": t("Rotbraun"), "#d8652f": t("Karotte"), "#f0c04a": t("Blond"), "#f4f1ee": t("Schlohweiß"), "#ff4f8b": t("Pink"), "#ff9db0": t("Frühstücksfleisch"), "#e58a72": t("Corned Beef"), "#c98a5a": t("Leberwurst"), "#b9cf5a": t("Abgelaufen") };
 const CLOTH = ["#ffffff", INK, "#3c3844", "#a9b4bd", "#8a5433", "#d8342f", "#ff8a2b", "#f7c232", "#63b34b", "#2f7a5a", "#2fb5ac", "#8ccbf5", "#3f7be0", "#2f4a80", "#7b4fa8", "#ffa9c4", "#e23f83"];
 const TINTS = ["#2f1c14", "#5b3219", "#a8502a", "#d8652f", "#f0c04a", "#e0c08f", "#a9b4bd", "#f4f1ee", "#ff4f8b", "#7b4fa8", "#3f7be0", "#63b34b"];
-const NAMES = { original: t("Dieter pur"), butcher: t("Metzgerei"), uncle: t("Familienfeier"), rocker: t("Rock ’n’ Roll"), punk: t("Punk"), lady: t("Kaffeekränzchen"), boss: t("Büro"), captain: t("Hohe See"), hippie: t("Flower-Power"), farmer: t("Bauernhof"),
-  king: t("Thronsaal"), hero: t("Weltrettung"), professor: t("Hörsaal"), vampire: t("Mitternacht"), viking: t("Drachenboot"), tourist: t("Strandurlaub"), ballet: t("Ballett"), premiere: t("Premiere"), street: t("Straßenfest"), angel: t("Wolke sieben") };
 
 // Was er dazu sagt
 const LINES = {
@@ -78,8 +77,7 @@ function stockColor(slot, part) {
   const color = PARTS[slot].find(([id]) => id === part)?.[2] || TINTS[2];
   return slot === "pattern" && color === split(look.top)[1] || slot === "print" && color === (look.can || BASE.can) ? "#ffffff" : color;
 }
-let chance = Math.random;
-const pick = list => list[Math.floor(chance() * list.length)];
+const pick = list => list[Math.floor(Math.random() * list.length)];
 
 const DIE = '<path d="M4 8.500 12 4l8 4.500v7L12 20l-8-4.500z"/><path d="M4 8.500 12 13l8-4.500M12 13v7"/><path d="M12 8.500h.01M8 14h.01M16 14h.01" class="pips"/>';
 
@@ -160,8 +158,7 @@ function step(from, to) {
 
 export function enter() {
   if ($("mirror")) return;
-  const { on, dice } = state.settings.dieter;
-  look = on ? clean(on) : dice ? born(dice) : {};
+  look = clean(state.settings.dieter.on);
   past = [];
   future = [];
   watch = new IntersectionObserver(entries => {
@@ -379,22 +376,9 @@ function chips() {
   if (focus) box.querySelector("[aria-pressed=true]")?.focus();
 }
 
-/** Das Aussehen vom ersten Tag. Dieselbe Zahl ergibt überall dasselbe. */
-export function born(number) {
-  chance = () => {   // Mulberry32
-    number = number + 0x6d2b79f5 | 0;
-    let n = Math.imul(number ^ number >>> 15, 1 | number);
-    n = n + Math.imul(n ^ n >>> 7, 61 | n) ^ n;
-    return ((n ^ n >>> 14) >>> 0) / 2 ** 32;
-  };
-  const found = clean(surprise());
-  chance = Math.random;
-  return found;
-}
-
 /** Ein zufälliges Kostüm, das halbwegs zusammenpasst: wenige Farben, nicht alles auf einmal */
 function surprise() {
-  const maybe = part => chance() < part, any = slot => pick(PARTS[slot].filter(([part]) => part && part !== "none"))[0];
+  const maybe = part => Math.random() < part, any = slot => pick(PARTS[slot].filter(([part]) => part && part !== "none"))[0];
   const [one, two] = [pick(CLOTH), pick(CLOTH)], tintOf = pick(TINTS), out = { can: pick(Object.keys(CANS)), teeth: any("teeth") };
   if (maybe(.7)) out.hair = any("hair") + tintOf;
   if (maybe(.3)) out.beard = any("beard") + tintOf;
@@ -414,7 +398,7 @@ function surprise() {
   if (maybe(.2)) out.tin = any("tin");
   if (maybe(.15)) { const back = any("back"); out.back = back + (maybe(.5) ? stockColor("back", back) : two); }
   if (maybe(.5)) { const prop = any("prop"); out.prop = prop + stockColor("prop", prop); }
-  out.extras = PARTS.extras.map(([part, , color]) => [chance(), part + color]).sort((a, b) => a[0] - b[0]).slice(0, pick([0, 1, 1, 2])).map(([, extra]) => extra);
+  out.extras = PARTS.extras.map(([part, , color]) => [Math.random(), part + color]).sort((a, b) => a[0] - b[0]).slice(0, pick([0, 1, 1, 2])).map(([, extra]) => extra);
   return out;
 }
 
@@ -442,6 +426,13 @@ function costumes() {
     const button = el("button", { type: "button", className: "costume", on: { click: () => { choose(); wear(value, "costume"); } } }, picture, el("span", { textContent: name }));
     updates.push(() => button.setAttribute("aria-pressed", JSON.stringify(look) === plain));
     return button;
+  };
+  /** Von der Stange gibt es ein Kostüm erst zur Medaille. Bis dahin sieht man nur den Umriss. */
+  const hung = ([id, value]) => {
+    const lack = missing(id);
+    if (!lack) return card(NAMES[id][0], value, () => { selected = ""; });
+    return el("button", { type: "button", className: "costume locked", "aria-disabled": "true", on: { click: () => { hop(); $("remark").textContent = t("Das gibt es erst zur Medaille „{0}“: {1}.", lack.title, lack.deed); } } },
+      el("span", { className: "item", "data-sketch": "", "data-slot": "costume", "data-value": JSON.stringify(clean(value)) }), el("span", { textContent: NAMES[id][0] }), lack.far ? el("small", { textContent: lack.far }) : null);
   };
   selected = own().find(([, value]) => JSON.stringify(clean(value)) === worn)?.[0] || (own().some(([name]) => name === selected) ? selected : "");
   const name = el("input", { id: "costume-name", required: true, maxLength: 40, autocomplete: "off", placeholder: t("Dieter am Sonntag"), "aria-label": t("Name des Kostüms") });
@@ -477,7 +468,8 @@ function costumes() {
   return [
     el("section", { className: "rack" }, el("h2", { textContent: t("Dein Schrank") }), keep, own().length ? el("div", { className: "shelf wide" }, ...own().map(([title, value]) => card(title, value, () => { selected = title; }))) :
       el("p", { className: "help", textContent: t("Noch leer. Zieh Dieter an und häng das Ergebnis hier auf.") }), manage),
-    el("section", { className: "rack" }, el("h2", { textContent: t("Von der Stange") }), el("div", { className: "shelf wide" }, ...Object.entries(COSTUMES).map(([id, value]) => card(NAMES[id], value, () => { selected = ""; }))),
+    el("section", { className: "rack" }, el("h2", { textContent: t("Von der Stange") }), el("p", { className: "help" }, t("Zu jeder Medaille gibt es ein fertiges Kostüm. Alle Einzelteile sind von Anfang an frei."), " ", el("a", { href: "#medaillen", textContent: t("Medaillen ansehen") })),
+      el("div", { className: "shelf wide" }, ...Object.entries(COSTUMES).map(hung)),
       el("button", { type: "button", className: "plain", textContent: t("Modenschau"), on: { click: event => runway(event.target) } })),
     el("details", { className: "rack" }, el("summary", { textContent: t("Schnittmuster tauschen") }), el("p", { className: "help", textContent: t("Diese Zeile enthält das ganze Kostüm. Schick sie an andere, die auch so eine Dose haben, oder füge eine ein.") }), code, pattern),
   ];
@@ -491,11 +483,11 @@ function curtain() {
   dress(look);
 }
 
-/** Führt alle Kostüme einmal vor. Gespeichert wird dabei nichts. */
+/** Führt alle Kostüme einmal vor, die schon zu haben sind. Gespeichert wird dabei nichts. */
 function runway(button) {
   const stop = () => { curtain(); button.textContent = t("Modenschau"); };
   if (show) return stop();
-  const all = [...own().map(([, value]) => value), ...Object.values(COSTUMES)];
+  const all = [...own().map(([, value]) => value), ...Object.entries(COSTUMES).filter(([id]) => !missing(id)).map(([, value]) => value)];
   button.textContent = t("Schluss jetzt");
   show = setInterval(() => {
     const next = all.shift();

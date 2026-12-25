@@ -293,8 +293,7 @@ class Site:
             body = self.page(name, code, self.cfg.web.serious).replace(NAME, called).replace(b"<!--impressum-->", self.imprint(self.words[code]))
             return TYPES["html"], body, _tag(body)
         if path == "/dieter.json":   # was es trägt, sieht man schon an der Tür
-            kept = mascot.load(self.store)
-            body = json.dumps(kept["on"] if "on" in kept else {"dice": kept["dice"]}).encode()
+            body = json.dumps(mascot.load(self.store)["on"]).encode()
             return TYPES["json"], body, _tag(body)
         if path == "/farbe.css":
             body = self.paint(parse_qs(query)).encode()
@@ -394,7 +393,7 @@ class Site:
             "active": cfg.active, "spam_from": cfg.spam_threshold, "unsure_from": cfg.unsure_threshold,
             "need": cfg.min_trained, "need_wanted": cfg.min_wanted, "error": "" if who else self.service.watch.error, "repaired": None if who else self._repaired(),
             "learned": {"spam": spam, "ham": ham, "contacts": store.contact_count()}, "accounts": accounts,
-            "doubts": 0 if who else len(self._doubts()),
+            "doubts": 0 if who else len(self._doubts()), "medals": [] if cfg.web.serious else self.medals(who),
             # Ändert sich dieser Wert, holt der Browser Punkte und Liste neu.
             "stamp": "%d %d %d %d" % (*store.newest(DAYS, who), spam, ham),
         }
@@ -599,13 +598,21 @@ class Site:
 
     def wardrobe(self, who=""):
         """photo: Gibt es ein Bild für den Wochenbericht? Fehlt es, zeichnet der Browser eins. Wer nichts Eigenes anhat, braucht keins."""
-        theirs = who and not self.store.get("dieter:" + who)
-        return dict(mascot.load(self.store, who), names=mascot.NAMES, photo=bool(theirs) or mascot.photo(self.store, who) is not None)
+        return dict(mascot.load(self.store, who), names=mascot.NAMES, photo=mascot.photo(self.store, who) is not None)
+
+    def medals(self, who=""):
+        learned = min(100, 100 * min(self.store.totals()) // max(1, self.cfg.min_trained))
+        return mascot.medals(self.store, who, learned)
 
     def dress(self, data, who=""):
         """Taufen: {"name": Name}. Anziehen: {"on": Aussehen}, danach das Bild davon: {"photo": PNG in base64}.
-        Weghängen: {"keep": Name, "look": Aussehen}. Umbenennen: {"rename": Name, "to": Name}. Wegwerfen: {"drop": Name}"""
+        Weghängen: {"keep": Name, "look": Aussehen}. Umbenennen: {"rename": Name, "to": Name}. Wegwerfen: {"drop": Name}
+        Gefeiert: {"cheered": [Kostüm]}"""
         with self.dressing:
+            if "cheered" in data:
+                reached = [costume for costume, _, goal, have, _ in self.medals(who) if have >= goal]
+                mascot.cheer(self.store, who, [one for one in reached if isinstance(data["cheered"], list) and one in data["cheered"]])
+                return {}
             if "photo" in data:
                 self.store.set("dieter-photo:" + who, _photo(data["photo"]))
                 return {}
@@ -615,7 +622,6 @@ class Site:
                 kept["name"] = _called(data["name"], 24)
             elif "on" in data:
                 kept["on"] = _look(data["on"])
-                kept.pop("dice", None)
                 self.store.set("dieter-photo:" + who, "")
             elif "keep" in data:
                 looks[_called(name)] = _look(data.get("look"))

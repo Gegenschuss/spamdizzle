@@ -110,9 +110,16 @@ und ohne Witze. Einschalten lässt er sich in den Einstellungen, oder gleich bei
 
 ![Die Umkleide: Dieter mit Krone vor dem Spiegel, daneben die Regale mit Kostümen](docs/umkleide.png)
 
-Beim ersten Start entscheidet das Los, wie die Dose heißt und aussieht: Klaus mit Federboa, Helga mit Vollbart. In der
-**Umkleide** änderst du beides, vom Namen bis zu den Socken. Eigene Kostüme lassen sich aufheben und als kurzer Text
-weitergeben, und im Fotostudio wird ein Bild daraus (PNG bis 2048 Pixel oder SVG), etwa als Avatar.
+Beim ersten Start entscheidet das Los, wie die Dose heißt, für jeden Zugang eigens: Klaus, Helga, Rainer, wer eben gerade
+frei ist. In der **Umkleide** änderst du alles, vom Namen bis zu den Socken: Klaus mit Federboa, Helga mit Vollbart. Eigene
+Kostüme lassen sich aufheben und als kurzer Text weitergeben, und im Fotostudio wird ein Bild daraus (PNG bis 2048 Pixel
+oder SVG), etwa als Avatar.
+
+![Die Medaillen: Dosendeckel an bunten Bändern, die noch fehlenden als gestrichelter Umriss](docs/medaillen.png)
+
+Fertige Kostüme muss sich die Dose verdienen: Zu jeder der 19 **Medaillen** gehört eins, überreicht mit Konfetti aus
+geschreddertem Spam. Gezählt wird nur, was der Filter wirklich getan hat, vom ersten gefressenen Spam bis zu 10.000
+durchgelassenen guten Mails.
 
 - **Übersicht:** jede Mail der letzten 30 Tage zwischen erwünscht (Brief), unsicher (Ei) und Spam (Fleisch), dazu Post
   pro Tag, Zustand der Postfächer und woher der Spam kommt.
