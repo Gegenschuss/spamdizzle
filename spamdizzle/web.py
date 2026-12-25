@@ -612,12 +612,14 @@ class Site:
         return mascot.medals(self.store, who, self.cfg.min_trained)
 
     def game(self, who=""):
-        """Der eigene Spielstand, und zwar der letzte von dreien. tin: welcher das ist, tins: je Spielstand [Level, Sterne, Tag] oder None.
+        """Der eigene Spielstand, und zwar der letzte von dreien. tin: welcher das ist, tins: je Spielstand das, was
+        haul() in feats.js auch ausrechnet, oder None.
         Wer seinen Rekord zeigt, sieht auch die der anderen, die das tun: [[Name, Kalorien, Level, Sterne, ist es der eigene?]]"""
         far = lambda game: (game["level"], sum(map(int, game["stars"])))
         shelf = lambda one: [mascot.game(self.store, one, tin) for tin in range(len(mascot.TINS))]
+        haul = lambda game: (*far(game), game["day"], game["stars"][:108].count("3"), len(game.get("lore", ())), len(game["mails"]), max([row[0] for row in game["best"]] or [0]))
         tins, tin = shelf(who), mascot.playing(self.store, who)
-        stand = dict(tins[tin], who=who, tin=tin, tins=[(*far(game), game["day"]) if game else None for game in tins])
+        stand = dict(tins[tin], who=who, tin=tin, tins=[haul(game) if game else None for game in tins])
         if not stand.get("open"):
             return stand
         rows = []

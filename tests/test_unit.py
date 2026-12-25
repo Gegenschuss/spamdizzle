@@ -3232,7 +3232,7 @@ class WebTest(TempCase):
             text = "".join(source[name] for name in names)
             quoted = re.findall(r'class(?:Name: |=|List\.\w+\()\\?"([^"]+)"', text) + re.findall(r'className: [^",}]+\? "([^"]+)" : "([^"]+)"', text)
             return {word for part in quoted for word in " ".join([part] if isinstance(part, str) else part).split()}
-        game = {"game.js", "fair.js", "story.js", "micro.js", "micro-post.js", "micro-office.js", "micro-belly.js", "micro-boss.js", "pantry.js", "match.js", "noise.js", "shell.js", "atlas.js", "pen.js", "sea.js", "town.js", "guts.js"}
+        game = {"game.js", "fair.js", "story.js", "micro.js", "micro-post.js", "micro-office.js", "micro-belly.js", "micro-boss.js", "pantry.js", "feats.js", "match.js", "noise.js", "shell.js", "atlas.js", "pen.js", "sea.js", "town.js", "guts.js"}
         own = {"wardrobe.js", "medals.js"}
         rest = {name for name in source if not name.endswith(".css")} - game - own
         self.assertGreater(min(len(used(game)), len(used(own)), len(used(rest)), len(styled("game.css")), len(styled("dieter.css"))), 20)
@@ -3298,7 +3298,7 @@ class WebTest(TempCase):
     def test_game(self):
         """Jeder Zugang hat seinen eigenen Spielstand. Gemerkt wird nur, was die Form hat, und nur, was dazugehört"""
         stand = dict(level=7, stars="321303", mails=[0, 23, 5, 5], spells={"search": 2, "idle": 0}, sound=True, music=False, fails=2, moves=99, counted=1234, spent=999999, day=20812, streak=3, plain=True, seen=6, wins=4, pig=30, wheel=20812, season=24323, meat=49, gold=True, lore=[0, 5], best=[[12340, 7, 20812], [9000, 3, 20800]], open=False, who="", rev=0)
-        kept = dict(stand, mails=[0, 5, 23], rev=1, tin=0, tins=[[7, 12, 20812], None, None])
+        kept = dict(stand, mails=[0, 5, 23], rev=1, tin=0, tins=[[7, 12, 20812, 3, 2, 3, stand["best"][0][0]], None, None])
         self.assertEqual([self.ask("/api/game")[0].status, self.ask("/api/game", stand)[0].status], [401, 401])
         self.login()
         self.assertEqual(self.ask("/api/game")[1], {"who": "", "tin": 0, "tins": [None] * 3})
@@ -3334,10 +3334,10 @@ class WebTest(TempCase):
         self.login()
         self.assertEqual([self.ask("/api/game", stand())[1], self.ask("/api/game", stand(tin=1, level=2, stars="3", best=[[9000, 1, 20812]], counted=9))[1]], [{"rev": 1}, {"rev": 1}])   # jede zählt für sich
         shown = self.ask("/api/game")[1]
-        self.assertEqual((shown["tin"], shown["level"], shown["tins"], mascot.belly(self.db, "", 12)), (1, 2, [[7, 12, 20812], [2, 3, 20812], None], 3))
+        self.assertEqual((shown["tin"], shown["level"], shown["tins"], mascot.belly(self.db, "", 12)), (1, 2, [[7, 12, 20812, 3, 0, 0, 700], [2, 3, 20812, 1, 0, 0, 9000], None], 3))
         self.assertEqual(self.ask("/api/game", {"pick": 0, "who": ""})[1], dict(shown, tin=0, level=7, stars="321303", best=[[700, 7, 20812]], counted=5))
         self.assertEqual(self.ask("/api/game", {"pick": 1, "who": "t"})[1]["tin"], 0)   # für jemand anderen gemeint
-        self.assertEqual(self.ask("/api/game", {"drop": 0, "who": "t"})[1]["tins"][0], [7, 12, 20812])
+        self.assertEqual(self.ask("/api/game", {"drop": 0, "who": "t"})[1]["tins"][0], [7, 12, 20812, 3, 0, 0, 700])
         self.assertEqual(self.ask("/api/game", {"pick": 2, "who": ""})[1], {"who": "", "tin": 2, "tins": shown["tins"]})
         for wrong in (3, -1, True, "1", None, 1.0, [0]):
             self.assertEqual([self.ask("/api/game", dict(more, who=""))[0].status for more in ({"pick": wrong}, {"drop": wrong}, stand(tin=wrong, rev=1))], [400] * 3, wrong)
@@ -3345,7 +3345,7 @@ class WebTest(TempCase):
         self.assertEqual(self.ask("/api/game", stand(rev=1, open=True))[1], {"rev": 2})   # ohne tin: eine Seite von vor der Aktualisierung
         self.assertEqual(self.ask("/api/game")[1]["table"], [["Dieter", 9000, 7, 12, True]])
         self.ask("/api/game", {"drop": 0, "who": ""})
-        self.assertEqual(self.ask("/api/game")[1], {"who": "", "tin": 0, "tins": [None, [2, 3, 20812], None]})
+        self.assertEqual(self.ask("/api/game")[1], {"who": "", "tin": 0, "tins": [None, [2, 3, 20812, 1, 0, 0, 9000], None]})
         for tin in range(3):
             self.site.play(stand(tin=tin, who="t"), "t")
         self.db.settle("t", "wer")

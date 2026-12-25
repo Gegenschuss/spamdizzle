@@ -104,7 +104,7 @@ G.fetch = (url, options = {}) => new Promise((done, failed) => {
   const answer = () => {
     if (url !== "/api/game") return done(reply(200, {}));
     const tins = server.tins ??= {}, last = tins[who] || 0, tin = body?.pick ?? body?.drop ?? body?.tin ?? last, name = n => n ? `${who}#${n + 1}` : who;
-    const shown = () => { const n = tins[who] || 0; return done(reply(200, structuredClone({ ...server.games[name(n)], who, tin: n, tins: [0, 1, 2].map(n => { const one = server.games[name(n)]; return one ? [one.level, [...one.stars].reduce((all, star) => all + Number(star), 0), one.day] : null; }) }))); };
+    const shown = () => { const n = tins[who] || 0; return done(reply(200, structuredClone({ ...server.games[name(n)], who, tin: n, tins: [0, 1, 2].map(n => { const one = server.games[name(n)]; return one ? [one.level, [...one.stars].reduce((all, star) => all + Number(star), 0), one.day, [...one.stars.slice(0, 108)].filter(star => star === "3").length, (one.lore || []).length, one.mails.length, one.best[0]?.[0] || 0] : null; }) }))); };
     if (!post) return shown();
     if ("pick" in body || "drop" in body) {
       if (body.who === who) { if ("drop" in body) delete server.games[name(tin)]; else tins[who] = tin; }

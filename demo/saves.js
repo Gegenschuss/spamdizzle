@@ -45,8 +45,8 @@ export function wipe(tin = playing()) {
   memory.delete(TINS[tin]);
   try { localStorage.removeItem(TINS[tin]); } catch { /* dann stand dort auch nichts */ }
 }
-/** Das Regal: je Dose [Level, Sterne, Tag] oder null */
-export const tins = () => TINS.map((_, tin) => { const { level, stars = "", day = 0 } = kept(tin); return level ? [level, [...stars].reduce((all, n) => all + Number(n), 0), day] : null; });
+/** Das Regal: je Dose das, was auch haul() in feats.js ausrechnet, oder null */
+export const tins = () => TINS.map((_, tin) => { const { level, stars = "", day = 0, lore = [], mails = [], best = [] } = kept(tin); return level ? [level, [...stars].reduce((all, n) => all + Number(n), 0), day, [...stars.slice(0, 108)].filter(n => n === "3").length, lore.length, mails.length, best[0]?.[0] || 0] : null; });
 const shown = () => ({ ...kept(), who: "", tin: playing(), tins: tins() });
 
 /** Was sonst der Server antwortet. -> [Status, Inhalt] */

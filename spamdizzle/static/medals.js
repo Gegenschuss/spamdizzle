@@ -1,7 +1,7 @@
 // Medaillen und Siegesfeier. Was zählt und wie viel davon nötig ist, weiß der Filter (mascot.py). Zu jeder Medaille gehört
 // ein fertiges Kostüm in der Umkleide. Geladen wird das erst, wenn es etwas anzusehen oder zu feiern gibt.
 
-import { $, api, busy, complain, el, graft, keepFocus, lang, locale, number, percent, plural, state, svg, t } from "./core.js";
+import { $, api, busy, complain, el, graft, keepFocus, lang, locale, number, percent, playful, plural, state, svg, t } from "./core.js";
 import { calm, dress, fanfare, hop, placeDieter } from "./dieter.js";
 import { COSTUMES, INK, SOURCES, TINS, sketch, split } from "./parts.js";
 
@@ -113,7 +113,16 @@ export function drawMedals() {
       return el("section", {}, el("h2", {}, title, whats.length === 1 && whats[0] !== "all" ? el("span", { textContent: DEEDS[whats[0]](here[0][3]) }) : null),
         el("ul", { className: whats[0] === "all" ? "medals summit" : "medals" }, ...here.map(row => card(row, whats.length > 1 || row === open[0]))));
     }),
-    el("p", { className: "help", textContent: t("Gezählt wird nur, was der Filter auf dieser Maschine wirklich tut. Beim Schnuppern zählt nur das Lernen.") })));
+    el("p", { className: "help", textContent: t("Gezählt wird nur, was der Filter auf dieser Maschine wirklich tut. Beim Schnuppern zählt nur das Lernen.") }),
+    el("section", { id: "from-game", hidden: true })));
+  if (playful) played().catch(complain);
+}
+/** Dazu die Medaillen aus dem Spiel, falls hier jemand spielt. Es zählt der beste der drei Spielstände. */
+async function played() {
+  const [{ cabinet }, { tins }] = await Promise.all([import("./feats.js"), api("game")]), rows = tins.filter(Boolean), place = $("from-game");
+  if (!place || !rows.length) return;
+  place.hidden = false;
+  place.replaceChildren(el("h2", {}, t("Aus dem Spiel"), el("span", { textContent: t("Die zählen nur im Bauch, für die anderen braucht sie niemand.") })), cabinet(rows));
 }
 export const clearMedals = () => { $("view-medaillen").replaceChildren(); };
 

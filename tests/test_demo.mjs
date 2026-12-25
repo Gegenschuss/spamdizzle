@@ -16,7 +16,7 @@ const saves = await import(pathToFileURL(join(process.argv[2], "saves.js")));
 const stands = JSON.parse(readFileSync(0, "utf8")), [good] = stands;
 const ask = body => saves.answer("game", body && JSON.stringify(body));
 
-const bare = { who: "", tin: 0, tins: [null, null, null] }, row = [good.level, [...good.stars].reduce((all, n) => all + Number(n), 0), good.day];
+const bare = { who: "", tin: 0, tins: [null, null, null] }, row = [good.level, [...good.stars].reduce((all, n) => all + Number(n), 0), good.day, [...good.stars].filter(n => n === "3").length, good.lore.length, good.mails.length, good.best[0][0]];
 assert.deepEqual(ask(), [200, { ...bare, rev: 0 }]);
 assert.deepEqual(ask({ ...good, rev: 0, fremd: "x" }), [200, { rev: 1 }]);
 assert.deepEqual(ask(), [200, { ...good, ...bare, rev: 1, tins: [row, null, null] }]);

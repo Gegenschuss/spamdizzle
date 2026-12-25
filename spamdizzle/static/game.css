@@ -203,6 +203,13 @@
 .album li span { display: block; font-size: 14px; color: var(--ink-2); }
 .album li strong { font-weight: 600; line-height: 1.2; }
 .album .missing { border-style: dashed; }
+.album h3 { margin: 22px 0 0; font: 400 22px/1.2 var(--display); }
+.album .medals { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 16px 0; }
+.album .medals li { padding: 0 6px 8px; border: 0; border-top: 3px solid var(--ink); border-radius: 0; }
+.album .medal { width: 88px; }
+.album .medals .meter { width: 88px; }
+.card .medaled { display: grid; grid-template-columns: 44px auto; align-items: center; gap: 10px; padding: 4px 16px 4px 10px; }
+.medaled .medal { width: 44px; }
 .album .missing strong { font-weight: 400; }
 
 /* Der Jahrmarkt (fair.js): Weltkarte mit Buden, Glücksrad, Reklame und der Rest, den Handyspiele so mitbringen */

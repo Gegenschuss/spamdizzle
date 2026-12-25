@@ -1075,6 +1075,31 @@ const tests = {
     assert.match(now.spoken.textContent, /^(Gummiente|Schlüssel|Löffel|Fernbedienung), Zeile/);
     game.leave();
   },
+  /** Die Medaillen aus dem Spiel stehen im Spielstand, ohne dass sie eigens gemerkt würden */
+  async medals_from_the_game() {
+    const { folder, game, peek } = await load(stand({ level: 12, stars: "3".repeat(11), best: [], mails: [...Array(23).keys()], lore: [...Array(51).keys()] })), { COUNT, cabinet, earned, haul } = await import(pathToFileURL(join(folder, "feats.js")));
+    assert.deepEqual(haul(stand({ level: 7, stars: "321303", day: 20812, lore: [0, 5], mails: [0, 5, 23], best: [[700, 7, 20812]] })), [7, 12, 20812, 3, 2, 3, 700]);   // dieselben Zahlen wie in test_unit.py
+    assert.equal(haul(stand({ level: 200, stars: "3".repeat(199), lore: [] }))[3], 108);   // New Game+ zählt nicht doppelt
+    assert.deepEqual([earned([]), earned([[1, 0, 0, 0, 0, 0, 0]]), earned([[999, 0, 0, 108, 52, 24, 50000]]).length], [[], [], COUNT]);
+    assert.deepEqual(earned([[37, 0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 52, 0, 0]]).length, 4);   // der beste der drei Spielstände zählt
+    assert.deepEqual([...cabinet([[13, 0, 0, 9, 0, 0, 0]]).children].filter(one => one.className === "missing").length, COUNT - 2);
+    await game.enter();
+    const match = await start(peek), cli = $("view-spiel").querySelector(".cli");
+    cli.querySelector("input").value = "sudo make me a sandwich";
+    peek().saved.lore = [...Array(52).keys()].filter(i => i !== 1);
+    for (const line of ["sudo make me a sandwich", "look", "xyzzy", "cat", "cowsay"]) { cli.querySelector("input").value = line; cli.fire("submit"); await run(50); if (peek().saved.lore.length === 52) break; }
+    if (peek().saved.lore.length === 52) assert.match(peek().run.terminal.textContent, /\[MEDAL\] Neue Medaille: Root/);
+    peek().saved.mails = [...Array(24).keys()];
+    match.hurt = 1e6;
+    swap(...match.possible()[0]);
+    for (let i = 0; i < 400 && $("micro") === null; i++) await run(33);
+    while (peek().run.started) { fireWindow("keydown", { key: " ", stopPropagation() {} }); await run(33); }
+    await meal();
+    assert.match(card().textContent, /Neue Medaille: Hörner gestutzt.*Neue Medaille: Einmal quer durchs Postfach/);
+    assert.doesNotMatch(card().textContent, /Erster Biss/);
+    byText("Noch mal").click();
+    game.leave();
+  },
   async three_tins() {
     const { game, peek } = await load(stand({ level: 5, stars: "3333", sound: false, open: true, spells: { sort: 7 } }));
     const rack = () => [...sheet().querySelector(".cupboard").children].map(tin => [...tin.children].map(part => part.textContent)), take = async n => { sheet().querySelector(".cupboard").children[n].querySelector(".grab").click(); await run(200); };

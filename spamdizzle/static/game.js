@@ -7,6 +7,7 @@ import { $, api, complain, el, graft, kindOf, locale, number, shortDay, state, s
 import { calm, chomp, hop, placeDieter, spit, spitOut, welcome } from "./dieter.js";
 import { ROUND, world } from "./atlas.js";
 import * as fair from "./fair.js";
+import { badge, cabinet, earned, haul, title as honour } from "./feats.js";
 import { CELLS, HURRY, Match, PRICE, SINCE, SIZE, SPELLS, known, level, near } from "./match.js";
 import * as noise from "./noise.js";
 
@@ -874,6 +875,13 @@ async function command(event) {
   run.cli.classList.toggle("root", saved.lore.length >= shell.SECRETS);
   run.spoken.textContent = lines.join(" ");
   if (saved.lore.length !== before) { dirty = true; keep(); }
+  for (const one of honours()) { print(`* OK [MEDAL] ${t("Neue Medaille: {0}", honour(one))}`, "good"); noise.win(); rain(true); }
+}
+/** Welche Medaillen seit dem letzten Nachsehen dazukamen */
+function honours() {
+  const now = earned([haul(saved)]), fresh = now.filter(one => !run.earned.includes(one));
+  run.earned = now;
+  return fresh;
 }
 
 /** Manchmal ist es eine, die wirklich kam: Dann steht da der Absender, den der Filter in den letzten Wochen aussortiert hat. */
@@ -1507,7 +1515,7 @@ async function finish() {
     run.bought ? el("p", { className: "help", textContent: t("Gekauft ist gekauft: ein Stern, kein Highscore, kaum Würde.") }) : null,
     rank ? el("p", { className: rank === 1 && old ? "best-ever" : "", textContent: rank === 1 && old ? t("Neuer Highscore! Bisher: {0}", number.format(old)) : t("Platz {0} in deiner Bestenliste", number.format(rank)) }) : null,
     gifts.length ? el("p", { className: "gifts" }, el("span", { textContent: t("Dazu gibt es:") }), ...gifts.map(name => el("code", { textContent: name.toUpperCase() }))) : null,
-    hidden.length ? fair.tin(hidden) : null, run.bought ? null : fair.takings(g),
+    ...honours().map(badge), hidden.length ? fair.tin(hidden) : null, run.bought ? null : fair.takings(g),
     el("div", { className: "actions" }, button(t("Nächstes Level"), () => onwards(n, first)), button(t("Noch mal"), () => invite(n), "plain")));
   run.spoken.textContent = t("{0} von {1} Sternen", now, 3);
 }
@@ -1526,7 +1534,7 @@ function lose(back = false) {
     run.failed = true;
   }
   const left = goals().filter(({ left }) => left);
-  card(el("h2", { textContent: t("Teller nicht leer") }), el("p", { textContent: t("Das ist übrig geblieben:") }), el("ul", { className: "aims" }, ...chips(left)),
+  card(el("h2", { textContent: t("Teller nicht leer") }), ...honours().map(badge), el("p", { textContent: t("Das ist übrig geblieben:") }), el("ul", { className: "aims" }, ...chips(left)),
     saved.wins ? el("p", { className: "perk", textContent: t("Deine Siegesserie ({0}) ist in Gefahr!", number.format(saved.wins)) }) : null,
     supplies(), larder(), button(t("Noch mal von vorn"), () => { const again = () => invite(run.number); if (run.failed && run.number === saved.level && saved.fails && saved.fails % 3 === 0) fair.lives(g, again); else again(); }, "plain"));
   run.spoken.textContent = [t("Teller nicht leer"), ...left.map(({ left: rest, name }) => `${name}: ${number.format(rest)}`)].join(", ");
@@ -1563,7 +1571,8 @@ function album() {
   const box = el("dialog", { className: "confirm album", "aria-labelledby": "album-title" }, el("h2", { id: "album-title", textContent: t("Speisekarte und Sammelalbum") }),
     el("div", { className: "pages", tabIndex: 0, role: "region", "aria-labelledby": "album-title" },
       el("ul", { className: "menu", "aria-label": t("Speisekarte") }, ...MENU.map((why, i) => el("li", {}, picture([...ART, MAIL, OFFER][i]), el("div", {}, el("strong", { textContent: [...NAMES, t("Spammail"), t("Angebote")][i] }), el("span", { textContent: why }))))),
-      el("p", { textContent: t("{0} von {1} Spammails gekostet.", number.format(saved.mails.length), number.format(MAILS.length)) }), el("ol", {}, ...MAILS.map(([from, subject], i) => saved.mails.includes(i) ? el("li", {}, el("span", { textContent: from }), el("strong", { textContent: subject })) : el("li", { className: "missing" }, el("span", { textContent: "???" }), el("strong", { textContent: t("Noch nicht gefressen") }))))),
+      el("p", { textContent: t("{0} von {1} Spammails gekostet.", number.format(saved.mails.length), number.format(MAILS.length)) }), el("ol", {}, ...MAILS.map(([from, subject], i) => saved.mails.includes(i) ? el("li", {}, el("span", { textContent: from }), el("strong", { textContent: subject })) : el("li", { className: "missing" }, el("span", { textContent: "???" }), el("strong", { textContent: t("Noch nicht gefressen") })))),
+      el("h3", { textContent: t("Medaillen aus dem Spiel") }), cabinet([haul(saved)])),
     el("label", { className: "join" }, el("input", { type: "checkbox", checked: saved.plain, on: { change: event => { decide("plain", event.target.checked); keep(); } } }), el("span", {}, t("Zaubern ohne Minispiel"),
       el("small", { textContent: t("Dann wirkt jeder Zauber normal stark, nie schwach und nie stark.") }))),
     el("div", { className: "actions" }, el("button", { type: "button", className: "solid", textContent: t("Zuklappen"), on: { click: () => box.close() } })));
@@ -1725,7 +1734,7 @@ export async function enter() {
         el("p", { className: "help", textContent: t("Und ja, das Spiel schummelt: Wer vorn liegt, bekommt schlechteren Nachschub, wer zurückliegt, besseren.") }))),
     sky, spoken);
   document.documentElement.classList.add("playing");
-  run = { field, sky, tray, title, banter, aims, tally: left, lid, figure, trophy, bar, marks, needle, card: panel, terminal, cli, spells, spoken, tag: 0, pieces: new Map(), board: [], aspic: [], glides: [], sparks: [], shake: 0, stop: 0, speed: 1, clock: 0, now: performance.now(), left: 0, top: 0, cursor: 27, over: -1, aim: "" };
+  run = { field, sky, tray, title, banter, aims, tally: left, lid, figure, trophy, bar, marks, needle, card: panel, terminal, cli, spells, spoken, tag: 0, pieces: new Map(), board: [], aspic: [], glides: [], sparks: [], shake: 0, stop: 0, speed: 1, clock: 0, now: performance.now(), left: 0, top: 0, cursor: 27, over: -1, aim: "", earned: earned([haul(saved)]) };
   noise.mute(!saved.sound);
   placeDieter("stand");
   print("* OK [CAPABILITY IMAP4rev1 IDLE MOVE RUELPS] " + t("Dosenserver bereit"));
