@@ -568,7 +568,7 @@
 @media (prefers-reduced-motion: reduce) { .cannon-mail, .cannon-wish svg { transition: none; } .cannon-mail i { animation: none !important; } }
 
 /* Klickbetrug, siehe clicker-view.js. --u ist ein Sechshundertstel der Breite */
-.clicker-root { position: absolute; inset: 0; overflow: hidden; container-type: inline-size; border-radius: inherit; background: #ffd08a; color: #3b0a18; font: 600 calc(var(--u, 1px) * 24)/1.15 Barlow, system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.clicker-root { --shop: 258; position: absolute; inset: 0; overflow: hidden; container-type: inline-size; border-radius: inherit; background: #ffd08a; color: #3b0a18; font: 600 calc(var(--u, 1px) * 24)/1.15 Barlow, system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .clicker-root [hidden] { display: none; }
 .clicker-root button { margin: 0; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .clicker-root button:focus-visible { outline: 4px solid #ffd21f; outline-offset: -4px; }
@@ -622,13 +622,13 @@
 .clicker-expunge { top: calc(var(--u) * 184); }
 .clicker-search { top: calc(var(--u) * 270); }
 .clicker-root .clicker-spell:disabled { opacity: .7; color: #fff6f2; cursor: default; }
-.clicker-root .clicker-door { position: absolute; left: 27%; right: 1.5%; bottom: calc(var(--u) * 266); min-height: calc(var(--u) * 80); border: 4px solid #3b0a18; border-radius: calc(var(--u) * 18); background: #ffd21f; box-shadow: 0 0 0 4px #fff; font: 400 calc(var(--u) * 29)/1.1 Shrikhand, Barlow, sans-serif; }
-.clicker-memo { position: absolute; left: 27%; right: 1.5%; bottom: calc(var(--u) * 292); padding: calc(var(--u) * 6) calc(var(--u) * 12); border: 3px solid #3b0a18; border-radius: 5px; background: #fff; box-shadow: 0 0 0 3px #fff, 0 6px 0 #3b0a18; pointer-events: none; animation: clicker-rise .3s cubic-bezier(.2, 1.4, .5, 1); }
-.clicker-won .clicker-memo, .clicker-won .clicker-block { bottom: calc(var(--u) * 360); }
+.clicker-root .clicker-door { position: absolute; left: 27%; right: 1.5%; bottom: calc(var(--u) * (var(--shop) + 8)); min-height: calc(var(--u) * 80); border: 4px solid #3b0a18; border-radius: calc(var(--u) * 18); background: #ffd21f; box-shadow: 0 0 0 4px #fff; font: 400 calc(var(--u) * 29)/1.1 Shrikhand, Barlow, sans-serif; }
+.clicker-memo { position: absolute; left: 27%; right: 1.5%; bottom: calc(var(--u) * (var(--shop) + 34)); padding: calc(var(--u) * 6) calc(var(--u) * 12); border: 3px solid #3b0a18; border-radius: 5px; background: #fff; box-shadow: 0 0 0 3px #fff, 0 6px 0 #3b0a18; pointer-events: none; animation: clicker-rise .3s cubic-bezier(.2, 1.4, .5, 1); }
+.clicker-won .clicker-memo, .clicker-won .clicker-block { bottom: calc(var(--u) * (var(--shop) + 102)); }
 .clicker-memo small { display: block; color: #c41f3e; font-size: max(calc(var(--u) * 18), 10px); }
 .clicker-memo b { font-weight: 600; font-size: max(calc(var(--u) * 21), 11px); }
 @keyframes clicker-rise { from { transform: translateY(40px); opacity: 0; } }
-.clicker-block { position: absolute; left: 27%; right: 1.5%; bottom: calc(var(--u) * 266); display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * 8); padding: calc(var(--u) * 9); border: 4px solid #3b0a18; border-radius: calc(var(--u) * 16); outline: none; background: #fff6f2; box-shadow: 0 0 0 4px #fff; font-size: max(calc(var(--u) * 20), 11px); text-align: center; animation: clicker-rise .25s; }
+.clicker-block { position: absolute; left: 27%; right: 1.5%; bottom: calc(var(--u) * (var(--shop) + 8)); display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * 8); padding: calc(var(--u) * 9); border: 4px solid #3b0a18; border-radius: calc(var(--u) * 16); outline: none; background: #fff6f2; box-shadow: 0 0 0 4px #fff; font-size: max(calc(var(--u) * 20), 11px); text-align: center; animation: clicker-rise .25s; }
 .clicker-block p { margin: 0; }
 .clicker-block > div { display: flex; gap: calc(var(--u) * 10); align-items: center; justify-content: center; }
 .clicker-root .clicker-yes { position: relative; min-height: calc(var(--u) * 76); padding: 0 calc(var(--u) * 20); border: 3px solid #3b0a18; border-radius: calc(var(--u) * 14); background: #ffd21f; font: 400 calc(var(--u) * 26)/1 Shrikhand, Barlow, sans-serif; }
@@ -650,6 +650,27 @@
 .clicker-card > div { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 14); justify-content: center; }
 .clicker-card .clicker-yes { color: #3b0a18; }
 .clicker-card .clicker-no { color: #ffb1bd; }
+/* Telefon quer, in allen Spielen: Die Bühne nimmt die ganze Höhe, die Kopfzeile steht daneben. Bei Klickbetrug steht auch das Regal daneben statt darunter. */
+@media (max-width: 1040px) and (max-height: 500px) and (orientation: landscape) {
+  .game { --high: calc(100vh - 36px); --high: calc(100dvh - 36px); --edge: max(24px, env(safe-area-inset-left)); --wide: min(var(--high), 56vw); }
+  .game:has(.table) .top { padding-left: calc(var(--edge) + var(--wide) + 26px); }
+  .top h1 { display: none; }
+  .top .level { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .table { --board: var(--wide); padding: 10px max(14px, env(safe-area-inset-right)) 18px var(--edge); }
+  .tray { margin-top: -46px; }
+  .arcade .game { --wide: calc(var(--high) * .75); }
+  .arcade .table { --board: var(--wide); }
+  .arcade .game:has(.clicker-root) { --wide: min(var(--high) * 1.107, 54vw); }   /* 600 breit, 542 hoch: die Bühne ohne Regal */
+  .table:has(.clicker-root) .tray { aspect-ratio: 600 / 542; }
+  .table:has(.clicker-root) :is(.guest-box, .meters) { visibility: hidden; }
+  .clicker-root { --shop: 0; overflow: visible; }
+  .clicker-field { border-radius: 22px; object-fit: cover; object-position: top; }
+  .clicker-shop { left: calc(100% + 26px); right: auto; top: 56px; bottom: -10px; grid-template-rows: minmax(0, 1fr) minmax(0, 3.4fr); width: calc(100vw - var(--wide) - var(--edge) - 26px - max(14px, env(safe-area-inset-right))); height: auto; border: 4px solid #3b0a18; border-radius: 16px; }
+  .clicker-buy span { display: block; font-size: max(var(--u) * 13 * var(--z, 1), 8px); }
+  .clicker-shelf { grid-template: repeat(3, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); }
+  .clicker-shelf.clicker-wide { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) and (max-height: 500px) and (orientation: landscape) { .game:has(.clicker-root) .level { display: none; } }
 @media (prefers-reduced-motion: reduce) { .clicker-root * { animation: none; } }
 
 /* Fleischbeschau, siehe belt-view.js */

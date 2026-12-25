@@ -1789,7 +1789,7 @@ async function shift() {
 async function business() {
   harvest();   // was inzwischen gefressen wurde, zählt gleich im Betrieb, nicht noch einmal mittendrin
   const c = course.MASH, here = run, mine = saved, halt = new AbortController(), eaten = () => state.overview.total.eaten, gone = () => run !== here || here.halt !== halt, waiting = Math.max(0, eaten() - (saved.firm?.eaten ?? eaten()));
-  let kept = performance.now();
+  let kept = performance.now(), own = saved.firm;
   Object.assign(run, { started: true, going: true, busy: false, few: 0, halt });
   const out = await arcade.round(run.tray, run.other, 1, {
     ...lend(gone), firm: saved.firm, stars: [...saved.stars.slice(0, course.first(c) - 1)].reduce((sum, one) => sum + Number(one), 0),
@@ -1797,8 +1797,16 @@ async function business() {
     /** rated: Sind alle zwölf pleite, wie viele Sterne es dafür gibt */
     store: (firm, rated = 0) => {
       if (saved !== mine) return;
+      // Ein anderes Gerät hat gespeichert, siehe adopt(), und sein Betrieb ist weiter: Dann geht es mit dem weiter, statt ihn zu überschreiben
+      if (mine.firm !== own && ahead(firm, mine.firm) === mine.firm) {
+        if (gone() || halt.signal.aborted) return;
+        halt.abort();
+        say(t("Du hast woanders weitergearbeitet. Ich hole die Akten."));
+        business().catch(crash);
+        return;
+      }
       const far = rated ? course.FIRMS : Math.min(course.FIRMS - 1, firm.firm - 1), more = far > mine.ways[c], at = course.first(c) + Math.min(course.FIRMS, firm.firm) - 1;
-      mine.firm = { ...firm, eaten: eaten() };
+      own = mine.firm = { ...firm, eaten: eaten() };
       if (more) { mine.ways[c] = far; mine.level = course.total(mine) + 1; }
       if (rated) mine.stars = mine.stars.padEnd(course.LAST, "0").slice(0, course.first(c) - 1) + String(Math.max(rated, stars(course.LAST))).repeat(course.FIRMS);
       if (course.done(mine, c)) mine.endless[c] = Math.max(mine.endless[c], Math.min(999, firm.runs || 0));

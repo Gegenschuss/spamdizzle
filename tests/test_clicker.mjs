@@ -173,7 +173,7 @@ const TESTS = {
     }
   },
   big_events() {   // zweimal je Firma, nie neben einer Schikane, und wer nur zusieht, verliert nichts
-    const seen = {}, idle = works({ firms: 11, watch: (w, events) => {
+    const seen = {}, idle = works({ firms: LAST, watch: (w, events) => {
       assert.ok(!w.show || !w.block && !w.memo);
       for (const { kind, name, won, much } of events) { if (kind === "show") (seen[w.firm] ??= []).push(name); if (kind === "shown") assert.ok(!won && much === 0); }
     } });
@@ -191,6 +191,19 @@ const TESTS = {
       const paid = got.reduce((sum, { much }) => sum + much, end[0].much); assert.ok(paid <= w.flow * 60, `${name}: ${paid / w.flow} s`);
     }
     const w = middle({ firm: 6, part: .3 }); w.due = true; w.step(.1); assert.ok(w.show); w.earn(w.whole); assert.ok(!w.show && !w.due && w.firm === 7);   // pleite mitten im Ereignis
+  },
+  link_streak() {   // fünf eigene Treffer in vier Sekunden, dann eine Pause. Gehalten zählt nicht.
+    const w = middle({ firm: 6, part: .3 }), hit = auto => { w.at = [...w.link]; w.last = -9; return w.press(auto); };
+    for (let i = 0; i < 12; i++) { hit(true); w.step(.2); } assert.equal(w.frenzy, 0);
+    const { boost } = w; for (let i = 0; i < 5; i++) { hit(false); w.step(.2); } assert.ok(w.frenzy > 7 && w.boost > boost * 1.9, `${w.frenzy}`);
+    for (let i = 0; i < 90; i++) w.step(.1); assert.equal(w.frenzy, 0); for (let i = 0; i < 8; i++) { hit(false); w.step(.2); } assert.equal(w.frenzy, 0, "erst eine Pause");
+  },
+  last_floor_is_faster() {
+    const at = (firm, part) => middle({ firm, part }).boost; assert.ok(Math.abs(at(6, .85) / at(6, .5) - 2) < 1e-9); assert.equal(at(2, .85), at(2, .5)); assert.equal(at(13, .85), at(13, .5));
+  },
+  spells_rest_through_a_reload() {
+    const w = middle({ firm: 7 }); w.step(.1); assert.ok(w.cast("IDLE")); w.release(1); const again = new Works({ saved: JSON.parse(JSON.stringify(w.save(1))) }); again.step(.1); assert.ok(!again.cast("IDLE") && again.cast("EXPUNGE"));
+    const twice = middle({ firm: 13, runs: 2, auto: 0 }); assert.ok(twice.bankrupt()); assert.equal(twice.auto, 0, "der Prokurist bleibt aus"); const first = middle({ firm: 13, runs: 0, auto: 0 }); first.bankrupt(); assert.equal(first.auto, 1);
   },
   nothing_comes_too_early() {
     const w = works({ firms: 1 }).w; assert.deepEqual(Object.keys(SINCE).filter(what => w.has(what)).sort(), ["IDLE", "gold", "letter"]);
@@ -243,7 +256,11 @@ const TESTS = {
     const real = Date.now, { money } = v.last(), kept = v.stored.length;
     document.hidden = true; await run(5000); assert.equal(v.stored.length, kept);
     Date.now = () => real() + 600000; document.hidden = false; await run(200); Date.now = real;
-    assert.ok(v.card()?.textContent.includes("10 Minuten"), v.card()?.textContent); assert.ok(v.last().money > money); v.halt.abort(); await run(50); v.gone();
+    assert.ok(v.card()?.textContent.includes("10 Minuten"), v.card()?.textContent); assert.ok(v.last().money > money);
+    // Liegt beim Weggehen eine Karte darüber, wird die Zeit gutgeschrieben, sobald sie weg ist
+    const had = v.last().money; let ahead = 1200000; document.hidden = true; await run(200); Date.now = () => real() + ahead; document.hidden = false; await run(200);
+    ahead += 3600000; await run(200); v.yes(); await run(300); Date.now = real;
+    assert.ok(v.card()?.textContent.includes("70 Minuten"), v.card()?.textContent); assert.ok(v.last().money > had * 1.0001); v.halt.abort(); await run(50); v.gone();
   },
   sources_are_clean() {
     for (const name of ["clicker.js", "clicker-view.js", "clicker-crowd.js", "clicker-firms.js"]) {

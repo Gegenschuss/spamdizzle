@@ -130,11 +130,12 @@ export async function play(stage, k, g) {
       if (kind === "bite") { squash = stab = 1; crowd.stab([one.x, one.y], 1 + 2 * w.grown("fork"), one.spot); if (clock > numberAt) { numberAt = clock + .26; word(one.x + rand(-95, 95), one.y - rand(30, 70), "+" + short(one.much), one.spot ? { size: 34, fill: GOLD } : { size: 22 }); } if (one.spot) noise.pick(); else knock(.3); }
       if (kind === "lick") { mouth = .2; if (!calm || Math.random() < .3) crowd.shoot("fork", 126, FLOOR - 92, [w.spot[0] + rand(-70, 70), w.spot[1] + rand(-20, 100)], .34, 30, 5); }
       if (kind === "gift") { crowd.gift(one.name); if (one.name === "viking") word(w.spot[0] + rand(-50, 50), w.spot[1] + rand(10, 70), t("DOSE!"), { size: 46, fill: OUCH, rise: 0, stamp: true }); else word(one.name === "cannon" ? 540 : 470, FLOOR - 96, "+" + short(one.much), { size: 24, fill: GOLD }); if (one.name !== "three") noise.boom(.4); }
-      if (kind === "floor") { shake = calm ? 0 : 1; crowd.crash(16 + 80 * crowd.wild); noise.boom(.6); noise.star(Math.min(3, one.floor)); word(HOME[0], 250, one.last ? t("Letzte Etage!") : t("Etage leer!"), { size: 46, fill: GOLD, long: 1.1 }); say(one.last ? "last" : "floor"); if (one.last && !w.memo && !w.block) note(MEMO.last); }
+      if (kind === "floor") { shake = calm ? 0 : 1; crowd.crash(16 + 80 * crowd.wild); noise.boom(.6); noise.star(Math.min(3, one.floor)); word(HOME[0], 250, one.last ? w.last_ ? t("Letzte Etage: ×2!") : t("Letzte Etage!") : t("Etage leer!"), { size: 46, fill: GOLD, long: 1.1 }); say(one.last ? "last" : "floor"); if (one.last && !w.memo && !w.block) note(MEMO.last); }
       if (kind === "buy") hired(one);
       if (kind === "copy") word(WIDE / 2, 400, t("{0} gratis dazu", one.free), { size: 28, fill: HAPPY });
       if (kind === "build") { one.kind = one.what; noise.magic(); glad = 1; crowd.glitter(WIDE / 2, 380, 30, 1.2); word(WIDE / 2, 376, titleOf(one), { size: 36, fill: GOLD, long: 1.6, rise: 30 }); word(WIDE / 2, 410, effectOf(one), { size: 24, long: 1.6, rise: 30 }); }
       if (kind === "gold") { noise.magic(); glad = 1.2; crowd.glitter(one.x, one.y, 40, 1.4); word(one.x, one.y, t("Turbo ×3!"), { size: 42, fill: GOLD, long: 1.1 }); say("gold"); }
+      if (kind === "frenzy") { noise.magic(); noise.cheer(1); glad = 1.5; shake = calm ? 0 : .6; crowd.glitter(w.link[0], w.link[1], 50, 1.5); word(WIDE / 2, 230, t("Klickrausch ×2!"), { size: 52, fill: GOLD, long: 1.4, rise: 20 }); }
       if (kind === "fake") { noise.refuse(); sad = 1.2; word(one.x, one.y, t("Abo-Falle!"), { size: 38, fill: OUCH, long: 1.2 }); say("fake", true); }
       if (kind === "shred") { crowd.glitter(one.x, one.y, 24); word(one.x, one.y, t("Geschreddert"), { size: 28 }); }
       if (kind === "letter") { noise.refuse(); sad = 1.6; word(one.x, one.y - 20, t("Das war Omas Brief!"), { size: 34, fill: OUCH, long: 1.4 }); say("letter", true); }
@@ -320,10 +321,11 @@ export async function play(stage, k, g) {
   }
   /** Was beim Großereignis zu erwischen ist. Taucht es auf, wächst es heraus, und bevor es verschwindet, schrumpft es. */
   let sheetsOff = [];
+  const FLUNG = new Set(Object.keys(SHOWS).filter(name => SHOWS[name][0] === "fall"));
   function prop({ name, x, y, vx, age, life }) {
     const grow = calm ? 1 : Math.min(1, age * 6, Math.max(0, life - age) * 4 + .2);
-    ctx.save(); ctx.translate(x, y + (vx && !calm && name !== "bank" && name !== "copier" ? -Math.abs(Math.sin(age * 9)) * 14 : 0)); ctx.scale(grow, grow);
-    if (!calm) ctx.rotate(name === "bank" || name === "copier" ? age * Math.sign(vx) * 3 : Math.sin(age * (vx ? 9 : 26)) * .12);
+    ctx.save(); ctx.translate(x, y + (vx && !calm && !FLUNG.has(name) ? -Math.abs(Math.sin(age * 9)) * 14 : 0)); ctx.scale(grow, grow);
+    if (!calm) ctx.rotate(FLUNG.has(name) ? age * Math.sign(vx) * 3 : Math.sin(age * (vx ? 9 : 26)) * .12);
     ctx.beginPath(); ctx.arc(0, 0, 50, 0, 7); ctx.fillStyle = "#ffffffd0"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 10; ctx.stroke(); ctx.strokeStyle = GOLD; ctx.lineWidth = 5; ctx.stroke(); ctx.drawImage(picture("prop" + name, 92, PARTY[name][3]), -39, -39, 78, 78); ctx.restore();
   }
   /** Der wandernde Link. Wer ihn trifft, sieht ihn leuchten */
@@ -339,6 +341,7 @@ export async function play(stage, k, g) {
     if (w.show) return [`${PARTY[w.show.name][0]} ${w.show.got}/${w.show.want}, ${t("noch {0} s", Math.max(0, Math.ceil(w.show.until - w.clock)))}`, GOLD];
     if (w.leak > 0) return [t("Abo-Falle: Die Hälfte geht an die Firma"), OUCH];
     if (w.turbo > 0) return [t("Turbo: alles zählt dreifach"), GOLD];
+    if (w.frenzy > 0) return [t("Klickrausch: alles doppelt, noch {0} s", Math.ceil(w.frenzy)), GOLD];
     if (w.idle > 0) return [t("IDLE: alle schaffen doppelt so viel, noch {0} s", Math.ceil(w.idle)), HAPPY];
     if (w.block?.who !== undefined) return [t("{0} hängt im Captcha", GEAR[STAFF[w.block.who]][0]), OUCH];
     if (w.dull) return [t("{0} arbeitet nur halb", GEAR[STAFF[w.dull.who]][0]), OUCH];
@@ -412,7 +415,7 @@ export async function play(stage, k, g) {
   }
 
   // --- Bedienung ---
-  const hands = new Map(), place = event => { const box = canvas.getBoundingClientRect(); return [(event.clientX - box.left) / box.width * WIDE, (event.clientY - box.top) / box.height * HIGH]; };
+  const hands = new Map(), place = event => { const box = canvas.getBoundingClientRect(); return [(event.clientX - box.left) / box.width * WIDE, (event.clientY - box.top) / box.width * WIDE]; };
   /** Der älteste Finger zielt. Ein zweiter schnappt nur kurz zu und verstellt nichts. */
   const point = () => { const [first] = hands.values(); if (first) w.at = first; w.hold(hands.size > 0); };
   on(canvas, "pointerdown", event => {
@@ -494,13 +497,16 @@ export async function play(stage, k, g) {
     };
     open();
     g.fed?.(n => { if (busy || halt) mails += n; else feed(n); return 0; });   // erst jetzt: Was schon wartet, gehört auf die Karte „Während du weg warst“
-    let last = 0, seen = Date.now();
+    let last = 0, seen = Date.now(), owed = 0;
     const tick = now => {
       const past = now - last, dt = Math.min(.05, past / 1000 || 0), gap = since(seen); last = now; seen = Date.now();
       frame = requestAnimationFrame(tick);
       // Der Tab war verdeckt oder das Gerät hat geschlafen: Das zählt wie weggegangen
-      if (gap > NAP && !halt && !w.waiting && !busy) { busy = true; welcome(gap, mails).then(() => { busy = false; }); mails = 0; }
-      if (g.paused() || globalThis.document?.hidden) return;
+      // Liegt eine Karte oder ein Minispiel darüber, wird es danach verbucht. Ein offener Dialog zählt auch als Abwesenheit.
+      const still = g.paused() || globalThis.document?.hidden;
+      if (gap > NAP || still) owed += gap;
+      if (owed && !still && !halt && !w.waiting && !busy) { const past = owed; owed = 0; if (past > NAP) { busy = true; welcome(past, mails).then(() => { busy = false; }); mails = 0; } else w.away(past); }
+      if (still) return;
       // Wird es zäh, wird es weniger. Läuft es wieder, darf es wieder mehr werden.
       if (past < 200) slow += (past - slow) * .05;
       crowd.quality = Math.max(.2, Math.min(1, crowd.quality + (slow > 20 ? -.35 : .08) * dt));

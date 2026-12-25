@@ -787,6 +787,11 @@ const tests = {
     await told;
     await one.g.scene(3);
     assert.deepEqual([peek().saved.told[3], sheet()?.querySelector?.(".talk") ?? null], [3, null]);
+    // Ein anderes Gerät war inzwischen fleißiger: Dessen Betrieb gilt, und das Spiel macht mit ihm weiter
+    server.games[""] = { ...structuredClone(server.games[""]), firm: { ...firm, sum: 9400, firm: 3, staff: [30, 9], eaten: 100 }, rev: server.games[""].rev + 1 };
+    const before = globalThis.act; one.g.store({ ...firm, sum: 9100, firm: 3 }); await peek().keep?.(); for (let i = 0; i < 40 && globalThis.act === before; i++) { one.g.store({ ...firm, sum: 9100 + i, firm: 3 }); await run(2000); }
+    assert.notEqual(globalThis.act, before, "die Runde fängt mit dem neueren Betrieb neu an"); assert.deepEqual([globalThis.act.g.firm.sum, globalThis.act.g.firm.staff], [9400, [30, 9]]); assert.equal(kept().firm.sum, 9400);
+    globalThis.act.last = before.last;
     // Gehen und wiederkommen: Es geht weiter, wo der Betrieb steht, und was inzwischen gefressen wurde, zählt dort
     globalThis.act.last = { ...firm, sum: 9500, firm: 3 };
     game.leave();

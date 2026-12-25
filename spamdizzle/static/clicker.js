@@ -7,6 +7,7 @@ import { dice } from "./match.js";
 export const SHAPE = {
   v: [1, 1, true], at: [0, 1e14, true], runs: [0, 1e6, true], sum: [0, 1e30], money: [0, 1e30],   // Fassung, wann gespeichert (Millisekunden), Insolvenzen, je verdient, Pfand
   firm: [1, 13, true], part: [0, 1], time: [0, 1e9], first: [0, 1e9], scene: [0, 12, true], auto: [0, 1, true], mails: [0, 1e9, true],   // welche Firma, wie viel davon schon weg ist, gespielte Sekunden in dieser Runde, und wie viele es beim ersten Durchspielen waren, gezeigte Szenen, Prokurist an, echter Spam
+  ready: [0, 220, false, 3],   // so lange ruhen die Zauber noch
   staff: [0, 1000, true, 13], tier: [0, 4, true, 13], extra: [0, 1, true, 17],   // Helfer je Sorte, ihre Ausbaustufe, sonstige Ausbauten
 };
 const number = (x, [low, high, whole]) => { const n = typeof x === "number" && Number.isFinite(x) ? Math.min(high, Math.max(low, x)) : low; return whole ? Math.floor(n) : n; };
@@ -29,7 +30,7 @@ export const GIFTS = { cannon: 9, viking: 14, three: 21 };
 export const EXTRA = [["fork", 1, 1], ["fork", 2, 4], ["fork", 3, 7], ["fork", 4, 10], ["self", 1, 2], ["self", 2, 5], ["self", 3, 9], ["gold", 1, 3], ["gold", 2, 8], ["all", 1, 2], ["all", 2, 3], ["all", 3, 5], ["all", 4, 6], ["all", 5, 8], ["all", 6, 9], ["all", 7, 11], ["all", 8, 12]];
 const DEAR = { fork: 5, self: 8, gold: 10, all: 14 }, ALL = 1.2, STALE = .15;   // so viele Stück der neuesten Sorte kostet das, so viel bringt jeder „all“, und auf so viel fällt der Preis eines Ladenhüters
 /** Die zwölf Firmen: Name, was sie aushalten, Hausregel. Der Name einer Sorte heißt, dass die hier dreimal so viel schafft. 4, 8 und 12 sind Endgegner. Danach kommt nur noch das Gericht. */
-export const FIRMS = [["box", 6e4, ""], ["boss", 3.4e6, "oma"], ["customs", 3e7, "toll"], ["return", 4e8, "shred"], ["support", 5.9e9, "call"], ["bank", 2.8e10, "course"], ["pyramid", 4.3e11, "pyramid"], ["calendar", 3.2e12, "week"], ["giant", 2.1e13, "memory"], ["copier", 5.9e13, "copies"], ["palace", 2.8e14, "sale"], ["rear", 3e15, "hole"], ["court", 1e18, ""]];
+export const FIRMS = [["box", 6e4, ""], ["boss", 3.4e6, "oma"], ["customs", 3e7, "toll"], ["return", 4e8, "shred"], ["support", 5.9e9, "call"], ["bank", 2.8e10, "course"], ["pyramid", 4.3e11, "pyramid"], ["calendar", 3.2e12, "week"], ["giant", 2.1e13, "memory"], ["copier", 5.9e13, "copies"], ["palace", 2.8e14, "sale"], ["rear", 2.4e15, "hole"], ["court", 1e18, ""]];
 export const FLOORS = 5, BOSS = 4, LAST = 12;
 /** In wie vielen Sekunden es zwei und drei Sterne gibt, und bei wie vielen Kalorien sie deshalb am Balken stehen */
 const QUICK = [6600, 4200], worth = seconds => 12000 - seconds * .6;
@@ -37,13 +38,14 @@ export const STARS = QUICK.map(worth);
 /** Ab welcher Firma es was gibt */
 export const SINCE = { gold: 1, letter: 2, IDLE: 2, cookie: 3, many: 3, EXPUNGE: 5, fake: 5, captcha: 6, SEARCH: 7, price: 8, decoy: 9 };
 /** Was die ersten Insolvenzen freischalten */
-export const PERKS = { clerk: 1, twice: 2, card: 3 }, HARD = 6;   // Prokurist, zwei Hausregeln je Firma, eine neue Sorte. Ab der sechsten halten die Firmen jedes Mal mehr aus
+export const PERKS = { clerk: 1, twice: 2, card: 3 }, HARD = 6, SOONER = 8;   // Prokurist, zwei Hausregeln je Firma, eine neue Sorte, und von dieser Firma an steht jede eine Firma früher im Regal. Ab der sechsten halten die Firmen jedes Mal mehr aus
 export const SPELLS = ["IDLE", "EXPUNGE", "SEARCH"], REST = [200, 200, 220];   // so viele Sekunden, bis sie wieder gehen
 const TRICKS = { cookie: 14, captcha: 16, decoy: 14, price: 18 }, WARN = 4, AGAIN = 60, PRIZE = 3;   // Schikanen und wie lange sie dauern. Jede geht von allein vorbei, keine hält die Klicks auf. Wer sie wegräumt, bekommt so viele Sekunden Ertrag
 /** Großereignisse zum Mitmachen, zweimal je Firma: was zu tun ist, wie oft. pop: taucht auf und verschwindet. fall: fliegt im Bogen heraus. swarm: rennt vorbei. rush: die Firma selbst, so schnell es geht */
-export const SHOWS = { support: ["pop", 10], bank: ["fall", 12], pyramid: ["swarm", 10], calendar: ["rush", 55], giant: ["pop", 12], copier: ["fall", 14], palace: ["swarm", 12] };
+export const SHOWS = { support: ["pop", 10], bank: ["fall", 12], pyramid: ["swarm", 10], calendar: ["rush", 55], giant: ["pop", 12], copier: ["fall", 14], palace: ["swarm", 12], rear: ["fall", 14] };
 const SHOWTIME = 16, SHOWN = [1, 3], EVERY = { pop: .85, fall: .75, swarm: .8 }, CATCH = .8, ALLOF = 20, DROP = 640, HALF = 46;   // so lange, auf welchen Etagen, wie dicht, so viele Sekunden Ertrag je Treffer und wenn alle erwischt sind. Wer nur zusieht, verliert nichts
 const AWAY = 8 * 3600, DOZE = .5, NEARLY = .996, MAIL = 30, MAILS = 20;   // so lange wird allein weitergearbeitet, so schnell, und bis kurz vor Schluss. Eine echte Spammail bringt so viele Sekunden Ertrag, höchstens so viele zählen auf einmal
+const LASTFLOOR = 2, FRENZY = 8, STREAK = 5, WITHIN = 4, BREATH = 20;   // auf der letzten Etage zählt alles doppelt. So viele Treffer auf dem Link in so vielen Sekunden bringen den Klickrausch, so lange, und so lange ist danach Pause
 const HEAP = .15, WEEK = 20, ROOM = 4;   // so viel mehr bringt alles bei vollem Trümmerhaufen, so lange ist im Kalender eine Sorte dran, so viele Sorten passen in den Großrechner
 
 export class Works {
@@ -52,7 +54,7 @@ export class Works {
     const { part, ...old } = sane(saved) || sane({ v: 1 });
     Object.assign(this, old, { random: dice(seed), stars: Math.max(0, Math.min(324, Number(stars) || 0)), calm, events: [] });
     this.eaten = this.whole * part;
-    Object.assign(this, { at: null, aim: [HOME[0], HOME[1] + 60], steered: -9, held: false, coast: 0, wait: 0, lick: 1, last: -1, clock: 0, spot: [...HOME], link: [...HOME], angle: this.random() * 6, things: [], ids: 0, nextGold: 14, nextFake: 70, nextLetter: 40, nextMemo: 40, nextBuy: 1, heap: 0, turbo: 0, idle: 0, leak: 0, block: null, memo: null, dull: null, show: null, due: false, trick: "", waiting: null, copies: 0, bought: -99, shown: {}, gift: Object.fromEntries(Object.entries(GIFTS).map(([name, every]) => [name, every * .4])) });
+    Object.assign(this, { at: null, aim: [HOME[0], HOME[1] + 60], steered: -9, held: false, coast: 0, wait: 0, lick: 1, last: -1, clock: 0, spot: [...HOME], link: [...HOME], angle: this.random() * 6, things: [], ids: 0, nextGold: 14, nextFake: 70, nextLetter: 40, nextMemo: 40, nextBuy: 1, heap: 0, turbo: 0, idle: 0, leak: 0, frenzy: 0, rested: 0, hits: [], block: null, memo: null, dull: null, show: null, due: false, trick: "", waiting: null, copies: 0, bought: -99, shown: {}, gift: Object.fromEntries(Object.entries(GIFTS).map(([name, every]) => [name, every * .4])) });
   }
   tell(kind, more = {}) { this.events.push({ ...more, kind }); }
   /** Zum Wegspeichern */
@@ -64,6 +66,8 @@ export class Works {
   get rules() { const { firm } = this, all = firm > LAST ? [] : [FIRMS[firm - 1][2]]; if (all.length && this.runs >= PERKS.twice) all.push(FIRMS[(firm + 4) % LAST][2]); return all.filter(Boolean); }
   is(rule) { return this.rules.includes(rule); }
   get whole() { return Math.min(1e28, FIRMS[this.firm - 1][1] * Math.max(1, (this.runs + 1) / HARD) ** 2); }
+  /** Ab der dritten Firma kippt die letzte Etage schneller */
+  get last_() { return this.firm > 2 && !this.won && this.floor === FLOORS - 1; }
   get boss() { return this.firm % BOSS === 0 && this.firm <= LAST; }
   get done() { return Math.max(0, Math.min(1, this.eaten / this.whole)); }
   get floor() { return Math.min(FLOORS - 1, Math.floor(this.done * FLOORS)); }
@@ -76,9 +80,9 @@ export class Works {
   /** Was dauerhaft gilt */
   get bonus() { return (1 + .003 * this.stars) * (1 + this.runs) * ALL ** this.grown("all"); }
   /** Was nur gerade gilt */
-  get boost() { return (this.turbo > 0 ? 3 : 1) * (this.idle > 0 ? 2 : 1) * (this.leak > 0 ? .5 : 1) * (1 + HEAP * this.heap); }
+  get boost() { return (this.turbo > 0 ? 3 : 1) * (this.idle > 0 ? 2 : 1) * (this.frenzy > 0 ? 2 : 1) * (this.last_ ? LASTFLOOR : 1) * (this.leak > 0 ? .5 : 1) * (1 + HEAP * this.heap); }
   /** So viele Sorten gibt es: jede Firma bringt eine neue, die zweite kommt schon nach der ersten Etage */
-  get known() { return Math.min(this.runs >= PERKS.card ? 13 : 12, this.firm === 1 && this.done < .2 ? 1 : this.firm + 1); }
+  get known() { return Math.min(this.runs >= PERKS.card ? 13 : 12, this.firm === 1 && this.done < .2 ? 1 : this.firm + 1 + (this.runs >= PERKS.card && this.firm >= SOONER ? 1 : 0)); }
   /** Bei der Bank schwanken die Preise, im Palast fallen sie, solange niemand kauft, und der Zoll nimmt von der häufigsten Sorte doppelt */
   get course() { return (this.is("course") ? 1.5 ** Math.sin(this.clock * .3) : 1) * (this.is("sale") ? 1.3 * Math.max(.45, .97 ** (this.clock - this.bought)) : 1); }
   get top() { return this.staff.reduce((top, n, i) => n > this.staff[top] ? i : top, 0); }
@@ -141,7 +145,7 @@ export class Works {
   tick(dt) {
     this.clock += dt;
     if (!this.won) this.time = Math.min(1e9, this.time + dt);
-    for (const name of ["turbo", "idle", "leak", "coast"]) this[name] = Math.max(0, this[name] - dt);
+    for (const name of ["turbo", "idle", "leak", "coast", "frenzy", "rested"]) this[name] = Math.max(0, this[name] - dt);
     if (!this.ready) this.ready = [0, 0, 0];
     this.ready = this.ready.map((left, i) => { if (left > 0 && left <= dt && this.has(SPELLS[i])) this.tell("ready", { spell: SPELLS[i] }); return Math.max(0, left - dt); });
     this.move(dt);
@@ -197,7 +201,7 @@ export class Works {
   bankrupt() {
     if (!this.won) return false;
     const { stars, calm, sum, runs, first, scene, mails } = this;
-    Object.assign(this, new Works({ saved: { v: 1, sum, runs: runs + 1, first, scene, mails, auto: 1 }, stars, seed: Math.floor(this.random() * 1e9), calm }));
+    Object.assign(this, new Works({ saved: { v: 1, sum, runs: runs + 1, first, scene, mails, auto: runs ? this.auto : 1 }, stars, seed: Math.floor(this.random() * 1e9), calm }));
     this.tell("bankrupt", { runs: this.runs });
     return true;
   }
@@ -274,11 +278,20 @@ export class Works {
     this.last = this.clock;
     if (!this.over(point, this.spot, BIG + 14)) return false;
     const spot = this.onLink, much = this.hand * this.boost * (spot ? 3 : 1);
-    if (spot) this.pile(.03);
+    if (spot) { this.pile(.03); if (!auto) this.rave(); }
     this.tell("bite", { x, y, much, spot });
     this.earn(much);
     if (this.show?.way === "rush") this.catch_({ x, y });
     return true;
+  }
+  /** Wer den Link schnell hintereinander selbst trifft, kommt in den Klickrausch */
+  rave() {
+    if (this.rested > 0) return;
+    this.hits = [...this.hits, this.clock].filter(when => this.clock - when < WITHIN);
+    if (this.hits.length < STREAK) return;
+    this.hits = [];
+    this.frenzy = FRENZY; this.rested = FRENZY + BREATH;
+    this.tell("frenzy");
   }
   pile(more) { this.heap = Math.max(0, Math.min(1, this.heap + more)); }
   /** Etwas, das durchs Bild fliegt */

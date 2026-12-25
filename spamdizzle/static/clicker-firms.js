@@ -90,6 +90,7 @@ export const PARTY = {
   giant: [t("Totalabsturz!"), t("Fehlermeldungen! Klick sie alle weg, und lies auf keinen Fall eine."), t("Alles weggeklickt. Was da stand, wird nie jemand erfahren."), [["M4 16H96V86H4Z", STEEL], ["M4 16H96V34H4Z", BLUE], ["M80 21L90 30M90 21L80 30", "", WHITE, 4], ["M50 40L64 64H36Z", GOLD, INK, 4], ["M50 48V55M50 60h.1", "", INK, 4], ["M34 69H66V81H34Z", WHITE, INK, 3]]],
   copier: [t("Papierstau!"), t("Der Kopierer spuckt alles wieder aus. Fang die Knäuel."), t("Stau behoben. Einmal hat jemand sein Gesicht kopiert."), [["M50 8L72 16L90 36L92 62L76 86L48 92L22 82L8 58L14 30L32 14Z", WHITE], ["M32 14L46 38L14 30M46 38L72 16M46 38L58 62L92 62M58 62L48 92M46 38L26 60L8 58M26 60L22 82", "", GREY, 4]]],
   palace: [t("Ausverkauf!"), t("Die Schnäppchenjäger rennen los. Schnapp dir die Einkaufswagen."), t("Alle Wagen geschnappt. Bezahlt hat niemand etwas."), [["M4 14H20L34 64H82L94 28H24", "", INK, 12], ["M24 28H94L82 64H34Z", STEEL, INK, 5], ["M44 28L50 64M62 28V64M80 28L74 64M29 46H88", "", INK, 3], ["M38 10H62V28H38Z", RED], ["M64 16H82V28H64Z", GOLD], ["M42 80A7 7 0 1 1 41.900 80ZM76 80A7 7 0 1 1 75.900 80Z", WHITE, INK, 6]]],
+  rear: [t("Gegenwind!"), t("Es kommt alles wieder heraus. Fang die Dosen auf."), t("Alle Dosen gefangen. Bitte nicht daran riechen."), TIN],
 };
 export const MISSED = t("{0} von {1} erwischt. Der Rest gilt als Schwund.");
 /** Ab zehn Stück tut sich eine Sorte zu etwas Großem zusammen */
