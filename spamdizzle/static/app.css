@@ -92,6 +92,7 @@ figcaption .hint { margin-left: auto; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; background: var(--c); }
 .dot.ham { --c: var(--ham); } .dot.unsure { --c: var(--unsure); } .dot.spam { --c: var(--spam); }
 .band .dot.ham { --c: var(--band-ham); } .band .dot.unsure { --c: var(--band-unsure); } .band .dot.spam { --c: var(--band-spam); }
+.dot.dim { background: var(--band-ink-2); opacity: .55; }
 .dot.ring { background: none; box-shadow: inset 0 0 0 2.5px var(--band-ink-2); }
 
 /* --- Übersicht --- */
@@ -347,6 +348,7 @@ kbd, code { padding: 1px 6px; border-radius: 5px; background: var(--paper); bord
 .toast { position: fixed; z-index: 10; left: 50%; bottom: 28px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 12px 20px;
   border-radius: 10px; background: var(--deep); color: #fff; box-shadow: 0 8px 30px rgba(8, 14, 40, .35); }
 .toast.bad { background: #8f1239; }
+.toast button { margin-left: 14px; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .confirm { width: min(460px, calc(100vw - 32px)); border: 0; border-radius: 14px; padding: 28px; background: var(--paper); color: var(--ink); }
 .confirm::backdrop { background: rgba(8, 14, 40, .55); }
 .confirm h2 { font-size: 22px; line-height: 1.25; }
@@ -392,7 +394,8 @@ kbd, code { padding: 1px 6px; border-radius: 5px; background: var(--paper); bord
   .kinds button { padding: 9px 7px; font-size: 15px; }
   .quick { padding: 0 18px 12px 44px; }
   .quick .verdict { flex: 1; }
-  #nav .roomy { display: none; }   /* steht auch ganz unten */
+  #nav .roomy { font-size: 0; }   /* für das ganze Wort ist kein Platz */
+  #nav .roomy::before { content: "?"; font-size: 17px; }
   .text .intro { font-size: 18px; }
   .terms { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .terms dd { margin-bottom: 14px; }

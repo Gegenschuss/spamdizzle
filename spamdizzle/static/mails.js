@@ -233,11 +233,12 @@ function drawList() {
 function verdictButtons(mail) {
   const truth = mail.fixed || mail.truth;
   return [[t("Spam"), true], [t("Erwünscht"), false]].map(([text, spam]) => el("button", {
-    className: "verdict", type: "button", textContent: text, "aria-pressed": String(truth === (spam ? "spam" : "ham")),
+    className: "verdict", type: "button", textContent: text, "aria-label": mail.subject ? `${text}: ${mail.subject}` : text, "aria-pressed": String(truth === (spam ? "spam" : "ham")),
     on: { click: event => single(event) && decide(mail, spam) },
   }));
 }
 
+const GOOD = t("Taste e für „erwünscht“").match(/ (\S) /)[1].toLowerCase();   // in jeder Sprache ein anderer Anfangsbuchstabe
 const RESULTS = {
   moved: [tone("Ausgespuckt: liegt jetzt im Posteingang. Gemerkt.", "Liegt jetzt im Posteingang. Der Filter lernt daraus."),
     tone("Mampf. Liegt jetzt im Spamordner. Gemerkt.", "Liegt jetzt im Spamordner. Der Filter lernt daraus.")],
@@ -247,8 +248,11 @@ const RESULTS = {
 };
 
 let queue = Promise.resolve();   // eine Korrektur nach der anderen, warten muss dafür niemand
+let commit = () => {};   // schickt die letzte per Taste getroffene Entscheidung ab, true nimmt sie zurück
+addEventListener("pagehide", () => commit());
 
-function decide(mail, spam) {
+/** byKey: Eine Taste ist schnell aus Versehen gedrückt, deshalb lässt sie sich noch zurücknehmen, bevor irgendetwas passiert */
+function decide(mail, spam, byKey = false) {
   const before = mail.fixed, position = mails.findIndex(m => m.id === mail.id), wanted = spam ? "spam" : "ham";
   if (before === wanted) return;
   const set = value => {
@@ -256,7 +260,9 @@ function decide(mail, spam) {
   };
   set(wanted);
   deciding.set(mail.id, wanted);
-  toast(serious ? t("Wird umsortiert …") : spam ? t("Happs …") : t("Wird ausgespuckt …"));
+  commit();
+  const taken = byKey ? new Promise(done => { const timer = setTimeout(done, 4500); commit = (back = false) => { clearTimeout(timer); done(back); }; }) : false;
+  toast(serious ? t("Wird umsortiert …") : spam ? t("Happs …") : t("Wird ausgespuckt …"), false, byKey ? { label: t("Rückgängig"), run: () => commit(true) } : null);
   (spam ? chomp : spit)();
   let next = null;
   if (kind === "open" && position >= 0) {   // erledigt, weiter mit der nächsten
@@ -267,15 +273,22 @@ function decide(mail, spam) {
   if (waiting) keepFocus($("waiting"), () => { waiting.hidden = true; });   // verschwindet mit dem nächsten Abgleich, falls es klappt
   drawList();
   if (next && picked === mail.id) pick(next.id); else redraw(mail.id);
+  const revert = () => {
+    set(before);
+    if (kind === "open" && position >= 0 && !mails.some(m => m.id === mail.id)) mails.splice(position, 0, mail);
+    if (waiting) waiting.hidden = false;
+    drawList();
+  };
   queue = queue.then(async () => {
-    try {
+    if (await taken) {
+      revert();
+      toast(t("Zurückgenommen, nichts ist passiert."));
+      pick(mail.id);
+    } else try {
       const { result } = await api("mails/" + mail.id, { spam });
       toast(RESULTS[result][Number(spam)]);
     } catch (error) {
-      set(before);
-      if (kind === "open" && position >= 0 && !mails.some(m => m.id === mail.id)) mails.splice(position, 0, mail);
-      if (waiting) waiting.hidden = false;
-      drawList();
+      revert();
       complain(error);
       redraw(mail.id);
     }
@@ -494,8 +507,8 @@ addEventListener("keydown", event => {
     const row = $("list").querySelector(`[data-id="${next.id}"]`);
     row.scrollIntoView({ block: "nearest" });
     row.querySelector(".open-mail").focus({ preventScroll: true });
-  } else if (picked && known.has(picked) && !event.repeat && /^[se]$/i.test(event.key)) {   // gehalten träfe sie auch die nächsten
-    decide(mails[position] || known.get(picked), event.key.toLowerCase() === "s");
+  } else if (picked && known.has(picked) && !event.repeat && ["s", "e", GOOD].includes(event.key.toLowerCase())) {   // gehalten träfe sie auch die nächsten
+    decide(mails[position] || known.get(picked), event.key.toLowerCase() === "s", true);
   } else if (event.key === "/") {
     event.preventDefault();
     $("search").focus();

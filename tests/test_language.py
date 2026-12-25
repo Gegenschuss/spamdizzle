@@ -157,6 +157,12 @@ class LanguageTest(unittest.TestCase):
             for text in texts:
                 self.assertNotRegex(re.sub(other, "", text), "(?i)" + gendered[code], code)
 
+    def test_key_for_wanted(self):   # mails.js liest den Buchstaben aus der Übersetzung, die Hilfe nennt ihn
+        for code, letter in (("en", "w"), ("es", "d"), ("fr", "l"), ("pt", "d")):
+            text = json.loads(read(code + ".json"))["page"]["Taste e für „erwünscht“"]
+            self.assertEqual(re.search(r" (\S) ", text).group(1), letter)
+            self.assertIn("<kbd>%s</kbd>" % letter.upper(), read("hilfe.%s.html" % code))
+
     def test_long_pages_match(self):
         for name in (name for name, title in web.PAGES.items() if title):
             for serious in (False, True):

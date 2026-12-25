@@ -3178,7 +3178,7 @@ class CliTest(ImapCase):
         self.assertEqual((code, "Konto/Konten, aktiv" in out, "Konto/Konten, Probelauf" in out), (0, True, True), out)
         self.assertIn("Passwort: ", self.run_cli("password")[1])
         for command, text in (("password", "Password: "), ("status", "State:     stopped, trial mode"), ("check", "Spam folder:     Junk"),
-                              ("evaluate", "The more recent half was judged"), ("learn", "60 spam, 60 wanted")):
+                              ("evaluate", "the more recent half of each was judged"), ("learn", "60 spam, 60 wanted")):
             out = self.run_cli(command, speak="en_US.UTF-8")[1]
             self.assertIn(text, out)
             self.assertNotRegex(out, "[äöüß]|Ordner|Postfach|nicht", command)

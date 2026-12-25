@@ -207,6 +207,11 @@ body:has(#login:not([hidden])) { background: var(--band) url(muster.svg); }
 .tabs button:hover { color: var(--ink); }
 .tabs button[aria-selected="true"] { border-color: var(--ink); background: var(--label); color: var(--deep); font-weight: 600; }
 .tabs :focus-visible { outline-offset: -5px; }
+@media (max-width: 560px) {   /* alle neun auf einen Blick, statt nach rechts hinaus */
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; border: 0; overflow: visible; }
+  .tabs button, .tabs button[aria-selected="true"] { padding: 8px 4px; border: 3px solid var(--ink); border-radius: 12px; }
+  .tabs button:not([aria-selected="true"]) { border-color: transparent; background: var(--paper); }
+}
 #rack { display: grid; gap: 34px; padding-top: 24px; }
 .rack { min-width: 0; display: grid; gap: 12px; justify-items: start; }
 .rack > * { max-width: 100%; }
@@ -332,13 +337,20 @@ details.rack input { width: min(100%, 560px); }
   #hero { grid-template-columns: minmax(0, 1fr); }
   .lead { padding: 10px 0 4px; }
   .stage { grid-template-columns: minmax(0, 1fr) minmax(130px, 34%); padding-top: 24px; }
-  .say { margin-bottom: 24px; font-size: 16px; }
+  .say { align-self: start; margin: 10px 6px 24px 0; font-size: 16px; }
   .doors { margin: 2px -18px 16px; }
   .beware { margin: -4px 0 18px; }
   .advert { left: 0; width: min(262px, 62%); }
   .opening { grid-template-columns: minmax(0, 1fr) 104px; gap: 16px; align-items: start; }
   .opening h1 { font-size: min(36px, 7.5vw); }
   .sheet { border-top: 3px solid var(--deep); box-shadow: none; }
+}
+@media (min-width: 620px) and (max-width: 900px) {   /* Tablet hochkant: Dieter neben der Überschrift, die Blase darüber */
+  #hero { grid-template-columns: minmax(0, 1fr) 260px; }
+  .stage { grid-template-columns: minmax(0, 1fr); padding-top: 10px; }
+  .say { justify-self: stretch; margin: 0 0 16px; }
+  .say::after { right: 118px; bottom: -13px; transform: rotate(45deg); }
+  .perch { width: 200px; justify-self: center; }
 }
 @media (max-width: 560px) {
   .medals { grid-template-columns: repeat(2, minmax(0, 1fr)); }

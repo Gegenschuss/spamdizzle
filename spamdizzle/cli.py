@@ -148,7 +148,7 @@ def cmd_evaluate(args, cfg, store):
         return 1
     results, together = evaluate.rehearse(samples)
     say("Beurteilt wurden die jüngeren Mails, jede nur mit dem, was der Filter bis dahin gelernt hätte." if together else
-        "Spam und Erwünschtes stammen aus verschiedenen Zeiten. Beurteilt wurde deshalb von beidem die jüngere Hälfte, jede Sorte in ihrer eigenen Reihenfolge.")
+        "Spam und Erwünschtes haben keine gemeinsame Zeitachse. Beurteilt wurde deshalb von beidem die jüngere Hälfte, jede Sorte in ihrer eigenen Reihenfolge.")
     print("%-22s %-24s %s" % (word("Schwelle"), word("Spam erkannt"), word("Erwünschtes verschoben")))
     for threshold in sorted({0.8, 0.9, 0.95, 0.99, cfg.spam_threshold}):
         hit, spam, wrong, ham = evaluate.rates(results, threshold)

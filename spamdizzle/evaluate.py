@@ -41,7 +41,8 @@ def rehearse(samples):
     counts, known, results = {label: Counter() for label in lines}, {label: 0 for label in lines}, []
     start = max(line[len(line) // 2][5] for line in lines.values())
     later = sorted(s[5] for s in samples if s[5] >= start)
-    together = all(sum(s[5] >= start for s in line) >= 10 for line in lines.values()) and later[0] < later[-1]
+    # Vorher muss es etwas zu lernen geben und nachher etwas zu beurteilen. Nach einem Umzug tragen oft alle Mails dasselbe Datum.
+    together = all(min(len(line) - young, young) >= 10 for line in lines.values() for young in [sum(s[5] >= start for s in line)])
     for step in range(STEPS + 1):
         if together:
             end = start if not step else later[len(later) * step // STEPS] if step < STEPS else float("inf")

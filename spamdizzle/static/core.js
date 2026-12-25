@@ -122,7 +122,7 @@ export async function api(path, body) {
   try {
     response = await fetch("/api/" + path, body === undefined ? {} :
       body instanceof Blob ? { method: "POST", headers: { "Content-Type": path === "restore" ? "application/zip" : "message/rfc822" }, body } :
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: path === "game" });   // der Spielstand kommt auch an, wenn die Seite gerade zugeht
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: path === "game" || path.startsWith("mails/") });   // Spielstand und Korrekturen kommen auch an, wenn die Seite gerade zugeht
   } catch {
     throw new Error(t("Der Filter antwortet nicht."));
   }
@@ -138,8 +138,9 @@ export const refresh = () => new Promise((done, failed) =>
 // --- Meldungen und Rückfragen ---
 
 let toasting = 0;
-export function toast(text, bad = false) {
-  $("toast").textContent = text;
+/** offer: { label, run } hängt einen Knopf an die Meldung */
+export function toast(text, bad = false, offer = null) {
+  $("toast").replaceChildren(text, ...offer ? [el("button", { type: "button", textContent: offer.label, on: { click: () => { $("toast").hidden = true; offer.run(); } } })] : []);
   $("toast").classList.toggle("bad", bad);
   $("toast").hidden = false;
   clearTimeout(toasting);

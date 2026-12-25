@@ -4477,6 +4477,10 @@ class EvaluateTest(unittest.TestCase):
         apart = [(kind, "%s%d" % (kind, n), ["w%d" % n], "", "", n + 500 * (kind == "spam")) for kind in ("spam", "ham") for n in range(100)]   # hier trafen sie sich nie
         results, together = evaluate.rehearse(apart)
         self.assertEqual((together, len(results)), (False, 100))
+        moved = [(kind, "%s%02d" % (kind, n), ["w%s" % kind], "", "", 1000) for kind in ("spam", "ham") for n in range(30)] + [("ham", "neu", ["wham"], "", "", 2000)]   # nach einem Umzug: alle am selben Tag
+        results, together = evaluate.rehearse(moved)
+        self.assertEqual((together, sum(r[1] == "spam" for r in results)), (False, 15))
+        self.assertTrue(all((r[0] > .5) == (r[1] == "spam") for r in results))
 
 
 if __name__ == "__main__":

@@ -276,6 +276,11 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) poll
 
 async function activate(active) {
   if (state.overview.active === active) return;
+  if (active && !state.overview.accounts.length) {
+    toast(tone("Ohne Postfach gibt es nichts zu fressen. Trag erst eins ein.", "Dafür braucht der Filter erst ein Postfach."));
+    location.hash = "#postfaecher";
+    return;
+  }
   if (active && !await ask(tone("Dieter von der Leine lassen?", "Filter aktivieren?"),
     t("Der Filter legt Spam ab jetzt in den Spamordner, auch den ungelesenen der letzten Tage. Gelöscht wird nie etwas, und du kannst jederzeit zurück auf „{0}“.", tone("Nur schnuppern", "Probelauf")),
     tone("Fressen lassen", "Aktivieren"))) return;

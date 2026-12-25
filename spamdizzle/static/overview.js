@@ -92,6 +92,7 @@ export function drawSieve(fresh = false) {
   const sums = box.querySelectorAll(".sum"), [, middle, last] = [...sums].map(sum => sum.getBBox());
   const over = middle.x + middle.width + 12 - last.x;   // lange Wörter auf schmalen Schirmen
   if (over > 0) sums[1].setAttribute("x", middle.x + middle.width / 2 - over);
+  $("sieve-others").hidden = !dots.some(dot => dot.hidden);
   $("sieve-box").classList.toggle("fresh", fresh);
 }
 
