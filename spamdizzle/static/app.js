@@ -23,7 +23,10 @@ function showLogin(text = "") {
   $("login-error").textContent = text;
   $("password").focus();
 }
-addEventListener("signed-out", () => { if ($("login").hidden) showLogin(); });
+addEventListener("signed-out", () => {
+  game?.leave();
+  if ($("login").hidden) showLogin();
+});
 
 $("login").addEventListener("submit", async event => {
   event.preventDefault();
@@ -191,6 +194,7 @@ async function load() {
   const before = state.overview?.stamp, known = state.dots.map(d => d.truth).join();
   const asked = changed, [overview, settings] = await Promise.all([api("overview"), first && api("settings")]);
   if (asked !== changed) return load();
+  if (state.overview && state.overview.who !== overview.who) return location.reload();   // in einem anderen Tab hat sich jemand anderes angemeldet
   build ??= overview.build;
   if (build !== overview.build && idle()) return location.reload();   // der Filter wurde aktualisiert, die Seite ist noch die alte
   state.overview = overview;

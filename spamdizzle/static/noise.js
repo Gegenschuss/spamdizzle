@@ -28,6 +28,7 @@ export function close() {
   music(false);
   audio?.close?.().catch(() => {});
   audio = sounds = band = rush = null;
+  next = 0;   // die nächste Uhr fängt wieder bei null an
 }
 export const pause = still => { if (still) audio?.suspend?.(); else audio?.resume?.(); };
 

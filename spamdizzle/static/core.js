@@ -121,7 +121,7 @@ export async function api(path, body) {
   try {
     response = await fetch("/api/" + path, body === undefined ? {} :
       body instanceof Blob ? { method: "POST", headers: { "Content-Type": path === "restore" ? "application/zip" : "message/rfc822" }, body } :
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: path === "game" });   // der Spielstand kommt auch an, wenn die Seite gerade zugeht
   } catch {
     throw new Error(t("Der Filter antwortet nicht."));
   }

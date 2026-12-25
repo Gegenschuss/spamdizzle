@@ -367,7 +367,7 @@ export class Match {
   dessert() {
     const steps = [];
     for (let round = 0; round < 8; round++) {
-      const made = this.plain().slice(0, Math.min(this.moves, 5));
+      const made = this.plain().slice(0, Math.min(this.moves, Math.max(5, Math.ceil(this.moves / (8 - round)))));   // nach dem achten Gang ist nichts mehr übrig
       for (const at of made) this.cells[at].power = this.pick(["row", "col", "bomb"]);
       this.moves -= made.length;
       if (made.length) {

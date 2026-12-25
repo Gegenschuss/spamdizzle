@@ -235,6 +235,7 @@ class Site:
         self.moving = threading.Lock()
         self.saving = threading.Lock()
         self.dressing = threading.Lock()
+        self.playing = threading.Lock()
         self.secret = self.store.get("web-secret")
         if not self.secret:
             self.secret = secrets.token_hex(32)
@@ -607,7 +608,7 @@ class Site:
 
     def game(self, who=""):
         """Der eigene Spielstand. Wer seinen Rekord zeigt, sieht auch die der anderen, die das tun: [[Name, Kalorien, Level, Sterne, ist es der eigene?]]"""
-        stand = mascot.game(self.store, who)
+        stand = dict(mascot.game(self.store, who), who=who)
         if not stand.get("open"):
             return stand
         others = {one: mascot.game(self.store, one) for _, one in self._keys()}
@@ -625,8 +626,12 @@ class Site:
                 and isinstance(best, list) and len(best) <= 10 and all(isinstance(row, list) and len(row) == 3 and all(map(whole, row, (10 ** 7, 999, 10 ** 6))) for row in best)
                 and all(isinstance(data.get(key), bool) for key in ("sound", "music", "open"))):
             raise Problem(400, "Das ist kein Spielstand.")
-        self.store.set("game:" + who, json.dumps(dict({key: data[key] for key in ("sound", "music", "fails", "moves", "counted", "spent", "day", "streak", "best", "open")}, level=level, stars=stars, mails=sorted(set(mails)), spells=spells)))
-        return {}
+        with self.playing:
+            rev = mascot.game(self.store, who).get("rev", 0)
+            if (data.get("who"), data.get("rev")) != (who, rev):   # ein alter Tab, ein zweites Gerät, oder inzwischen ist jemand anderes angemeldet
+                raise Problem(409, "Inzwischen wurde anderswo gespielt.")
+            self.store.set("game:" + who, json.dumps(dict({key: data[key] for key in ("sound", "music", "fails", "moves", "counted", "spent", "day", "streak", "best", "open")}, level=level, stars=stars, mails=sorted(set(mails)), spells=spells, rev=rev + 1)))
+        return {"rev": rev + 1}
 
     def dress(self, data, who=""):
         """Taufen: {"name": Name}. Anziehen: {"on": Aussehen}, danach das Bild davon: {"photo": PNG in base64}.

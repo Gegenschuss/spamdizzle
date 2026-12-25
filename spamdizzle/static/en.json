@@ -1381,6 +1381,7 @@
 "Hier war ich mir am wenigsten sicher. War etwas Gutes dabei, zieh es aus dem Spamordner zurück in den Posteingang. Daraus lerne ich.": "These are the ones I was least sure about. If something good is among them, drag it from the spam folder back to the inbox. I learn from that.",
 "IDLE: %s": "IDLE: %s",
 "In den Spamordner verschoben": "Moved to the spam folder",
+"Inzwischen wurde anderswo gespielt.": "Someone has played elsewhere in the meantime.",
 "Jemand will Dieter mästen: %s": "Someone is trying to fatten Dieter up: %s",
 "Kein Spamordner gefunden, bitte spam_folder setzen. Vorhanden: %s": "No spam folder found, please set spam_folder. Available: %s",
 "Kein gültiges JSON.": "Not valid JSON.",

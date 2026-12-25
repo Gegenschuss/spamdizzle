@@ -2,7 +2,7 @@
 // Geladen wird es erst, wenn jemand spielt. Mit dem Filter hat es nichts zu tun: Die Befehle im Terminal sind Theater, es
 // geht keiner davon hinaus, und die Spammails sind erfunden. Gemerkt wird nur der Spielstand.
 
-import { $, api, complain, el, graft, locale, number, shortDay, state, svg, t } from "./core.js";
+import { $, api, complain, el, graft, locale, number, state, svg, t } from "./core.js";
 import { calm, chomp, hop, placeDieter, spit } from "./dieter.js";
 import { CELLS, Match, SIZE, SPELLS, level, near } from "./match.js";
 import * as noise from "./noise.js";
@@ -79,7 +79,7 @@ const CHECKOUT = [t("Karte wird gesucht …"), t("Unterm Sofa nachgesehen …"),
 const FULL = 99, SOLD_OUT = 3;   // mehr Züge passen nicht in den Vorrat, öfter verkauft der Laden in einem Level nichts
 
 let saved = null, match = null, run = null, generous = true, bored = 0;   // run: alles, was gerade zu sehen ist
-const spare = { level: 1, stars: "", mails: [], spells: { search: 2, move: 2, expunge: 2, store: 1, idle: 1, sort: 1 }, sound: true, music: true, fails: 0, moves: 0, counted: 0, spent: 0, day: 0, streak: 0, best: [], open: false };
+const spare = { level: 1, stars: "", mails: [], spells: { search: 2, move: 2, expunge: 2, store: 1, idle: 1, sort: 1 }, sound: true, music: true, fails: 0, moves: 0, counted: 0, spent: 0, day: 0, streak: 0, best: [], open: false, who: "", rev: 0 };
 
 // --- Bilder ---
 //
@@ -131,6 +131,7 @@ const ASPIC = [["M50 14Q84 10 84 40Q90 84 52 86Q12 90 16 48Q14 14 50 14Z", "#ffb
 function measure() {
   if (!run) return;
   const { field, sky } = run, box = field.getBoundingClientRect(), sharp = Math.min(devicePixelRatio || 1, 2);
+  if (!box.width) return;
   run.cell = box.width / SIZE;
   run.sharp = sharp;
   field.width = field.height = Math.round(box.width * sharp);
@@ -721,7 +722,7 @@ function gain(points) {
     run.figure.textContent = number.format(now);
     run.bar.style.width = Math.min(100, now / full * 100) + "%";
   });
-  const record = saved.best[0]?.[0];
+  const { record } = run;
   if (record && !run.bought && from <= record && to > record) { shout(t("Rekord!"), "#f7c232"); say(some(SAYINGS.record)); noise.star(3); run.trophy.classList.add("lit"); bump(run.trophy); }
   stars.forEach((least, i) => { if (from < least && to >= least) { run.marks[i].classList.add("lit"); noise.star(i); } });
 }
@@ -788,7 +789,7 @@ async function type(text) {
 function eatMail(at, wait) {
   const missing = [...MAILS.keys()].filter(i => !saved.mails.includes(i)), fresh = missing.length > 0 && Math.random() < .5, which = fresh ? some(missing) : some([...MAILS.keys()]), isNew = !saved.mails.includes(which);
   const mine = goals().findIndex(({ shapes }) => shapes === MAIL), [from, subject] = MAILS[which];
-  if (isNew) { saved.mails.push(which); run.dirty = true; }
+  if (isNew) { saved.mails.push(which); dirty = true; }
   fly(run.mail, spot(at), run.aims.children[mine], wait + 60, () => count(mine));
   print(`* ${at + 1} FETCH (ENVELOPE ("${subject}" "${from}"))`);
   glide(1, () => {}, wait).then(() => {
@@ -814,7 +815,7 @@ function drawSpells() {
 /** Fünf in einer Reihe bringen einen Zauberbefehl, ein gewonnenes Level auch */
 function gift(at, name = some(SPELLS)) {
   saved.spells[name] = Math.min(99, (saved.spells[name] || 0) + 1);
-  run.dirty = true;
+  dirty = true;
   const [x, y] = at === undefined ? [innerWidth / 2, innerHeight / 2] : spot(at);
   floating("+1 " + name.toUpperCase(), x, y - run.cell * .5, run.cell * .55, "#a5e3c4", 1300, 200);
   drawSpells();
@@ -835,7 +836,7 @@ async function act(steps) {
   if (!run) return;
   count();
   confess();
-  if (match.won) return finish();
+  if (match.won) return finish().catch(crash);
   if (!match.moves) return lose();
   run.busy = false;
   const { wish } = run;
@@ -868,7 +869,7 @@ async function cast(name, at) {
   run.busy = run.casting = true;
   run.aim = "";
   saved.spells[name]--;
-  run.dirty = true;
+  dirty = true;
   drawSpells();
   await type(`${mine} ${words(at, match.cells[at] || {})}`);
   const steps = match.cast(name, at), hit = steps[0].gone?.map(one => one.at + 1) || steps[0].made?.map(one => one.at + 1) || [];
@@ -893,7 +894,7 @@ async function nothing() {
   print(`${mine} OK ${text}`, "good");
   say(text);
   if (++run.idle === NOTHING.length && generous) { generous = false; noise.win(); rain(true); for (const name of SPELLS) gift(undefined, name); }
-  run.busy = false;
+  act([]);
 }
 function choose(name) {
   if (name === "noop") return nothing();
@@ -928,12 +929,14 @@ function press(event) {
   if (run.picked && near(before, at)) { run.picked = 0; draw(before, at); return; }
   run.picked = run.board[at];
   run.from = at;
+  run.finger = event.pointerId;
   noise.pick();
   run.field.setPointerCapture?.(event.pointerId);
 }
+function letGo(event) { if (run && event.pointerId === run.finger) run.from = -1; }
 function drag(event) {
   if (run.aim) { run.over = under(event); return; }
-  if (run.from < 0) return;
+  if (run.from < 0 || event.pointerId !== run.finger) return;   // ein zweiter Finger zählt nicht mit
   const [x, y] = spot(run.from), dx = event.clientX - x, dy = event.clientY - y;
   if (Math.max(Math.abs(dx), Math.abs(dy)) < run.cell * .55) return;
   const to = Math.abs(dx) > Math.abs(dy) ? run.from + Math.sign(dx) : run.from + Math.sign(dy) * SIZE, from = run.from;
@@ -969,6 +972,7 @@ function speak() {
 }
 /** Wer lange überlegt, bekommt einen Wink */
 function nudge() {
+  if (again && performance.now() > again) keep();
   if (run?.started && !run.busy) harvest();
   if (!run?.started || run.busy || run.picked || document.hidden || ++bored < 7) return;
   bored = 0;
@@ -985,7 +989,7 @@ function harvest() {
   const { eaten } = state.overview.total, fresh = eaten - saved.counted;
   if (!fresh) return 0;
   saved.counted = eaten;
-  run.dirty = true;
+  dirty = true;
   if (fresh < 0) return 0;   // das Gelernte wurde gelöscht, die Zählung fängt von vorn an
   if (!run.started) {
     const room = Math.min(fresh, FULL - saved.moves);
@@ -1018,7 +1022,7 @@ async function resume(more = 0) {
 /** Was es an zusätzlichen Zügen gibt: Vorrat, Zauberbefehl, Laden */
 function supplies() {
   const { moves, spells } = saved, out = [];
-  if (moves) out.push(button(moves === 1 ? t("Ein Zug aus dem Vorrat") : t("{0} Züge aus dem Vorrat", Math.min(5, moves)), () => { const more = Math.min(5, saved.moves); saved.moves -= more; run.dirty = true; resume(more); }));
+  if (moves) out.push(button(moves === 1 ? t("Ein Zug aus dem Vorrat") : t("{0} Züge aus dem Vorrat", Math.min(5, moves)), () => { const more = Math.min(5, saved.moves); saved.moves -= more; dirty = true; resume(more); }));
   if (spells.idle) out.push(button(t("IDLE einsetzen"), () => { resume(); cast("idle", 0); }));
   out.push(button(t("Züge kaufen"), shop));
   out.slice(1).forEach(one => { one.className = "solid pale"; });
@@ -1047,7 +1051,7 @@ async function buy(moves, price) {
   const mine = tag(), lines = el("div", { className: "checkout", role: "status" });
   run.bought++;
   saved.spent = Math.min(1e15, saved.spent + price);
-  run.dirty = true;
+  dirty = true;
   card(el("h2", { textContent: t("Kasse") }), lines);
   print(mine + " AUTHENTICATE CREDITCARD", "typed");
   for (const text of CHECKOUT) { lines.append(el("p", { textContent: text })); noise.key(); noise.tick(); await rest(850); if (!run) return; }
@@ -1065,6 +1069,7 @@ async function buy(moves, price) {
 
 // --- Level ---
 
+const drawTrophy = () => { run.trophy.lastChild.textContent = saved.best.length ? number.format(saved.best[0][0]) : "–"; };
 function begin(n) {
   dishes = serve(n);
   match = new Match(level(n), Math.random, n === saved.level ? saved.fails : 0);
@@ -1076,7 +1081,8 @@ function begin(n) {
   run.needle.style.left = "50%";
   run.aims.replaceChildren(...chips(goals()));
   run.figure.textContent = "0";
-  run.trophy.lastChild.textContent = saved.best.length ? number.format(saved.best[0][0]) : "–";
+  run.record = saved.best[0]?.[0] || 0;
+  drawTrophy();
   run.trophy.classList.remove("lit");
   run.bar.style.width = "0";
   run.marks.forEach((mark, i) => { mark.classList.remove("lit"); mark.style.left = match.goal.stars[i] / (match.goal.stars[1] * 1.08) * 100 + "%"; });
@@ -1087,18 +1093,20 @@ function begin(n) {
   run.wake = true;
 }
 /** Die Tagesration: beim ersten Besuch am Tag ein Zauberbefehl, am siebten Tag in Folge von jedem einer */
-function ration() {
-  const now = new Date(), today = Math.floor((now - now.getTimezoneOffset() * 6e4) / 864e5), { day, streak, level: reached } = saved;
-  if (day === today) return false;
+const daysNow = () => { const now = new Date(); return Math.floor((now - now.getTimezoneOffset() * 6e4) / 864e5); };
+function ration(n) {
+  const today = daysNow(), { day, streak, level: reached } = saved;
+  if (day === today || day === today + 1) return false;   // morgen war schon, wer nach Westen geflogen ist
   Object.assign(saved, { day: today, streak: day === today - 1 ? Math.min(9999, streak + 1) : 1 });
-  run.dirty = true;
+  dirty = true;
   if (!day && reached === 1) return false;   // wer noch nie gespielt hat, will erst einmal spielen
   const all = saved.streak % 7 === 0, gifts = all ? SPELLS : [some(SPELLS)];
   for (const name of gifts) saved.spells[name] = Math.min(99, (saved.spells[name] || 0) + 1);
   drawSpells();
   card(el("h2", { textContent: t("Tagesration") }), el("p", {}, el("strong", { textContent: t("Tag {0} in Folge", number.format(saved.streak)) })), el("p", { className: "gifts" }, ...gifts.map(name => el("code", { textContent: name.toUpperCase() }))),
     el("p", { textContent: all ? t("Sieben Tage am Stück! Dafür gibt es von allem eins. Bitte auch mal lüften.") : saved.streak === 1 && day ? t("Gestern warst du nicht da. Ich habe trotzdem für zwei gedeckt.") : t("Wer jeden Tag kommt, bekommt jeden Tag etwas. Wer nicht kommt, hat vermutlich ein Leben.") }),
-    button(t("Einpacken"), () => { noise.open(); noise.magic(); invite(saved.level); }));
+    button(t("Einpacken"), () => { noise.open(); noise.magic(); invite(n); }));
+  keep();
   return true;
 }
 const stars = n => Number(saved.stars[n - 1] || 0);
@@ -1114,6 +1122,7 @@ const button = (text, click, className = "solid go") => el("button", { type: "bu
 /** Die Karte vor dem Level: worum es geht. Schon geschaffte lassen sich noch einmal spielen. */
 function invite(n) {
   begin(n);
+  if (ration(n)) return;
   const { goal } = match, [from, subject] = MAILS[(n - 1) % MAILS.length], turn = (by, label) => { const to = n + by, b = el("button", { type: "button", className: "turn", "aria-label": label, title: label, disabled: to < 1 || to > saved.level, textContent: by < 0 ? "‹" : "›", on: { click: () => { noise.open(); noise.pick(); invite(to); } } }); return b; };
   const how = n === 1 ? t("Zieh ein Teil neben zwei gleiche. Vier in einer Reihe räumen später eine ganze Zeile ab, eine Ecke explodiert, und fünf fressen alles von einer Sorte.") :
     goal.boss ? t("Endgegner! Jede Kalorie tut ihm weh, gefressene Spammails am meisten. Alle drei Züge schlägt er zurück.") :
@@ -1146,23 +1155,25 @@ async function finish() {
   noise.rushed(false);
   shout(match.moves ? t("Nachtisch!") : t("Aufgegessen!"));
   noise.cheer(2);
-  await rest(800);
-  if (!run) return;
-  run.speed = 1.5;
-  await play(match.dessert());
-  if (!run) return;
-  run.speed = 1;
-  const n = run.number, now = run.bought ? 1 : match.stars, first = n === saved.level;
+  // Erst eintragen, dann feiern: Wer beim Nachtisch geht, hat trotzdem gewonnen
+  const steps = match.dessert(), n = run.number, now = run.bought ? 1 : match.stars, first = n === saved.level;
   if (now > stars(n)) saved.stars = saved.stars.padEnd(n, "0").slice(0, n - 1) + now + saved.stars.slice(n);
   if (first) { saved.level = Math.min(999, n + 1); saved.fails = 0; }
   const { boss } = match.goal, gifts = Array.from({ length: first ? (now === 3 ? 2 : 1) + (boss ? 2 : 0) : 0 }, () => some(SPELLS));
   for (const name of gifts) saved.spells[name] = Math.min(99, (saved.spells[name] || 0) + 1);
-  const mine = [match.score, n, saved.day], old = saved.best[0]?.[0] || 0;
+  const mine = [match.score, n, daysNow()], old = run.record;
   if (!run.bought) saved.best = [...saved.best, mine].sort((a, b) => b[0] - a[0]).slice(0, 10);
   const rank = run.bought ? 0 : saved.best.indexOf(mine) + 1;
-  run.dirty = true;
+  dirty = true;
   keep();
+  await rest(800);
+  if (!run) return;
+  run.speed = 1.5;
+  await play(steps);
+  if (!run) return;
+  run.speed = 1;
   drawSpells();
+  drawTrophy();
   say(some(SAYINGS.won));
   hop();
   noise.music(false);
@@ -1178,29 +1189,36 @@ async function finish() {
     el("div", { className: "actions" }, button(t("Nächstes Level"), () => invite(Math.min(n + 1, saved.level))), button(t("Noch mal"), () => invite(n), "plain")));
   run.spoken.textContent = t("{0} von {1} Sternen", now, 3);
 }
-/** again: Die Karte war schon da, jemand kommt nur aus dem Laden zurück */
-function lose(again = false) {
+/** back: Die Karte war schon da, jemand kommt nur aus dem Laden zurück */
+function lose(back = false) {
   run.started = false;
-  if (!again) {
+  run.wish = null;
+  if (!back) {
     noise.music(false);
     noise.lose();
     spit();
     say(some(SAYINGS.lost));
-    if (!run.failed && run.number === saved.level) { saved.fails = Math.min(99, saved.fails + 1); run.dirty = true; }
+    if (!run.failed && run.number === saved.level) { saved.fails = Math.min(99, saved.fails + 1); dirty = true; }
     run.failed = true;
   }
   const left = goals().filter(({ left }) => left);
   card(el("h2", { textContent: t("Teller nicht leer") }), el("p", { textContent: t("Das ist übrig geblieben:") }), el("ul", { className: "aims" }, ...chips(left)),
     supplies(), larder(), button(t("Noch mal von vorn"), () => invite(run.number), "plain"));
+  run.spoken.textContent = [t("Teller nicht leer"), ...left.map(({ left: rest, name }) => `${name}: ${number.format(rest)}`)].join(", ");
   keep();
 }
 
 /** Die zehn besten Spiele. Wer mag, vergleicht sich mit den anderen Zugängen hier. Gekaufte Siege zählen nicht. */
+const dated = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
 function highscore() {
   const row = (place, cells, mine) => el("tr", { className: mine ? "mine" : "" }, el("th", { scope: "row", textContent: number.format(place) }), ...cells.map(textContent => el("td", { textContent })));
   const others = el("div", { className: "others" }), box = el("dialog", { className: "confirm highscore", "aria-labelledby": "highscore-title" }, el("h2", { id: "highscore-title", textContent: t("Highscore") }),
-    saved.best.length ? el("table", {}, el("tbody", {}, ...saved.best.map(([score, n, day], i) => row(i + 1, [t("{0} Kalorien", number.format(score)), t("Level {0}", number.format(n)), shortDay.format(new Date((day + .5) * 864e5))])))) : el("p", { textContent: t("Noch leer. Ein gewonnenes Level reicht für Platz eins.") }),
-    el("label", { className: "join" }, el("input", { type: "checkbox", checked: saved.open, on: { change: async event => { saved.open = event.target.checked; await api("game", saved).catch(complain); compare(); } } }), el("span", {}, t("Mit den anderen Zugängen auf dieser Maschine vergleichen"),
+    saved.best.length ? el("table", {}, el("tbody", {}, ...saved.best.map(([score, n, day], i) => row(i + 1, [t("{0} Kalorien", number.format(score)), t("Level {0}", number.format(n)), dated.format(new Date(day * 864e5))])))) : el("p", { textContent: t("Noch leer. Ein gewonnenes Level reicht für Platz eins.") }),
+    el("label", { className: "join" }, el("input", { type: "checkbox", checked: saved.open, on: { change: async event => {
+      const wanted = event.target.checked;
+      for (let i = 0; i < 2 && (saved.open !== wanted || !i); i++) { saved.open = wanted; dirty = true; await keep(); }   // zweimal, falls gerade ein anderes Gerät gespeichert hat
+      compare();
+    } } }), el("span", {}, t("Mit den anderen Zugängen auf dieser Maschine vergleichen"),
       el("small", { textContent: t("Sie sehen dann Name, Rekord, Level und Sterne deines Maskottchens, und du ihre. Sonst nichts.") }))), others,
     el("div", { className: "actions" }, el("button", { type: "button", className: "solid", textContent: t("Zuklappen"), on: { click: () => box.close() } })));
   const compare = async () => {
@@ -1228,10 +1246,42 @@ function album() {
 
 // --- Kommen und Gehen ---
 
+const whole = stand => { const all = { ...spare, ...stand, spells: { ...spare.spells, ...stand.spells }, mails: [...stand.mails || []] }; delete all.table; return all; };   // die Rekorde der anderen gehören nicht dazu
+/** Zwei Geräte haben gespielt: Der Fortschritt zählt von beiden, der Rest vom neueren Stand */
+const unite = (newer, mine) => ({
+  ...newer, level: Math.max(newer.level, mine.level), fails: mine.level > newer.level ? mine.fails : newer.fails, mails: [...new Set([...newer.mails, ...mine.mails])],
+  stars: Array.from({ length: Math.max(newer.stars.length, mine.stars.length) }, (_, i) => Math.max(newer.stars[i] || 0, mine.stars[i] || 0)).join(""),
+  best: [...newer.best, ...mine.best.filter(one => !newer.best.some(other => String(other) === String(one)))].sort((a, b) => b[0] - a[0]).slice(0, 10),
+});
+let dirty = false, saving = Promise.resolve(), again = 0;   // again: wann ein gescheitertes Speichern wiederholt wird
 function keep() {
-  if (!run?.dirty) return;
-  run.dirty = false;
-  api("game", saved).catch(complain);
+  if (dirty) {
+    dirty = false;
+    saving = saving.then(send);
+  }
+  return saving;
+}
+async function send() {
+  const mine = saved;
+  try {
+    for (let tries = 1; ; tries++) {
+      try {
+        mine.rev = (await api("game", mine)).rev;
+        break;
+      } catch (error) {
+        if (error.status !== 409 || tries > 3) throw error;
+      }
+      const there = whole(await api("game"));
+      if (there.who !== mine.who) return location.reload();   // hier hat sich inzwischen jemand anderes angemeldet
+      Object.assign(mine, unite(there, mine));
+      if (run) { drawSpells(); drawTrophy(); }
+    }
+    again = 0;
+  } catch (error) {
+    dirty = true;
+    if (!again) complain(error);
+    again = performance.now() + 10000;
+  }
 }
 /** Wo das Feld im Fenster liegt. Beim Scrollen verschiebt es sich. */
 function locate() {
@@ -1250,7 +1300,7 @@ const styled = () => $("game-style") ? null : new Promise(done => { const link =
 function toggle(what, label, icon) {
   const node = el("button", { type: "button", className: "round", "aria-label": label, title: label, "aria-pressed": saved[what], on: { click: () => {
     saved[what] = !saved[what];
-    run.dirty = true;
+    dirty = true;
     node.setAttribute("aria-pressed", saved[what]);
     noise.open();
     if (what === "sound") noise.mute(!saved.sound); else noise.music(saved.music && run.started);
@@ -1261,14 +1311,15 @@ function toggle(what, label, icon) {
 
 export async function enter() {
   if (run) return;
-  const [stand] = await Promise.all([api("game"), styled()]);
+  await saving;   // sonst käme der Stand von vor dem letzten Speichern zurück
+  const [there] = await Promise.all([api("game").then(whole), styled()]);
   if (location.hash !== "#spiel" || run) return;
-  saved = { ...spare, ...stand, spells: { ...spare.spells, ...stand.spells }, mails: [...stand.mails || []] };
-  delete saved.table;   // die Rekorde der anderen gehören nicht in den eigenen Spielstand
+  if (!dirty || saved.who !== there.who) { saved = there; dirty = false; }
+  else if (saved.rev !== there.rev) saved = unite(there, saved);   // das letzte Speichern ist gescheitert
   const spell = (name, does, icon) => el("button", { type: "button", className: "spell", title: does, on: { click: () => choose(name) } },
     graft(svg("svg", { viewBox: "0 0 100 100", "aria-hidden": "true" }), `<g stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" fill="none">${icon}</g>`), el("code", { textContent: name.toUpperCase() }), el("small", { textContent: does }), name === "noop" ? null : el("b"));
   const spells = Object.fromEntries(SPELLS.map(name => [name, spell(name, MAGIC[name].does, MAGIC[name].icon)]));
-  const field = el("canvas", { id: "field", tabIndex: 0, role: "application", "aria-label": t("Spielfeld. Mit den Pfeiltasten wählen, mit der Leertaste greifen, dann mit einer Pfeiltaste tauschen."), on: { pointerdown: press, pointermove: drag, pointerup: () => { if (run) run.from = -1; }, pointerleave: () => { if (run) run.over = -1; }, keydown: keys } });
+  const field = el("canvas", { id: "field", tabIndex: 0, role: "application", "aria-label": t("Spielfeld. Mit den Pfeiltasten wählen, mit der Leertaste greifen, dann mit einer Pfeiltaste tauschen."), on: { pointerdown: press, pointermove: drag, pointerup: letGo, pointercancel: letGo, pointerleave: () => { if (run) run.over = -1; }, keydown: keys } });
   const part = (tagName, className, more = {}) => el(tagName, { className, ...more });
   const title = part("span", "level"), banter = part("p", "banter", { role: "status" }), aims = part("ul", "aims"), left = el("b"), lid = el("button", { type: "button", className: "lid", title: t("Züge nachlegen"), on: { click: reload } }, left, el("span", { textContent: t("Züge") }), el("em", { textContent: "+", "aria-hidden": "true" })), needle = el("i"), figure = el("strong", { textContent: "0" }), bar = el("i"),
     trophy = el("button", { type: "button", className: "trophy", title: t("Highscore"), on: { click: highscore } }, graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.500q0 5 4 5M17 6h3.500q0 5-4 5M12 15v4M8 20h8"/>'), el("span", { className: "unseen", textContent: t("Highscore") + ": " }), el("b", { textContent: "–" })),
@@ -1288,14 +1339,13 @@ export async function enter() {
         el("p", { className: "help", textContent: t("Und ja, das Spiel schummelt: Wer vorn liegt, bekommt schlechteren Nachschub, wer zurückliegt, besseren.") }))),
     sky, spoken);
   document.documentElement.classList.add("playing");
-  run = { field, sky, tray, title, banter, aims, tally: left, lid, figure, trophy, bar, marks, needle, card: panel, terminal, spells, spoken, tag: 0, pieces: new Map(), board: [], aspic: [], glides: [], sparks: [], shake: 0, stop: 0, speed: 1, clock: 0, now: performance.now(), dirty: false, left: 0, top: 0, cursor: 27, over: -1, aim: "" };
+  run = { field, sky, tray, title, banter, aims, tally: left, lid, figure, trophy, bar, marks, needle, card: panel, terminal, spells, spoken, tag: 0, pieces: new Map(), board: [], aspic: [], glides: [], sparks: [], shake: 0, stop: 0, speed: 1, clock: 0, now: performance.now(), left: 0, top: 0, cursor: 27, over: -1, aim: "" };
   noise.mute(!saved.sound);
   placeDieter("stand");
   print("* OK [CAPABILITY IMAP4rev1 IDLE MOVE RUELPS] " + t("Dosenserver bereit"));
   fit();
   const more = harvest();
   invite(saved.level);
-  ration();
   keep();
   say(more ? t("Echter Spam, frisch gefressen! Der Vorrat wächst um {0}.", number.format(more)) : t("Hunger? Ich ja."));
   run.next = requestAnimationFrame(frame);

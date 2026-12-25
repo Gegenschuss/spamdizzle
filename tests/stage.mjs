@@ -1,0 +1,143 @@
+// Eine Bühne aus Pappe für test_play.mjs: gerade so viel Browser, dass game.js läuft, mit eigener Uhr und einem nachgestellten Server
+import { cpSync, mkdtempSync, readdirSync, rmSync, appendFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+export const errors = [];
+process.on("unhandledRejection", e => { errors.push("unhandledRejection: " + (e?.stack || e)); });
+const realImmediate = setImmediate;
+export const flush = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => realImmediate(r)); };
+
+class Style { setProperty(k, v) { this[k] = v; } }
+class Events {
+  constructor() { this.handlers = {}; }
+  addEventListener(n, f) { (this.handlers[n] ??= []).push(f); }
+  removeEventListener(n, f) { this.handlers[n] = (this.handlers[n] || []).filter(x => x !== f); }
+  dispatchEvent(e) { for (const f of [...this.handlers[e.type] || []]) f.call(this, e); return true; }
+  fire(type, more = {}) { return this.dispatchEvent({ type, target: this, preventDefault() {}, ...more }); }
+}
+const strict = image => { if (!image || !(image.width > 0) || !(image.height > 0)) throw new Error("drawImage mit " + (image ? `${image.width}x${image.height}` : image)); };
+const paper = canvas => new Proxy({ canvas }, { get: (o, k) => k in o ? o[k] : k === "drawImage" ? strict : k === "measureText" ? () => ({ width: 300 }) : k === "createRadialGradient" ? () => ({ addColorStop() {} }) : () => {}, set: (o, k, v) => { o[k] = v; return true; } });
+export class Node extends Events {
+  constructor(tag) { super(); this.tag = tag; this.childNodes = []; this.parentNode = null; this.attrs = {}; this.dataset = {}; this.style = new Style(); this.className = ""; this.hidden = false; this.title = ""; this.id = ""; this.type = ""; this.disabled = false; this.tabIndex = 0; this.checked = false; this.value = ""; this.href = ""; this.rel = ""; this.text = null; this.width = 0; this.height = 0; this.scrollTop = 0; this.scrollHeight = 0; this.open = false;
+    const self = this, list = () => self.className.split(/\s+/).filter(Boolean);
+    this.classList = { add: (...n) => { self.className = [...new Set([...list(), ...n])].join(" "); }, remove: (...n) => { self.className = list().filter(x => !n.includes(x)).join(" "); }, contains: n => list().includes(n), toggle(n, on = !list().includes(n)) { on ? this.add(n) : this.remove(n); return on; } }; }
+  get children() { return this.childNodes.filter(c => c instanceof Node); }
+  get firstChild() { return this.childNodes[0] || null; }
+  get lastChild() { return this.childNodes.at(-1) || null; }
+  get options() { return this.children; }
+  append(...nodes) { for (const n of nodes) { if (n instanceof Node) { n.remove(); n.parentNode = this; } this.childNodes.push(n); } }
+  remove() { if (this.parentNode) { this.parentNode.childNodes = this.parentNode.childNodes.filter(c => c !== this); this.parentNode = null; if (document.activeElement && this.contains(document.activeElement)) document.activeElement = document.body; } }
+  replaceChildren(...nodes) { for (const c of this.children) { c.parentNode = null; if (document.activeElement && c.contains(document.activeElement)) document.activeElement = document.body; } this.childNodes = []; this.append(...nodes); }
+  contains(n) { for (; n; n = n.parentNode) if (n === this) return true; return false; }
+  get isConnected() { return document.documentElement.contains(this); }
+  get textContent() { return this.childNodes.map(c => c instanceof Node ? c.textContent : String(c)).join(""); }
+  set textContent(v) { this.replaceChildren(...v === "" ? [] : [String(v)]); }
+  setAttribute(k, v) { this.attrs[k] = String(v); if (k.startsWith("data-")) this.dataset[k.slice(5)] = String(v); if (k === "id") this.id = v; }
+  getAttribute(k) { return this.attrs[k] ?? null; }
+  removeAttribute(k) { delete this.attrs[k]; }
+  shown() { for (let n = this; n; n = n.parentNode) if (n.hidden) return false; return this.isConnected; }
+  getBoundingClientRect() { if (!this.shown()) return { left: 0, top: 0, width: 0, height: 0 }; return this.id === "field" ? { left: 100, top: 50, width: 480, height: 480 } : { left: 10, top: 10, width: 40, height: 40 }; }
+  focus() { if (this.shown()) document.activeElement = this; }
+  animate() {}
+  setPointerCapture() {}
+  getContext() { return this.ctx ??= paper(this); }
+  *all() { for (const c of this.children) { yield c; yield* c.all(); } }
+  is(one) { const m = /^([a-z0-9]*)((?:[.#][\w-]+|\[\w+\])*)$/i.exec(one.trim()); if (!m) return false; return (!m[1] || m[1] === this.tag) && (m[2].match(/[.#][\w-]+|\[\w+\]/g) || []).every(p => p[0] === "." ? this.classList.contains(p.slice(1)) : p[0] === "#" ? this.id === p.slice(1) : Boolean(this[p.slice(1, -1)])); }
+  matches(s) { return s.split(",").some(x => this.is(x)); }
+  querySelector(s) { for (const n of this.all()) if (n.matches(s)) return n; return null; }
+  querySelectorAll(s) { return [...this.all()].filter(n => n.matches(s)); }
+  closest(s) { for (let n = this; n; n = n.parentNode) if (n.matches?.(s)) return n; return null; }
+  click() { if (!this.disabled) this.fire("click"); }
+  showModal() { this.open = true; }
+  close() { if (this.open) { this.open = false; queueMicrotask(() => this.fire("close")); } }
+}
+class Doc extends Node {
+  constructor() { super("#document"); this.hidden = false; this.documentElement = new Node("html"); this.head = new Node("head"); this.body = new Node("body"); this.documentElement.append(this.head, this.body); this.documentElement.lang = "de"; this.childNodes = [this.documentElement]; }
+  createElement(t) { return new Node(t); }
+  createElementNS(_, t) { return new Node(t); }
+  importNode(n) { return n; }
+  getElementById(id) { for (const n of this.documentElement.all()) if (n.id === id) return n; return null; }
+}
+const G = globalThis;
+const later = { all: [], id: 0, live: new Set() };
+export const clock = { now: 1000 };
+Object.defineProperty(G, "performance", { value: { now: () => clock.now }, configurable: true });
+G.setTimeout = (f, ms = 0, ...a) => { later.all.push({ id: ++later.id, at: clock.now + ms, f: () => f(...a) }); return later.id; };
+G.setInterval = (f, ms) => { const id = ++later.id, again = () => { f(); if (later.live.has(id)) later.all.push({ id, at: clock.now + ms, f: again }); }; later.live.add(id); later.all.push({ id, at: clock.now + ms, f: again }); return id; };
+G.clearTimeout = G.clearInterval = id => { later.all = later.all.filter(o => o.id !== id); later.live.delete(id); };
+export const intervals = () => later.live.size;
+let frames = [];
+G.requestAnimationFrame = f => { frames.push({ id: ++later.id, f }); return later.id; };
+G.cancelAnimationFrame = id => { frames = frames.filter(o => o.id !== id); };
+export const waitingFrames = () => frames.length;
+/** Lässt die Uhr laufen, ein Bild alle step ms */
+export async function run(ms, step = 33) {
+  for (const end = clock.now + ms; clock.now < end;) {
+    clock.now += step;
+    for (const one of later.all.filter(o => o.at <= clock.now)) { later.all = later.all.filter(o => o !== one); one.f(); }
+    if (!document.hidden) { const now = frames; frames = []; for (const { f } of now) f(clock.now); }
+    await flush(1);
+  }
+}
+const win = new Events();
+G.addEventListener = win.addEventListener.bind(win); G.removeEventListener = win.removeEventListener.bind(win); G.dispatchEvent = win.dispatchEvent.bind(win);
+export const windowListeners = () => Object.values(win.handlers).flat().length + Object.values(document.handlers).flat().length;
+export const fireWindow = (t, m) => win.fire(t, m);
+G.innerWidth = 1400; G.innerHeight = 900; G.devicePixelRatio = 1;
+G.location = { hash: "#spiel", reload() { server.reloads++; } };
+G.history = { state: null, replaceState(s) { this.state = s; } };
+G.matchMedia = () => ({ matches: false, addEventListener() {} });
+G.Path2D = class {};
+G.DOMParser = class { parseFromString() { return { documentElement: new Node("svg") }; } };
+G.Blob ??= class {};
+export const server = {};
+const reply = (status, data) => ({ ok: status < 400, status, json: async () => data });
+/** Wie Site.game und Site.play: jeder Zugang sein eigener Stand, und gespeichert wird nur, was auf dem neuesten beruht */
+G.fetch = (url, options = {}) => new Promise((done, failed) => {
+  const post = options.method === "POST", { who, fail } = server, body = post ? JSON.parse(options.body) : null;
+  if (fail) return fail === "net" ? failed(new TypeError("net")) : done(reply(fail, { error: "Fehler" }));
+  const answer = () => {
+    if (url !== "/api/game") return done(reply(200, {}));
+    const stand = server.games[who] || {}, rev = stand.rev || 0;
+    if (!post) return done(reply(200, structuredClone({ ...stand, who })));
+    if (body.who !== who || body.rev !== rev) return done(reply(409, { error: "Inzwischen wurde anderswo gespielt." }));
+    server.games[who] = { ...body, rev: rev + 1 };
+    done(reply(200, { rev: rev + 1 }));
+  };
+  const wait = server.delay[post ? "post" : "get"];
+  if (wait) setTimeout(answer, wait); else answer();
+});
+console.error = (...a) => { errors.push("console.error: " + a.map(x => x?.stack || x).join(" ")); };
+export const $ = id => document.getElementById(id);
+export const byText = (text, root = document.body) => [...root.all()].filter(n => n.tag === "button" && n.textContent === text && n.shown()).at(-1);
+export const card = () => document.body.querySelector(".card");
+const source = fileURLToPath(new URL("../spamdizzle/static/", import.meta.url)), temporary = mkdtempSync(join(tmpdir(), "buehne-"));
+process.on("exit", () => rmSync(temporary, { recursive: true, force: true }));
+let shows = 0;
+/** Alles auf Anfang, mit frisch geladenen Modulen. peek() schaut hinein, das gibt es nur in dieser Kopie. */
+export async function load(stand, { eaten = 0 } = {}) {
+  const folder = join(temporary, String(++shows));
+  for (const name of readdirSync(source)) if (name.endsWith(".js")) cpSync(join(source, name), join(folder, name));
+  appendFileSync(join(folder, "game.js"), "\nexport const peek = () => ({ run, match, saved, dishes, dirty });\n");
+  appendFileSync(join(folder, "noise.js"), "\nexport const peek = () => ({ audio, next, playing, beat });\n");
+  win.handlers = {}; later.all = []; later.live.clear(); frames = []; errors.length = 0; location.hash = "#spiel";
+  Object.assign(server, { who: "", games: stand ? { "": stand } : {}, delay: { get: 0, post: 0 }, fail: 0, reloads: 0, overview: { total: { eaten } } });
+  G.document = new Doc();
+  for (const id of ["view-spiel", "poke", "say", "door", "toast", "password", "hero", "login", "app"]) { const n = new Node("div"); n.id = id; document.body.append(n); }
+  for (const [id, home] of [["dieter", $("poke")], ["game-style", document.head]]) { const n = new Node("i"); n.id = id; home.append(n); }
+  const [core, game, noise] = await Promise.all(["core", "game", "noise"].map(name => import(pathToFileURL(join(folder, name + ".js")))));
+  core.state.overview = server.overview;
+  core.state.dots = [];
+  return { core, game, noise, peek: () => game.peek() };
+}
+export const pointer = (type, at, more = {}) => $("field").fire(type, { clientX: 100 + (at % 8 + .5) * 60, clientY: 50 + (Math.floor(at / 8) + .5) * 60, button: 0, pointerId: 1, ...more });
+/** Ein Zug mit der Maus: zwei Klicks */
+export function swap(a, b) { pointer("pointerdown", a); pointer("pointerup", a); pointer("pointerdown", b); pointer("pointerup", b); }
+/** Läuft, bis nichts mehr gesperrt ist oder eine Karte liegt */
+export async function settle(peek, most = 120000) {
+  const end = clock.now + most;
+  while (clock.now < end) { await run(33); const { run: r } = peek(); if (!r) return "weg"; if (!r.card.hidden) return "karte"; if (!r.busy) return "frei"; }
+  return "HÄNGT";
+}

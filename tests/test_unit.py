@@ -2990,13 +2990,14 @@ class WebTest(TempCase):
 
     def test_game(self):
         """Jeder Zugang hat seinen eigenen Spielstand. Gemerkt wird nur, was die Form hat, und nur, was dazugehört"""
-        stand = dict(level=7, stars="321303", mails=[0, 23, 5, 5], spells={"search": 2, "idle": 0}, sound=True, music=False, fails=2, moves=99, counted=1234, spent=999999, day=20812, streak=3, best=[[12340, 7, 20812], [9000, 3, 20800]], open=False)
-        kept = dict(stand, mails=[0, 5, 23])
+        stand = dict(level=7, stars="321303", mails=[0, 23, 5, 5], spells={"search": 2, "idle": 0}, sound=True, music=False, fails=2, moves=99, counted=1234, spent=999999, day=20812, streak=3, best=[[12340, 7, 20812], [9000, 3, 20800]], open=False, who="", rev=0)
+        kept = dict(stand, mails=[0, 5, 23], rev=1)
         self.assertEqual([self.ask("/api/game")[0].status, self.ask("/api/game", stand)[0].status], [401, 401])
         self.login()
-        self.assertEqual(self.ask("/api/game")[1], {})
-        self.assertEqual(self.ask("/api/game", dict(stand, fremd="x" * 1000))[0].status, 200)
-        self.assertEqual(self.ask("/api/game")[1], kept)
+        self.assertEqual(self.ask("/api/game")[1], {"who": ""})
+        self.assertEqual((self.ask("/api/game", dict(stand, fremd="x" * 1000))[1], self.ask("/api/game")[1]), ({"rev": 1}, kept))
+        for late in (stand, dict(stand, rev=2), dict(stand, rev="1"), dict(stand, rev=1, who="t"), dict(stand, rev=1, who=None)):   # von einem anderen Gerät überholt oder für einen anderen Zugang
+            self.assertEqual(self.ask("/api/game", late)[0].status, 409, late)
         for key, values in {"level": (0, 1000, "7", True, None, 1.5), "stars": ("4", "3" * 1000, "3\n", 3, None), "mails": ([100], [-1], ["1"], [True], {"0": 1}, [0] * 100, None), "sound": (1, None), "music": ("",),
                             "spells": ({"SEARCH": 1}, {"a" * 11: 1}, {"idle": 100}, {"idle": -1}, {"idle": True}, {"idle": [1]}, {"<b>": 1}, {chr(97 + i): 1 for i in range(20)}, [], None),
                             "fails": (100, -1, None), "moves": (100, "5"), "counted": (-1, 10 ** 10), "spent": (10 ** 16, .5), "day": (-1, 10 ** 7, "2026-12-25"), "streak": (10 ** 4, None), "open": (1, None),
@@ -3004,24 +3005,25 @@ class WebTest(TempCase):
             for value in values:
                 self.assertEqual(self.ask("/api/game", dict(stand, **{key: value}))[0].status, 400, (key, value))
         self.assertEqual(self.ask("/api/game", [])[0].status, 400)
-        self.assertEqual((self.ask("/api/game")[1], self.site.play(dict(stand, level=2), "t"), mascot.game(self.db, "t")["level"], mascot.game(self.db, "büro")), (kept, {}, 2, {}))
-        self.site.play(dict(stand, open=True), "t")   # vergleichen kann sich nur, wer selbst mitmacht, und nur, wer einen Zugang hat
+        self.assertEqual((self.ask("/api/game")[1], self.site.play(dict(stand, level=2, who="t"), "t"), mascot.game(self.db, "t")["level"], mascot.game(self.db, "büro")), (kept, {"rev": 1}, 2, {}))
+        self.site.play(dict(stand, open=True, who="t", rev=1), "t")   # vergleichen kann sich nur, wer selbst mitmacht, und nur, wer einen Zugang hat
         self.assertNotIn("table", self.ask("/api/game")[1])
-        self.ask("/api/game", dict(stand, open=True, best=[]))
+        self.ask("/api/game", dict(stand, open=True, best=[], rev=1))
         self.assertEqual(self.ask("/api/game")[1]["table"], [["Dieter", 0, 7, 12, True]])
         self.site.cfg.accounts[0].web_password = "nur fuer t"
         mascot.save(self.db, {"name": "Helga", "on": {}, "looks": []}, "t")
         self.assertEqual((self.site.game()["table"], self.site.game("t")["table"]), ([["Helga", 12340, 7, 12, False], ["Dieter", 0, 7, 12, True]], [["Helga", 12340, 7, 12, True], ["Dieter", 0, 7, 12, False]]))
         self.site.cfg.accounts[0].web_password = ""
-        self.assertEqual(self.ask("/api/game", stand)[1], {})
+        self.assertEqual(self.ask("/api/game", dict(stand, rev=2))[1], {"rev": 3})
         self.db.settle("t", "jemand anderes")   # neuer Besitzer, neues Spiel
         self.db.settle("t", "und noch jemand")
-        self.assertEqual((mascot.game(self.db, "t"), mascot.game(self.db)), ({}, kept))
+        self.assertEqual((mascot.game(self.db, "t"), dict(mascot.game(self.db), who="")), ({}, dict(kept, rev=3)))
 
     @unittest.skipUnless(shutil.which("node"), "node fehlt")
     def test_game_rules(self):
-        done = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_match.mjs")], capture_output=True, text=True, encoding="utf-8", timeout=120)
-        self.assertEqual((done.returncode, done.stdout + done.stderr), (0, ""))
+        for part in ("test_match.mjs", "test_play.mjs"):
+            done = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), part)], capture_output=True, text=True, encoding="utf-8", timeout=120)
+            self.assertEqual((done.returncode, done.stdout + done.stderr), (0, ""))
 
     def test_wardrobe(self):
         """Was das Maskottchen trägt und welche Kostüme im Schrank hängen, hat jeder Zugang für sich"""
