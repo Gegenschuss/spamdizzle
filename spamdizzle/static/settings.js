@@ -281,11 +281,15 @@ $("general").addEventListener("invalid", event => {
 }, true);
 $("general").addEventListener("submit", async event => {
   event.preventDefault();
-  const before = state.settings.general.language, groups = () => [...$("general").querySelectorAll(".group")], place = groups().indexOf(last?.closest(".group"));
+  const wanted = changes(), before = state.settings.general.language, groups = () => [...$("general").querySelectorAll(".group")], place = groups().indexOf(last?.closest(".group"));
+  if ("serious" in wanted && !await ask(tone("Serious Mode einschalten?", "Serious Mode ausschalten?"),
+    tone("Dann machen Dieter, Umkleide und Medaillen Pause, und alles sieht schlicht aus. Weg ist nichts: Es zählt im Hintergrund weiter und ist nach dem Zurückschalten wieder da. Das gilt für alle Zugänge auf dieser Maschine.",
+      "Dann wird es bunt, mit Maskottchen, Sprüchen und Medaillen. Am Filtern ändert sich nichts. Das gilt für alle Zugänge auf dieser Maschine."), t("Umschalten"))) return;
   try {
     await busy(event.submitter || $("general").querySelector(".save .solid"), async () => {
-      state.settings = await api("settings", changes());
+      state.settings = await api("settings", wanted);
     });
+    if (state.settings.general.serious !== serious) history.replaceState({ switched: true }, "", "#uebersicht");   // dort wird man begrüßt
     if (state.settings.general.serious !== serious || state.settings.general.language !== before) return location.reload();   // der Server liefert die andere Fassung
     drawSettings();
     groups()[place]?.querySelector("h2, summary").focus({ preventScroll: true });   // hier geht es mit der Tastatur weiter

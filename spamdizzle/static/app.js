@@ -5,7 +5,7 @@ import { drawOverview, drawSieve } from "./overview.js";
 import { drawDoubts, drawMails, resetMails } from "./mails.js";
 import { drawMailboxes, openMailboxes, resetMailboxes } from "./mailboxes.js";
 import { openSettings, undress } from "./settings.js";
-import { chomp, dress, placeDieter, refuse } from "./dieter.js";
+import { chomp, dress, hop, placeDieter, refuse, say } from "./dieter.js";
 
 const VIEWS = ["uebersicht", "mails", "postfaecher", "einstellungen", ...serious ? [] : ["umkleide", "medaillen"]];
 const POLL = 10000;
@@ -161,6 +161,16 @@ function drawBar() {
 /** Gerade füllt niemand etwas aus: Dann stört es nicht, wenn die Seite neu lädt */
 const idle = () => ["uebersicht", "mails", "medaillen"].includes(view()) && !document.querySelector("dialog[open]") && !document.activeElement?.matches("input, textarea, select");
 
+/** Gerade zwischen lustig und schlicht umgeschaltet */
+const switched = history.state?.switched;
+const WELCOME = [t("Da bin ich! Hat mich jemand vermisst?"), t("Endlich. Im Serious Mode darf man nicht mal rülpsen."), t("Puh. Ernst gucken geht auf den Falz.")];
+function welcome() {
+  history.replaceState(null, "");
+  if (serious) return toast(t("Willkommen im Serious Mode. Alles Bisherige bleibt gespeichert."));
+  say(WELCOME[Math.floor(Math.random() * WELCOME.length)]);
+  hop();
+}
+
 async function load() {
   const before = state.overview?.stamp, known = state.dots.map(d => d.truth).join();
   const asked = changed, [overview, settings] = await Promise.all([api("overview"), first && api("settings")]);
@@ -177,13 +187,14 @@ async function load() {
     if (dieter.name === called) {
       if (history.state?.called) history.replaceState(null, "");
     } else if (history.state?.called !== dieter.name) {
-      history.replaceState({ called: dieter.name }, "");
+      history.replaceState({ ...history.state, called: dieter.name }, "");
       return location.reload();
     }
     if (!dieter.photo) import("./wardrobe.js").then(wardrobe => wardrobe.portrait(dieter.on)).catch(() => {});
   }
   $("login").hidden = true;
   $("app").hidden = false;
+  const greeting = first && switched;
   if (first) {
     first = false;
     resetMails(true);
@@ -198,7 +209,8 @@ async function load() {
     draw(false);
     if (view() === "uebersicht" && (fresh || state.dots.map(d => d.truth).join() !== known)) drawSieve();
   }
-  setTimeout(celebrate, 900);   // erst soll die Seite zu sehen sein
+  if (greeting) welcome();
+  setTimeout(celebrate, greeting ? 4500 : 900);   // erst soll die Seite zu sehen sein
 }
 // Nach eigenen Änderungen alles neu holen, auch wenn der Filter selbst noch nichts Neues weiß
 addEventListener("refresh", async event => {
