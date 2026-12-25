@@ -24,11 +24,11 @@ export const pressed = hand => Boolean(hand.tap || hand.act);
 export const held = hand => (hand.keys.has("right") ? 1 : 0) - (hand.keys.has("left") ? 1 : 0);
 /** Hin und her: der Maus nach oder mit den Pfeiltasten */
 export const steer = (x, hand, dt, fast = 115) => clamp(hand.mouse ? x + clamp(hand.x - x, -300 * dt, 300 * dt) : x + held(hand) * fast * dt, 9, 91);
-/** Dasselbe in beide Richtungen: bewegt game.x und game.y */
-export function roam(game, hand, dt, fast = 115) {
+/** Dasselbe in beide Richtungen: bewegt game.x und game.y. above: so weit über dem Finger, damit er nichts verdeckt */
+export function roam(game, hand, dt, fast = 115, above = 0) {
   const go = (from, to, less, more) => clamp(hand.mouse ? from + clamp(to - from, -400 * dt, 400 * dt) : from + ((hand.keys.has(more) ? 1 : 0) - (hand.keys.has(less) ? 1 : 0)) * fast * dt, 3, 97);
   game.x = go(game.x, hand.x, "left", "right");
-  game.y = go(game.y, hand.y, "up", "down");
+  game.y = go(game.y, hand.y - (hand.touch ? above : 0), "up", "down");
 }
 /** In welche der vier Richtungen es geht: Pfeiltaste, oder wo man von der Mitte aus hintippt */
 export const toward = (x, y) => Math.abs(x - 50) > Math.abs(y - 50) ? x > 50 ? "right" : "left" : y > 50 ? "down" : "up";
@@ -156,7 +156,8 @@ export class Pen {
   }
 }
 
-/** order: was zu tun ist. how: welche Tasten es braucht, tap, hold und pick heißen Leertaste. start(random, pace): pace ab 1, je höher das Level, desto flotter. */
+/** order: was zu tun ist. how: welche Tasten es braucht, tap, hold und pick heißen Leertaste. start(random, pace, fresh): pace ab 1, je höher das
+ * Level, desto flotter. fresh: Jemand hat das Spiel höchstens zum zweiten Mal vor sich. */
 export const GAMES = {
   stamp: { order: t("Stempeln!"), wall: "#8ccbf5", how: "tap", start: (random, pace) => ({
     mails: [0, 1, 2].map(i => ({ x: 4 - i * 34 - random() * 8, done: false })), down: 0, missed: 0, belt: 0,
@@ -347,7 +348,7 @@ export const GAMES = {
       if (this.stopped === 3) { if (this.score > .9) { noise.cash(); pen.burst(50, 48, GOLD, 40); } else if (!this.score) noise.refuse(); }
     },
     get over() { return this.stopped === 3; },
-    get score() { return this.stopped < 3 ? 0 : [0, 1, .6, 0][new Set(this.at.map(at => at % 3)).size]; },
+    get score() { return this.stopped < 3 ? 0 : [0, 1, .4, 0][new Set(this.at.map(at => at % 3)).size]; },   // zwei Gleiche schafft man auch blind
     draw(pen) {
       pen.box(50, 50, 92, 48, RED, { round: 8, thick: 2 });
       this.at.forEach((at, i) => {
@@ -587,23 +588,24 @@ export const GAMES = {
   robot: { order: t("Rechnen!"), wall: "#d7dde4", how: "sides pick", start: random => {
     const a = 3 + Math.floor(random() * 7), b = 3 + Math.floor(random() * 7), answers = mixed(random, [0, ...mixed(random, [-2, -1, 1, 2, 10]).slice(0, 3)]).map(off => a + b + off);
     return {
-      a, b, answers, on: 1, spots: [14, 38, 62, 86].map(x => ({ x, y: 72 })), wait: -1, good: false,
+      a, b, answers, on: 1, spots: [14, 38, 62, 86].map(x => ({ x, y: 72, gone: false })), wait: -1, good: false, tries: 0,
       step(dt, hand, pen) {
         if (this.wait >= 0) { this.wait = Math.max(0, this.wait - dt); return; }
         const place = pick(this, hand, 12, 14);
         if (place < 0) return;
         this.good = answers[place] === a + b;
-        this.wait = .4;
-        if (this.good) { noise.star(1); pen.burst(this.spots[place].x, 72, GREEN, 18); } else noise.refuse();
+        this.tries++;
+        if (this.good) { noise.star(1); pen.burst(this.spots[place].x, 72, GREEN, 18); } else { this.spots[place].gone = true; noise.refuse(); }
+        if (this.good || this.tries > 1) this.wait = .4;
       },
       get over() { return !this.wait; },
-      get score() { return this.good ? 1 : 0; },
+      get score() { return this.good ? this.tries > 1 ? .6 : 1 : 0; },
       draw(pen, hand) {
         pen.box(50, 32, 88, 38, WHITE, { round: 4 });
         pen.words(t("Beweise, dass du kein Bot bist."), 50, 20, 6, { loud: false, most: 80 });
         if (this.wait >= 0) pen.words(this.good ? "✓" : "✗", 50, 37, 22, { color: this.good ? GREEN : RED, loud: false });
         else pen.words(`${number.format(a)} + ${number.format(b)} = ?`, 50, 38, 18, { most: 76 });
-        this.spots.forEach(({ x, y }, i) => { pen.box(x, y, 21, 22, GOLD, { round: 5 }); pen.words(number.format(answers[i]), x, y + 1, 13); });
+        this.spots.forEach(({ x, y, gone }, i) => { pen.box(x, y, 21, 22, gone ? "#b4bec7" : GOLD, { round: 5 }); pen.words(number.format(answers[i]), x, y + 1, 13, { color: gone ? "#8a7a80" : INK }); if (gone) pen.no(x, y, 15); });
         if (!hand.mouse) pen.frame(this.spots[this.on].x, 72, 23, 24);
       },
     };
@@ -644,10 +646,15 @@ export const GAMES = {
 
 /** Die übrigen dreißig, nach Dateien. Geladen wird eine erst, wenn eins ihrer Spiele an die Reihe kommt; von da an steht es auch in GAMES. */
 export const MORE = [
-  [() => import("./micro-post.js"), "captcha", "caps", "scan", "usb", "cables", "tear", "mixer", "echo", "pong", "bits"],
-  [() => import("./micro-office.js"), "hangup", "queue", "lens", "flap", "tug", "scratch", "rocket", "clock", "jam", "bingo"],
-  [() => import("./micro-belly.js"), "snake", "pills", "pipes", "count", "toss", "half", "tunnel", "pairs", "lander", "ducks"],
+  [() => import("./micro-post.js"), "captcha", "caps", "scan", "usb", "tear", "chain", "ticks", "filter", "ten", "gull"],
+  [() => import("./micro-office.js"), "hangup", "queue", "lens", "flap", "tug", "scratch", "rocket", "jam", "bingo", "quit"],
+  [() => import("./micro-belly.js"), "pills", "pipes", "count", "toss", "half", "pairs", "hatch", "cloth", "disguise", "cookies"],
 ];
+/** Sippen: Was sich fast gleich spielt, kommt nie direkt hintereinander. Steht hier, weil draw es vor dem Laden wissen muss. */
+export const KIN = [
+  "stamp lid slots queue rocket tug hatch gull", "find captcha shells pairs bingo disguise", "catch dodge balance half", "caps jam toss quit", "usb opener filter pipes", "shake tear hangup cloth",
+  "password shield whack", "popups count link", "scan lens scratch", "nothing pump ten", "robot pills", "jump flap", "ticks cookies", "sort", "chain",
+].map(names => names.split(" "));
 const HERE = Object.keys(GAMES);
 async function load(name) {
   if (!GAMES[name]) Object.assign(GAMES, (await MORE.find(part => part.includes(name))[0]()).GAMES);
@@ -665,11 +672,12 @@ const KEYS = { ArrowUp: "up", ArrowRight: "right", ArrowDown: "down", ArrowLeft:
 /** Was unter der Ansage steht: welche Tasten es sind, daneben die Maus */
 function hint(pen, how, y) {
   const cap = (x, wide, way) => { pen.box(x, y + 1, wide, 9, "#c9d4da", { round: 2, thick: 1.1 }); pen.box(x, y, wide, 8.5, WHITE, { round: 2, thick: 1.1 }); if (way) pen.arrow(way, x, y, 6); };
+  const down = x => { pen.box(x, y + 1.5, 23, 9, "#c9d4da", { round: 2, thick: 1.1 }); pen.box(x, y + 2, 23, 8, "#a5e3c4", { round: 2, thick: 1.1 }); pen.line([[x - 9, y + 9], [x + 9, y + 9]], 1.6); };   // gedrückt halten
   if (!how) return;
   const [first, more] = how.split(" "), ways = { sides: ["left", "right"], cross: ["left", "up", "down", "right"] }[first] || [], space = !ways.length || more, wide = ways.length * 10 + (space ? 26 : 0) + 13;
   let x = 50 - wide / 2;
   for (const way of ways) { cap(x + 5, 9, way); x += 10; }
-  if (space) { cap(x + 12.5, 23); x += 26; }
+  if (space) { if (first === "hold") down(x + 12.5); else cap(x + 12.5, 23); x += 26; }
   pen.ctx.save();
   pen.ctx.translate(x + 5, y - 5);
   pen.ctx.beginPath();
@@ -691,12 +699,13 @@ function fuse(pen, left) {
   if (left > 0) { pen.dot(end, 96, 1.8 + Math.random() * 1.2, GOLD, { thick: 0 }); pen.dot(end, 96, 1, WHITE, { thick: 0 }); }
 }
 
-let bag = [], stop = null, gone = 0;
-/** Alle fünfzig kommen einmal dran, bevor sich eins wiederholt */
-function draw() {
-  const last = bag.at(-1), all = [...HERE, ...MORE.flatMap(part => part.slice(1))];
-  if (bag.length < 2) bag = [...mixed(Math.random, all.filter(name => name !== last)), ...bag];
-  return bag.pop();
+let bag = [], last = "", stop = null, gone = 0;
+/** Alle fünfzig kommen einmal dran, bevor sich eins wiederholt, und nie zwei aus einer Sippe hintereinander */
+export function draw() {
+  const all = [...HERE, ...MORE.flatMap(part => part.slice(1))], kin = KIN.find(names => names.includes(last)) || [], next = () => bag.findLastIndex(name => !kin.includes(name));
+  if (next() < 0) bag = [...mixed(Math.random, all.filter(name => !bag.includes(name))), ...bag];
+  [last] = bag.splice(next(), 1);
+  return last;
 }
 /** Bricht ab, wenn jemand geht, auch wenn das Spiel noch unterwegs ist */
 export const quit = () => { gone++; stop?.(null); };
@@ -707,22 +716,23 @@ export async function duel(tray, { name = draw(), ...more } = {}) {
   const mine = gone, game = GAMES[name] || await load(name).catch(() => GAMES[HERE[Math.floor(Math.random() * HERE.length)]]);
   if (mine !== gone) return null;
   met.set(game, (met.get(game) || 0) + 1);
-  return play(tray, game, { quick: met.get(game) > 2, ...more });
+  return play(tray, game, { quick: met.get(game) > 2, fresh: met.get(game) < 3, ...more });
 }
-/** Der letzte Schlag gegen einen Endgegner. sure: Er bleibt auch dann liegen, wenn es misslingt. */
+/** Der letzte Schlag gegen einen Endgegner, siehe BLOWS in micro-boss.js. sure: Er bleibt auch dann liegen, wenn es misslingt. */
 export async function finale(tray, level, { sure = false, ...more } = {}) {
-  const mine = gone, all = Object.values((await import("./micro-boss.js")).FINALES), game = all[(Math.ceil(level / 12) - 1) % all.length];
+  const mine = gone, game = (await import("./micro-boss.js")).blow(level);
   const effect = [sure ? t("Fällt trotzdem um.") : t("Rappelt sich auf!"), t("Liegt flach!"), t("Knock-out!")];
   return mine === gone ? play(tray, { ...game, start: (random, pace) => game.start(random, pace, foe(level)) }, { ...more, effect }) : null;
 }
 /** say: was ein Vorleseprogramm erfährt. effect: was es bewirkt, von schwach bis stark */
-function play(tray, { order, wall, how, start }, { pace = 1, keys = false, say = () => {}, effect = EFFECT, quick = false }) {
+function play(tray, { order, wall, how, start }, { pace = 1, keys = false, say = () => {}, effect = EFFECT, quick = false, fresh = false }) {
   const intro = quick ? SHORT : INTRO, outro = quick ? SHORT : OUTRO;
-  const canvas = el("canvas", { id: "micro", "aria-hidden": "true" }), pen = new Pen(canvas), game = start(Math.random, pace);
-  const hand = { x: 50, y: 50, mouse: !keys, tap: null, act: false, down: false, keys: new Set(), hits: [] };   // down: Maus, Finger oder Leertaste gerade gedrückt
+  const canvas = el("canvas", { id: "micro", "aria-hidden": "true" }), pen = new Pen(canvas), game = start(Math.random, pace, fresh);
+  // Die Hand liegt dort, wo das Spiel steht, sonst führe es schon ohne Zutun los. down: Maus, Finger oder Leertaste gerade gedrückt
+  const hand = { x: game.x ?? 50, y: game.y ?? 50, mouse: !keys, touch: false, tap: null, act: false, down: false, keys: new Set(), hits: [] };
   let next = 0, clock = -intro, before = performance.now(), result = -1, ticked = 0, still = null;
   const fit = () => { const { width } = tray.getBoundingClientRect(); if (width) canvas.width = canvas.height = Math.round(width * Math.min(devicePixelRatio || 1, 2)); pen.sheets.clear(); };
-  const point = event => { const box = canvas.getBoundingClientRect(); Object.assign(hand, { x: clamp((event.clientX - box.left) / box.width * 100, 0, 100), y: clamp((event.clientY - box.top) / box.height * 100, 0, 100), mouse: true }); };
+  const point = event => { const box = canvas.getBoundingClientRect(); Object.assign(hand, { x: clamp((event.clientX - box.left) / box.width * 100, 0, 100), y: clamp((event.clientY - box.top) / box.height * 100, 0, 100), mouse: true, touch: event.pointerType === "touch" }); };
   // Wer mit den Tasten spielt, streift die Maus manchmal nur. Sie übernimmt erst, wenn sie sich wirklich bewegt.
   const move = event => {
     if (hand.keys.size) return;

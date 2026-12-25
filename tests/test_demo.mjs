@@ -16,7 +16,7 @@ const saves = await import(pathToFileURL(join(process.argv[2], "saves.js")));
 const stands = JSON.parse(readFileSync(0, "utf8")), [good] = stands;
 const ask = body => saves.answer("game", body && JSON.stringify(body));
 
-const bare = { who: "", tin: 0, tins: [null, null, null] }, row = [good.level, [...good.stars].reduce((all, n) => all + Number(n), 0), good.day, [...good.stars].filter(n => n === "3").length, good.lore.length, good.mails.length, good.best[0][0]];
+const bare = { who: "", tin: 0, tins: [null, null, null] }, row = [good.level, [...good.stars].reduce((all, n) => all + Number(n), 0), good.day, [...good.stars].filter(n => n === "3").length, good.lore.length, good.mails.length, good.best[0][0], good.ways, good.endless];
 assert.deepEqual(ask(), [200, { ...bare, rev: 0 }]);
 assert.deepEqual(ask({ ...good, rev: 0, fremd: "x" }), [200, { rev: 1 }]);
 assert.deepEqual(ask(), [200, { ...good, ...bare, rev: 1, tins: [row, null, null] }]);
@@ -39,6 +39,11 @@ locked = false;
 assert.deepEqual([ask({ ...good, rev: 3 }), saves.lasting, saves.kept().rev], [[200, { rev: 4 }], true, 4]);
 saves.wipe();
 assert.deepEqual(saves.kept(), { rev: 0 });
+const { ways, told, endless, chapter, ...plain } = good;   // von früher, als es nur ein Spiel gab: daraus wird das erste Kapitel
+shelf.set("dosenrausch", JSON.stringify({ ...plain, level: 40, stars: "321".repeat(13), fails: 2, best: [[9000, 38, 20812]], rev: 5 }));
+assert.deepEqual(saves.kept(), { ...plain, level: 37, stars: "321".repeat(12), fails: [2, 0, 0, 0], best: [[9000, 36, 20812]], ways: [36, 0, 0, 0], endless: [3, 0, 0, 0], told: [0, 0, 0, 0, 0], chapter: 0, rev: 5 });
+assert.equal(saves.checked(saves.chapters({ ...plain, fails: "2" })), null);
+saves.wipe();
 assert.equal(saves.answer("mails")[0], 404);
 
 // Drei Dosen, jede für sich

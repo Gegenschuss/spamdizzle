@@ -203,27 +203,35 @@ mit Konfetti aus geschreddertem Spam. Gezählt wird nur, was der Filter wirklich
 
 **[Dosenrausch gleich im Browser spielen](https://gegenschuss.github.io/spamdizzle/)**, ohne Installation und Konto. Der Spielstand bleibt im Browser.
 
-Für die Pause gibt es **Dosenrausch**, ein Drei-gewinnt mit allem, was in Spam so vorkommt. Einen Knopf „Spielen“ sucht
-man vergeblich: Es hängt nur ein Schild „Nicht in den Mund fassen!“ an der Dose. Die Zauberbefehle heißen EXPUNGE
-oder SEARCH, laufen aber nirgends und fassen kein Postfach an. Jede echte Spammail, die der Filter frisst, bringt einen Zug.
-Das Spiel passt sich nach jedem Zug an, wie viele solcher Spiele, nur gibt dieses es zu: Ein Zeiger zeigt, ob es gerade für
-oder gegen dich schummelt. Der Laden nimmt kein Geld, er tut nur so. Jedes zwölfte Level ist ein Endgegner, und wer mag,
-vergleicht den Highscore mit den anderen Zugängen auf derselben Maschine. Das Spiel läuft nur im Browser: Klemmt es,
-arbeitet der Filter weiter. Wer nur die Dose will, schaltet das Spiel in den Einstellungen ab.
+Für die Pause gibt es **Dosenrausch**: drei Spiele im Bauch einer Dose, gebaut aus allem, was in Spam so vorkommt. Einen Knopf
+„Spielen“ sucht man vergeblich. Es hängt nur ein Schild „Nicht in den Mund fassen!“ an der Dose. Jedes Kapitel hat ein
+eigenes Spiel, eine eigene gezeichnete Weltkarte zum Ziehen und Zoomen und 36 Level. Du kannst mit jedem anfangen:
 
-Vor jedem Zauber steht eins von fünfzig Minispielen, drei Sekunden lang, spielbar mit Maus, Finger oder Tastatur. Wie es
-ausgeht, bestimmt die Stärke des Zaubers. Auch jeder Endgegner bekommt den letzten Schlag in einem eigenen Minispiel: Das
-Modem verliert seine Stecker, dem Wikingerchor wird im Takt das Maul gestopft. Zwischen den Leveln suchen eine Dose, ein
-Briefkasten und ein Prinz mit Geldsorgen den, der den ganzen Spam eigentlich verschickt. Die Antwort steht nach 108 Leveln
-ganz am Ende, und mit ihr rechnet keiner der drei. Danach beginnt New Game+. Jeder Zugang hat drei Spielstände. Sie liegen auf
-dem Server, also geht es auf jedem Gerät dort weiter, wo du aufgehört hast.
+- **Das Spam-Meer: Dreierlei.** Drei Gleiche in eine Reihe, und weg damit. Dazwischen kleben Spammails, Kettenbriefe und Sülze.
+- **Bad Klischee: Klickbetrug.** Klick Spam-Firmen leer, bis sie pleite sind. Bald klicken Oma, Praktikanten und ein
+  Rechenzentrum mit, und am Ende ist lächerlich viel los.
+- **Verdauung: Klopskanone.** Zielen, schießen, abräumen. Was ein Klops alles trifft, reimt sich von allein zu einer Betreffzeile.
 
 ![Die erste Weltkarte: Inseln, Leuchtturm, Eisberg und Vulkan im Spam-Meer, dazwischen die Level als Stationen](docs/weltkarte.png)
 
-Der Weg führt über drei gezeichnete Weltkarten, die sich ziehen und zoomen lassen: durch das Spam-Meer, durch Bad Klischee,
-wo alle alten und neuen Maschen wohnen, und am Ende durch die Dose selbst. Dazu kommt, was Handyspiele sonst so auffahren:
-Siegesserie, Glücksrad, Sparschwein, Monatspass, Überraschungsdosen, Feiertage und eine Reklame, deren X wegläuft. Hier
-kostet das alles nichts, niemand muss warten, und das Glücksrad sagt selbst, dass es geschoben ist.
+Wer ein Kapitel schafft, spielt dessen Spiel danach endlos weiter. Wer alle drei schafft, bekommt **Das große Püree**
+vorgesetzt: drei Gänge, alle Spiele im Wechsel, und zum Schluss muss sich die Dose hinter einem Wall aus Dosen selbst verteidigen.
+Zwischen den Leveln suchen eine Dose, ein Briefkasten und ein Prinz mit Geldsorgen den, der den ganzen Spam eigentlich
+verschickt. Mit der Antwort rechnet keiner der drei.
+
+Die Zauberbefehle heißen EXPUNGE oder SEARCH, laufen aber nirgends und fassen kein Postfach an. Vor jedem Zauber steht eins von
+fünfzig Minispielen, drei Sekunden lang, spielbar mit Maus, Finger oder Tastatur. Wie es ausgeht, bestimmt die Stärke. Auch
+jeder Endgegner bekommt den letzten Schlag in einem eigenen Minispiel: Das Modem verliert seine Stecker, dem
+Wikingerchor wird im Takt das Maul gestopft. Jede echte Spammail, die der Filter frisst, bringt Nachschub.
+
+Die Spiele passen sich an, wie viele solcher Spiele, nur geben diese es zu: Bei Dreierlei zeigt ein Zeiger, ob gerade für oder
+gegen dich geschummelt wird. Dazu kommt, was Handyspiele sonst so auffahren: Siegesserie, Glücksrad, Sparschwein,
+Monatspass, Überraschungsdosen, Feiertage und eine Reklame, deren X wegläuft. Hier kostet das alles nichts, niemand muss warten,
+der Laden tut nur so, als nähme er Geld, und das Glücksrad sagt selbst, dass es geschoben ist.
+
+Jeder Zugang hat drei Spielstände. Sie liegen auf dem Server, also geht es auf jedem Gerät dort weiter, wo du aufgehört hast.
+Wer mag, vergleicht den Highscore mit den anderen Zugängen auf derselben Maschine. Das Spiel läuft nur im Browser: Klemmt es,
+arbeitet der Filter weiter. Wer nur die Dose will, schaltet das Spiel in den Einstellungen ab.
 
 ![Eine Szene aus der Geschichte: Dieter und ein Fisch mit Kopfhörer, der sagt: Klicken Sie zur Bestätigung einfach auf diesen Haken](docs/geschichte.png)
 

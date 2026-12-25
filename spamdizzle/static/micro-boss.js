@@ -1,9 +1,10 @@
 // Der letzte Schlag: Ist der Balken eines Endgegners leer, entscheidet ein eigenes Minispiel, ob er liegen bleibt. Eins für jeden
-// Endgegner, von Level 12 bis 108, danach geht es von vorn los. micro.js lädt sie erst dann und erklärt, wie sie gebaut sind.
+// Endgegner, siehe BLOWS am Ende. micro.js lädt sie erst dann und erklärt, wie sie gebaut sind.
 
-import { INK, MAIL } from "./art.js";
+import { BOSS, INK, MAIL } from "./art.js";
 import { t } from "./core.js";
-import { BLUE, GOLD, GREEN, MEAT, PINK, RED, STAMP, STEEL, TURN, WHITE, clamp, mixed, pressed, roam, steer } from "./micro.js";
+import { calm } from "./dieter.js";
+import { BLUE, GOLD, GREEN, LETTER, MEAT, PINK, RED, STAMP, STEEL, TURN, WHITE, clamp, mixed, pressed, roam, steer } from "./micro.js";
 import * as noise from "./noise.js";
 
 /** Der Endgegner. hurt: wie sehr ihn gerade etwas getroffen hat, down: er liegt */
@@ -84,7 +85,7 @@ export const FINALES = {
       for (const way of ["left", "right"]) { const no = way === ask.no, x = (way === "left" ? 29 : 71) + shy; pen.box(x, 76, 36, 16, no ? WHITE : "#7ed957", { round: 5 }); pen.words(no ? t("NIEMALS") : t("OH JA!"), x, 76.5, 9, { most: 30 }); }
     },
   }) },
-  /** 36, Noreply: Der Knopf weicht aus, bis ihm die Puste ausgeht */
+  /** 36, Noreply: Der Knopf weicht aus, bis ihm die Puste ausgeht. Vorher hilft auch der schnellste Finger nicht. */
   reply: { order: t("Trotzdem antworten!"), wall: "#d9c8ff", how: "cross pick", start: (random, pace, art = MAIL) => ({
     x: 50, y: 60, button: { x: random() < .5 ? 24 : 76, y: 56 + random() * 26 }, to: null, breath: 2, rest: 0, caught: false, missed: 0, clock: 0,
     step(dt, hand, pen) {
@@ -94,8 +95,10 @@ export const FINALES = {
       if (this.to) { for (const axis of ["x", "y"]) button[axis] += clamp(this.to[axis] - button[axis], -260 * dt, 260 * dt); if (Math.hypot(this.to.x - button.x, this.to.y - button.y) < 1) this.to = null; }
       if (hand.mouse) { this.x = hand.x; this.y = hand.y; } else roam(this, hand, dt, 120);
       const near = Math.max(Math.abs(button.x - this.x) / 19, Math.abs(button.y - this.y) / 10);
-      if (pressed(hand)) { if (near < 1) { this.caught = true; noise.boom(.6); noise.star(2); pen.burst(button.x, button.y, GOLD, 36); return; } this.missed++; noise.refuse(); }
-      if (near > 1.25 || !this.breath || this.rest || this.to) return;
+      const hit = pressed(hand) && near < 1;
+      if (hit && !this.breath && !this.to) { this.caught = true; noise.boom(.6); noise.star(2); pen.burst(button.x, button.y, GOLD, 36); return; }
+      if (pressed(hand) && !hit) { this.missed++; noise.refuse(); }
+      if (near > 1.25 || !this.breath || this.to || this.rest && !hit) return;
       let to;
       do to = { x: 22 + random() * 56, y: 50 + random() * 36 }; while (Math.hypot(to.x - button.x, to.y - button.y) < 28 || Math.abs(to.x - this.x) < 20 && Math.abs(to.y - this.y) < 14);
       this.to = to;
@@ -119,7 +122,7 @@ export const FINALES = {
     },
   }) },
   /** 48, das Modem: Es pfeift rauf und runter, und nur beim markierten Ton geht der Stecker heraus */
-  modem: { order: t("Im richtigen Ton ziehen!"), wall: "#23384a", how: "tap", start: (random, pace, art = MAIL) => {
+  modem: { order: t("Bei Grün ziehen!"), wall: "#23384a", how: "tap", start: (random, pace, art = MAIL) => {
     const first = 38 + random() * 14, zones = mixed(random, [first, first + 22 + random() * 6 > 68 ? first - 16 : first + 20]), swing = random() < .5 ? -1 : 1;
     return {
       zones, clock: 0, pulled: 0, wrong: 0, hurt: 0, sore: 0, swing,
@@ -168,7 +171,7 @@ export const FINALES = {
         if (this.slide) { this.slide += dt * 6; if (this.slide > 1) { this.slide = 0; this.at++; this.hurt = 1; noise.star(this.at - 1); pen.burst(50, 40, GOLD, 24); if (cards[this.at]) this.shown = cards[this.at].turn; } return; }
         if (!card) return;
         this.shown += clamp(card.turn - this.shown, -13 * dt, 13 * dt);
-        const spin = hand.tap ? hand.tap.y > 50 ? hand.tap.x < 50 ? -1 : 1 : 0 : hand.hits.includes("left") ? -1 : hand.hits.includes("right") ? 1 : 0;
+        const spin = hand.tap ? hand.tap.y > 55 && Math.abs(hand.tap.x - 50) >= 18 ? hand.tap.x < 50 ? -1 : 1 : 0 : hand.hits.includes("left") ? -1 : hand.hits.includes("right") ? 1 : 0;
         if (spin) { card.turn += spin; noise.tick(); return; }
         if (!pressed(hand) && !hand.hits.includes("up")) return;
         if (this.fits(card)) { this.shown = card.turn; this.slide = .01; noise.land(); } else { this.wrong++; this.sore = 1; noise.refuse(); }
@@ -194,6 +197,7 @@ export const FINALES = {
         if (card) {
           sheet(50 + 17 * this.slide + shy, 73 - 42 * this.slide, this.shown, 1.35 - .35 * this.slide, "#fff3cf", card.holes);
           for (const [way, x] of [["left", 14], ["right", 86]]) { pen.dot(x, 74, 9, WHITE); pen.arrow(way, x, 74, 12, RED); }
+          if (!this.slide) { const y = 53 + Math.sin(this.clock * 11) * 1.8; pen.arrow("up", 53, y, 17); pen.arrow("up", 53, y, 12, this.fits(card) ? "#7ed957" : WHITE); }   // dort hinein, antippen genügt
         }
       },
     };
@@ -237,14 +241,15 @@ export const FINALES = {
   } },
   /** 84, Sodbrennen: jede Flamme löschen, bevor sie wieder wächst */
   burn: { order: t("Löschen!"), wall: "#ffb59e", how: "sides", start: (random, pace, art = MAIL) => ({
-    x: 50, flames: mixed(random, [1, .9, 1, .8, 1]).map((life, i) => ({ x: 14 + i * 18, life })), clock: 0, drops: 0, hurt: 0,
+    x: 50, flames: mixed(random, [1, .9, 1, .8, 1]).map((life, i) => ({ x: [23, 41, 59, 77, random() < .5 ? 7 : 93][i], life })),   // keine steht dort, wo der Löscher anfängt
+     clock: 0, drops: 0, hurt: 0,
     step(dt, hand, pen) {
       this.clock += dt;
       this.hurt = Math.max(0, this.hurt - dt * 3);
-      this.x = steer(this.x, hand, dt, 120);
+      this.x = steer(this.x, hand, dt, 150);
       for (const flame of this.flames) {
         if (!flame.life) continue;
-        if (Math.abs(flame.x - this.x) < 10) {
+        if (Math.abs(flame.x - this.x) < 8.5) {
           flame.life = Math.max(0, flame.life - 3.6 * dt);
           if (!flame.life) { this.hurt = 1; noise.star(4 - this.left); pen.burst(flame.x, 60, WHITE, 16); }
         } else flame.life = Math.min(1, flame.life + .1 * pace * dt);
@@ -289,7 +294,7 @@ export const FINALES = {
         this.sore = Math.max(0, this.sore - dt * 3);
         this.wait -= dt;
         this.x = steer(this.x, hand, dt, 90);
-        if (this.good) this.gone += dt / 1.45;
+        this.gone = this.good ? this.gone + dt / 1.45 : Math.max(0, this.gone - .22 * dt);   // sonst bläht es sich langsam wieder auf
         if (this.wait <= 0 && this.good) { this.wait = .14; noise.voice(120 + this.zone); pen.burst(80, 28, "#f4ffc9", 2); }
         if (this.wait <= 0 && this.x > this.zone + 12) { this.wait = .3; this.sore = 1; noise.burp(.25); pen.burst(80, 28, "#c9b13a", 12); }
         if (this.over) { noise.burp(.9); pen.burst(50, 35, "#7ed957", 40); }
@@ -321,12 +326,197 @@ export const FINALES = {
       },
     };
   } },
-  /** 108, der Hintern: zukneifen, solange es rumort, und keinen Augenblick kürzer */
+  /** 108, das verschimmelte Rechenzentrum im Magen: ziehen, solange die Funken Pause machen */
+  plug: { order: t("Stecker ziehen!"), wall: "#a9c0a6", how: "tap", start: (random, pace, art = MAIL) => {
+    const k = Math.sqrt(pace), ends = [];
+    for (let i = 0, at = 0; i < 9; i++) ends.push(at += i % 2 ? (.32 + random() * .12) * k ** .5 : (.5 + random() * .16) / k);
+    return {
+      pulled: 0, shown: 0, tug: 0, sore: 0, clock: 0, out: 0, hurt: 0,
+      get phase() { return ends.findIndex(end => this.clock < end); },
+      get quiet() { return this.phase % 2 === 0; },
+      /** Kurz vorher knistert es schon */
+      get soon() { return this.quiet && ends[this.phase] - this.clock < .14; },
+      step(dt, hand, pen) {
+        const before = this.quiet;
+        this.clock += dt;
+        this.tug = Math.max(0, this.tug - dt * 6);
+        this.sore = Math.max(0, this.sore - dt * 3);
+        this.hurt = Math.max(0, this.hurt - dt * 3);
+        this.shown += (this.pulled - this.shown) * Math.min(1, dt * 14);
+        if (this.out) { this.out += dt; return; }
+        if (before && !this.quiet) { noise.zap(0); noise.zap(.07); }
+        this.pulled = Math.max(0, this.pulled - .15 * dt);
+        if (!pressed(hand) || this.tug > .2) return;   // so schnell greift niemand nach
+        if (!this.quiet) { this.pulled = Math.max(0, this.pulled - 1.6); this.sore = 1; noise.zap(0); noise.refuse(); pen.burst(24, 78, GOLD, 16); return; }
+        this.pulled++;
+        this.tug = this.hurt = 1;
+        noise.land();
+        if (this.pulled < 3.6) return;
+        this.pulled = 4;
+        this.out = .001;
+        noise.boom(.6);
+        noise.rumble();
+        pen.burst(30, 78, GOLD, 30);
+      },
+      get over() { return this.out > .8; },
+      get score() { return clamp(this.pulled / 4); },
+      draw(pen) {
+        const { ctx } = pen, { clock, out, quiet, soon, sore } = this, dark = clamp(out * 5), shy = Math.sin(sore * 28) * sore * 2.4, x = 33 + this.shown * 6 + this.tug * 2 + (out ? 10 : 0) + shy, y = 78 + (out ? clamp(out * 4) ** 2 * 6 : 0);
+        pen.box(50, 96, 110, 16, "#7f9c7a");
+        // An einem einzigen Stecker hängen der Rechner und der Kühlschrank
+        for (const [wide, color] of [[5, INK], [2.6, "#4a4f66"]]) for (const to of [34, 82]) { ctx.beginPath(); ctx.moveTo(x + 8, y); ctx.bezierCurveTo(x + 34, y + 6, to, 82, to, 56); ctx.strokeStyle = color; ctx.lineWidth = wide; ctx.stroke(); }
+        foe(pen, art, 34, 33, 52, { hurt: this.hurt + sore, clock: out ? 0 : clock });
+        for (const [a, b, r] of [[13, 48, 3.4], [17, 53, 2.2], [53, 17, 2.8], [56, 22, 1.9], [51, 51, 3], [14, 15, 2.2]]) { pen.dot(a, b, r, "#7fa04a", { thick: .9 }); pen.dot(a - r * .3, b - r * .3, r * .3, "#c5dc8a", { thick: 0 }); }   // Schimmel
+        pen.box(82, 36, 27, 46, WHITE, { round: 4 });
+        pen.line([[69.5, 28], [94.5, 28]], 1.3);
+        for (const at of [22, 37]) pen.line([[74, at], [74, at + (at > 30 ? 9 : 3)]], 2);
+        pen.box(86, 42, 9, 7, GOLD, { round: .5, thick: .9, turn: .1 });
+        pen.dot(82, 17.6, 1.4, "#7ed957", { thick: .7 });
+        // Steckdose und Stecker
+        pen.box(14, 78, 20, 24, "#fff3dd", { round: 4 });
+        pen.dot(14, 78, 7.6, "#e0d3b8", { thick: 1.2 });
+        for (const side of [-3, 3]) { pen.line([[x - 8, y + side], [x - 17, y + side]], 3); pen.line([[x - 8, y + side], [x - 17, y + side]], 1.3, STEEL); }
+        pen.box(x, y, 17, 17, quiet ? sore ? PINK : WHITE : "#ffd0c8", { round: 4 });
+        pen.box(x + 9, y, 5, 9, "#c9d4da", { round: 1.5, thick: 1.2 });
+        for (const side of [-1, 1]) pen.dot(x + 1, y + side * 8.6, 3.4, "#ffd9a0", { thick: 1.2 });
+        if (!out && (!quiet || soon)) for (let i = 0; i < (quiet ? 2 : 6); i++) {
+          const way = i * 1.05 + Math.floor(clock * (calm.matches ? 3 : 18)) * .7, big = quiet ? 6 : 13, [a, b] = [22 + Math.cos(way) * 4, 78 + Math.sin(way) * 5], zig = [[a, b], [a + Math.cos(way + .5) * big * .5, b + Math.sin(way + .5) * big * .5], [a + Math.cos(way - .2) * big * .6, b + Math.sin(way - .2) * big * .6], [a + Math.cos(way) * big, b + Math.sin(way) * big]];
+          pen.line(zig, 3.2);
+          pen.line(zig, 1.5, i % 2 ? WHITE : GOLD);
+        }
+        if (!out && !quiet) pen.words(t("BZZZT!"), 72, 72, 12, { color: GOLD, edge: INK, turn: -.08, most: 44 });
+        if (!out && quiet && !soon) { const at = x + 23 + Math.sin(clock * 16) * 2.4; pen.arrow("right", at, 66, 20); pen.arrow("right", at, 66, 15, "#7ed957"); }
+        if (!out) return;
+        ctx.fillStyle = `rgb(24 16 44 / ${dark * .8})`;
+        ctx.fillRect(0, 0, 100, 100);
+        if (out < .25) return;
+        pen.dot(34, 12, 2.4 + Math.sin(out * 14) * .4, "#7ed957", { thick: 1 });
+        pen.shape([[38, 14], [46, 12], [46, 18]], WHITE, { thick: 1.2 });
+        pen.box(68, 15, 58, 14, WHITE, { round: 7 });
+        pen.words(t("Endlich Wochenende."), 68, 15.4, 8, { most: 51, loud: false });
+      },
+    };
+  } },
+  /** 112, Baron von Noreply: seine Briefe zurück, die von Oma Elfriede durchlassen. Der letzte ist an ihn selbst. */
+  post: { order: t("Zurück an Absender!"), wall: "#d9c8ff", how: "tap", start: (random, pace, art = MAIL) => ({
+    letters: [...mixed(random, [true, true, false, false]), true].map((his, i) => ({ his, last: i === 4, x: 18 - i * 25 - random() * 3, sent: 0, spoilt: false })), down: 0, missed: 0, hurt: 0, slap: 0, belt: 0, clock: 0,
+    step(dt, hand, pen) {
+      const fast = 60 * Math.sqrt(pace);
+      this.clock += dt;
+      this.belt += fast * dt;
+      this.down = Math.max(0, this.down - dt * 5.5);
+      this.hurt = Math.max(0, this.hurt - dt * 3);
+      if (this.slap) this.slap += dt;
+      for (const letter of this.letters) {
+        if (!letter.sent) { letter.x += fast * dt; continue; }
+        const before = letter.sent;
+        letter.sent += dt * 3.4;
+        if (before >= 1 || letter.sent < 1) continue;
+        this.hurt = 1;
+        noise.boom(letter.last ? .7 : .3);
+        pen.burst(80, 34, letter.last ? INK : WHITE, letter.last ? 34 : 12);
+        if (letter.last) { this.slap = .001; noise.star(2); }
+      }
+      if (!pressed(hand) || this.down > .4) return;
+      this.down = 1;
+      const hit = this.letters.find(({ x, sent, spoilt }) => !sent && !spoilt && Math.abs(x - 50) < 11.5);
+      if (!hit) { this.missed++; noise.land(); } else if (hit.his) { hit.sent = .001; noise.boom(.3); pen.burst(50, 62, RED, 14); } else { hit.spoilt = true; noise.boom(.2); noise.refuse(); pen.burst(50, 62, "#a5e3c4", 14); }
+    },
+    get back() { return this.letters.filter(({ sent }) => sent).length; },
+    get over() { return this.slap > .45 || this.letters.every(({ x, sent }) => sent > 1.2 || !sent && x > 64); },
+    get score() { return clamp(this.back / 3 - this.letters.filter(({ spoilt }) => spoilt).length * .4 - Math.max(0, this.missed - 1) * .1); },
+    draw(pen) {
+      const { slap, clock, belt, hurt } = this;
+      foe(pen, art, 79, 26, 46, { hurt, clock });
+      // Der ganze Stolz des Barons, sofern er nicht schon einen eigenen trägt. Der letzte Brief trifft genau dort.
+      const drop = slap ? clamp(slap * 2.2) : 0, [bx, by] = [79 + Math.sin(hurt * 30) * hurt * 2, 35.6 + (slap ? 0 : Math.sin(clock * 4) * .8) + drop * drop * 26];
+      pen.ctx.save();
+      pen.ctx.translate(bx, by);
+      pen.ctx.rotate(drop * 2.6);
+      if (art === BOSS || art === MAIL) for (const side of [-1, 1]) {
+        const curl = hurt * 3;
+        pen.shape([[0, -.6], [side * 5, -1.8], [side * 11, .2], [side * 16, -2.6 - curl], [side * 19, -7.4 - curl], [side * 18, .8 - curl], [side * 11, 4.4], [side * 4, 4], [0, 1.8]], "#7d4452", { thick: 1.3 });
+      }
+      pen.ctx.restore();
+      if (slap) for (const side of [-1, 1]) pen.line([[79 + side * 3, 34.6], [79 + side * 9, 33.8]], 1.2, PINK);   // darunter ist er ganz nackt
+      pen.box(50, 82, 120, 14, "#5a4a52");
+      for (let i = -1; i < 11; i++) pen.line([[i * 10 + belt % 10, 77], [i * 10 + belt % 10 - 4, 87]], 1.2, "#8d7a84");
+      const mail = ({ his, last, spoilt }, x, y, size, turn, back) => {
+        pen.art(his ? MAIL : LETTER, x, y, size, { turn });
+        if (last && !back) { pen.box(x, y - 14.5, 27, 8.5, GOLD, { round: 1.5, thick: 1.2 }); pen.words(t("An: mich"), x, y - 14.2, 6.4, { most: 24, loud: false }); }
+        if (back || spoilt) { pen.box(x, y + 2, 24, 7.6, "rgb(255 255 255 / .85)", { line: RED, thick: 1.2, round: 1, turn: turn - .16 }); pen.words(t("ZURÜCK"), x, y + 2.4, 6, { color: RED, turn: turn - .16, most: 21, loud: false }); }
+      };
+      for (const letter of this.letters) if (!letter.sent && letter.x > -16 && letter.x < 116) mail(letter, letter.x, 64, 25, 0, false);
+      pen.art(STAMP, 46, 21 + this.down * 23, 34);
+      for (const letter of this.letters) if (letter.sent && letter.sent < 1) { const z = letter.sent; mail(letter, 50 + 30 * z, 64 - 34 * z - Math.sin(z * Math.PI) * 12, 25, z * 6, true); }
+      for (let i = 0; i < 3; i++) pen.dot(9 + i * 7, 10, 2.4, i < this.back ? GREEN : WHITE, { thick: 1 });
+    },
+  }) },
+  /** 116, das Organisationsteam des Prinzen: allem absagen, nur dem Kaffee nicht */
+  cancel: { order: t("Absagen!"), wall: "#c3d3f7", how: "sides pick", start: (random, pace, art = MAIL) => {
+    const dull = mixed(random, [t("Sitzung zur Sitzung"), t("Kurz abstimmen"), t("Rundruf für alle"), t("Lagebild, ganztägig")]).slice(0, 2).map(text => ({ text, keep: false })), dates = mixed(random, [...dull, { text: t("Kaffee bei Elfriede"), keep: true }]);
+    return {
+      dates, at: 0, age: 0, way: random(), spin: random() < .5 ? -1 : 1, on: 0, right: 0, wrong: 0, sore: 0, hurt: 0, last: null, clock: 0, done: 0,
+      /** „Absagen“ wandert um den Rand der Einladung, „Zusagen“ steht breit in der Mitte */
+      get no() { const z = (this.way % 1 + 1) % 1 * 4, side = Math.floor(z), run = (z - side) * 2 - 1; return [{ x: 50 + run * 34, y: 24 }, { x: 84, y: 50.5 + run * 26.5 }, { x: 50 - run * 34, y: 77 }, { x: 16, y: 50.5 - run * 26.5 }][side]; },
+      step(dt, hand, pen) {
+        this.clock += dt;
+        this.age += dt;
+        this.way += this.spin * .16 * pace * dt;
+        this.sore = Math.max(0, this.sore - dt * 4);
+        this.hurt = Math.max(0, this.hurt - dt * 3);
+        const date = dates[this.at];
+        if (!date || this.age < .1) return;
+        let take = -1;
+        if (hand.tap) { const { x, y } = hand.tap, { no } = this; take = Math.abs(x - no.x) < 16 && Math.abs(y - no.y) < 9 ? 1 : Math.abs(x - 50) < 25 && Math.abs(y - 60) < 11.5 ? 0 : -1; } else {
+          if (hand.hits.length) { this.on = 1 - this.on; noise.tick(); }
+          if (hand.act) take = this.on;
+        }
+        if (take < 0) return;
+        const good = date.keep === !take, { no } = this;
+        this.last = { yes: !take, good };
+        if (good) { this.right++; this.hurt = take; noise.star(this.right - 1); if (take) noise.swap(); pen.burst(take ? no.x : 50, take ? no.y : 60, take ? RED : GREEN, 18); } else { this.wrong++; this.sore = 1; noise.refuse(); }
+        this.at++;
+        this.age = this.on = 0;
+        this.way += .3 + random() * .4;
+        if (this.at === 3) { this.done = this.clock; noise.shuffle(); }
+      },
+      get over() { return this.done > 0 && this.clock > this.done + .7; },
+      get score() { return clamp(this.right / 3 - this.wrong * .25); },
+      draw(pen, hand) {
+        const { age, done, sore, last } = this, date = dates[this.at], pop = 1 + clamp(1 - age * 8) * .12, shy = Math.sin(sore * 25) * sore * 2;
+        foe(pen, art, 50, 13, 30, { hurt: this.hurt, down: done > 0, clock: this.clock });
+        for (let i = 2 - this.at; i > 0; i--) pen.box(50 + i * 2.6, 52 + i * 2.6, 72, 52, "#e3eaf5", { round: 4, thick: 1.1 });   // was noch kommt
+        if (last && age < .25 && !done) pen.box(50 + (last.yes ? 1 : -1) * age * 300, 50 + age * 60, 72, 52, last.good ? "#d5f0e2" : "#ffd9df", { round: 4, turn: age * (last.yes ? 2 : -2) });
+        pen.box(50 + shy, 50, 72 * pop, 52 * pop, WHITE, { round: 4 });
+        if (!date) {   // zum Schluss sagt sich der Kalender selbst ab
+          pen.box(50 + shy, 31, 72, 14, RED, { round: 4 });
+          for (const x of [30, 70]) pen.box(x, 25, 4, 9, STEEL, { round: 2, thick: 1.1 });
+          for (let i = 0; i < 15; i++) pen.box(26 + i % 5 * 12, 44 + Math.floor(i / 5) * 9, 9, 6.4, "#e3eaf5", { round: 1, thick: .7 });
+          const z = clamp((this.clock - done - .1) * 6);
+          if (z) { pen.box(50, 54, 84, 17, WHITE, { round: 2, line: RED, thick: 2.2, turn: -.1 }); pen.words(t("Der Kalender sagt ab."), 50, 54.6, 9.5 * (1.6 - z * .6), { most: 76, color: RED, turn: -.1 }); }
+          return;
+        }
+        pen.box(50 + shy, 29.5, 72 * pop, 11, BLUE, { round: 4 });
+        pen.words(t("Einladung"), 50 + shy, 30, 7, { color: WHITE, most: 40, loud: false });
+        pen.words(date.text, 50 + shy, 41, 8.4, { most: 54, loud: false });
+        pen.box(50 + shy, 61.5, 46, 20, "#1d7a47", { round: 6 });
+        pen.box(50 + shy, 60, 46, 20, GREEN, { round: 6 });
+        pen.words(t("ZUSAGEN"), 50 + shy, 60.8, 13, { color: WHITE, most: 40 });
+        const { x, y } = this.no;
+        pen.box(x, y, 28, 11, "#eef1f4", { round: 5, thick: 1.4 });
+        pen.words(t("absagen"), x, y + .3, 6.6, { most: 24, color: "#5a4a52", loud: false });
+        if (hand.mouse) return;
+        if (this.on) pen.frame(x, y, 30, 13); else pen.frame(50 + shy, 60, 48, 22);
+      },
+    };
+  } },
+  /** 120, der Hintern: zukneifen, solange es rumort, und keinen Augenblick kürzer */
   squeeze: { order: t("Zukneifen!"), wall: "#f7b9c4", how: "hold", start: (random, pace, art = MAIL) => {
     const k = Math.sqrt(pace), first = .62 + random() * .12, long = .42 + random() * .12, next = first + long + .42 + random() * .08, slack = .15 / Math.sqrt(k);
     const waves = [[first, first + long], [next, Math.min(2.62, next + .72 + random() * .2)]], whole = waves.reduce((sum, [from, to]) => sum + to - from - 2 * slack, 0);
     return {
-      waves, clock: 0, push: 0, leak: 0, tired: 0, puff: 0, wait: 0,
+      waves, clock: 0, push: 0, leak: 0, tired: 0, puff: 0, wait: 0, sweat: [], drip: 0,
       get storm() { return waves.some(([from, to]) => this.clock > from && this.clock < to); },
       step(dt, hand, pen) {
         this.clock += dt;
@@ -337,14 +527,22 @@ export const FINALES = {
         if (!hand.down && inside(-slack)) { this.leak += dt; this.puff = 1; if (this.wait <= 0) { this.wait = .3; noise.burp(.3); pen.burst(50, 62, "#c9b13a", 10); } }
         if (hand.down && !inside(slack * 1.4)) this.tired += dt;
         if (this.storm && this.wait <= 0) { this.wait = .3; noise.rumble(); }
+        // Kneifen treibt den Schweiß heraus
+        this.drip -= dt * (this.push > .5 ? this.storm ? 2 : 1 : 0);
+        if (this.drip <= 0 && this.push > .5) { this.drip = calm.matches ? .5 : .14; const way = this.sweat.length % 2 ? 1 : -1; this.sweat.push({ x: 50 + way * (17 + Math.random() * 8), y: 12 + Math.random() * 7, dx: way * (14 + Math.random() * 22), dy: -26 - Math.random() * 16 }); }
+        for (const drop of this.sweat) { drop.dy += 150 * dt; drop.x += drop.dx * dt; drop.y += drop.dy * dt; }
         if (this.over && this.score > .9) { noise.star(2); pen.burst(50, 40, GOLD, 40); }
       },
       get over() { return this.clock > waves[1][1] + slack * 1.4; },
-      get score() { return this.over ? clamp(1 - Math.max(0, this.leak - .03) / whole * 1.3 - Math.max(0, this.tired - .03) * .85) : 0; },
+      get score() { return this.over ? clamp(1 - Math.max(0, this.leak - .03) / whole * 1.3 - Math.max(0, this.tired - .03) * 1.7) : 0; },   // einfach draufbleiben reicht nicht
       draw(pen) {
-        const { push, storm, clock, puff } = this, shake = storm ? Math.sin(clock * 55) * (1.6 - push) : 0;
+        const { push, storm, clock, puff } = this, hard = push * (storm ? 1 : .35), shake = storm ? Math.sin(clock * 55) * (1.6 - push) + (calm.matches ? 0 : Math.sin(clock * 83) * push * .8) : 0, { ctx } = pen;
+        // Je fester, desto enger wird die Welt
+        if (hard > .05) { const ring = ctx.createRadialGradient(50, 38, 30, 50, 38, 72); ring.addColorStop(0, "rgb(143 58 78 / 0)"); ring.addColorStop(1, `rgb(143 58 78 / ${hard * .75})`); ctx.fillStyle = ring; ctx.fillRect(0, 0, 100, 100); }
+        if (storm) for (let i = 0; i < 10; i++) { const way = i * TURN / 10 + .3, far = 42 + (calm.matches ? 0 : Math.sin(clock * 30 + i * 2) * 3); pen.line([[50 + Math.cos(way) * far, 38 + Math.sin(way) * far], [50 + Math.cos(way) * (far + 9), 38 + Math.sin(way) * (far + 9)]], 2, "rgb(255 255 255 / .7)"); }
         if (puff) for (let i = 0; i < 5; i++) pen.dot(50 + Math.cos(i * 1.4 + 2.6) * (30 + (1 - puff) * 18), 40 + Math.sin(i * 1.4 + 2.6) * (20 + (1 - puff) * 14), 9 + i % 2 * 3, `rgb(201 177 58 / ${puff * .55})`, { thick: 0 });
-        foe(pen, art, 50 + shake, 38, 58, { wide: 1 - push * .16, high: 1 + push * .07, clock });
+        foe(pen, art, 50 + shake, 38 - hard * 1.5, 58, { wide: 1 - push * .16, high: 1 + push * .07, clock });
+        for (const { x, y } of this.sweat) if (y < 74) { pen.shape([[x, y - 4], [x + 2.2, y], [x + 1.4, y + 2], [x - 1.4, y + 2], [x - 2.2, y]], "#8ccbf5", { thick: 1 }); }
         if (push > .3) for (const side of [-1, 1]) for (const [a, b] of [[-14, 0], [0, 3], [14, 0]]) pen.line([[50 + side * (34 + b - push * 3), 38 + a], [50 + side * (41 + b), 38 + a * 1.25]], 2.2);
         if (puff > .2) pen.words("PFFFT!", 50, 13, 17, { color: "#8a7418", edge: WHITE, turn: -.08 });
         // Wie bei Noten auf einem Band: Was rumort, zieht unter dem Strich durch
@@ -360,3 +558,7 @@ export const FINALES = {
     };
   } },
 };
+
+/** Wer mit welchem Schlag fällt. Unbekannte Nummern zählen nach derselben Reihe weiter. */
+export const BLOWS = { 12: "away", 24: "pages", 36: "reply", 48: "modem", 60: "card", 72: "choir", 84: "burn", 96: "valve", 108: "plug", 112: "post", 116: "cancel", 120: "squeeze" };
+export function blow(level) { const row = Object.values(BLOWS); return FINALES[BLOWS[level] || row[(Math.ceil(level / 12) - 1) % row.length]]; }

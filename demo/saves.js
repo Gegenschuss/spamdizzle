@@ -1,14 +1,16 @@
 // Der Spielstand im Browser. Geprüft wird er wie auf dem Server (play in web.py), denn er kann aus einer Datei kommen.
 
 const TINS = ["dosenrausch", "dosenrausch2", "dosenrausch3"], LAST = "dosenrausch-dose";   // drei Spielstände, und welcher der letzte war
-const MOST = { level: 999, fails: 99, moves: 99, counted: 1e9, spent: 1e15, day: 1e6, streak: 9999, seen: 999, wins: 999, pig: 99, wheel: 1e6, season: 1e5, meat: 9999 };
+const MOST = { level: 999, moves: 99, counted: 1e9, spent: 1e15, day: 1e6, streak: 9999, seen: 999, wins: 999, pig: 99, wheel: 1e6, season: 1e5, meat: 9999 };
 const SWITCHES = ["sound", "music", "plain", "gold"];
 const whole = (n, most) => Number.isInteger(n) && n >= 0 && n <= most;
 const few = some => Array.isArray(some) && some.length < 100 && some.every(n => whole(n, 99));
+const row = most => some => Array.isArray(some) && some.length === most.length && some.every((n, i) => whole(n, most[i]));   // je Kapitel eine Zahl
 const RULES = {
   ...Object.fromEntries(Object.entries(MOST).map(([name, most]) => [name, n => whole(n, most)])), ...Object.fromEntries(SWITCHES.map(name => [name, on => typeof on === "boolean"])),
-  level: n => whole(n, MOST.level) && n > 0, stars: text => typeof text === "string" && /^[0-3]{0,999}$/.test(text), mails: few, lore: few,
+  level: n => whole(n, MOST.level) && n > 0, stars: text => typeof text === "string" && /^[0-3]{0,999}$/.test(text), mails: few, lore: few, poems: few,
   spells: some => some && typeof some === "object" && !Array.isArray(some) && Object.keys(some).length < 20 && Object.entries(some).every(([name, n]) => /^[a-z]{1,10}$/.test(name) && whole(n, 99)),
+  chapter: n => [-1, 0, 1, 2, 3].includes(n), ways: row([36, 36, 36, 12]), told: row(Array(5).fill(999)), endless: row(Array(4).fill(999)), fails: row(Array(4).fill(99)),
   best: rows => Array.isArray(rows) && rows.length <= 10 && rows.every(row => Array.isArray(row) && row.length === 3 && row.every((n, i) => whole(n, [1e7, 999, 1e6][i]))),
 };
 
@@ -17,6 +19,14 @@ export function checked(stand) {
   if (!stand || typeof stand !== "object" || !("level" in stand)) return null;
   const known = Object.keys(RULES).filter(name => name in stand);
   return known.every(name => RULES[name](stand[name])) ? Object.fromEntries(known.map(name => [name, stand[name]])) : null;
+}
+/** Anfangs gab es nur ein Spiel mit einer einzigen Reihe von Leveln. Das ist heute das erste Kapitel. Dasselbe macht _chapters in mascot.py. */
+export function chapters(stand) {
+  if (!stand || typeof stand !== "object" || stand.ways) return stand;
+  const { level, stars = "", fails = 0, best = [] } = stand, done = level - 1;
+  if (!RULES.level(level) || !RULES.stars(stars) || !whole(fails, 99) || !RULES.best(best)) return stand;   // das fällt gleich in checked durch
+  return { ...stand, level: Math.min(36, done) + 1, ways: [Math.min(36, done), 0, 0, 0], told: Array(5).fill(0), fails: [fails, 0, 0, 0], endless: [Math.max(0, done - 36), 0, 0, 0], chapter: done ? 0 : -1,
+    stars: stars.slice(0, 36), best: best.map(([score, n, day]) => [score, Math.min(36, n), day]) };
 }
 
 const memory = new Map();   // falls der Browser nichts speichern darf
@@ -39,7 +49,7 @@ export const playing = () => Math.max(0, ["0", "1", "2"].indexOf(get(LAST)));
 export function kept(tin = playing()) {
   let stand = null;
   try { stand = JSON.parse(get(TINS[tin])); } catch { /* beschädigt */ }
-  const good = checked(stand);
+  const good = checked(chapters(stand));
   return good ? { ...good, rev: whole(stand.rev, 1e9) ? stand.rev : 0 } : { rev: 0 };
 }
 const keep = (tin, stand) => put(TINS[tin], JSON.stringify(stand));
@@ -49,7 +59,7 @@ export function wipe(tin = playing()) {
   try { localStorage.removeItem(TINS[tin]); } catch { /* dann stand dort auch nichts */ }
 }
 /** Das Regal: je Dose das, was auch haul() in feats.js ausrechnet, oder null */
-export const tins = () => TINS.map((_, tin) => { const { level, stars = "", day = 0, lore = [], mails = [], best = [] } = kept(tin); return level ? [level, [...stars].reduce((all, n) => all + Number(n), 0), day, [...stars.slice(0, 108)].filter(n => n === "3").length, lore.length, mails.length, best[0]?.[0] || 0] : null; });
+export const tins = () => TINS.map((_, tin) => { const { level, stars = "", day = 0, lore = [], mails = [], best = [], ways, endless } = kept(tin); return level ? [level, [...stars].reduce((all, n) => all + Number(n), 0), day, [...stars].filter(n => n === "3").length, lore.length, mails.length, best[0]?.[0] || 0, ways, endless] : null; });
 const shown = () => ({ ...kept(), who: "", tin: playing(), tins: tins() });
 
 /** Was sonst der Server antwortet. -> [Status, Inhalt] */

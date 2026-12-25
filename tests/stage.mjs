@@ -32,6 +32,7 @@ export class Node extends Events {
   replaceChildren(...nodes) { for (const c of this.children) { c.parentNode = null; if (document.activeElement && c.contains(document.activeElement)) document.activeElement = document.body; } this.childNodes = []; this.append(...nodes); }
   contains(n) { for (; n; n = n.parentNode) if (n === this) return true; return false; }
   get isConnected() { return document.documentElement.contains(this); }
+  cloneNode() { const twin = new Node(this.tag); Object.assign(twin, { className: this.className, title: this.title, attrs: { ...this.attrs }, dataset: { ...this.dataset } }); twin.append(...this.childNodes.map(c => c instanceof Node ? c.cloneNode() : c)); return twin; }
   get textContent() { return this.childNodes.map(c => c instanceof Node ? c.textContent : String(c)).join(""); }
   set textContent(v) { this.replaceChildren(...v === "" ? [] : [String(v)]); }
   setAttribute(k, v) { this.attrs[k] = String(v); if (k.startsWith("data-")) this.dataset[k.slice(5)] = String(v); if (k === "id") this.id = v; }
@@ -97,6 +98,7 @@ G.matchMedia = () => ({ matches: false, addEventListener() {} });
 G.Path2D = class {};
 G.DOMParser = class { parseFromString() { return { documentElement: new Node("svg") }; } };
 G.Blob ??= class {};
+G.Image = class { constructor() { this.width = this.height = 100; } async decode() {} };
 export const server = {};
 const reply = (status, data) => ({ ok: status < 400, status, json: async () => data });
 /** Wie Site.game und Site.play: jeder Zugang sein eigener Stand, und gespeichert wird nur, was auf dem neuesten beruht */
@@ -106,7 +108,7 @@ G.fetch = (url, options = {}) => new Promise((done, failed) => {
   const answer = () => {
     if (url !== "/api/game") return done(reply(200, {}));
     const tins = server.tins ??= {}, last = tins[who] || 0, tin = body?.pick ?? body?.drop ?? body?.tin ?? last, name = n => n ? `${who}#${n + 1}` : who;
-    const shown = () => { const n = tins[who] || 0; return done(reply(200, structuredClone({ ...server.games[name(n)], who, open: Boolean(server.open[who]), tin: n, tins: [0, 1, 2].map(n => { const one = server.games[name(n)]; return one ? [one.level, [...one.stars].reduce((all, star) => all + Number(star), 0), one.day, [...one.stars.slice(0, 108)].filter(star => star === "3").length, (one.lore || []).length, one.mails.length, one.best[0]?.[0] || 0] : null; }) }))); };
+    const shown = () => { const n = tins[who] || 0; return done(reply(200, structuredClone({ ...server.games[name(n)], who, open: Boolean(server.open[who]), tin: n, tins: [0, 1, 2].map(n => { const one = server.games[name(n)]; return one ? [one.level, [...one.stars].reduce((all, star) => all + Number(star), 0), one.day, [...one.stars].filter(star => star === "3").length, (one.lore || []).length, one.mails.length, one.best[0]?.[0] || 0, one.ways, one.endless] : null; }) }))); };
     if (!post) return shown();
     if ("open" in body && !("level" in body)) { if (body.who === who) server.open[who] = body.open; return shown(); }
     if ("pick" in body || "drop" in body) {
@@ -134,11 +136,13 @@ writeFileSync(join(temporary, "package.json"), '{"type": "module"}');   // sonst
 process.on("exit", () => rmSync(temporary, { recursive: true, force: true }));
 let shows = 0;
 /** Alles auf Anfang, mit frisch geladenen Modulen. peek() schaut hinein, das gibt es nur in dieser Kopie. */
-export async function load(stand, { eaten = 0 } = {}) {
+/** instead: Dateien, die hier etwas anderes enthalten sollen, {Name: Inhalt} */
+export async function load(stand, { eaten = 0, instead = {} } = {}) {
   laps = 0;
   const folder = join(temporary, String(++shows));
   for (const name of readdirSync(source)) if (name.endsWith(".js")) cpSync(join(source, name), join(folder, name));
-  appendFileSync(join(folder, "game.js"), "\nexport const peek = () => ({ run, match, saved, dishes, dirty, eatMail });\n");
+  for (const [name, text] of Object.entries(instead)) writeFileSync(join(folder, name), text);
+  appendFileSync(join(folder, "game.js"), "\nexport const peek = () => ({ run, match, saved, dishes, dirty, eatMail, closed });\n");
   appendFileSync(join(folder, "noise.js"), "\nexport const peek = () => ({ audio, next, playing, beat, song: Object.keys(SONGS).find(name => SONGS[name] === song) });\n");
   win.handlers = {}; later.all = []; later.live.clear(); frames = []; errors.length = 0; location.hash = "#spiel";
   Object.assign(server, { who: "", games: stand ? { "": stand } : {}, open: { "": stand?.open }, tins: {}, delay: { get: 0, post: 0 }, fail: 0, reloads: 0, overview: { total: { eaten } } });

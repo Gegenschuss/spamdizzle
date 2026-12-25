@@ -1,15 +1,16 @@
-// Die Weltkarte: schieben, zoomen, herumlaufen. Drei Karten zu je 36 Leveln (sea.js, town.js, guts.js), danach geht es von
-// vorn los. Geladen wird nur die, die gerade gebraucht wird, und nach dem Zuklappen bleibt nichts davon übrig.
+// Die Weltkarte: schieben, zoomen, herumlaufen. Jedes Kapitel hat seine eigene (sea.js, town.js, guts.js, mash.js). Geladen
+// wird nur die, die gerade gebraucht wird, und nach dem Zuklappen bleibt nichts davon übrig.
 
 import { foe, picture } from "./art.js";
+import { LAST, boss, called, chapter, first, fresh, open, place } from "./chapters.js";
 import { el, graft, number, svg, t } from "./core.js";
 import { calm, hop } from "./dieter.js";
 import * as noise from "./noise.js";
 
-export const ROUND = 36, WIDE = 1600, HIGH = 1000;
-const LANDS = [() => import("./sea.js"), () => import("./town.js"), () => import("./guts.js")];
-/** Die Karte, auf der Level n liegt */
-export const world = async n => (await LANDS[Math.floor((n - 1) / ROUND) % LANDS.length]()).WORLD;
+export const WIDE = 1600, HIGH = 1000;
+const LANDS = [() => import("./sea.js"), () => import("./town.js"), () => import("./guts.js"), () => import("./mash.js")];
+/** Die Karte von Kapitel c */
+export const world = async c => (await LANDS[c]()).WORLD;
 /** Eine Zeichnung als Bild, mit genau diesem Ausschnitt */
 export const scenery = (drawing, frame, more = {}) => graft(svg("svg", { viewBox: frame.join(" "), "stroke-linejoin": "round", "stroke-linecap": "round", "aria-hidden": "true", ...more }), drawing);
 
@@ -19,14 +20,14 @@ const put = (node, x, y) => { node.style.setProperty("--x", x.toFixed(1)); node.
 /** Rollt die Karte mit Level n aus. pick(n): dieses Level soll es sein. Ohne pick ist sie nur zum Ansehen da.
  * -> view: das Element, ready(): sobald es zu sehen ist, walk(n): Dieter geht dorthin, zoom(): näher heran oder weiter weg */
 export function unroll(g, land, n, pick) {
-  const { saved } = g, base = Math.floor((n - 1) / ROUND) * ROUND, { stops, legs } = land;
+  const { saved } = g, base = first(chapter(n)) - 1, { stops, legs } = land;
   let unit = 1, here = n - base - 1, way = null, frame = 0;
 
   const nodes = stops.map(([x, y], i) => {
-    const at = base + i + 1, boss = at % 12 === 0, got = g.stars(at), open = at <= saved.level;
-    const label = [t("Level {0}", number.format(at)), boss && t("Endgegner"), got ? t("{0} von {1} Sternen", got, 3) : open ? t("noch offen") : t("noch verschlossen")].filter(Boolean).join(", ");
-    return put(el("button", { type: "button", tabIndex: pick && i === here ? 0 : -1, className: ["stop", boss && "foe", got && "done", at === saved.level && "now", g.scene(at) && "told"].filter(Boolean).join(" "), disabled: !open, "aria-label": label, title: label, on: { click: event => choose(at, event) } },
-      boss ? picture(foe(at === 108 && saved.level <= at ? 0 : at)) : null, el("b", { textContent: number.format(at) }), got ? el("span", { className: "rating", "aria-hidden": "true" }, ...[1, 2, 3].map(one => el("i", { className: one <= got ? "lit" : "" }))) : null), x, y);
+    const at = base + i + 1, foul = boss(at), got = g.stars(at), free = open(saved, at);
+    const label = [called(at), foul && t("Endgegner"), got ? t("{0} von {1} Sternen", got, 3) : free ? t("noch offen") : t("noch verschlossen")].filter(Boolean).join(", ");
+    return put(el("button", { type: "button", tabIndex: pick && i === here ? 0 : -1, className: ["stop", foul && "foe", got && "done", fresh(saved, at) && "now", g.scene(at) && "told"].filter(Boolean).join(" "), disabled: !free, "aria-label": label, title: label, on: { click: event => choose(at, event) } },
+      foul ? picture(foe(at === LAST && !got ? 0 : at)) : null, el("b", { textContent: number.format(place(at)) }), got ? el("span", { className: "rating", "aria-hidden": "true" }, ...[1, 2, 3].map(one => el("i", { className: one <= got ? "lit" : "" }))) : null), x, y);
   });
   const token = put(el("div", { id: "map-dieter", "aria-hidden": "true" }), ...stops[here]);
   const beings = land.beings().map(([x, y, wide, high, how, drawing]) => { const one = put(scenery(drawing, [-wide / 2, -high / 2, wide, high], { class: "being " + how }), x, y); one.style.setProperty("--w", wide); return one; });

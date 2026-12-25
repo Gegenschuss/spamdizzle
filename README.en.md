@@ -203,27 +203,35 @@ hardest one takes all the others plus a thousand working days.
 
 **[Play Tin Frenzy in your browser](https://gegenschuss.github.io/spamdizzle/)**, with nothing to install and no account. Your game is saved in the browser.
 
-For a break there is **Tin Frenzy**, a match-three game with everything that turns up in spam. There is no play button,
-just a sign on the tin saying "Keep hands out of mouth!". The magic commands have names
-like EXPUNGE and SEARCH, but they don't actually run anywhere and touch no mailbox. Every real spam email the filter eats
-earns one move. The game adapts after every move, as many such games do, except that this one admits it: a pointer shows
-whether it is currently cheating for you or against you. The shop takes no money, it only pretends to. Every twelfth level
-is a boss, and if you like, you can compare your high score with the other logins on the same machine. The game runs in the
-browser only: if it gets stuck, the filter keeps working. If you just want the tin, turn the game off in the settings.
+For a break there is **Tin Frenzy**: three games in the belly of a tin, built from everything that turns up in spam. There is no
+play button, just a sign on the tin saying "Keep hands out of mouth!". Every chapter has a game of its own, a drawn world map
+of its own that you can drag and zoom, and 36 levels. Start with whichever you like:
 
-Before every spell comes one of fifty mini-games, three seconds long, playable with mouse, finger or keyboard. How it goes
-decides how strong the spell is. Every boss gets its final blow in a mini-game of its own, too: the modem loses its plugs,
-and the Viking choir gets its mouths stuffed in time to the beat. Between the levels, a tin, a letterbox and a prince with money
-troubles go looking for whoever is sending all that spam. The answer waits at the very end, after 108 levels, and none of
-the three sees it coming. Then New Game+ begins. Every login has three saved games. They live on the server, so you can
-carry on where you left off on any device.
+- **The Spam Sea: Triple Treat.** Line up three of a kind and away they go. Spam emails, chain letters and aspic get in the way.
+- **Cliché Springs: Click Fraud.** Click spam companies empty until they go bust. Soon Grandma, interns and a whole data centre
+  are clicking along, and by the end there is a ridiculous amount going on.
+- **Digestion: Meatball Cannon.** Aim, fire, clear the board. Whatever one meatball hits turns into a subject line all by itself.
 
 ![The first world map: islands, a lighthouse, an iceberg and a volcano in the Spam Sea, with the levels as stops in between](docs/world-map.png)
 
-The journey runs across three drawn world maps you can drag and zoom: over the Spam Sea, through Cliché Springs, home to
-every old and new scam, and finally through the tin itself. It comes with everything else mobile games like to throw in:
-winning streak, prize wheel, piggy bank, monthly pass, surprise tins, holidays and an advert whose X runs away. Here none
-of it costs anything, nobody has to wait, and the prize wheel tells you itself that it is rigged.
+Finish a chapter and you can go on playing its game endlessly. Finish all three and **The Big Mash** is served: three courses, all
+the games taking turns, and in the end the tin has to defend itself behind a rampart of tins. Between the levels, a tin, a letterbox
+and a prince with money troubles go looking for whoever is really sending all that spam. None of the three sees the answer
+coming.
+
+The magic commands have names like EXPUNGE and SEARCH, but they don't actually run anywhere and touch no mailbox. Before every
+spell comes one of fifty mini-games, three seconds long, playable with mouse, finger or keyboard. How it goes decides how strong
+the spell is. Every boss gets its final blow in a mini-game of its own, too: the modem loses its plugs, and the Viking
+choir gets its mouths stuffed in time to the beat. Every real spam email the filter eats brings fresh supplies.
+
+The games adapt to you, as many such games do, except that these admit it: in Triple Treat a pointer shows whether it is
+currently cheating for you or against you. It all comes with everything else mobile games like to throw in: winning streak, prize wheel,
+piggy bank, monthly pass, surprise tins, holidays and an advert whose X runs away. Here none of it costs anything, nobody has
+to wait, the shop only pretends to take money, and the prize wheel tells you itself that it is rigged.
+
+Every login has three saved games. They live on the server, so you can carry on where you left off on any device. If you like,
+you can compare your high score with the other logins on the same machine. The game runs in the browser only: if it gets stuck,
+the filter keeps working. If you just want the tin, turn the game off in the settings.
 
 ![A scene from the story: Dieter and a fish wearing a headset who says: To confirm, simply click on this hook](docs/story.png)
 

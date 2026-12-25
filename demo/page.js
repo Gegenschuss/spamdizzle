@@ -2,7 +2,7 @@
 
 import { $, ask, complain, el, lang, number, plural, state, t, toast } from "./core.js";
 import { dress, hop, placeDieter, surface, wakeDieter } from "./dieter.js";
-import { checked, kept, lasting, news, playing, replace, tins, wipe } from "./saves.js";
+import { chapters, checked, kept, lasting, news, playing, replace, tins, wipe } from "./saves.js";
 
 const HATS = ["", "pot#a9b4bd", "captain#ffffff", "viking#a9b4bd", "crown#f7c232", "straw#f0cf7a", "party#e23f83", "cap#2f6fde", "propeller#d8342f", "halo#f7c232"];
 const MEAL = 120000, GIFT = 12;   // so oft frisst der Filter, den es hier nicht gibt, und so viel hat er beim ersten Besuch schon gefressen
@@ -55,7 +55,7 @@ news.addEventListener("kept", () => { if (location.hash !== "#spiel") describe()
 
 function describe() {
   const shelf = tins(), [level, sum] = shelf[playing()] || [0, 0];
-  const text = level ? t("Level {0}, {1}", number.format(level), plural(sum, "Stern", "Sterne")) : t("Noch keiner. Die Dose ist leer.");
+  const text = level ? `${plural(level - 1, "geschafftes Level", "geschaffte Level")}, ${plural(sum, "Stern", "Sterne")}` : t("Noch keiner. Die Dose ist leer.");
   $("kept").textContent = shelf.some((one, tin) => one && tin !== playing()) ? t("Dose {0}: {1}", number.format(playing() + 1), text) : text;
   for (const id of ["save", "wipe"]) $(id).disabled = !level;
 }
@@ -75,7 +75,7 @@ $("file").addEventListener("change", async () => {
   const [file] = $("file").files;
   $("file").value = "";
   if (!file) return;
-  const stand = file.size < 1e5 ? checked(await file.text().then(JSON.parse).catch(() => null)) : null;
+  const stand = file.size < 1e5 ? checked(chapters(await file.text().then(JSON.parse).catch(() => null))) : null;
   if (!stand) return toast(t("Diese Datei ist kein Spielstand."), true);
   if (kept().level && !await ask(t("Spielstand ersetzen?"), t("Der jetzige ist dann weg."), t("Ersetzen"))) return;
   replace(stand);
@@ -84,7 +84,7 @@ $("file").addEventListener("change", async () => {
   hop();
 });
 $("wipe").addEventListener("click", async () => {
-  if (!await ask(t("Spielstand löschen?"), t("Danach geht es wieder bei Level 1 los."), t("Löschen"))) return;
+  if (!await ask(t("Spielstand löschen?"), t("Danach geht es wieder ganz von vorn los."), t("Löschen"))) return;
   wipe();
   state.overview.total.eaten = GIFT;
   describe();

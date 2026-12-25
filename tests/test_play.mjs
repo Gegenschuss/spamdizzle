@@ -13,8 +13,8 @@ globalThis.Date = class extends Real {
   static now() { return time; }
 };
 const today = () => Math.floor((time - offset * 6e4) / (24 * HOUR));
-const stand = more => ({ level: 33, stars: "3".repeat(32), mails: [1, 2], spells: { search: 2, move: 2, expunge: 2, store: 1, idle: 1, sort: 1 }, sound: true, music: true, fails: 0, moves: 20, counted: 0, spent: 0,
-  day: today(), streak: 1, best: [[5000, 2, 20000]], open: false, seen: 999, rev: 4, ...more });
+const stand = more => { const level = more?.level || 33; return { ways: [Math.min(36, level - 1), 0, 0, 0], told: Array(5).fill(99), endless: Array(4).fill(0), chapter: 0, level: 33, stars: "3".repeat(32), mails: [1, 2], spells: { search: 2, move: 2, expunge: 2, store: 1, idle: 1, sort: 1 }, sound: true, music: true, fails: Array(4).fill(0), moves: 20, counted: 0, spent: 0,
+  day: today(), streak: 1, best: [[5000, 2, 20000]], open: false, seen: 999, rev: 4, ...more }; };
 const start = async peek => { byText("Los geht’s").click(); assert.equal(await settle(peek), "frei"); return peek().match; };
 const hide = async () => { document.hidden = true; document.fire("visibilitychange"); await run(50); document.hidden = false; document.fire("visibilitychange"); };
 const spell = name => [...$("view-spiel").all()].find(n => n.className.split(" ")[0] === "spell" && n.textContent.startsWith(name));
@@ -33,10 +33,11 @@ const quietAudio = () => {
 /** Nur noch ein Zug bis zum Sieg */
 async function win(peek) {
   const { match } = peek();
-  Object.assign(match.goal, { eat: [], spam: 0, locks: 0 });
+  Object.assign(match.goal, { eat: [], spam: 0, locks: 0, offers: 0, solid: 0 });
   for (const cell of match.cells) cell.locked = false;
   match.aspic.fill(0);
   peek().run.aspic.fill(0);
+  if (match.goal.boss) match.hurt = match.goal.boss - 1;
   swap(...match.possible()[0]);
   while (peek().run.started) await run(33);
 }
@@ -48,6 +49,9 @@ const sheet = () => document.body.querySelector("dialog[open]");
 /** Die Karte wird erst geladen, wenn sie jemand aufschlägt. was: die, die eben noch dalag */
 const ground = () => sheet()?.querySelector(".land"), unrolled = async (was = null) => { for (let i = 0; i < 500 && (!ground() || ground() === was); i++) await run(1, 1); assert.ok(ground() && ground() !== was); };
 const walked = async () => { await unrolled(); for (let i = 0; i < 90 && sheet(); i++) await run(33); assert.ok(!sheet()); await run(50); };
+/** Die Wahl zwischen den Kapiteln, und von dort das Regal mit den drei Dosen */
+const chooser = async () => { byText("Andere Spiele").click(); for (let i = 0; i < 500 && !sheet()?.querySelector(".poster"); i++) await run(1, 1); return sheet(); };
+const shelf = async () => { if (!sheet()?.querySelector(".poster")) await chooser(); byText("Spielstände").click(); for (let i = 0; i < 500 && !sheet()?.querySelector(".cupboard"); i++) await run(1, 1); assert.ok(sheet().querySelector(".cupboard")); };
 const onto = async () => { byText("Nächstes Level").click(); await walked(); };
 
 const tests = {
@@ -112,8 +116,7 @@ const tests = {
     await wish(true);
     byText("Zuklappen").click();
     await run(50);
-    byText("Spielstände").click();
-    for (let i = 0; i < 500 && !sheet(); i++) await run(1, 1);
+    await shelf();
     sheet().querySelector(".cupboard").children[1].querySelector(".grab").click();
     await run(500);
     assert.deepEqual([peek().saved.tin, peek().saved.open], [1, true]);
@@ -315,14 +318,14 @@ const tests = {
       await game.enter();
       await start(peek);
       const { match, run: r } = peek(), dessert = match.dessert.bind(match);
-      let since = 0, rounds = 0;
+      let since = 0, rounds = 0, eaten = 0;
       match.dessert = () => { match.moves = 20; const steps = dessert(); rounds = steps.filter(({ what }) => what === "clear").length; since = clock.now; return steps; };
       Object.defineProperty(match, "won", { get: () => true });
       swap(...match.possible()[0]);
-      for (let i = 0; i < 4000 && r.card.hidden; i++) { await run(33); if (r.feast) tap(); }
+      for (let i = 0; i < 4000 && r.card.hidden; i++) { await run(33); if (r.feast) { tap(); eaten = clock.now; } }
       assert.ok(!r.card.hidden);
       assert.deepEqual([r.speed, r.feast, r.hurry], [1, false, false]);
-      return (clock.now - since) / rounds;
+      return (eaten - since) / rounds;
     };
     const slow = await served(), mouse = await served(() => pointer("pointerdown", 9)), keys = await served(() => $("field").fire("keydown", { key: "Enter" }));
     assert.ok(mouse < slow * .6 && keys < slow * .6, [slow, mouse, keys].join());
@@ -379,10 +382,9 @@ const tests = {
     assert.ok(await ordered() > 3);
     delete globalThis.AudioContext;
   },
-  /** Klickt sich zufällig durch alles, auch mitten in Animationen. Danach muss das Bild zu den Regeln passen, und nichts darf übrig bleiben. */
   async the_story() {
-    const { game, story, peek } = await load(stand({ level: 1, stars: "", seen: 0, day: 0 }));
-    assert.deepEqual(Object.keys(story.SCENES).map(Number).filter(n => n <= game.LAST + 1), game.SCENES);
+    const { game, story, peek } = await load(stand({ level: 1, stars: "", told: [0, 0, 0, 0, 0], day: 0 }));
+    assert.deepEqual(Object.keys(story.SCENES).map(Number).filter(n => n <= 120), game.SCENES);
     for (const [key, [, ...lines]] of Object.entries(story.SCENES)) {
       assert.ok(lines.length >= 4 && lines.length <= 6 && lines.some(([who]) => who === "dieter") && lines.some(([who]) => who !== "dieter"), key);
       assert.ok(lines.every(([, text]) => text.length < 125), key);
@@ -393,7 +395,7 @@ const tests = {
     const listeners = windowListeners();
     for (; stage(); onward()) { await run(1600); told.push(stage().querySelector(".talk").querySelector("p").textContent); assert.equal(stage().querySelector(".rest").textContent, ""); }
     await run(50);
-    assert.deepEqual([told, card().hidden, $("dieter").parentNode.id, peek().saved.seen], [story.SCENES[1].slice(1).map(([, text]) => text), false, "stand", 1]);
+    assert.deepEqual([told, card().hidden, $("dieter").parentNode.id, peek().saved.told], [story.SCENES[1].slice(1).map(([, text]) => text), false, "stand", [1, 0, 0, 0, 0]]);
     assert.ok(byText("Szene noch mal ansehen"));
     byText("Szene noch mal ansehen").click();
     await opened();
@@ -402,34 +404,36 @@ const tests = {
     await start(peek);
     game.leave();
     await run(50);
-    assert.equal(server.games[""].seen, 1);
+    assert.deepEqual(server.games[""].told, [1, 0, 0, 0, 0]);
     // Wer schon weiter ist, bekommt erst den Anfang. Wer mittendrin geht, sieht die Szene beim nächsten Mal wieder.
-    Object.assign(server.games[""], { level: 12, stars: "3".repeat(11), seen: 0 });
+    Object.assign(server.games[""], { level: 12, ways: [11, 0, 0, 0], stars: "3".repeat(11), told: [0, 0, 0, 0, 0] });
     await game.enter();
     await opened();
     onward(true);
     await opened();
     onward();
     onward();
-    assert.equal(stage().querySelector(".speaker").textContent, "Noreply");
+    assert.equal(stage().querySelector(".talk").querySelector("p").textContent, story.SCENES[12][2][1]);
     game.leave();
     await run(50);
-    assert.deepEqual([stage(), waitingFrames(), intervals(), $("dieter").parentNode.id, server.games[""].seen, windowListeners()], [null, 0, 0, "poke", 1, before]);
+    assert.deepEqual([stage(), waitingFrames(), intervals(), $("dieter").parentNode.id, server.games[""].told[0], windowListeners()], [null, 0, 0, "poke", 1, before]);
     await game.enter();
     await opened();
     assert.equal(windowListeners(), listeners);
     onward(true);
     await run(50);
-    assert.deepEqual([card().hidden, peek().saved.seen], [false, 12]);
+    assert.deepEqual([card().hidden, peek().saved.told], [false, [12, 0, 0, 0, 0]]);
   },
   async a_scene_is_not_skipped_by_accident() {
-    const { game } = await load(stand({ level: 1, stars: "", seen: 0, day: 0 }));
+    const { game } = await load(stand({ level: 1, stars: "", told: [0, 0, 0, 0, 0], day: 0 }));
     await game.enter();
     for (let i = 0; i < 500 && !stage(); i++) await run(1, 1);
     const speaker = () => stage().querySelector(".dots").children.filter(dot => dot.classList.contains("lit")).length, held = [];
     onward();   // der zweite Klick eines Doppelklicks
     assert.equal(speaker(), 1);
     await run(400);
+    onward();   // der erste Tipp schreibt den Satz zu Ende, der zweite blättert um
+    assert.equal(speaker(), 1);
     onward();
     assert.equal(speaker(), 2);
     for (const repeat of [false, true, true]) stage().fire("keydown", { key: "Enter", repeat, preventDefault: () => held.push(repeat) });
@@ -472,19 +476,19 @@ const tests = {
     game.leave();
     await run(50);
     // Die Geschichte läuft nicht rückwärts, und das Geschenk zum Schluss gibt es nur einmal
-    server.games[""] = stand({ level: 12, stars: "3".repeat(11), seen: 9, spells: { sort: 5 } });
+    server.games[""] = stand({ level: 12, stars: "3".repeat(11), seen: 9, told: [9, 0, 0, 0, 0], spells: { sort: 5 } });
     await game.enter();
     await opened();
-    peek().saved.seen = 37;
+    peek().saved.told[0] = 36;
     onward(true);
     await run(50);
-    assert.equal(peek().saved.seen, 37);
+    assert.equal(peek().saved.told[0], 36);
     game.leave();
     await run(50);
-    server.games[""] = stand({ level: 37, stars: "3".repeat(36), seen: 36, spells: { sort: 5 } });
+    server.games[""] = stand({ level: 36, stars: "3".repeat(35), told: [34, 0, 0, 0, 0], spells: { sort: 5 } });
     await game.enter();
     await opened();
-    peek().saved.seen = 37;
+    peek().saved.told[0] = 36;
     onward(true);
     await run(50);
     assert.deepEqual([peek().saved.spells.sort, card().hidden], [5, false]);
@@ -508,54 +512,131 @@ const tests = {
     micro.quit();
     assert.equal(await done, null);
   },
-  async new_game_plus() {
-    const { game, peek, story } = await load(stand({ level: 37, stars: "3".repeat(36), seen: 36 })), dealt = async () => { for (let i = 0; i < 500 && card().hidden; i++) await run(1, 1); await run(50); };
-    const through = async key => { await opened(); assert.equal(stage().querySelector(".talk").querySelector("p").textContent, story.SCENES[key][1][1]); for (const _ of story.SCENES[key].slice(1)) onward(); };
-    // Hinter jeder Karte gibt es etwas geschenkt
+  /** Jedes Kapitel steht für sich: Man fängt an, womit man will, und wer eins schafft, spielt dessen Spiel endlos weiter */
+  async chapters_stand_alone() {
+    const { game, peek, story } = await load(null), dealt = async () => { for (let i = 0; i < 500 && card().hidden; i++) await run(1, 1); await run(50); };
+    const through = async key => { await opened(); const text = stage().querySelector(".talk").querySelector("p").textContent, first = story.SCENES[key][1][1]; assert.equal(text.slice(0, 20), first.slice(0, 20)); onward(true); await run(50); };
+    const posters = () => [...sheet().querySelectorAll(".poster")].map(one => [one.querySelector("h3").textContent, [...one.querySelectorAll("button")].map(one => one.textContent)]);
+    const appears = async () => { for (let i = 0; i < 500 && !sheet()?.querySelector(".poster"); i++) await run(1, 1); };
+    // Beim ersten Mal wird gefragt, und vom Finale ist noch keine Rede
     await game.enter();
-    await through(37);
+    await appears();
+    assert.deepEqual(posters(), [["Das Spam-Meer", ["Anfangen"]], ["Bad Klischee", ["Anfangen"]], ["Verdauung", ["Anfangen"]]]);
+    byText("Anfangen").click();   // der letzte Knopf: Kapitel 3
+    await through(73);
     await dealt();
-    assert.match(card().textContent, /^Bad KlischeeNeue Karte!/);
-    assert.deepEqual([server.games[""].spells, server.games[""].seen], [{ search: 3, move: 3, expunge: 3, store: 2, idle: 2, sort: 2 }, 37]);
-    byText("Weiter fressen").click();
-    assert.equal(peek().run.title.textContent, "Level 37");
+    assert.deepEqual([peek().run.number, peek().run.other, peek().saved.chapter, peek().saved.told], [73, "cannon", 2, [0, 0, 1, 0, 0]]);
     game.leave();
     await run(50);
-    // Ganz am Ende: Schluss, Abspann, noch eine Szene. Wer im Abspann geht, sieht alles noch einmal und verpasst nichts.
-    server.games[""] = stand({ level: 109, stars: "3".repeat(108), seen: 108 });
+    // Das letzte Level eines Kapitels: wie es ausgeht, ein Geschenk, und der Endlosmodus ist offen
+    server.games[""] = stand({ plain: true, told: [36, 0, 0, 0, 0], ways: [35, 0, 0, 0], level: 36, stars: "3".repeat(35), spells: {} });
+    await game.enter();
+    await start(peek);
+    await win(peek);
+    await meal();
+    assert.deepEqual([server.games[""].ways, server.games[""].level], [[36, 0, 0, 0], 37]);
+    byText("Weiter").click();
+    await through(201);
+    await dealt();
+    assert.match(card().textContent, /^Kapitel geschafft!Das Spam-Meer.*Endlosmodus für Dreierlei/);
+    byText("Weiter fressen").click();
+    await appears();
+    assert.deepEqual(posters().map(([, buttons]) => buttons), [["Noch mal ansehen", "Endlosmodus"], ["Anfangen"], ["Anfangen"], []]);
+    // Endlos: Runde für Runde ohne Karte dazwischen, und am Ende zählt, wie weit man kam
+    byText("Endlosmodus").click();
+    await through(206);
+    await dealt();
+    assert.equal(card().querySelector("h2").textContent, "Runde 1");
+    await start(peek);
+    await win(peek);
+    for (let i = 0; i < 400 && peek().run.number !== 1002; i++) await run(33);
+    await settle(peek);
+    assert.deepEqual([peek().run.number, card().hidden, peek().saved.endless, peek().saved.ways, peek().saved.stars.length], [1002, true, [1, 0, 0, 0], [36, 0, 0, 0], 36]);
+    peek().match.moves = 1;
+    peek().match.goal.eat = [[0, 900]];
+    while (card().hidden) { if (!peek().run.busy) swap(...peek().match.possible()[0]); await run(33); }
+    assert.match(card().textContent, /^Endstation.*1 Runde geschafft.*So weit bist du noch nie gekommen/);
+    assert.equal(peek().saved.best.length, 2);   // die Bestenliste zählt nur Level
+    game.leave();
+  },
+  /** Was die anderen Spiele melden, landet da, wo es bei Dreierlei auch landet. Das Spiel selbst ist hier nur ein Statist. */
+  async other_games_report_back() {
+    const instead = { "cannon-view.js": `export const brief = () => ({ how: "So geht es.", count: 5, label: "Klopse", per: 2, aims: [["Spammails", [["M0 0h9", "#fff"]], 3]] });
+      export const album = () => [];
+      export const play = (stage, k, g) => new Promise((done, fail) => { globalThis.act = { stage, k, g, done, fail }; g.signal.addEventListener("abort", () => done(null)); });` };
+    const { game, peek } = await load(stand({ level: 4, chapter: 2, ways: [0, 0, 3, 0], stars: "0".repeat(72) + "111", fails: [0, 0, 1, 0], spells: { ball: 2 }, poems: [2], moves: 9 }), { instead });
+    const dealt = async () => { for (let i = 0; i < 900 && card().hidden; i++) await run(33); }, title = () => card().querySelector("h2").textContent, kept = () => server.games[""];
+    const begin = async () => { globalThis.act = null; byText("Los geht’s").click(); for (let i = 0; i < 500 && !globalThis.act; i++) await run(1, 1); return globalThis.act; };
+    await game.enter();
+    for (let i = 0; i < 500 && !byText("Los geht’s"); i++) await run(1, 1);
+    assert.match(card().textContent, /Spammails: 3.*So geht es\..*Dafür hast du 5 Klopse\..*Extraklops mitnehmen.*Im Gepäck: 2/);
+    const { g, k, stage: arena } = await begin();
+    assert.deepEqual([k, g.extra, g.help, g.hard, peek().saved.spells.ball, g.album.has(2), g.album.has(3), arena.isConnected ?? true], [4, 1, 1, false, 1, true, false, true]);   // nach einer Niederlage ist die Ware schon vorgemerkt
+    g.show({ count: 4, score: 1200, bar: [2000, 4000], aims: [["Spammails", [["M0 0h9", "#fff"]], 1]] });
+    assert.deepEqual([peek().run.tally.textContent, peek().run.figure.textContent, peek().run.aims.children[0].lastChild.textContent], ["4", "1.200", "1"]);
+    // Es fehlt etwas: Vorrat gegen Klopse, oder aufgeben
+    const more = g.more();
+    assert.equal(title(), "Fast!");
+    byText("2 Klopse aus dem Vorrat (kostet 5 Züge)").click();
+    assert.deepEqual([await more, peek().saved.moves], [2, 4]);
+    const none = g.more();
+    byText("Aufgeben").click();
+    assert.deepEqual([await none, await g.more()], [0, 0]);   // öfter als zweimal wird nicht gefragt
+    globalThis.act.done({ won: false, score: 1200, stars: 0, spare: 0, why: "Zu viel Oma getroffen.", found: [5, 2, 5, 7] });
+    await dealt();
+    await run(50);
+    assert.match(card().textContent, /^Teller nicht leer.*Zu viel Oma getroffen\..*Spammails: 1/);
+    assert.deepEqual([kept().fails, kept().ways, [...kept().poems].sort()], [[0, 0, 2, 0], [0, 0, 3, 0], [2, 5, 7]]);
+    // Gewonnen: Stern, Weg und Vorrat gehören zum dritten Kapitel
+    byText("Noch mal von vorn").click();
+    for (let i = 0; i < 500 && !byText("Los geht’s"); i++) await run(1, 1);
+    await begin();
+    globalThis.act.done({ won: true, score: 8000, stars: 2, spare: 3 });
+    await dealt();
+    await run(50);
+    assert.match(card().textContent, /^Restlos verputzt!8\.000 Kalorien/);
+    assert.deepEqual([kept().ways, kept().fails, kept().stars.slice(72), kept().level, kept().best[0].slice(0, 2)], [[0, 0, 4, 0], [0, 0, 0, 0], "1112", 5, [8000, 76]]);
+    // Wer geht, lässt nichts zurück
+    byText("Nächstes Level").click();
+    await walked();
+    for (let i = 0; i < 500 && !byText("Los geht’s"); i++) await run(1, 1);
+    const { g: last } = await begin();
+    game.leave();
+    await run(50);
+    assert.deepEqual([last.signal.aborted, waitingFrames(), intervals(), errors], [true, 0, 0, []]);
+    // Geht das Spiel kaputt, geht nur das Spiel zu
+    await game.enter();
+    for (let i = 0; i < 500 && !byText("Los geht’s"); i++) await run(1, 1);
+    await begin();
+    globalThis.act.fail(new Error("kaputt"));
+    await run(200);
+    assert.deepEqual([peek().run, errors.length, waitingFrames()], [null, 1, 0]);
+    errors.length = 0;
+  },
+  /** Alle drei Kapitel geschafft: drei Gänge, dann Schluss, Abspann und noch eine Szene. Wer im Abspann geht, sieht alles noch einmal. */
+  async the_finale() {
+    const { game, peek, story } = await load(stand({ ways: [36, 36, 36, 0], level: 109, chapter: 3, stars: "3".repeat(108), told: [36, 36, 36, 0, 0] })), dealt = async () => { for (let i = 0; i < 500 && card().hidden; i++) await run(1, 1); await run(50); };
+    const through = async key => { await opened(); assert.equal(stage().querySelector(".talk").querySelector("p").textContent, story.SCENES[key][1][1]); onward(true); await run(50); };
     await game.enter();
     await through(109);
+    await dealt();
+    assert.deepEqual([peek().run.title.textContent, peek().run.other], ["Vorspeise: Dreierlei", ""]);
+    assert.ok(document.documentElement.classList.contains("mash"));
+    peek().saved.ways[3] = 12;
+    peek().saved.level = 121;
+    peek().saved.stars = "3".repeat(120);
+    peek().run.number = 120;
+    peek().run.shut = peek().closed(3);
+    await through(204);
     await dealt();
     assert.match(card().textContent, /^Abspann/);
-    game.leave();
-    await run(50);
-    assert.equal(server.games[""].seen, 108);
-    await game.enter();
-    await through(109);
-    await dealt();
     byText("Weiter").click();
-    await through(110);
+    await through(205);
     await dealt();
-    assert.match(card().textContent, /^New Game\+Geschichte geschafft!/);
-    assert.deepEqual([server.games[""].spells, server.games[""].seen], [{ search: 3, move: 3, expunge: 3, store: 2, idle: 2, sort: 2 }, 109]);
-    byText("Weiter fressen").click();
-    assert.equal(peek().run.title.textContent, "Level 109, New Game+");
+    assert.match(card().textContent, /^Geschichte geschafft!.*Endlosmodus für Dosenwall/);
     game.leave();
     await run(50);
-    await game.enter();   // geschenkt wird nur einmal
-    assert.deepEqual([stage(), peek().saved.spells.sort], [null, 2]);
-    game.leave();
-    await run(50);
-    for (const [level, who] of [[48, "Das Modem"], [60, "Großrechner"], [72, "Wikingerchor"], [73, "Norbert"], [84, "Sodbrennen"], [96, "Die Blähung"], [108, "Noreply"], [120, "Norbert"], [132, "Angela Haken"], [144, "Prinz Vorkasse"], [145, "Elfriede"], [156, "Prinz Vorkasse"], [168, "Norbert"], [217, "Elfriede"], [999, ""]]) {
-      server.games[""] = stand({ level, stars: "", seen: 37 });
-      await game.enter();
-      if (who) await opened();
-      assert.equal(stage()?.querySelector(".speaker").textContent || "", who, level);
-      if (who) { onward(true); await dealt(); }
-      assert.equal(card().hidden, false);
-      game.leave();
-      await run(50);
-    }
+    assert.deepEqual([errors, waitingFrames()], [[], 0]);
   },
   async a_mini_game_decides_how_strong_a_spell_is() {
     const { game, micro, peek } = await load(stand({ spells: { sort: 9, idle: 9 } }));
@@ -648,6 +729,7 @@ const tests = {
       assert.ok(leave || blow, name);
       if (broken) { assert.equal(errors.length, 1); errors.length = 0; }
       game.leave();
+      await run(50);
     }
   },
   /** Wer mitten im letzten Schlag das Fenster schließt, hat gewonnen, und zwar genau einmal */
@@ -668,15 +750,18 @@ const tests = {
     assert.deepEqual([peek().run.fared, server.games[""].level, server.games[""].wins, server.games[""].best.length], ["won", 13, 1, 2]);
     game.leave();
   },
-  /** Karte: zeigt den Weg, lässt Geschafftes noch einmal spielen und fragt mitten im Level nach */
   async the_map() {
-    const { game, peek } = await load(stand({ level: 40, stars: "3".repeat(39) })), node = n => sheet().querySelector(`[aria-label^="Level ${n},"]`) || [...sheet().all()].find(one => one.attrs["aria-label"]?.startsWith(`Level ${n},`)), pill = () => peek().run.title.click();
+    const { game, peek } = await load(stand({ level: 34, stars: "3".repeat(33) })), node = n => [...sheet().all()].find(one => one.attrs["aria-label"]?.startsWith(`Level ${n},`)), pill = () => peek().run.title.click();
     const stops = () => [...sheet().all()].filter(one => one.classList.contains("stop")), open = async () => { pill(); await unrolled(); }, leaf = async sign => { const was = ground(); byText(sign).click(); await unrolled(was); }, there = () => run(1200);
     await game.enter();
     await open();
-    assert.deepEqual([stops().length, stops()[0].textContent, node(40).disabled, node(41).disabled, node(39).disabled, $("dieter").parentNode.id], [36, "37", false, true, false, "map-dieter"]);
+    assert.deepEqual([stops().length, stops()[0].textContent, node(34).disabled, node(35).disabled, node(33).disabled, $("dieter").parentNode.id, byText("‹").disabled], [36, "1", false, true, false, "map-dieter", true]);
+    await leaf("›");   // das nächste Kapitel hat noch niemand angefangen, sein erstes Level ist trotzdem offen
+    assert.deepEqual([stops()[0].textContent, node(1).disabled, node(2).disabled, byText("‹").disabled], ["1", false, true, false]);
+    await leaf("›");
+    assert.ok(byText("›").disabled);   // das Püree ist noch nicht angerichtet
     await leaf("‹");
-    assert.deepEqual([stops()[0].textContent, byText("‹").disabled, byText("›").disabled], ["1", true, false]);
+    await leaf("‹");
     node(12).click();
     await run(200);
     assert.ok(sheet().open && $("map-dieter").classList.contains("walks"));   // Dieter ist noch unterwegs
@@ -688,17 +773,15 @@ const tests = {
     await run(50);
     assert.ok(peek().run.started && card().hidden);
     await open();
-    await leaf("›");
-    node(38).click();
+    node(20).click();
     await there();
     byText("Weiterspielen").click();
     assert.deepEqual([peek().run.number, peek().run.started], [12, true]);
     await open();
-    await leaf("›");
-    node(38).click();
+    node(20).click();
     await there();
     byText("Trotzdem gehen").click();
-    assert.deepEqual([peek().run.number, card().querySelector("h2").textContent], [38, "Level 38"]);
+    assert.deepEqual([peek().run.number, card().querySelector("h2").textContent], [20, "Level 20"]);
     await open();
     game.leave();
     await run(50);
@@ -732,7 +815,6 @@ const tests = {
     const { game, peek } = await load(stand({ wins: 1 })), powers = () => peek().match.cells.filter(({ power }) => power).length, lose = async () => {
       const { match } = await (byText("Los geht’s").click(), await settle(peek), peek());
       match.moves = 1;
-      match.goal.eat = [[0, 900]];
       while (card().hidden) { if (!peek().run.busy) swap(...match.possible()[0]); await run(33); }   // Omas Brief kann einen Zug dazugeben
     };
     await game.enter();
@@ -901,14 +983,14 @@ const tests = {
   },
   /** Zwischen zwei Leveln kommt höchstens eine Nummer: nach Level 5 Reklame, nach Level 7 die Bewertung. Das X läuft viermal weg. */
   async advert_and_rating() {
-    for (const level of [5, 7]) {
+    for (const level of [15, 7]) {
       const { game, peek } = await load(stand({ level, stars: "3".repeat(level - 1) }));
       await game.enter();
       await start(peek);
       await win(peek);
       await meal();
       byText("Nächstes Level").click();
-      if (level === 5) {
+      if (level === 15) {
         const cross = card().querySelector(".flee");
         assert.ok(cross.hidden);
         await run(5600);
@@ -937,7 +1019,7 @@ const tests = {
   },
   /** Nach der dritten Niederlage am selben Level: ein Tag Wartezeit, den niemand abwarten muss */
   async out_of_lives() {
-    const { game, peek } = await load(stand({ fails: 2 }));
+    const { game, peek } = await load(stand({ fails: [2, 0, 0, 0] }));
     await game.enter();
     const match = await start(peek);
     match.moves = 1;
@@ -976,7 +1058,7 @@ const tests = {
   },
   async every_section_has_its_song() {
     globalThis.AudioContext = quietAudio();
-    for (const [level, song] of [[1, "polka"], [12, "tango"], [13, "waltz"], [25, "cha"], [36, "tango"], [37, "polka"], [60, "tango"], [72, "vikings"]]) {
+    for (const [level, song] of [[1, "shanty"], [12, "noreply"], [13, "calypso"], [25, "fog"], [36, "noreply"]]) {
       const { game, noise, peek } = await load(stand({ level, stars: "1".repeat(level - 1), seen: 999 }));
       await game.enter();
       await start(peek);
@@ -1043,8 +1125,8 @@ const tests = {
     assert.deepEqual([card().querySelector("h2").textContent, card().querySelector(".gifts").textContent, peek().saved.moves, all(), byText("Zum Glücksrad")], ["Tagesration", "3 Züge", 3, 0, undefined]);
     byText("Einpacken").click();
     assert.doesNotMatch(card().textContent, /Hut|Siegesserie/);
-    assert.deepEqual(seen(), [["expunge", true, "???", "ab Level 5"]]);
-    for (let n = 2; n < 4; n++) {
+    assert.deepEqual(seen(), [["expunge", true, "???", "ab Level 4"]]);
+    for (let n = 2; n < 3; n++) {
       await start(peek);
       const cli = $("view-spiel").querySelector(".cli");
       cli.querySelector("input").value = "expunge";
@@ -1054,7 +1136,8 @@ const tests = {
       await win(peek);
       await meal();
       assert.equal(all(), 0);
-      assert.doesNotMatch(card().textContent, /Dazu gibt es|Sparschwein|Fleischpass/);
+      assert.match(card().textContent, /Dazu gibt es:[36] Züge/);   // Zauber gibt es noch keine
+      assert.doesNotMatch(card().textContent, /Sparschwein|Fleischpass/);
       await onto();
     }
     await start(peek);
@@ -1062,7 +1145,7 @@ const tests = {
     await meal();
     const { expunge } = peek().saved.spells;
     assert.ok(expunge > 3 && all() === expunge, String(expunge));   // drei zum Einstand, dazu der Lohn für den Sieg
-    assert.deepEqual(seen(), [["expunge", false, "EXPUNGE", "Sprengt ein Loch ins Postfach"], ["search", true, "???", "ab Level 10"]]);
+    assert.deepEqual(seen(), [["expunge", false, "EXPUNGE", "Sprengt ein Loch ins Postfach"], ["search", true, "???", "ab Level 7"]]);
     byText("Nächstes Level").click();
     assert.match(card().textContent, /^Neuer Zauber!EXPUNGE.*Minispiel/);
     byText("Einpacken").click();
@@ -1070,12 +1153,11 @@ const tests = {
     assert.match(card().textContent, /Neu: EXPUNGE\. Sprengt ein Loch/);
     peek().run.title.click();
     await unrolled();
-    assert.deepEqual([...sheet().querySelectorAll(".tent")].map(tent => [tent.disabled, tent.children[2].textContent]), [[true, "ab Level 13"], [true, "ab Level 9"], [true, "ab Level 7"]]);
+    assert.deepEqual([...sheet().querySelectorAll(".tent")].map(tent => [tent.disabled, tent.children[2].textContent]), [[true, "nach 12 Leveln"], [true, "nach 8 Leveln"], [true, "nach 5 Leveln"]]);
     sheet().close();
-    peek().saved.level = 6;
-    peek().saved.stars = "33333";
+    Object.assign(peek().saved, { level: 5, ways: [4, 0, 0, 0], stars: "3333" });
     await start(peek);
-    peek().run.number = 6;
+    peek().run.number = 5;
     await win(peek);
     await meal();
     byText("Nächstes Level").click();
@@ -1127,7 +1209,7 @@ const tests = {
   },
   /** Angebote zählen herunter und kosten Züge, Unverdauliches geht unten hinaus, und zu sehen ist immer, was gilt */
   async offers_and_solids() {
-    const { game, peek } = await load(stand({ level: 90, stars: "3".repeat(89) })), chip = name => [...peek().run.aims.children].find(one => one.title === name).lastChild.textContent;
+    const { game, peek } = await load(stand({ level: 30, stars: "3".repeat(29) })), chip = name => [...peek().run.aims.children].find(one => one.title === name).lastChild.textContent;
     await game.enter();
     const match = await start(peek), { run: now } = peek(), shown = () => match.cells.map(({ id }) => { const { timer, solid } = now.pieces.get(id); return [timer, solid]; }), real = () => match.cells.map(({ timer, solid }) => [timer, solid]);
     assert.deepEqual([shown(), chip("Angebote"), chip("Unverdauliches")], [real(), "3", "2"]);
@@ -1156,11 +1238,11 @@ const tests = {
   /** Die Medaillen aus dem Spiel stehen im Spielstand, ohne dass sie eigens gemerkt würden */
   async medals_from_the_game() {
     const { folder, game, peek } = await load(stand({ level: 12, stars: "3".repeat(11), plain: true, best: [], mails: [...Array(23).keys()], lore: [...Array(51).keys()] })), { COUNT, cabinet, earned, haul } = await import(pathToFileURL(join(folder, "feats.js")));
-    assert.deepEqual(haul(stand({ level: 7, stars: "321303", day: 20812, lore: [0, 5], mails: [0, 5, 23], best: [[700, 7, 20812]] })), [7, 12, 20812, 3, 2, 3, 700]);   // dieselben Zahlen wie in test_unit.py
-    assert.equal(haul(stand({ level: 200, stars: "3".repeat(199), lore: [] }))[3], 108);   // New Game+ zählt nicht doppelt
-    assert.deepEqual([earned([]), earned([[1, 0, 0, 0, 0, 0, 0]]), earned([[999, 0, 0, 108, 52, 24, 50000]]).length], [[], [], COUNT]);
-    assert.deepEqual(earned([[37, 0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 52, 0, 0]]).length, 4);   // der beste der drei Spielstände zählt
-    assert.deepEqual([...cabinet([[13, 0, 0, 9, 0, 0, 0]]).children].filter(one => one.className === "missing").length, COUNT - 2);
+    assert.deepEqual(haul(stand({ level: 7, stars: "321303", day: 20812, lore: [0, 5], mails: [0, 5, 23], best: [[700, 7, 20812]] })), [7, 12, 20812, 3, 2, 3, 700, [6, 0, 0, 0], [0, 0, 0, 0]]);   // dieselben Zahlen wie in test_unit.py
+    const row = (level, threes = 0, ways = [0, 0, 0, 0], ...rest) => [level, 0, 0, threes, rest[0] || 0, rest[1] || 0, rest[2] || 0, ways, rest[3] || [0, 0, 0, 0]];
+    assert.deepEqual([earned([]), earned([row(1)]), earned([row(121, 120, [36, 36, 36, 12], 52, 24, 50000, [0, 0, 0, 10])]).length], [[], [], COUNT]);
+    assert.deepEqual(earned([row(37, 0, [0, 36, 0, 0]), row(2, 0, [1, 0, 0, 0], 52)]).length, 4);   // der beste der drei Spielstände zählt
+    assert.deepEqual([...cabinet([row(13, 9, [12, 0, 0, 0])]).children].filter(one => one.className === "missing").length, COUNT - 2);
     await game.enter();
     const match = await start(peek), { cli, terminal } = peek().run;
     peek().saved.lore = [...Array(52).keys()].filter(i => i !== 0);
@@ -1179,15 +1261,16 @@ const tests = {
     game.leave();
   },
   async three_tins() {
+    /** Eine neue Dose fängt mit der Wahl des Kapitels an */
+    const begun = async () => { for (let i = 0; i < 500 && !sheet()?.querySelector(".poster"); i++) await run(1, 1); sheet().querySelector(".poster").querySelector(".solid").click(); await opened(); onward(true); };
     const { game, peek } = await load(stand({ level: 5, stars: "3333", sound: false, open: true, spells: { sort: 7 } }));
     const rack = () => [...sheet().querySelector(".cupboard").children].map(tin => [...tin.children].map(part => part.textContent)), take = async n => { sheet().querySelector(".cupboard").children[n].querySelector(".grab").click(); await run(200); };
-    const shelf = async () => { byText("Spielstände").click(); for (let i = 0; i < 500 && !sheet(); i++) await run(1, 1); };
     await game.enter();
     assert.equal(sheet(), null);   // Es gibt nur einen Spielstand: Da ist nichts zu wählen
     const before = [windowListeners(), intervals()];
     await shelf();
     const date = new Intl.DateTimeFormat("de", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(today() * 24 * HOUR));
-    assert.deepEqual(rack().map(([text]) => text), [`5Dose 1, Level 512 Sternezuletzt am ${date}`, "Dose 2, LeerNeues Spiel", "Dose 3, LeerNeues Spiel"]);
+    assert.deepEqual(rack().map(([text]) => text), [`4Dose 1, 4 geschaffte LevelMeer: 412 Sternezuletzt am ${date}`, "Dose 2, LeerNeues Spiel", "Dose 3, LeerNeues Spiel"]);
     await take(0);
     assert.deepEqual([sheet(), peek().saved.level, server.tins[""]], [null, 5, undefined]);
     await shelf();
@@ -1195,8 +1278,7 @@ const tests = {
     // Ein neues Spiel, aber Ton und Vergleich bleiben, wie sie waren
     assert.deepEqual([peek().saved.level, peek().saved.sound, peek().saved.open, peek().saved.spells.sort, server.tins[""], windowListeners(), intervals()], [1, false, true, 0, 2, ...before]);
     assert.equal(server.games[""].level, 5);
-    await opened();
-    onward(true);
+    await begun();
     await run(400);
     game.leave();
     await run(50);
@@ -1211,13 +1293,13 @@ const tests = {
     await run(50);
     // Beim nächsten Besuch wird gefragt, und wer nichts wählt, bleibt bei der letzten
     const again = await load(null);
-    Object.assign(server, { games: { "": stand({ level: 5, stars: "3333" }), "#2": stand({ level: 40, stars: "2".repeat(39), rev: 8 }) }, tins: { "": 1 } });
+    Object.assign(server, { games: { "": stand({ level: 5, stars: "3333" }), "#2": stand({ level: 34, stars: "2".repeat(33), rev: 8 }) }, tins: { "": 1 } });
     await again.game.enter();
     for (let i = 0; i < 500 && !sheet(); i++) await run(1, 1);
-    assert.deepEqual([rack().map(([text]) => text.slice(0, 8)), again.peek().match, waitingFrames()], [["5Dose 1,", "40Dose 2", "Dose 3, "], null, 0]);
+    assert.deepEqual([rack().map(([text]) => text.slice(0, 8)), again.peek().match, waitingFrames()], [["4Dose 1,", "33Dose 2", "Dose 3, "], null, 0]);
     sheet().close();
     await run(100);
-    assert.deepEqual([again.peek().match.level ?? again.peek().run.number, waitingFrames()], [40, 1]);
+    assert.deepEqual([again.peek().match.level ?? again.peek().run.number, waitingFrames()], [34, 1]);
     // Wegwerfen: erst fragen, dann ist sie leer. Auch die, aus der gerade gespielt wird.
     await shelf();
     const drop = async (n, answer) => { sheet().querySelector(".cupboard").children[n].children[1].click(); await run(20); $(answer).click(); await run(200); };
@@ -1226,10 +1308,9 @@ const tests = {
     await drop(0, "confirm-yes");
     assert.deepEqual([server.games[""], rack()[0]], [undefined, ["Dose 1, LeerNeues Spiel"]]);
     await drop(1, "confirm-yes");
-    assert.deepEqual([sheet(), again.peek().saved.level, again.peek().saved.tin, again.peek().saved.sound], [null, 1, 1, true]);
+    assert.deepEqual([again.peek().saved.level, again.peek().saved.tin, again.peek().saved.sound], [1, 1, true]);
     // Nicht gespeichert: Dann bleibt es bei der alten Dose, und nichts geht verloren
-    await opened();
-    onward(true);
+    await begun();
     await run(400);
     [...$("view-spiel").all()].find(node => node.attrs["aria-label"] === "Musik").click();
     await shelf();
@@ -1247,7 +1328,7 @@ const tests = {
   },
   async random_player() {
     const random = dice(Number(process.argv[3]) || 7), any = list => list[Math.floor(random() * list.length)];
-    const { game, peek } = await load(stand({ level: random() < .5 ? 88 : 38, stars: "3".repeat(37), seen: 0, spells: { search: 60, move: 60, expunge: 60, store: 60, idle: 60, sort: 60 } }));
+    const { game, peek } = await load(stand({ level: random() < .5 ? 30 : 12, stars: "3".repeat(29), told: [0, 0, 0, 0, 0], spells: { search: 60, move: 60, expunge: 60, store: 60, idle: 60, sort: 60 } }));
     await game.enter();
     const listeners = windowListeners();
     let compared = 0;
@@ -1259,6 +1340,11 @@ const tests = {
       if (!now.card.hidden) {
         any([...now.card.all()].filter(n => n.tag === "button" && !n.disabled))?.click();
         await run(any([33, 100, 1500]));
+        continue;
+      }
+      if (!match) {   // in einem der anderen Spiele, die haben ihre eigenen Tests: zusehen, dann zurück zu Dreierlei
+        await run(any([100, 500]));
+        if (random() < .2) { game.leave(); await run(50); assert.deepEqual([waitingFrames(), intervals()], [0, 0]); server.games[""].chapter = 0; await game.enter(); }
         continue;
       }
       if ($("micro") && random() < .8) for (let k = 0; k < 20 && $("micro"); k++) { fireWindow(random() < .5 ? "keydown" : "keyup", { key: any(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " ", "a"]), stopPropagation() {} }); $("micro")?.fire(any(["pointerdown", "pointermove"]), { clientX: 10 + random() * 40, clientY: 10 + random() * 40, button: 0, pointerId: 1 }); await run(any([33, 100, 300])); }

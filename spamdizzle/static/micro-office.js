@@ -12,6 +12,9 @@ const CROWN = [["M18 84L10 30L32 50L50 16L68 50L90 30L82 84Z", GOLD], ["M50 62h.
 const ROCKET = [["M34 58L14 84L38 76ZM66 58L86 84L62 76Z", RED], ["M50 4Q78 32 68 74H32Q22 32 50 4Z", WHITE], ["M50 30A10 10 0 1 1 49.9 30Z", BLUE, INK, 5]];
 const CASE = [["M36 30V18H64V30", "", INK, 8], ["M8 30H92V84H8Z", "#a8623a"], ["M8 52H92", "", INK, 5], ["M44 46H56V60H44Z", GOLD, INK, 4]];
 
+/** Womit einen der Knopf beim Kündigen zum Loslassen bringen will, und ab wann */
+const BAITS = [[.2, t("Loslassen lohnt sich!")], [.52, t("Wirklich ganz sicher?")], [.86, t("SCHADE!")]];
+
 /** Ein Kaktus im Topf, der von y an nach unten wächst; high kleiner als null: hängt von der Decke */
 function cactus(pen, x, y, high) {
   const way = Math.sign(high), long = Math.abs(high);
@@ -92,32 +95,33 @@ export const GAMES = {
     };
   } },
   lens: { order: t("Haken finden!"), wall: "#d8cfc2", how: "cross pick", start: random => {
-    let x, y;
-    do { x = 17 + random() * 66; y = 17 + random() * 66; } while (Math.hypot(x - 50, y - 50) < 22);
-    y = 13 + Math.round((y - 13) / 5) * 5;
+    const marks = [];   // drei rosa Stellen, der Haken steckt in der ersten
+    while (marks.length < 3) { const x = 17 + random() * 66, y = 18 + Math.floor(random() * 13) * 5; if (Math.hypot(x - 50, y - 50) > 22 && marks.every(one => Math.hypot(one.x - x, one.y - y) > 27)) marks.push({ x, y }); }
+    const [{ x, y }] = marks;
     const rows = Array.from({ length: 16 }, () => { const out = []; for (let at = 14; at < 82;) { const long = 3 + random() * 9; out.push([at, Math.min(86, at + long)]); at += long + 1.8; } return out; });
     return {
       x: 50, y: 50, spot: { x, y }, rows, found: false, wrong: 0, sore: 0, clock: 0, from: null, far: 0, stay: 0,
       step(dt, hand, pen) {
         this.clock += dt;
         this.sore = Math.max(0, this.sore - dt * 4);
-        roam(this, hand, dt, 100);
+        roam(this, hand, dt, 125, 14);
         // Mit dem Finger sucht man, indem man die Lupe herumzieht. Falsch ist nur, wer danebentippt, nicht wer beim Suchen loslässt.
-        if (hand.tap) { this.from = hand.tap; this.far = this.stay = 0; this.x = clamp(hand.tap.x, 3, 97); this.y = clamp(hand.tap.y, 3, 97); }
-        const here = Math.hypot(this.x - x, this.y - y) < 12;
+        if (hand.tap) { this.from = hand.tap; this.far = this.stay = 0; this.x = clamp(hand.tap.x, 3, 97); this.y = clamp(hand.tap.y - (hand.touch ? 14 : 0), 3, 97); }
+        const here = Math.hypot(this.x - x, this.y - y) < 12 || hand.touch && this.from && this.far < 6 && Math.hypot(this.from.x - x, this.from.y - y) < 9;   // der Finger selbst zählt auch
         if (this.from) { this.far = Math.max(this.far, Math.hypot(hand.x - this.from.x, hand.y - this.from.y)); this.stay = here ? this.stay + dt : 0; }
         if (!hand.act && !(this.from && (!hand.down || this.stay > .3))) return;
         const { from } = this;
         this.from = null;
-        if (here) { this.found = true; noise.star(2); pen.burst(x, y, RED, 30); } else if (hand.act || from && this.far < 6) { this.wrong++; this.sore = 1; noise.refuse(); }
+        if (here) { this.found = true; this.x = x; this.y = y; noise.star(2); pen.burst(x, y, RED, 30); } else if (hand.act || from && this.far < 6) { this.wrong++; this.sore = 1; noise.refuse(); }
       },
       get over() { return this.found; },
       get score() { return this.found ? clamp(1 - this.wrong * .3) : 0; },
       draw(pen) {
         const { ctx } = pen, shy = Math.sin(this.sore * 25) * this.sore * 2, page = big => {
           pen.box(50, 50, 82, 92, "#fffdf6", { round: 1, thick: big ? 0 : 1.5 });
-          rows.forEach((row, i) => { for (const [from, to] of row) if (Math.abs(13 + i * 5 - y) > 2 || to < x - 6 || from > x + 6) pen.line([[from, 13 + i * 5], [to, 13 + i * 5]], big ? 1.1 : 1.3, "#b9b2a8"); });
-          if (big) { pen.words("*99 €", x, y - .6, 4.4, { color: RED }); pen.words(t("im Monat"), x, y + 2.6, 2.1, { color: RED, loud: false }); } else pen.line([[x - 5, y], [x + 5, y]], 1.3, "#d98b98");
+          rows.forEach((row, i) => { for (const [from, to] of row) if (marks.every(one => Math.abs(13 + i * 5 - one.y) > 2 || to < one.x - 6 || from > one.x + 6)) pen.line([[from, 13 + i * 5], [to, 13 + i * 5]], big ? 1.1 : 1.3, "#b9b2a8"); });
+          marks.forEach((one, i) => { if (!big) pen.line([[one.x - 5, one.y], [one.x + 5, one.y]], 1.3, "#d98b98"); else if (i) pen.words(t("Danke!"), one.x, one.y, 3.6, { color: GREEN, most: 11 }); });
+          if (big) { pen.words("*99 €", x, y - .6, 4.4, { color: RED }); pen.words(t("im Monat"), x, y + 2.6, 2.1, { color: RED, loud: false }); }
         };
         page(false);
         ctx.save();
@@ -136,16 +140,17 @@ export const GAMES = {
       },
     };
   } },
-  flap: { order: t("Flattern!"), wall: "#8ccbf5", how: "tap", start: (random, pace) => {
+  flap: { order: t("Flattern!"), wall: "#8ccbf5", how: "tap", start: (random, pace, fresh) => {
     const one = 36 + random() * 24, two = clamp(one + (random() * 2 - 1) * 20, 34, 62);
     return {
-      y: 46, fall: -34, walls: [{ x: 80, gap: one }, { x: 134, gap: two }], passed: 0, crashed: false, clock: 0, flap: 0,
+      y: 46, fall: -34, walls: fresh ? [{ x: 90, gap: one }, { x: 140, gap: two }] : [{ x: 80, gap: one }, { x: 134, gap: two }], passed: 0, crashed: false, clock: 0, flap: 0,
       step(dt, hand, pen) {
         this.clock += dt;
         this.flap = Math.max(0, this.flap - dt * 5);
         if (pressed(hand)) { this.fall = -66; this.flap = 1; noise.swap(); }
-        this.fall += 185 * dt;
-        this.y += this.fall * dt;
+        const slow = fresh ? .7 : 1;   // die ersten beiden Male fällt er langsamer
+        this.fall += 185 * slow * dt;
+        this.y += this.fall * slow * dt;
         if (this.y < 8) { this.y = 8; this.fall = 0; }
         for (const wall of this.walls) {
           const before = wall.x;
@@ -208,7 +213,7 @@ export const GAMES = {
       x: 50, y: 53, spots, clear: new Set(), prize: lucky ? [MEAT, MEAT, MEAT] : mixed(random, [MEAT, BUG, LETTER]), lucky,
       step(dt, hand, pen) {
         const { x, y } = this, before = this.clear.size;
-        roam(this, hand, dt, 120);
+        roam(this, hand, dt, 120, 10);
         for (let k = 1; k < 5; k++) spots.forEach((spot, i) => { if (Math.hypot(spot.x - x - (this.x - x) * k / 4, spot.y - y - (this.y - y) * k / 4) < 9) this.clear.add(i); });
         if (this.clear.size > before) { noise.key(); pen.burst(this.x, this.y, "#aebbc4", 2); }
         if (this.over) { if (lucky) noise.cash(); else noise.star(1); pen.burst(50, 53, GOLD, 30); }
@@ -257,35 +262,6 @@ export const GAMES = {
       },
     };
   } },
-  clock: { order: t("Uhr stellen!"), wall: "#ffd9df", how: "sides", start: (random, pace) => {
-    const want = Math.floor(random() * 12) * 30, hour = 1 + Math.floor(random() * 12), at = want + (random() < .5 ? -1 : 1) * (75 + random() * 95), off = one => Math.abs(((one - want) % 360 + 540) % 360 - 180);
-    return {
-      at, want, hour, off, still: 0, age: 0,
-      step(dt, hand, pen) {
-        const before = this.at, x = hand.x - 50, y = hand.y - 42;
-        this.age += dt;
-        if (hand.mouse) { if (Math.hypot(x, y) > 9) { const to = Math.atan2(x, -y) / TURN * 360; this.at += clamp(((to - this.at) % 360 + 540) % 360 - 180, -520 * dt, 520 * dt); } } else this.at += ((hand.keys.has("right") ? 1 : 0) - (hand.keys.has("left") ? 1 : 0)) * 165 * dt;
-        if (Math.floor(this.at / 30) !== Math.floor(before / 30)) noise.key();
-        this.still = off(this.at) < 9 ? this.still + dt : 0;
-        if (this.over) { noise.alarm(); noise.star(2); pen.burst(50, 42, GOLD, 26); }
-      },
-      get over() { return this.still > .42 - (pace - 1) * .2; },
-      get score() { return off(this.at) < 9 ? 1 : off(this.at) < 30 ? .5 : 0; },
-      draw(pen) {
-        const tip = (turn, long) => [50 + Math.sin(turn / 360 * TURN) * long, 42 - Math.cos(turn / 360 * TURN) * long], fine = off(this.at) < 9;
-        for (const side of [-1, 1]) { pen.line([[50 + side * 18, 68], [50 + side * 24, 77]], 5); pen.dot(50 + side * 23, 13, 8, GOLD); }
-        pen.dot(50, 42, 33, RED);
-        pen.dot(50, 42, 27.5, fine ? "#e2fbe9" : WHITE);
-        for (let i = 0; i < 12; i++) pen.line([tip(i * 30, i % 3 ? 24 : 22), tip(i * 30, 25.5)], i % 3 ? 1.2 : 2.2);
-        pen.line([[50, 42], tip(hour * 30 + (this.at % 360 + 360) % 360 / 12, 13)], 4.4);
-        pen.line([[50, 42], tip(this.at, 22)], 4.6);
-        pen.line([[50, 42], tip(this.at, 21.5)], 2.2, fine ? GREEN : RED);
-        pen.dot(50, 42, 3.2, GOLD);
-        pen.box(50, 86, 44, 15, "#1e2233", { round: 3 });
-        pen.words(`${hour}:${String(want / 6).padStart(2, "0")}`, 50, 86.8, 13, { color: "#7ed957", most: 38 });
-      },
-    };
-  } },
   jam: { order: t("Vorsichtig ziehen!"), wall: "#c3d3f7", how: "hold", start: (random, pace) => ({
     out: 0, strain: 0, grip: 0, torn: false, clock: 0,
     step(dt, hand, pen) {
@@ -316,7 +292,7 @@ export const GAMES = {
       pen.box(92, 50, 8, 72, "");
     },
   }) },
-  bingo: { order: t("Bingo!"), wall: "#ffb59e", how: "cross pick", start: random => {
+  bingo: { order: t("Reihe vollmachen!"), wall: "#ffb59e", how: "cross pick", start: random => {
     const lines = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]], line = lines[Math.floor(random() * 8)], miss = line[Math.floor(random() * 3)], marked = new Set(line.filter(at => at !== miss));
     const wins = set => [...Array(9).keys()].filter(at => !set.has(at) && lines.some(one => one.includes(at) && one.every(other => other === at || set.has(other))));
     for (const more of mixed(random, [0, 1, 2, 3, 4, 5, 6, 7, 8])) if (marked.size < 4 && more !== miss && !marked.has(more) && wins(new Set([...marked, more])).length === 1) marked.add(more);
@@ -345,4 +321,41 @@ export const GAMES = {
       },
     };
   } },
+  quit: { order: t("Halten zum Kündigen!"), wall: "#c3d3f7", how: "hold", start: random => ({
+    // Erst steht das Falsche auf dem Knopf. Wer blind schon draufhält, muss noch einmal loslassen.
+    clock: 0, flips: .35 + random() * .35, full: 0, was: false, held: false, sore: 0, fooled: "",
+    get ready() { return this.clock > this.flips; },
+    step(dt, hand, pen) {
+      const before = this.full, was = this.ready, inside = !hand.mouse || Math.abs(hand.x - 50) < 42 && Math.abs(hand.y - 64) < 20;
+      this.clock += dt;
+      this.sore = Math.max(0, this.sore - dt * 2.5);
+      if (this.ready && !was) noise.shuffle();
+      if (hand.down && !this.was && inside) { if (this.ready) { this.held = true; this.fooled = ""; noise.land(); } else { this.fooled = t("Um 1 Jahr verlängert!"); this.sore = 1; noise.cash(); } }
+      if (!hand.down && this.held) { this.held = false; this.full = 0; this.sore = 1; this.fooled = t("Schön, dass du bleibst!"); noise.refuse(); }
+      this.was = hand.down;
+      if (!this.held) return;
+      this.full = Math.min(1, this.full + dt / (this.full > .86 ? 3 : 1.4));   // die letzten Prozent dauern natürlich am längsten
+      if (Math.floor(this.full * 14) > Math.floor(before * 14)) noise.tick();
+      for (const [at] of BAITS) if (before < at && this.full >= at) noise.alarm();
+      if (this.over) { noise.boom(.5); noise.star(2); pen.burst(50, 64, GREEN, 40); }
+    },
+    get over() { return this.full === 1; },
+    get score() { return this.over ? 1 : this.full > .55 ? .6 : 0; },
+    draw(pen) {
+      const { full, ready, sore } = this, shy = Math.sin(sore * 25) * sore * 2, turn = clamp((this.clock - this.flips) / .16), flat = ready ? Math.max(.08, Math.abs(turn * 2 - 1)) : 1, right = turn > .5, down = this.held || this.was ? 3 : 0, bait = BAITS.findLast(([at]) => full >= at);
+      if (bait && !this.over) {
+        const pop = 1 + clamp(1 - (full - bait[0]) * 9) * .25, late = bait[0] > .8;
+        pen.box(50, 22, 88 * pop, 24 * pop, late ? RED : GOLD, { round: 4, turn: late ? -.05 : .03 });
+        pen.words(bait[1], 50, 22.6, (late ? 19 : 10.5) * pop, { most: 80, color: late ? WHITE : INK, turn: late ? -.05 : .03 });
+      } else {
+        pen.box(50 + shy, 22, 84, 24, WHITE, { round: 3 });
+        pen.words(this.over ? t("Gekündigt.") : this.fooled || t("Dein Abo: 1 Jahr"), 50 + shy, 22.5, 9.5, { most: 76, color: this.fooled ? RED : INK, loud: false });
+      }
+      pen.box(50, 69, 86, 34, right ? "#5d7f91" : "#a01530", { round: 9 });
+      pen.box(50, 64 + down, 86, 34 * flat, right ? WHITE : RED, { round: 9 });
+      if (right && full > .02) { pen.ctx.save(); pen.ctx.beginPath(); pen.ctx.roundRect(7, 47 + down, 86, 34, 9); pen.ctx.clip(); pen.box(7 + 43 * full, 64 + down, 86 * full, 34, this.over ? "#7ed957" : "#a5e3c4", { thick: 0, round: 0 }); pen.ctx.restore(); pen.box(50, 64 + down, 86, 34, "", { round: 9 }); }
+      if (flat > .5) pen.words(right ? t("KÜNDIGEN") : t("VERLÄNGERN"), 50, 61 + down, 13, { most: 74, color: right ? INK : WHITE });
+      if (right && flat > .5) pen.words(Math.floor(full * 100) + " %", 50, 73.5 + down, 8, { loud: false });
+    },
+  }) },
 };

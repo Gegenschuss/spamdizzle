@@ -15,7 +15,7 @@ const tests = {
   levels() {
     for (let n = 1; n <= 500; n++) {
       const goal = level(n), match = new Match(goal, dice(n));
-      assert.ok(goal.moves >= 15 && (goal.eat.length || goal.spam || goal.aspic || goal.locks || goal.offers || goal.solid || goal.boss), `Level ${n}`);
+      assert.ok(goal.moves >= (n > 36 ? 7 : 15) && (goal.eat.length || goal.spam || goal.aspic || goal.locks || goal.offers || goal.solid || goal.boss), `Level ${n}`);
       assert.equal(new Set(goal.eat.map(([kind]) => kind)).size, goal.eat.length);
       assert.ok(goal.eat.every(([kind, many]) => kind < goal.kinds && many > 0 && Number.isInteger(many)));
       assert.ok(match.possible().length && !match.groups().length && !match.won, `Level ${n}`);
@@ -29,9 +29,9 @@ const tests = {
     const parts = n => { const { eat, ...goal } = level(n); return [eat.length && "eat", ...["spam", "aspic", "locks", "offers", "solid", "boss"].filter(what => goal[what])].filter(Boolean); }, all = (from, to) => new Set(Array.from({ length: to - from + 1 }, (_, i) => parts(from + i)).flat());
     assert.deepEqual([1, 2, 4, 6, 12].map(parts), [["eat"], ["spam"], ["eat", "locks"], ["aspic"], ["boss"]]);
     for (let n = 1; n < 11; n++) assert.ok(parts(n).length < 3, `Level ${n}`);
-    assert.deepEqual([[1, OFFERS - 1], [OFFERS, SOLID - 1], [SOLID, 108], [109, 216]].map(([from, to]) => ["offers", "solid"].filter(what => all(from, to).has(what))), [[], ["offers"], ["offers", "solid"], ["offers", "solid"]]);
+    assert.deepEqual([[1, OFFERS - 1], [OFFERS, SOLID - 1], [SOLID, 36], [37, 72]].map(([from, to]) => ["offers", "solid"].filter(what => all(from, to).has(what))), [[], ["offers"], ["offers", "solid"], ["offers", "solid"]]);
     assert.ok(parts(OFFERS).includes("offers") && parts(SOLID).includes("solid"));
-    assert.deepEqual([known(1), known(5), known(31).length, known(32)], [[], ["expunge"], 5, SPELLS]);
+    assert.deepEqual([known(3), known(4), known(21).length, known(22)], [[], ["expunge"], 5, SPELLS]);
     assert.equal(new Set(Object.values(SINCE)).size, SPELLS.length);   // nie zwei auf einmal
   },
   offers_run_out() {
@@ -222,7 +222,8 @@ const tests = {
     assert.deepEqual(match.cells.map(({ id }) => id).sort((a, b) => a - b), ids.sort((a, b) => a - b));
   },
   the_boss_strikes_back() {
-    for (const [n, turns, ways] of [[12, 7, ["spam", "chains"]], [48, 13, ["spam", "chains", "offers", "chains"]]]) {
+    const WAYS = ["spam", "chains", "offers", "chains"];
+    for (const [n, turns, ways] of [[12, 7, ["spam", "chains"]], [36, 13, WAYS]]) {
       const match = new Match(level(n), dice(4)), told = [];
       assert.ok(level(12).boss && level(24).boss > level(12).boss && !level(6).boss && !level(13).boss);
       for (let turn = 1; turn < turns && !match.won; turn++) {

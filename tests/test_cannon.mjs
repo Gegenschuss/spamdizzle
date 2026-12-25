@@ -1,0 +1,314 @@
+// Die Regeln der Klopskanone: node tests/test_cannon.mjs. Aus test_unit.py heraus läuft das mit, wenn es node gibt.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+globalThis.document = { documentElement: { lang: "de", dataset: {}, classList: { contains: () => false } } };   // cannon-view.js braucht beim Laden nur die Sprache
+const { BALL, BODY, Board, CLASSICS, HIGH, LAST, MOUTH, PEG, SINCE, SLOTS, THICK, WIDE, WISH, bars, classic, dice, plan } = await import("../spamdizzle/static/cannon.js");
+const { TITLES, album, brief } = await import("../spamdizzle/static/cannon-view.js");
+
+const ALL = [...Array.from({ length: LAST }, (_, i) => [i + 1, false]), [1, true], [2, true], [3, true]], BOSSES = [12, 24, 36];
+const named = (k, hard) => `${hard ? "Püree" : "Brett"} ${k}`, count = (board, test) => board.pegs.filter(one => !one.gone && test(one)).length;
+/** Ein Brett nur mit diesen Stiften */
+function field(pegs, change = {}) {
+  const board = new Board(1, { change: { spell: "", ...change } });
+  board.pegs = pegs.map((one, id) => ({ half: 0, turn: 0, kind: "mail", sort: 1, lock: 0, mask: false, hit: false, gone: false, off: false, vx: 0, vy: 0, when: -9, id, ...one }));
+  return board;
+}
+/** Schießt und rechnet bis zum Ende des Schusses -> alles, was gemeldet wurde */
+function shoot(board, angle = 0, long = 60) {
+  const said = [];
+  assert.ok(board.fire(angle), "Schuss angenommen");
+  let time = 0;
+  for (; board.state === "fly" && !board.waiting && time < long; time += .02) said.push(...board.step(.02));
+  assert.ok(time < 32, "hängt");
+  return said;
+}
+const told = (said, kind) => said.filter(one => one.kind === kind);
+const spam = (x, y, more) => ({ kind: "spam", x, y, ...more });
+
+const tests = {
+  every_board() {
+    for (const [k, hard] of ALL) {
+      const board = new Board(k, { hard, seed: k }), { spam: many, need, triples, points, boss, spell, locks = 0, masks = 0, dears = 0, quit } = board.plan, goal = need || triples || points, name = named(k, hard);
+      assert.equal(count(board, one => one.kind === "spam"), many, name);
+      assert.deepEqual([count(board, one => one.lock), count(board, one => one.mask), count(board, one => one.kind === "dear"), count(board, one => one.kind === "quit")], [locks, masks, dears, quit ? 1 : 0], name);
+      assert.equal(count(board, one => one.kind === "spell"), spell ? (hard || k > 12) && goal ? 1 : 2 : 0, name);
+      assert.ok([need, triples, points, boss].filter(Boolean).length < 2, name);
+      assert.ok(board.left.every(n => n > 0) && board.share === 1 && board.gain === 1, name);
+      for (const [sort, n] of Object.entries(need || {})) assert.ok(count(board, one => one.sort === +sort) > 0 && n > 0, `${name}: Sorte ${sort}`);
+      const [two, three] = bars(k, hard);
+      assert.ok(two > 0 && three > two, name);
+      assert.ok(BOSSES.includes(k) && !hard ? boss : !boss, name);
+    }
+  },
+  /** Nichts steht am Rand, im Mund oder in der Fangdose, und wo ein Klops hindurchpassen soll, passt er */
+  inside_the_frame() {
+    const ends = one => one.half ? [-1, 0, 1].map(k => [one.x + Math.cos(one.turn) * one.half * k, one.y + Math.sin(one.turn) * one.half * k]) : [[one.x, one.y]];
+    for (const [k, hard] of ALL) {
+      const board = new Board(k, { hard }), belts = [21, 101, 103].includes(k + (hard ? 100 : 0)), belt = one => belts && (one.x < 60 || one.x > WIDE - 60);   // Fließbänder laufen über den Rand hinaus
+      for (let time = 0; time < 24; time += .4) {
+        for (const one of board.pegs) for (const [x, y] of ends(one)) {
+          assert.ok(y > 140 && y < HIGH - 80, `${named(k, hard)}: ${Math.round(x)}/${Math.round(y)} zur Zeit ${time.toFixed(1)}`);
+          assert.ok(x > 8 && x < WIDE - 8 || belt(one), `${named(k, hard)}: ${Math.round(x)}/${Math.round(y)}`);
+          assert.ok(Math.hypot(x - MOUTH.x, y - MOUTH.y) > 60, `${named(k, hard)}: im Mund`);
+        }
+        board.step(.4);
+      }
+      const still = new Board(k, { hard }).pegs;
+      still.forEach((a, i) => still.slice(i + 1).forEach(b => {
+        if (a.half && b.half) return;   // Textzeilen dürfen aneinanderstoßen
+        const gap = Math.min(...ends(a).flatMap(p => ends(b).map(q => Math.hypot(p[0] - q[0], p[1] - q[1])))) - (a.half ? THICK : PEG) - (b.half ? THICK : PEG);
+        assert.ok(gap > -1, `${named(k, hard)}: ${Math.round(a.x)}/${Math.round(a.y)} und ${Math.round(b.x)}/${Math.round(b.y)} liegen übereinander (${gap.toFixed(1)})`);
+      }));
+    }
+  },
+  /** Die ersten drei Bretter sind schlicht, dann kommt eins nach dem anderen dazu */
+  one_thing_at_a_time() {
+    const parts = k => { const one = plan(k), pegs = one.pegs(); return Object.entries({ bars: pegs.some(peg => peg.half && peg.kind === "mail"), moves: pegs.some(peg => peg.way), rocks: pegs.some(peg => peg.kind === "rock"), springs: pegs.some(peg => peg.kind === "spring"), fire: pegs.some(peg => peg.kind === "fire"),
+      blinks: pegs.some(peg => peg.blink), locks: one.locks, chains: one.links > 1, masks: one.masks, dears: one.dears, quit: one.quit, spread: one.spread, fog: one.fog, pipes: one.pipes, magnets: one.magnets }).filter(([, has]) => has).map(([name]) => name); };
+    const seen = new Set(), fresh = {};
+    for (let k = 1; k <= LAST; k++) for (const part of parts(k)) if (!seen.has(part)) { seen.add(part); (fresh[k] ||= []).push(part); }
+    assert.ok(parts(1).length === 0 && parts(2).length < 2 && parts(3).length < 2, JSON.stringify([1, 2, 3].map(parts)));
+    for (const [k, list] of Object.entries(fresh)) { assert.ok(list.length < 2, `Brett ${k}: ${list}`); assert.ok(k < 2 || brief(+k).fresh || brief(+k).how.includes("Endgegner"), `Brett ${k} sagt nichts zu: ${list}`); }
+    assert.equal(seen.size, 15);
+    for (const [name, k] of Object.entries(SINCE)) { assert.equal(plan(k).spell, name); assert.ok(brief(k).fresh.includes(name)); for (let i = 1; i < k; i++) assert.notEqual(plan(i).spell, name); }
+    assert.equal(new Set(ALL.map(([k, hard]) => JSON.stringify(new Board(k, { hard }).pegs.map(one => [Math.round(one.x), Math.round(one.y), one.half])))).size, ALL.length);   // keins gleicht dem anderen
+  },
+  /** Gleicher Samen, gleiche Schüsse, gleiches Spiel */
+  repeatable() {
+    const run = () => { const board = new Board(16, { seed: 5 }), log = []; board.auto = 1; for (const angle of [.3, -.4, .8, -1]) { if (board.state !== "aim") break; log.push(shoot(board, angle).length, board.score); board.clear(); } return log; };
+    assert.deepEqual(run(), run());
+    assert.deepEqual(Array.from({ length: 3 }, dice(7)), Array.from({ length: 3 }, dice(7)));
+  },
+  /** Jeder Schuss auf jedem Brett endet, und niemand bringt die Rechnung durcheinander */
+  every_shot_ends() {
+    const random = dice(3);
+    for (const [k, hard] of [...ALL, [37, false], [60, false], [90, false]]) {
+      const board = new Board(k, { hard, seed: k });
+      board.auto = k % 3;
+      for (let i = 0; i < 6 && board.state === "aim"; i++) {
+        shoot(board, (random() - .5) * 2.8);
+        assert.ok(Number.isFinite(board.score) && board.pegs.every(one => Number.isFinite(one.x + one.y)) && board.left.every(n => n >= 0) && board.share >= 0, named(k, hard));
+        board.clear();
+        assert.equal(board.flying.length, 0);
+      }
+    }
+  },
+  aims_where_you_point() {
+    const board = field([]);
+    for (const [x, y] of [[300, 400], [120, 500], [500, 300], [60, 650]]) {
+      const near = board.path(board.aim(x, y), 0, 2).some(([a, b], i, all) => { const [c, d] = all[i + 1] || [a, b], long = Math.hypot(c - a, d - b) || 1, part = Math.max(0, Math.min(1, ((x - a) * (c - a) + (y - b) * (d - b)) / long ** 2)); return Math.hypot(a + (c - a) * part - x, b + (d - b) * part - y) < 12; });
+      assert.ok(near, `${x}/${y}`);
+    }
+    assert.ok(!board.fire.call({ ...board, state: "fly" }) && board.state === "aim");
+  },
+  /** Drei Gleiche mit einem Klops platzen und reißen mit, was ringsum liegt */
+  triples_burst() {
+    const board = field([spam(300, 400), spam(150, 600, { sort: 2 }), { x: 340, y: 430 }, { x: 560, y: 650 }]);
+    board.shot = { hits: [], sorts: { 1: 2 }, triples: 0, sum: 0, spam: 2, long: 0, blasts: [], blasting: false, time: 1 };
+    board.state = "fly";
+    board.hit(board.pegs[0], null);
+    assert.deepEqual([board.triples, board.pegs.map(one => one.hit)], [1, [true, false, true, false]]);
+    assert.equal(told(board.events, "triple").length, 1);
+  },
+  chains_masks_and_letters() {
+    const locked = field([spam(300, 400, { lock: 2 }), spam(90, 600)]);
+    let said = shoot(locked);
+    assert.ok(told(said, "clank").length >= 1 && told(said, "clank")[0].left === 1 && !told(said, "hit").some(({ peg }) => peg.id === 0) || told(said, "clank").length === 2);
+    const masked = field([{ x: 300, y: 400 }, spam(370, 440, { mask: true }), spam(90, 600, { mask: true })]);
+    said = shoot(masked);
+    assert.deepEqual(told(said, "unmask").map(({ peg }) => peg.id), [1]);
+    const dear = field([{ x: 300, y: 400, kind: "dear" }, spam(90, 600)]), before = dear.balls;
+    said = shoot(dear);
+    assert.deepEqual(told(said, "alarm").map(({ lost }) => lost), [1]);
+    assert.equal(dear.balls, before - 2 + told(said, "caught").length + told(said, "landed")[0].extra);
+    const bounced = field([{ x: 300, y: 400 }, { x: 300, y: 300, kind: "dear" }, spam(90, 600)]);
+    bounced.fire(0); bounced.shot.touched = true;
+    assert.equal(told(bounced.step(.6), "alarm")[0].lost, 0);
+  },
+  rocks_springs_and_fire() {
+    const rock = field([{ x: 300, y: 400, half: 40, kind: "rock" }, spam(90, 600)]), spring = field([{ x: 300, y: 400, kind: "spring" }, spam(90, 600)]);
+    assert.ok(told(shoot(rock), "rock").length && !rock.pegs[0].hit && told(shoot(spring), "spring").length && !spring.pegs[0].hit);
+    const direct = field([{ x: 300, y: 500, half: 60, kind: "fire" }, spam(90, 600)]), later = field([{ x: 300, y: 500, half: 60, kind: "fire" }, { x: 300, y: 300, kind: "rock" }, { x: 330, y: 330 }, { x: 270, y: 330 }]);
+    assert.ok(told(shoot(direct), "burnt").length === 1 && direct.missed === 0, "direkt hinein: verkohlt, kein Fehlschuss");
+    later.fire(0); later.shot.touched = true; later.flying[0].y = 440;
+    assert.ok(told(later.step(.3), "singed").length === 1 && later.flying.length === 1, "abgeprallt: nur heiß");
+  },
+  blinking_lets_through() {
+    const board = field([{ x: 300, y: 400, blink: [1, 1e6, 1.5] }, spam(90, 600)]);
+    assert.equal(told(shoot(board), "hit").length, 0);
+  },
+  pipes_and_whirlpools() {
+    const board = field([spam(90, 600)], { pipes: [[[300, 400], [500, 300]]] }), [pipe] = told(shoot(board), "pipe");
+    assert.deepEqual([pipe.from, pipe.to], [[300, 400], [500, 300]]);
+    const straight = field([]), drawn = field([], { magnets: [[420, 400, 200, 1500]] }), at = board => { board.fire(0); board.step(.8); return board.flying[0]?.x ?? 300; };
+    assert.ok(at(drawn) > at(straight) + 5);
+  },
+  /** Wie stark ein Zauber wirkt, entscheidet das Minispiel */
+  spells() {
+    const caught = strength => { const board = field([{ x: 300, y: 400, kind: "spell" }, ...Array.from({ length: 12 }, (_, i) => ({ x: 300 + (i % 2 ? 1 : -1) * (45 + i * 9), y: 420 })), spam(40, 650)], { spell: "EXPUNGE" }); shoot(board); assert.equal(board.waiting.spell, "EXPUNGE"); board.release(strength); return count(board, one => one.hit); };
+    assert.ok(caught(0) < caught(1) && caught(1) < caught(2));
+    const cast = (spell, strength) => { const board = field([{ x: 300, y: 400, kind: "spell" }, spam(420, 500, { mask: true })], { spell }); shoot(board); const at = [board.time]; board.step(.5); assert.equal(board.time, at[0]); board.release(strength); return board; };
+    assert.deepEqual([0, 1, 2].map(strength => cast("COPY", strength).flying.length), [2, 3, 4]);
+    assert.deepEqual([0, 1, 2].map(strength => cast("SEARCH", strength).guide), [2, 3, 5]);
+    assert.ok(!cast("SEARCH", 0).pegs[1].mask);
+    assert.deepEqual([0, 1, 2].map(strength => cast("MOVE", strength).again), [1, 1, 2]);
+    assert.ok(cast("FETCH", 0).shot.pull < cast("FETCH", 2).shot.pull);
+  },
+  /** Bei bestellten Sorten, Dreiern und Kalorien geht das Futter nicht aus */
+  goals_refill() {
+    for (const k of [7, 8, 13]) {
+      const board = new Board(k, { seed: 2 }), { spam: many } = board.plan;
+      board.auto = 0;
+      for (const angle of [.2, -.5, .9]) { if (board.state !== "aim") break; shoot(board, angle); board.clear(); if (board.state === "aim") assert.ok(count(board, one => one.kind === "spam") >= Math.floor(many * .55), `Brett ${k}`); }
+    }
+    const spread = field([{ x: 300, y: 400 }, { x: 200, y: 400 }, spam(20, 160, { lock: 9 })], { spread: true, sorts: [2] });
+    shoot(spread); spread.clear();
+    assert.equal(count(spread, one => one.kind === "spam"), 2);
+  },
+  /** Der erste Schuss ganz daneben kommt zurück, weitere nie. Direkt gefangen ist nicht daneben */
+  misses_come_back_once() {
+    const board = field([spam(20, 700, { lock: 9 })]), balls = [];
+    for (let i = 0; i < 3; i++) { board.balls = 5; const said = shoot(board, 1.2); board.clear(); balls.push(board.balls - told(said, "caught").length); }
+    assert.ok(balls[0] === 5 && balls.slice(1).every(n => n === 4) || board.missed < 3, JSON.stringify(balls));
+    assert.equal(field([]).missed, 0);
+  },
+  /** Kalorien fürs Können: Spam zuerst treffen, viel Spam mit einem Klops */
+  skill_pays() {
+    const board = field([spam(300, 400)], {}), said = shoot(board);
+    assert.equal(told(said, "bull").length, 1);
+    const land = many => { const one = field([spam(20, 700)]); one.state = "fly"; one.shot = { hits: [], sorts: { 1: many }, triples: 0, sum: 0, spam: many, caught: 0, done: true }; one.landed(); return told(one.events, "landed")[0]; };
+    assert.deepEqual([2, 3, 6, 10].map(many => [land(many).bonus, land(many).extra]), [[0, 0], [150, 0], [600, 1], [1200, 2]]);
+    assert.equal(Math.max(...Array.from({ length: 101 }, (_, i) => Object.defineProperty(new Board(1), "share", { value: i / 100 }).gain)), 3);
+  },
+  /** Je Schuss ein Minispiel: Der zweite Zauber wirkt gleich so stark wie der erste */
+  one_minigame_per_shot() {
+    const board = field([{ x: 300, y: 400, kind: "spell" }, { x: 500, y: 600, kind: "spell" }, spam(90, 600)], { spell: "MOVE" });
+    shoot(board); board.release(2);
+    board.hit(board.pegs[1], board.flying[0]);
+    assert.ok(!board.waiting && board.again === 4);
+  },
+  /** Ein Knall sprengt Schlösser mit */
+  bangs_open_locks() {
+    const board = field([spam(300, 400), spam(330, 440, { lock: 2, sort: 2 }), spam(90, 600)]);
+    board.fire(0); board.burst(board.pegs[0], 98);
+    assert.ok(board.pegs[1].hit && !board.pegs[1].lock);
+  },
+  special_goals() {
+    const goals = Array.from({ length: LAST }, (_, i) => { const { need, triples, points, boss } = plan(i + 1); return need ? "need" : triples ? "triples" : points ? "points" : boss ? "boss" : "all"; });
+    assert.ok(!/(all,){4}/.test(goals.join() + ","), "nie mehr als drei gleiche hintereinander");
+    assert.ok(goals.filter(goal => goal !== "all").length >= LAST / 3);
+    for (const [k, hard] of ALL) { const { fog, masks } = plan(k, hard); assert.ok(!fog || !masks, named(k, hard)); }
+  },
+  /** Die Ware „Extraklops", und was der echte Filter mitten in der Runde nachliefert */
+  extra_balls_from_outside() {
+    for (const k of [1, 24, 40]) assert.equal(new Board(k, { extra: 1 }).balls, plan(k).balls + 1);
+    const board = new Board(40), { balls } = board;
+    assert.deepEqual([2, 0, 5, 1].map(n => board.feed(n)), [2, 0, 1, 0]);
+    assert.equal(board.balls, balls + 3);
+    const over = new Board(1); over.fever = true;
+    assert.equal(over.feed(2) + Object.assign(new Board(1), { state: "lost" }).feed(2), 0);
+  },
+  winning_and_losing() {
+    const board = field([spam(300, 400)]), said = shoot(board);
+    assert.equal(told(said, "fever").length, 1);
+    assert.ok(told(said, "slot").every(({ worth }) => SLOTS.includes(worth)));
+    const { score } = board, { balls } = board;
+    assert.equal(board.clear(), "won");
+    assert.ok(board.score > score && balls > 0, "übrige Klopse zählen");
+    const lost = field([spam(20, 700, { lock: 9 })]);
+    while (lost.state === "aim") { shoot(lost, 1.2); lost.clear(); }
+    assert.ok(lost.state === "lost" && !lost.fire(0));
+    lost.more(3);
+    assert.ok(lost.state === "aim" && lost.balls === 3 && lost.fire(0));
+  },
+  bosses_fight_back() {
+    for (const k of BOSSES) {
+      const board = new Board(k, { seed: 4 }), { full } = board.boss, { every, acts } = board.plan.boss, seen = [];
+      board.boss.hp = board.boss.full = 1e6;
+      for (let i = 0; i < every * acts.length; i++) {
+        board.balls = 9; board.auto = 0;
+        const { hp } = board.boss, { score } = board;
+        shoot(board, (i % 5 - 2) * .3);
+        assert.equal(hp - board.boss.hp, board.score - score, "Jede Kalorie tut ihm weh");
+        board.clear();
+        for (const { what } of told(board.events, "act")) {
+          seen.push(what);
+          if (what === "shield") assert.equal(count(board, one => one.page), 8);
+          if (what === "chain") assert.ok(count(board, one => one.lock) > 0);
+          assert.equal(board.boss.away, what === "away");
+        }
+      }
+      assert.deepEqual(seen, acts, `Brett ${k}`);
+      board.auto = null; board.boss.away = false; board.boss.full = full; board.boss.hp = 1; board.balls = 1; board.state = "aim";
+      board.fire(0); board.earn(5);
+      assert.ok(board.waiting.boss && !board.fever);
+      board.beaten(0);
+      assert.ok(board.boss.hp === Math.round(full * .05) && board.balls >= 1 && !board.fever, "steht wieder auf");
+      board.earn(full); board.beaten(1);
+      assert.ok(board.fever && !board.waiting);
+    }
+    const away = new Board(12); away.pegs = []; away.boss.away = true;
+    assert.equal(told(shoot(away), "hurt").length, 0);
+    const here = new Board(24); here.pegs = [];
+    assert.ok(told(shoot(here, here.aim(here.boss.x, here.boss.y - BODY - BALL)), "hurt").length > 0);
+  },
+  help_helps() {
+    for (const k of [5, 15, 24]) {
+      const boards = [0, 1, 2, 3, 4].map(help => new Board(k, { help }));
+      for (let i = 1; i < 5; i++) assert.ok(boards[i].balls >= boards[i - 1].balls && boards[i].wide > boards[i - 1].wide && boards[i].left[0] <= boards[i - 1].left[0]);
+      assert.deepEqual(boards.map(one => one.balls - boards[0].balls), [0, 1, 2, 3, 4]);
+      assert.ok(boards.every(one => one.spare === Math.min(9, boards[0].balls)), "Trostklopse zählen nicht als gespart");
+    }
+  },
+  endless_gets_harder() {
+    let before = plan(LAST + 1);
+    for (let k = LAST + 2; k < 200; k++) { const now = plan(k); assert.ok(now.pace > before.pace && now.balls >= 4 && now.balls <= 11 && !now.boss); before = now; }
+    assert.ok(before.locks >= 10 && before.balls < plan(LAST + 1).balls);
+    assert.ok(brief(80).how && bars(80)[1] > 0);
+  },
+  classics() {
+    assert.equal(TITLES.length, CLASSICS.length);
+    assert.deepEqual(album().map(([i]) => i), CLASSICS.flatMap((goal, i) => goal.many || Object.values(goal).reduce((a, b) => a + b, 0) > 2 ? [i] : []));   // Zweierlei passiert von allein
+    assert.deepEqual([...new Set(ALL.map(([k, hard]) => plan(k, hard).wish))].sort((a, b) => a - b), [-1, ...album().map(([i]) => i).slice(0, -1)]);   // jede wird irgendwo gesucht, nur Bingo nicht
+    for (const [k, hard] of [...ALL, [37, false], [50, false]]) {
+      const { wish, sorts } = plan(k, hard), goal = CLASSICS[wish];
+      assert.equal(Boolean(goal), hard || k >= WISH, named(k, hard));
+      if (goal) assert.ok(Object.keys(goal).every(sort => sorts.includes(+sort)) && album().some(([i]) => i === wish), named(k, hard));
+    }
+    const board = field([], { wish: 10 }), before = board.balls;
+    for (let i = 0; i < 2; i++) { board.state = "fly"; board.shot = { hits: [], sorts: { 1: 3 }, triples: 0, sum: 0, spam: 3, caught: 0, done: true }; board.landed(); }
+    assert.ok(board.wished && board.balls === before + 1, "nur einmal belohnt");
+    assert.equal(new Set(TITLES).size, TITLES.length);
+    const index = goal => CLASSICS.findIndex(one => JSON.stringify(one) === JSON.stringify(goal));
+    assert.equal(classic({ 2: 1, 5: 1 }), index({ 2: 1, 5: 1 }));
+    assert.equal(classic({ 1: 3 }), index({ 1: 3 }));
+    assert.equal(classic({}), -1);
+    assert.equal(classic({ 1: 2, 2: 2, 3: 2, 4: 2, 5: 2 }), CLASSICS.length - 1);
+  },
+  briefs() {
+    for (const [k, hard] of [...ALL, [37, false]]) {
+      const { how, count: balls, label, per, aims, fresh } = brief(k, hard), one = plan(k, hard);
+      assert.ok(how.length > 20 && balls === one.balls && label === "Klopse" && per === 2, named(k, hard));
+      assert.ok(aims.length && aims.every(([name, shapes, n]) => name && Array.isArray(shapes) && Array.isArray(shapes[0]) && n > 0), named(k, hard));
+      assert.ok(fresh === undefined || !hard && fresh.startsWith("Neu: "), named(k, hard));
+    }
+  },
+  /** Ein schlichter Testspieler, der auf irgendeinen Spam zielt, soll am Anfang gewinnen können und am Ende nicht immer */
+  fair() {
+    const wins = (k, games) => { let won = 0; for (let seed = 1; seed <= games; seed++) { const board = new Board(k, { seed }); board.auto = 1; while (board.state === "aim") { const list = board.pegs.filter(one => one.kind === "spam" && !one.gone), one = list[Math.floor(board.random() * list.length)]; shoot(board, board.aim(one.x, one.y)); board.clear(); } won += board.state === "won"; } return won / games; };
+    assert.ok(wins(1, 12) > .6, "Brett 1");
+    assert.ok(wins(35, 12) < .95, "Brett 35");
+  },
+  clean_code() {
+    for (const file of ["cannon.js", "cannon-view.js"]) {
+      const text = readFileSync(new URL(`../spamdizzle/static/${file}`, import.meta.url), "utf8");
+      for (const word of ["innerHTML", "insertAdjacentHTML", "eval(", "localStorage", "http:", "https:", "TODO"]) assert.ok(!text.includes(word), `${file}: ${word}`);
+      assert.ok(!/t\(`|t\([a-z]/.test(text.replace(/\b[\w.]+t\(/g, "")), `${file}: t() mit etwas anderem als einem Text`);
+    }
+    assert.ok(!/Math\.random|document|window/.test(readFileSync(new URL("../spamdizzle/static/cannon.js", import.meta.url), "utf8")));
+  },
+};
+for (const [name, test] of Object.entries(tests)) {
+  try { test(); } catch (error) { console.log(`${name}: ${error.stack}`); process.exitCode = 1; }
+}

@@ -21,7 +21,7 @@ _spec = importlib.util.spec_from_file_location("demo_build", os.path.join(ROOT, 
 demo = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(demo)
 
-STAND = dict(level=7, stars="321303", mails=[0, 5, 23], spells={"search": 2, "idle": 0}, sound=True, music=False, fails=2, moves=99, counted=1234, spent=999999, day=20812, streak=3, plain=True, seen=6,
+STAND = dict(level=7, stars="321303", mails=[0, 5, 23], spells={"search": 2, "idle": 0}, sound=True, music=False, ways=[6, 0, 0, 0], told=[4, 0, 0, 0, 0], fails=[2, 0, 0, 0], endless=[0, 0, 0, 0], chapter=0, moves=99, counted=1234, spent=999999, day=20812, streak=3, plain=True, seen=6,
              wins=4, pig=30, wheel=20812, season=24323, meat=17, gold=True, lore=[0, 5], best=[[12340, 5, 20812]])
 
 
@@ -82,7 +82,7 @@ class DemoTest(unittest.TestCase):
         self.assertGreater(len(said), 500)
         with open(os.path.join(ROOT, "demo", "texts.json"), encoding="utf-8") as f:
             own = json.load(f)
-        self.assertEqual(set(own.pop("instead").values()) - said, set())
+        self.assertEqual({new.rstrip('"') for new in own.pop("instead").values()} - said, set())
         self.assertEqual(set(own), set(language.LANGUAGES) - {"de"})
         for code, new in own.items():
             catalog = json.loads(self.texts[code + ".json"])["page"]
@@ -104,7 +104,9 @@ class DemoTest(unittest.TestCase):
                "best": (None, {}, [], [[1, 1, 1]] * 11, [[1, 1]], [[10 ** 8, 1, 1]], [[10 ** 7, 999, 10 ** 6]], [[1, 1000, 1]], [["1", 1, 1]], [None], [[1, True, 1]], [[1, 1, 1, 1]])}
         odd.update({key: (1, 0, None, "", True, False) for key in ("sound", "music", "plain", "gold")})
         odd.update({key: [0, -1, .5, None, "5", True] + [10 ** n + d for n in range(1, 17) for d in (-1, 0, 1)]
-                    for key in ("fails", "moves", "counted", "spent", "day", "streak", "seen", "wins", "pig", "wheel", "season", "meat")})
+                    for key in ("moves", "counted", "spent", "day", "streak", "seen", "wins", "pig", "wheel", "season", "meat")})
+        odd.update({key: [None, 0, [], [0] * 3, [0] * 4, [0] * 5, [36, 36, 36, 12], [36, 36, 36, 13], [37, 0, 0, 0], [0, 0, 0, -1], [99] * 4, [100] * 4, [999] * 5, [999] * 4, [1000, 0, 0, 0], [1.5, 0, 0, 0], ["1", 0, 0, 0], [True, 0, 0, 0], {"0": 0}]
+                    for key in ("ways", "told", "fails", "endless")}, chapter=[-2, -1, 0, 3, 4, None, "1", True, .5])
         stands = [STAND] + [dict(STAND, **{key: value}) for key, values in odd.items() for value in values]
         shutil.copy(os.path.join(ROOT, "package.json"), self.dir)
         done = subprocess.run(["node", os.path.join(HERE, "test_demo.mjs"), self.dir], input=json.dumps(stands), capture_output=True, text=True, encoding="utf-8", timeout=60)

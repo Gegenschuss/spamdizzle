@@ -3,14 +3,17 @@
 // warten, und hinaus geht gar nichts. g sind die Handgriffe aus game.js.
 
 import { ART, INK, picture } from "./art.js";
-import { ROUND, unroll, world } from "./atlas.js";
+import { unroll, world } from "./atlas.js";
+export { world };
+import { CHAPTERS, chapter, done, heading as called, next, place, total, unlocked } from "./chapters.js";
 import { $, el, graft, locale, number, svg, t } from "./core.js";
 import { calm, placeDieter } from "./dieter.js";
-import { SPELLS, known } from "./match.js";
 import * as noise from "./noise.js";
 
 const RED = "#e0304f", GOLD = "#ffd21f", some = list => list[Math.floor(Math.random() * list.length)];
-const codes = names => names.map(name => el("code", { textContent: name.toUpperCase() }));
+/** Ein Geschenk ist ein Zauber, die Ware eines der anderen Spiele oder, solange es beides noch nicht gibt, „moves“: drei Züge für den Vorrat */
+export const label = name => ({ moves: t("{0} Züge", number.format(3)), ball: t("Extraklops"), shift: t("Überstunde") })[name] || name.toUpperCase();
+export const codes = names => { const moves = names.filter(name => name === "moves").length; return [...moves ? [el("code", { textContent: t("{0} Züge", number.format(3 * moves)) })] : [], ...names.filter(name => name !== "moves").map(name => el("code", { textContent: label(name) }))]; };
 
 // --- Feiertage ---
 
@@ -55,9 +58,9 @@ function unfold(g, className, ...content) {
   return box;
 }
 
-/** Ab welchem Level welche Bude offen hat. Dazwischen kommen die Zauber dazu, siehe SINCE in match.js. */
-export const SINCE = { pass: 7, pig: 9, wheel: 13 };
-const open = (g, what) => g.saved.level >= SINCE[what];
+/** Nach wie vielen Leveln welche Bude aufmacht, egal in welchem Kapitel */
+export const SINCE = { pass: 5, pig: 8, wheel: 12 };
+const open = (g, what) => total(g.saved) >= SINCE[what];
 /** Eine Bude macht auf */
 export function opening(g, n, on) {
   const what = Object.keys(SINCE).find(one => SINCE[one] === n), [name, shapes, text] = { pass: [t("Fleischpass"), PASS, t("Je fünf Sterne geht es eine Stufe weiter, jeden Monat von vorn. Die Goldstufe kostet nichts und bringt auch nichts.")],
@@ -68,27 +71,27 @@ export function opening(g, n, on) {
 
 /** Die Karte mit allen Buden. n: welches Level gerade dran ist, pick(n): ein anderes ist gewünscht */
 export async function map(g, n, pick, first = "") {
-  let turned = n, land = await world(n), chart = null;
+  let c = chapter(n), land = await world(c), chart = null;
   if (!g.playing()) return;
   const inner = el("div", { className: "stall" }), heading = el("h2", { id: "chart-title" }), strip = el("div", { className: "strip" }), box = unfold(g, "atlas", el("div", { className: "pager" }, heading, strip, el("button", { type: "button", className: "round", "aria-label": t("Zuklappen"), title: t("Zuklappen"), textContent: "×", on: { click: () => box.close() } })), inner);
-  const booth = (what, name, note, shapes, go, fresh) => !open(g, what) ? el("button", { type: "button", className: "tent shut", disabled: true }, picture(shapes), el("strong", { textContent: name }), el("small", { textContent: t("ab Level {0}", SINCE[what]) })) :
+  const booth = (what, name, note, shapes, go, fresh) => !open(g, what) ? el("button", { type: "button", className: "tent shut", disabled: true }, picture(shapes), el("strong", { textContent: name }), el("small", { textContent: t("nach {0} Leveln", number.format(SINCE[what])) })) :
     el("button", { type: "button", className: fresh ? "tent fresh" : "tent", on: { click: () => { noise.open(); noise.pick(); go(); } } }, picture(shapes), el("strong", { textContent: name }), el("small", { textContent: note }));
   const back = () => el("button", { type: "button", className: "solid pale", textContent: t("Zurück zur Karte"), on: { click: () => { plan(); strip.querySelector(".tent:not([disabled])")?.focus({ preventScroll: true }); } } });
   const enter = view => { strip.replaceChildren(); if ($("map-dieter")?.firstChild) placeDieter("stand"); inner.replaceChildren(...view); inner.querySelector("button:not([disabled])")?.focus({ preventScroll: true }); };
   const plan = () => {
-    const { saved } = g, last = Math.ceil(saved.level / ROUND), round = Math.ceil(turned / ROUND), today = feast();
-    const leaf = (by, label) => el("button", { type: "button", className: "turn", "aria-label": label, title: label, textContent: by < 0 ? "‹" : "›", disabled: round + by < 1 || round + by > last, on: { click: () => {
-      turned = Math.min(saved.level, by < 0 ? (round - 1) * ROUND : round * ROUND + 1);
-      world(turned).then(next => { if (!box.open) return; land = next; plan(); }).catch(error => { turned = n; console.error(error); });
-    } } });
-    chart = unroll(g, land, turned, at => { box.close(); pick(at); });
+    const { saved } = g, today = feast(), here = c === chapter(n) && place(n) <= CHAPTERS[c].size ? n : next(saved, c), best = saved.endless[c];
+    const leaf = (by, name) => { const to = c + by; return el("button", { type: "button", className: "turn", "aria-label": name, title: name, textContent: by < 0 ? "‹" : "›", disabled: to < 0 || to >= CHAPTERS.length || !unlocked(saved, to), on: { click: () => {
+      world(to).then(other => { if (!box.open) return; land = other; c = to; plan(); }).catch(error => { console.error(error); });
+    } } }); };
+    chart = unroll(g, land, here, at => { box.close(); pick(at); });
     heading.textContent = land.name;
     strip.replaceChildren(...[
       el("div", { className: "tents" }, booth("wheel", t("Glücksrad"), ready(g) ? t("heute gratis") : t("morgen wieder"), WHEEL, () => enter(wheel(g, back)), ready(g)),
         booth("pig", t("Sparschwein"), t("{0} von {1}", number.format(saved.pig), PIG), PIGGY, () => enter(pig(g, back)), saved.pig >= PIG),
         booth("pass", t("Fleischpass"), t("Stufe {0} von {1}", stage(g), STAGES), PASS, () => enter(pass(g, back)))),
-      el("div", { className: "pager legs" }, last > 1 ? leaf(-1, t("Vorige Karte")) : null, el("p", { className: "where" }, el("strong", { textContent: t("Level {0} bis {1}", number.format((round - 1) * ROUND + 1), number.format(round * ROUND)) }),
-        saved.wins ? el("span", { className: "won-row", textContent: t("Siegesserie: {0}", number.format(saved.wins)) }) : null), last > 1 ? leaf(1, t("Nächste Karte")) : null), today ? el("p", { className: "feast", textContent: FEASTS[today] }) : null].filter(Boolean));
+      el("div", { className: "pager legs" }, leaf(-1, t("Voriges Kapitel")), el("p", { className: "where" }, el("strong", { textContent: c < 3 ? `${called(c)}: ${CHAPTERS[c].play}` : called(c) }),
+        el("span", { textContent: t("{0} von {1} Leveln", number.format(saved.ways[c]), number.format(CHAPTERS[c].size)) }), saved.wins ? el("span", { className: "won-row", textContent: t("Siegesserie: {0}", number.format(saved.wins)) }) : null), leaf(1, t("Nächstes Kapitel"))),
+      done(saved, c) ? el("button", { type: "button", className: "solid pale forever", textContent: best ? t("Endlosmodus, Rekord: Runde {0}", number.format(best)) : t("Endlosmodus"), on: { click: () => { noise.open(); noise.pick(); box.close(); pick((c + 1) * 1000 + 1); } } }) : null, today ? el("p", { className: "feast", textContent: FEASTS[today] }) : null].filter(Boolean));
     inner.replaceChildren(chart.view);
     placeDieter("map-dieter");
     chart.ready();
@@ -99,8 +102,8 @@ export async function map(g, n, pick, first = "") {
 
 /** Nach einem Sieg geht Dieter ein Feld weiter. Fertig, wenn das getan ist, ein Klick kürzt ab. */
 export async function travel(g, from, to) {
-  if (calm.matches || Math.ceil(from / ROUND) !== Math.ceil(to / ROUND)) return;
-  const land = await world(from);
+  if (calm.matches || chapter(from) !== chapter(to)) return;
+  const land = await world(chapter(from));
   if (!g.playing()) return;
   const { view, ready: show, walk, reached } = unroll(g, land, from), box = unfold(g, "journey", el("h2", { className: "unseen", id: "chart-title", textContent: land.name }), view);
   placeDieter("map-dieter");
@@ -128,7 +131,7 @@ function wheel(g, back) {
     if (!ready(g)) return;
     go.disabled = true;
     // Erst eintragen, dann drehen: Wer mittendrin geht, hat seinen Trostpreis trotzdem
-    const prize = some(known(g.saved.level));
+    const prize = some(g.goods());
     g.saved.wheel = g.today();
     g.give([prize]);
     let last = 0;
@@ -182,7 +185,7 @@ const month = () => { const now = new Date(); return now.getFullYear() * 12 + no
 const stage = g => g.saved.season === month() ? Math.min(STAGES, Math.floor(g.saved.meat / NEED)) : 0;
 /** Was es auf Stufe i gibt, aus den Zaubern, die schon bekannt sind */
 const reward = (g, season, i) => {
-  const all = known(g.saved.level), pick = n => all[(season + n) % all.length];
+  const all = g.goods(), pick = n => all[(season + n) % all.length];
   return i === STAGES ? all : i === STAGES / 2 ? [0, 2, 4].map(pick) : [pick(i)];
 };
 /** So viele Sterne kamen dazu -> was es dafür gibt. Eingetragen wird es in give(). */
@@ -248,9 +251,10 @@ export function rate(g, on) {
     const slip = () => { if (n < 5 && !calm.matches) star.style.transform = `translate(${(Math.random() - .5) * 26}px, ${(n % 2 ? -1 : 1) * (22 + Math.random() * 16)}px) rotate(${(Math.random() - .5) * 90}deg)`; };
     const star = el("button", { type: "button", "aria-label": t("{0} von {1} Sternen", n, 5), on: { pointerenter: slip, click: () => {
       if (n < 5) { slip(); noise.refuse(); note.textContent = EXCUSES[tries++ % EXCUSES.length]; return; }
-      g.give([SPELLS[0]]);
+      const [gift] = g.goods();
+      g.give([gift]);
       [...row.children].forEach((one, i) => { one.style.transform = ""; one.disabled = true; one.className = "lit"; noise.star(i % 3 + 1); });
-      note.replaceChildren(t("Fünf Sterne! Danke für deine völlig freie Meinung."), el("span", { className: "gifts" }, ...codes([SPELLS[0]])));
+      note.replaceChildren(t("Fünf Sterne! Danke für deine völlig freie Meinung."), el("span", { className: "gifts" }, ...codes([gift])));
       later.textContent = t("Weiter");
       later.className = "solid go";
       later.focus();
@@ -291,7 +295,9 @@ export async function advert(g, on, reward) {
   const lure = el("button", { type: "button", className: "solid", textContent: call, on: { click: () => { noise.refuse(); told.textContent = t("Netter Versuch, aber auf Reklame klickt man nicht. Gelernt ist gelernt."); } } });
   g.card(el("div", { className: "billboard" }, el("div", { className: "fine" }, el("small", { textContent: t("Reklame") }), count), el("h2", { textContent: headline }), picture(shapes), el("p", { textContent: line }), lure, cross), told);
   lure.focus({ preventScroll: true });
-  for (const n of [5, 4, 3, 2, 3, 2, 1]) { count.textContent = t("Überspringen in {0}", n); noise.tick(); await g.rest(n === 3 ? 900 : 650); }
+  const known = total(g.saved) > 15;   // beim ersten Mal in voller Länge
+  if (known) { dodged = 3; told.textContent = t("Du kennst das ja schon. Wir machen es kurz, das ist mehr, als andere tun."); }
+  for (const n of known ? [3, 2, 3, 1] : [5, 4, 3, 2, 3, 2, 1]) { count.textContent = t("Überspringen in {0}", n); noise.tick(); await g.rest(n === 3 ? 900 : 650); }
   count.textContent = "";
   cross.hidden = false;
   told.textContent = t("Jetzt gibt es ein X. Schnapp es dir!");

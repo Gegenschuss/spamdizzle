@@ -4,21 +4,24 @@
 import { ART, BOSS, INK, MAIL } from "./art.js";
 import { el, graft, number, svg, t } from "./core.js";
 
-/** Was in einem Spielstand steckt: [Level, Sterne, Tag, Level mit drei Sternen, Geheimnisse, gekostete Mails, Rekord]. Dasselbe rechnen web.py (game) und demo/saves.js. */
-export const haul = ({ level, stars, day, lore, mails, best }) => [level, [...stars].reduce((sum, n) => sum + Number(n), 0), day, [...stars.slice(0, 108)].filter(n => n === "3").length, lore.length, mails.length, best[0]?.[0] || 0];
+/** Was in einem Spielstand steckt: [Level, Sterne, Tag, Level mit drei Sternen, Geheimnisse, gekostete Mails, Rekord, geschaffte Level je Kapitel, Endlosrunden je Kapitel].
+ * Dasselbe rechnen web.py (game) und demo/saves.js. */
+export const haul = ({ level, stars, day, lore, mails, best, ways, endless }) => [level, [...stars].reduce((sum, n) => sum + Number(n), 0), day, [...stars].filter(n => n === "3").length, lore.length, mails.length, best[0]?.[0] || 0, ways, endless];
 
-const COPPER = ["#e08a4f", "#f3b98d"], SILVER = ["#c3cfd6", "#eef3f5"], GOLD = ["#f7c232", "#ffe9a0"], done = ([level]) => level - 1;
+const COPPER = ["#e08a4f", "#f3b98d"], SILVER = ["#c3cfd6", "#eef3f5"], GOLD = ["#f7c232", "#ffe9a0"], done = ([level]) => level - 1, way = c => row => row[7][c];
 const WAVES = [["M8 62Q22 48 36 62T64 62T92 62V84Q50 98 8 84Z", "#5cc3d0"], ["M50 12V54M50 14L78 48H50Z", "#fff"], ["M24 52H76L68 66H32Z", "#b97a48"]], STAR = [["M50 10L62 38L92 40L69 60L77 90L50 73L23 90L31 60L8 40L38 38Z", "#ffd21f"]];
 const FEATS = [   // [Name, wofür, wie weit, nötig, Metall, Bild]
   [t("Erster Biss"), t("Level 1 geschafft"), done, 1, COPPER, ART[0]],
-  [t("Hörner gestutzt"), t("Den ersten Endgegner verputzt"), done, 12, COPPER, BOSS],
-  [t("Das Meer ist leer"), t("Das Spam-Meer durchquert"), done, 36, SILVER, WAVES],
-  [t("Ausgekurt"), t("Bad Klischee überstanden"), done, 72, SILVER, [["M18 24H82L54 58V84H70V90H30V84H46V58Z", "#cfe4ff"], ["M31 36H69L50 57Z", "#ff8fa8", INK, 4], ["M66 30L82 6", "", "#2fb36a", 6]]],
-  [t("Ganz am Ende"), t("Die Geschichte zu Ende gebracht"), done, 108, GOLD, [["M12 18H88V82H12Z", "#fff"], ["M62 26H80V48H62Z", "#ff8fa8", INK, 4], ["M22 58H54M22 70H44", "", INK, 5], ["M24 30Q34 22 44 30T56 30", "", "#4a4f66", 4]]],
+  [t("Hörner gestutzt"), t("Den ersten Endgegner verputzt"), row => Math.max(...row[7].slice(0, 3)), 12, COPPER, BOSS],
+  [t("Das Meer ist leer"), t("Das Spam-Meer durchquert"), way(0), 36, SILVER, WAVES],
+  [t("Ausgekurt"), t("Bad Klischee überstanden"), way(1), 36, SILVER, [["M18 24H82L54 58V84H70V90H30V84H46V58Z", "#cfe4ff"], ["M31 36H69L50 57Z", "#ff8fa8", INK, 4], ["M66 30L82 6", "", "#2fb36a", 6]]],
+  [t("Gut verdaut"), t("Einmal durch die Verdauung"), way(2), 36, SILVER, [["M22 14H78V30Q78 46 50 46Q34 46 34 56Q34 64 50 64H70V90H50Q12 90 12 58Q12 28 42 26H22Z", "#ff9cab"], ["M58 76h.1M34 72h.1M26 54h.1", "", INK, 6]]],
+  [t("Ganz am Ende"), t("Das große Püree aufgegessen"), way(3), 12, GOLD, [["M12 18H88V82H12Z", "#fff"], ["M62 26H80V48H62Z", "#ff8fa8", INK, 4], ["M22 58H54M22 70H44", "", INK, 5], ["M24 30Q34 22 44 30T56 30", "", "#4a4f66", 4]]],
   [t("Sterneküche"), t("{0} Level mit drei Sternen", number.format(36)), row => row[3], 36, SILVER, STAR],
-  [t("Blankes Blech"), t("Alle 108 Level mit drei Sternen"), row => row[3], 108, GOLD, [["M22 26V78Q22 90 50 90Q78 90 78 78V26Z", "#dfe8ec"], ["M50 14Q78 14 78 26Q78 38 50 38Q22 38 22 26Q22 14 50 14Z", "#fff"], ["M50 46L55 57L67 58L58 66L61 78L50 71L39 78L42 66L33 58L45 57Z", "#ffd21f", INK, 4]]],
+  [t("Blankes Blech"), t("Alle {0} Level mit drei Sternen", 120), row => row[3], 120, GOLD, [["M22 26V78Q22 90 50 90Q78 90 78 78V26Z", "#dfe8ec"], ["M50 14Q78 14 78 26Q78 38 50 38Q22 38 22 26Q22 14 50 14Z", "#fff"], ["M50 46L55 57L67 58L58 66L61 78L50 71L39 78L42 66L33 58L45 57Z", "#ffd21f", INK, 4]]],
   [t("Einmal quer durchs Postfach"), t("Jede Spammail im Sammelalbum gekostet"), row => row[5], 24, SILVER, MAIL],
   [t("Kalorienbombe"), t("{0} Kalorien in einem Level", number.format(50000)), row => row[6], 50000, SILVER, [["M46 34A30 30 0 1 1 45.900 34Z", "#7d4452"], ["M62 38L72 24Q82 14 90 24", "", INK, 7], ["M30 58Q34 46 46 46", "", "#fff", 7]]],
+  [t("Kein Ende in Sicht"), t("In einem Endlosmodus Runde {0} geschafft", 10), row => Math.max(...row[8]), 10, GOLD, [["M50 50Q30 20 16 34Q4 50 16 66Q30 80 50 50Q70 20 84 34Q96 50 84 66Q70 80 50 50Z", "#fff"], ["M50 50Q30 20 16 34Q4 50 16 66Q30 80 50 50Q70 20 84 34Q96 50 84 66Q70 80 50 50Z", "", "#23c4c0", 5]]],
   [t("Root"), t("Alle {0} Geheimnisse im Terminal gefunden", 52), row => row[4], 52, GOLD, [["M10 18H90V82H10Z", "#2a0713"], ["M24 36L40 50L24 64M48 66H72", "", "#ffd21f", 8]]],
 ];
 export const COUNT = FEATS.length;

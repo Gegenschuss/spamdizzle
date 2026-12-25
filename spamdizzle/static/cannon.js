@@ -1,0 +1,525 @@
+// Klopskanone, die Regeln: Bretter, Flugbahn, Aufprall, Kalorien. Ohne Bild und Ton, damit sich alles durchrechnen lässt.
+
+export const WIDE = 600, HIGH = 800, MOUTH = { x: 300, y: 84 }, BALL = 10.5, PEG = 16.5, THICK = 8.5, TIN = 62, BODY = 64, LAST = 36, FAR = 1.5;
+/** Ab welchem Brett es welchen Zauber gibt. Danach wechseln sie sich ab */
+export const WISH = 8, SINCE = { EXPUNGE: 5, SEARCH: 10, COPY: 15, MOVE: 20, FETCH: 25 };
+/** Würze: Je weniger noch zu tun ist, desto mehr zählt jeder Treffer */
+const GAINS = [[.25, 3], [.6, 2]], WORTH = { spam: 10, mail: 1, spell: 1, quit: 50, dear: 0 }, REST = 800;
+/** Was Können bringt: FIRST, wenn der Klops als Erstes Spam trifft, MORE für den dritten und jeden weiteren Spam. Ab EXTRA Spam gibt es je einen Klops dazu */
+export const FIRST = 100, MORE = 150, EXTRA = [6, 10], SLOTS = [500, 750, 1000, 750, 500], BLAST = 98, FED = 3;
+const SPEED = 640, FALL = 560, BOUNCE = .8, DT = 1 / 300, TURN = Math.PI * 2;
+
+/** Zufall, der sich wiederholen lässt */
+export const dice = seed => () => { seed = seed + 0x6D2B79F5 | 0; let x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; };
+
+// --- Bausteine für die Bretter. half: halbe Länge, 0 ist ein runder Stift, sonst ein Würstchen in Richtung turn ---
+
+const times = (n, make) => Array.from({ length: n }, (_, i) => make(i)), mod = (a, n) => (a % n + n) % n;
+const peg = (x, y, kind = "mail") => ({ x, y, half: 0, turn: 0, kind }), bar = (x, y, half, turn = 0, kind = "mail") => ({ x, y, half, turn: turn * TURN, kind });
+const row = (x, y, dx, dy, n) => times(n, i => peg(x + dx * i, y + dy * i)), dash = (x, y, dx, n, half = 14) => times(n, i => bar(x + dx * i, y, half));
+const ring = (cx, cy, r, n, from = 0, high = r) => times(n, i => peg(cx + Math.cos((from + i / n) * TURN) * r, cy + Math.sin((from + i / n) * TURN) * high));
+const wave = (y, n, high = 16, from = 60, to = 540, late = 0) => times(n, i => peg(from + (to - from) * i / (n - 1), y + Math.sin(i * 1.3 + late) * high));
+/** Würstchen dicht an dicht auf einem Bogen von a nach b (Bruchteile einer Umdrehung, 0 ist rechts, .25 unten). gap: Luft dazwischen */
+function arc(cx, cy, rx, ry, a, b, half = 14, gap = 3) {
+  const fine = 600, at = i => { const w = (a + (b - a) * i / fine) * TURN; return [cx + Math.cos(w) * rx, cy + Math.sin(w) * ry, Math.atan2(Math.cos(w) * ry, -Math.sin(w) * rx)]; };
+  const way = [0];
+  for (let i = 1; i <= fine; i++) way.push(way[i - 1] + Math.hypot(at(i)[0] - at(i - 1)[0], at(i)[1] - at(i - 1)[1]));
+  const whole = b - a >= .999, long = way[fine], step = (half + THICK) * 2 + gap, n = Math.floor((long + (whole ? 0 : gap)) / step);
+  return times(n, i => { const goal = long * (i + .5) / n, [x, y, turn] = at(way.findIndex(one => one >= goal)); return { ...bar(x, y, half), turn }; });
+}
+/** Stifte gleich weit auseinander auf einem Linienzug */
+function chain(points, gap) {
+  const way = [0], out = [];
+  for (let i = 1; i < points.length; i++) way.push(way[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+  const long = way[way.length - 1], n = Math.round(long / gap);
+  for (let k = 0; k <= n; k++) {
+    const at = long * k / n, i = Math.max(1, way.findIndex(one => one >= at - .01)), part = (at - way[i - 1]) / (way[i] - way[i - 1]);
+    out.push(peg(points[i - 1][0] + (points[i][0] - points[i - 1][0]) * part, points[i - 1][1] + (points[i][1] - points[i - 1][1]) * part));
+  }
+  return out;
+}
+const bow = (cx, cy, rx, ry, a, b, gap) => chain(times(90, i => { const w = (a + (b - a) * i / 89) * TURN; return [cx + Math.cos(w) * rx, cy + Math.sin(w) * ry]; }), gap);
+/** Was zu dicht an etwas anderem läge, fällt weg */
+const spaced = (some, gap = 5) => some.reduce((out, one) => out.some(other => !other.half && !one.half && Math.hypot(other.x - one.x, other.y - one.y) < PEG * 2 + gap) ? out : [...out, one], []);
+
+// --- Bewegung: way sagt, wo ein Stift zu welcher Zeit ist ---
+
+const around = (cx, cy, angle) => one => { const r = Math.hypot(one.x - cx, one.y - cy), at = Math.atan2(one.y - cy, one.x - cx); return time => { const a = angle(time); return [cx + Math.cos(at + a) * r, cy + Math.sin(at + a) * r, one.turn + a]; }; };
+const moved = (some, make) => some.map(one => ({ ...one, way: make(one) }));
+const spin = (cx, cy, speed, some) => moved(some, around(cx, cy, time => time * speed));
+const swing = (cx, cy, wide, speed, late, some) => moved(some, around(cx, cy, time => Math.sin(time * speed + late) * wide));
+const sway = (wide, speed, late, some) => moved(some, one => time => [one.x + Math.sin(time * speed + late) * wide, one.y, one.turn]);
+const bob = (high, speed, late, some) => moved(some, one => time => [one.x, one.y + Math.sin(time * speed + late) * high, one.turn]);
+const march = (speed, low, high, some) => moved(some, one => time => [low + mod(one.x - low + speed * time, high - low), one.y, one.turn]);
+const roll = (speed, low, high, some) => moved(some, one => time => [one.x, low + mod(one.y - low + speed * time, high - low), one.turn]);
+const pulse = (cx, cy, part, speed, late, some) => moved(some, one => time => { const by = 1 + Math.sin(time * speed + late) * part; return [cx + (one.x - cx) * by, cy + (one.y - cy) * by, one.turn]; });
+const blink = (on, off, late, some) => some.map((one, i) => ({ ...one, blink: [on, off, late + i % 2 * (on + off) / 2] }));
+
+// --- Die Motive ---
+
+const flower = (x, y) => ring(x, y, 41, 6, .08);
+const isle = (x, y, n = 7) => [...ring(x, y, 74, n, .04, 40).filter(one => one.y > y - 34), bar(x, y - 22, 15, .22), { ...bar(x - 22, y - 46, 11, .92) }, { ...bar(x + 24, y - 45, 11, .08) }];
+const bottle = (x, y) => [bar(x - 46, y + 11, 22, .25), bar(x + 46, y + 11, 22, .25), peg(x, y - 62), peg(x - 24, y - 27), peg(x + 24, y - 27), peg(x, y + 14), peg(x - 22, y + 56), peg(x + 22, y + 56)];
+/** Ein Werbefenster: oben der Balken, unten lauter Knöpfe, die alle dasselbe tun */
+const popup = (x, y) => [...dash(x - 46, y - 62, 46, 3, 13), peg(x - 62, y - 14), peg(x + 62, y - 14), peg(x - 62, y + 40), peg(x, y + 52), peg(x + 62, y + 40)];
+const hook = (x, y) => [...row(x, y, 0, 46, 5), ...ring(x - 42, y + 194, 42, 8).slice(1, 5)];
+const die = (x, y, n) => [[0, 0], [-34, -34], [34, 34], [34, -34], [-34, 34], [-34, 0], [34, 0]].filter((_, i) => i ? i <= n - n % 2 : n % 2).map(([a, b]) => peg(x + a, y + b));
+const grave = (x, y) => [...arc(x, y, 46, 50, .5, 1, 13, 4), bar(x - 46, y + 30, 14, .25), bar(x + 46, y + 30, 14, .25), peg(x, y + 4), peg(x, y + 48)];
+const cookie = (x, y, r = 78) => [...arc(x, y, r, r, .03, .85, 14, 6), ...ring(x, y, r * .47, 4, .1)];
+const at = () => { const line = times(122, i => { const w = .3 + i / 199 * 9.1, r = 122 + w * 13.5; return [300 + Math.cos(w) * r, 420 + Math.sin(w) * r]; }); return [...ring(300, 420, 64, 6), peg(300, 420), ...chain(line, 57)]; };
+const heart = (x, y, s) => chain(times(60, i => { const w = i / 60 * TURN; return [x + 16 * Math.sin(w) ** 3 * s, y - (13 * Math.cos(w) - 5 * Math.cos(2 * w) - 2 * Math.cos(3 * w) - Math.cos(4 * w)) * s]; }), 47);
+const arms = (n, from, to, step, bend) => times(n, k => times(Math.floor((to - from) / step) + 1, i => { const w = (k / n + i * bend) * TURN, r = from + i * step; return peg(300 + Math.cos(w) * r, 430 + Math.sin(w) * r); })).flat();
+/** Rund um einen Endgegner: Regale, ein Ablagekorb, eine Brandung */
+const ARENAS = [
+  () => [...row(48, 200, 0, 74, 7), ...row(552, 200, 0, 74, 7), ...row(108, 240, 0, 148, 3), ...row(492, 240, 0, 148, 3), ...row(150, 655, 75, 0, 5), ...row(112, 595, 376, 0, 2)],
+  () => [...bow(300, 410, 235, 230, .08, .42, 60), ...bow(300, 410, 235, 215, .56, .67, 60), ...bow(300, 410, 235, 215, .83, .94, 60), ...bow(300, 410, 165, 165, .06, .44, 62), ...row(48, 640, 58, 40, 2), ...row(552, 640, -58, 40, 2), ...row(48, 420, 0, 80, 2), ...row(552, 420, 0, 80, 2)],
+  () => [...[0, 1, 2].flatMap(i => [...bob(16, 1.2, i, wave(560 + i * 62, 6, 8, 45 + i % 2 * 22, 555 - i % 2 * 22, i))]), ...row(50, 215, 0, 78, 4), ...row(550, 215, 0, 78, 4), ...row(108, 254, 0, 78, 3), ...row(492, 254, 0, 78, 3), peg(170, 215, "spring"), peg(430, 215, "spring")],
+];
+
+/** Alle Bretter der Reihe nach. place: wo in der Verdauung (cannon-view.js malt danach den Hintergrund), was dort herumliegt, wurde einmal verschluckt, balls: Klopse, spam und sorts: wie viel und was,
+ * need, triples, points, boss: das Ziel, wenn es nicht „aller Spam“ ist. locks: Kettenbriefe (links: so viele Schlösser hängen dran), masks: verkleidet als Post,
+ * dears: Omas Briefe, spread: Newsletter leiten sich weiter, magnets: [x, y, Weite, Zug], pipes: je zwei Enden, fog: Nebelbänke */
+const BOARDS = [
+  { place: 0, balls: 8, spam: 7, sorts: [1, 5], pegs: () => [...wave(265, 6), ...wave(380, 5, 16, 105, 495, 1), ...wave(495, 6, 16, 60, 540, 2), ...wave(610, 5, 16, 105, 495, 3)] },
+  { place: 0, balls: 8, spam: 6, sorts: [5, 1, 2], pegs: () => [...arc(300, 345, 118, 112, .5, 1, 14, 5), ...row(182, 385, 0, 58, 4), ...row(418, 385, 0, 58, 4), ...dash(255, 385, 45, 3, 13), ...row(240, 470, 60, 0, 3), ...row(240, 560, 60, 0, 3),
+    ...row(75, 260, 0, 105, 4), ...row(525, 260, 0, 105, 4), ...row(130, 655, 113, 0, 4)] },
+  { place: 1, balls: 11, triples: 3, spam: 18, sorts: [1, 5], tight: true, pegs: () => [[130, 275], [470, 275], [300, 395], [125, 520], [475, 520], [300, 625]].flatMap(([x, y]) => flower(x, y)) },
+  { place: 1, balls: 10, spam: 8, locks: 2, sorts: [4, 2, 1], pegs: () => [...isle(135, 300), ...isle(450, 345), ...isle(190, 525), ...isle(455, 610), peg(300, 250), peg(320, 440), peg(300, 660), peg(60, 420), peg(60, 640)] },
+  { place: 1, balls: 8, spam: 7, locks: 3, sorts: [2, 5, 1], pegs: () => spaced([[140, 265], [246, 372], [354, 479], [460, 586]].flatMap(([x, y], i) => ring(x, y, 74, 9, i * .055)).concat(row(440, 250, 60, 70, 3), row(60, 480, 62, 78, 3))) },
+  { place: 2, balls: 10, spam: 10, sorts: [2, 3, 1], pegs: () => [[115, 290, 0], [300, 415, 2], [485, 290, 4], [120, 580, 3], [480, 580, 1]].flatMap(([x, y, late]) => bob(26, 1.1, late, bottle(x, y))) },
+  { place: 2, balls: 8, need: { 2: 11, 5: 11 }, spam: 17, sorts: [2, 5, 3], quit: true, pegs: () => times(5, i => sway(34, .9, i % 2 * Math.PI, wave(225 + i * 104, i % 2 ? 6 : 7, 14, i % 2 ? 90 : 48, i % 2 ? 510 : 552, i))).flat() },
+  { place: 2, balls: 8, points: 6500, spam: 16, sorts: [2, 3, 4], quit: true, pegs: () => [...chain([[128, 575], [92, 270], [210, 415], [300, 235], [390, 415], [508, 270], [472, 575]], 52), ...dash(156, 640, 48, 7, 14), ...ring(300, 500, 46, 5, .05), ...row(205, 520, 190, 0, 2), ...row(255, 690, 90, 0, 2)] },
+  { place: 3, balls: 10, spam: 11, locks: 3, sorts: [2, 1, 4], quit: true, pegs: () => [bar(165, 445, 74, .25, "rock"), bar(435, 445, 74, .25, "rock"), ...sway(70, .8, 0, [bar(300, 315, 34, 0, "rock")]), ...row(212, 385, 58.500, 0, 4), ...row(241, 455, 59, 0, 3), ...row(212, 525, 58.500, 0, 4),
+    ...row(105, 235, 0, 78, 6), ...row(495, 235, 0, 78, 6), ...row(150, 262, 300, 0, 2), ...row(195, 655, 70, 0, 4)] },
+  { place: 3, balls: 8, spam: 15, sorts: [4, 1, 5], quit: true, pegs: () => [...swing(172, 170, .17, 1.1, 0, hook(172, 215)), ...swing(345, 170, .16, 1, 2, hook(345, 285)), ...swing(520, 170, .17, 1.2, 4, hook(520, 215)), ...row(70, 640, 92, 0, 6)] },
+  { place: 4, balls: 7, spam: 14, masks: 5, sorts: [4, 1, 2], quit: true, pegs: () => [...bow(225, 440, 170, 118, .09, .91, 58), peg(130, 405), ...chain([[418, 402], [540, 326], [540, 554], [418, 478]], 61), ...arc(262, 445, 48, 66, .3, .7, 14),
+    ...arc(420, 236, 50, 50, 0, .56, 12), ...row(476, 200, 6, -40, 2), ...row(85, 225, 72, 14, 3), ...row(120, 640, 90, 14, 3), ...row(490, 640, -90, 14, 2)] },
+  { place: 5, balls: 6, boss: { hp: 3800, wide: 70, speed: .8, y: 400, every: 3, acts: ["away"] }, spam: 14, sorts: [4, 1, 5], pegs: ARENAS[0] },
+
+  { place: 6, balls: 10, triples: 3, spam: 17, sorts: [4, 2, 1], quit: true, tight: true, pegs: () => [...at(), ...row(60, 215, 62, -14, 2), ...row(540, 215, -62, -14, 2), ...arc(60, 660, 90, 90, -.22, -.02), ...arc(540, 660, 90, 90, -.48, -.28)] },
+  { place: 9, balls: 8, spam: 11, sorts: [3, 5, 2], quit: true, pegs: () => [...die(130, 280, 5), ...die(470, 280, 6), ...die(300, 410, 5), ...die(130, 560, 6), ...die(470, 560, 4), peg(300, 260, "spring"), peg(130, 420, "spring"), peg(470, 420, "spring"), peg(300, 590, "spring"), ...row(225, 680, 150, 0, 2)] },
+  { place: 7, balls: 6, points: 6000, spam: 17, sorts: [3, 2, 5], quit: true, pegs: () => [...spin(300, 430, .42, ring(300, 430, 196, 14)), ...spin(300, 430, -.62, arc(300, 430, 126, 126, 0, 1, 16, 26)), ...spin(300, 430, .9, ring(300, 430, 66, 5)), peg(300, 430, "spring"),
+    ...arc(55, 705, 92, 92, -.23, -.02), ...arc(545, 705, 92, 92, -.48, -.27), ...row(56, 230, 52, -32, 2), ...row(544, 230, -52, -32, 2)] },
+  { place: 8, balls: 6, spam: 17, sorts: [3, 1, 5], quit: true, pegs: () => [[170, 62], [300, -78], [430, 94]].flatMap(([x, speed]) => roll(speed, 205, 685, row(x, 215, 0, 80, 6))).concat(row(60, 260, 0, 95, 5), row(540, 260, 0, 95, 5), [[235, 300], [365, 420], [235, 540], [365, 640]].map(([x, y]) => bar(x, y, 12))) },
+  { place: 6, balls: 6, need: { 2: 8, 3: 8 }, spam: 17, sorts: [3, 2, 1], locks: 4, quit: true, pegs: () => spaced([...heart(150, 330, 5.6), ...chain([[450, 235], [530, 330], [450, 425], [370, 330], [450, 235]], 46), ...ring(300, 520, 42, 6), ...ring(228, 610, 38, 5, .1), ...ring(372, 610, 38, 5), ...row(70, 500, 0, 85, 3), ...row(530, 500, 0, 85, 3), peg(300, 240)]) },
+  { place: 8, balls: 9, spam: 11, sorts: [2, 5, 3], quit: true, pegs: () => [bar(188, 292, 48, -.07, "rock"), bar(412, 292, 48, .07, "rock"), ...sway(110, .9, 0, [bar(300, 368, 40, 0, "rock")]), ...row(130, 430, 68, 0, 6), ...row(164, 505, 68, 0, 5), ...row(130, 580, 68, 0, 6), ...row(164, 655, 68, 0, 5),
+    ...row(60, 330, 0, 80, 4), ...row(540, 330, 0, 80, 4), peg(300, 215), peg(258, 222), peg(342, 222)] },
+  { place: 10, balls: 6, spam: 14, sorts: [1, 4, 3], quit: true, magnets: [[300, 400, 130, 1500], [110, 600, 105, 1300], [490, 600, 105, 1300]], pegs: () => [...ring(300, 400, 104, 10), ...ring(110, 600, 72, 7, .1), ...ring(490, 600, 72, 7, .1), ...ring(110, 330, 48, 6), ...ring(490, 330, 48, 6), ...row(245, 655, 110, 0, 2), ...row(220, 235, 160, 0, 2)] },
+  { place: 7, balls: 9, triples: 3, spam: 18, sorts: [5, 2, 4], quit: true, tight: true, magnets: [[300, 430, 190, 1500]], pegs: () => [...spin(300, 430, .35, spaced(arms(4, 62, 230, 42, .055))), ...row(48, 215, 58, -18, 2), ...row(552, 215, -58, -18, 2), ...row(48, 690, 70, 0, 2), ...row(552, 690, -70, 0, 2)] },
+  { place: 7, balls: 6, spam: 14, sorts: [5, 1, 2], quit: true, pegs: () => times(6, i => march(i % 2 ? 46 : -38, -45, 645, times(7, k => k % 3 === i % 3 ? bar(-5 + k * 98, 235 + i * 86, 20) : peg(-5 + k * 98, 235 + i * 86)))).flat() },
+  { place: 10, balls: 10, spam: 10, sorts: [3, 4, 5], locks: 1, quit: true, pegs: () => times(6, i => blink(2.2, 1.3, i * .6, row(i % 2 ? 98 : 58, 240 + i * 84, 80.5, 0, i % 2 ? 6 : 7))).flat() },
+  { place: 6, balls: 7, need: { 5: 8 }, spam: 17, sorts: [5, 4, 1], locks: 5, links: 2, quit: true, pegs: () => [...grave(115, 300), ...grave(300, 385), ...grave(485, 300), ...grave(115, 545), ...grave(300, 620), ...grave(485, 545), ...row(207, 270, 186, 0, 2), ...row(208, 480, 184, 0, 2), ...row(38, 420, 77, 0, 3), ...row(562, 420, -77, 0, 3), ...row(48, 655, 504, 0, 2)] },
+  { place: 11, balls: 6, boss: { hp: 5300, wide: 0, speed: 0, y: 410, every: 3, acts: ["shield"] }, spam: 15, sorts: [1, 2, 3], pegs: ARENAS[1] },
+
+  { place: 12, balls: 6, spam: 16, sorts: [4, 1, 2], quit: true, pegs: () => spaced([...chain([[60, 400], [150, 520], [330, 250]], 50), ...chain([[270, 500], [340, 585], [545, 290]], 50), ...row(70, 250, 72, 0, 3), ...row(420, 640, 62, 0, 3), ...row(100, 640, 72, 14, 4), peg(530, 480), peg(560, 560)]) },
+  { place: 12, balls: 8, triples: 3, spam: 18, sorts: [1, 3, 5], dears: 5, quit: true, pegs: () => [...spin(166, 385, .55, [...ring(166, 385, 108, 9), ...ring(166, 385, 52, 4)]), ...spin(434, 385, -.55, [...ring(434, 385, 108, 9), ...ring(434, 385, 52, 4)]), ...spin(300, 610, .8, ring(300, 610, 70, 6)), ...row(60, 590, 60, 60, 2), ...row(540, 590, -60, 60, 2), peg(300, 230), peg(300, 440)] },
+  { place: 15, balls: 6, spam: 14, sorts: [1, 2, 3], dears: 2, spread: true, quit: true, pegs: () => spaced([...chain([[70, 280], [530, 280], [530, 600], [70, 600], [70, 280]], 57), ...chain([[70, 280], [300, 460], [530, 280]], 57), ...chain([[70, 600], [215, 470]], 57), ...chain([[530, 600], [385, 470]], 57), ...row(190, 675, 73, 0, 4)], 12) },
+  { place: 13, balls: 6, points: 8000, spam: 17, sorts: [5, 3, 4], quit: true, fog: [[130, 300, 120], [430, 380, 140], [200, 540, 130], [470, 620, 110]], pegs: () => [...times(4, i => chain([[55, 245 + i * 125], [180, 300 + i * 125], [300, 245 + i * 125], [420, 300 + i * 125], [545, 245 + i * 125]], 58)).flat()].filter(({ y }) => y < 700) },
+  { place: 14, balls: 7, spam: 15, sorts: [2, 4, 1], locks: 4, quit: true, pipes: [[[75, 395], [525, 520]], [[525, 330], [46, 575]]], pegs: () => [bar(74, 438, 50, .05, "rock"), bar(526, 438, 50, -.05, "rock"), ...ring(300, 300, 78, 8), ...row(130, 260, 0, 70, 2), ...row(470, 260, 0, 70, 2), ...ring(150, 590, 58, 6, .1), ...ring(450, 590, 58, 6, .1), ...row(255, 520, 90, 0, 2), ...row(255, 660, 90, 0, 2), peg(300, 590), peg(190, 385), peg(410, 385)] },
+  { place: 13, balls: 8, spam: 15, sorts: [2, 1, 4], quit: true, pegs: () => [...sway(52, .95, 0, [bar(112, 425, 42, 0, "fire"), bar(300, 425, 42, 0, "fire"), bar(488, 425, 42, 0, "fire")]), ...wave(240, 6, 14), ...wave(330, 5, 14, 105, 495), ...wave(520, 6, 14), ...wave(605, 5, 14, 105, 495), ...wave(685, 4, 8, 150, 450)] },
+  { place: 13, balls: 6, need: { 3: 10, 5: 10 }, spam: 17, sorts: [3, 5, 1], dears: 2, quit: true, pegs: () => [...spin(300, 420, .5, times(3, i => { const w = i / 3 * TURN; return { ...bar(300 + Math.cos(w) * 132, 420 + Math.sin(w) * 132, 50, 0, "fire"), turn: w + TURN / 4 }; })), ...ring(300, 420, 70, 7), ...ring(300, 420, 24, 1), ...ring(300, 420, 212, 14, .03)] },
+  { place: 14, balls: 8, spam: 18, sorts: [3, 4, 5, 1], spread: true, quit: true, pegs: () => [...sway(46, .9, 0, popup(165, 270)), ...sway(46, 1.1, 2, popup(435, 310)), ...sway(50, 1, 4, popup(165, 480)), ...sway(46, .8, 1, popup(435, 525)), ...row(165, 672, 90, 0, 4)] },
+  { place: 15, balls: 6, need: { 3: 6, 1: 5 }, spam: 17, sorts: [3, 1, 5], dears: 4, quit: true, pegs: () => [...pulse(140, 310, .12, 1.4, 0, cookie(140, 310)), ...pulse(445, 330, .12, 1.4, 2, cookie(445, 330)), ...pulse(290, 555, .12, 1.4, 4, cookie(290, 555)), peg(295, 250, "spring"), peg(70, 520, "spring"), peg(525, 540, "spring"), ...row(60, 620, 58, 48, 2), ...row(540, 640, -58, 38, 2), ...row(290, 390, 0, 44, 2), peg(232, 212), peg(352, 212), peg(545, 440), peg(45, 425), peg(200, 690), peg(385, 690)] },
+  { place: 15, balls: 8, spam: 15, sorts: [4, 2, 5], locks: 4, masks: 3, quit: true, pegs: () => [bar(262, 520, 110, .268, "rock"), bar(338, 520, 110, .232, "rock"), ...spin(300, 330, .7, [...row(362, 330, 38, 0, 4), ...row(238, 330, -38, 0, 4)]), ...ring(300, 330, 30, 1).map(one => ({ ...one, x: 300 })),
+    ...bob(18, 1.2, 0, wave(560, 3, 10, 50, 180)), ...bob(18, 1.2, 2, wave(560, 3, 10, 420, 550)), ...bob(18, 1.2, 1, wave(645, 3, 10, 70, 200)), ...bob(18, 1.2, 3, wave(645, 3, 10, 400, 530)), ...row(300, 480, 0, 62, 3), ...row(48, 230, 0, 80, 3), ...row(552, 230, 0, 80, 3)] },
+  { place: 15, balls: 7, spam: 16, sorts: [5, 3, 2], locks: 4, dears: 3, masks: 2, quit: true, pegs: () => [...[[0, .19], [.31, .5], [.56, .69], [.81, .94]].flatMap(([a, b]) => arc(300, 230, 195, 42, a, b, 15, 6)), ...row(100, 318, 0, 66, 5), ...row(500, 318, 0, 66, 5), ...bow(300, 622, 190, 60, .06, .44, 64),
+    ...ring(215, 395, 44, 5, .15), ...ring(385, 395, 44, 5, .15), ...arc(300, 500, 92, 46, .04, .46, 15), peg(245, 568), peg(355, 568)] },
+  { place: 16, balls: 8, boss: { hp: 5000, wide: 105, speed: .9, y: 390, every: 3, acts: ["chain", "shield", "away"] }, spam: 16, sorts: [4, 3, 2, 1], pegs: ARENAS[2] },
+];
+/** Die drei im Püree mischen, was sich bisher nie begegnet ist: Feuer im Sodbrennen, ein Glücksrad im Strudel, Fließbänder in dicker Luft */
+const HARD = [
+  { place: 5, balls: 7, spam: 15, sorts: [1, 2, 3, 4], locks: 5, dears: 5, quit: true, pegs: () => [...sway(76, 1.2, 0, [bar(150, 440, 62, 0, "fire"), bar(450, 440, 62, 0, "fire")]), ...times(6, i => sway(30, 1.1, i % 2 * Math.PI, row(i % 2 ? 90 : 50, 225 + i * 88 + (i > 2 ? 12 : -8), 84, 0, i % 2 ? 6 : 7))).flat()] },
+  { place: 3, balls: 5, need: { 3: 13, 2: 13 }, spam: 21, sorts: [3, 2, 4], locks: 7, dears: 5, masks: 4, quit: true, magnets: [[300, 430, 150, 1300]], pegs: () => [...spin(300, 430, .7, ring(300, 430, 200, 15)), ...spin(300, 430, -1, ring(300, 430, 130, 9)), ...spin(300, 430, 1.3, ring(300, 430, 62, 5)), peg(300, 430, "spring"), ...row(56, 225, 54, -30, 2), ...row(544, 225, -54, -30, 2), ...row(56, 680, 60, 0, 2), ...row(544, 680, -60, 0, 2)] },
+  { place: 13, balls: 7, spam: 15, sorts: [5, 1, 4], locks: 3, spread: true, quit: true, fog: [[150, 330, 130], [450, 480, 140], [170, 620, 120]], pipes: [[[60, 690], [300, 210]], [[540, 690], [300, 460]]], pegs: () => times(5, i => march(i % 2 ? 52 : -44, -45, 645, times(7, k => k % 4 === i % 4 ? bar(-5 + k * 98, 250 + i * 92, 20) : peg(-5 + k * 98, 250 + i * 92)))).flat() },
+];
+/** Endlos: diese Bretter im Wechsel, von Runde zu Runde mehr Spam, mehr Ketten, mehr Tempo, weniger Klopse */
+const LOOP = [13, 14, 16, 19, 10, 22, 25, 26, 9, 28, 34, 15, 31, 20, 30, 33, 21, 17, 32, 29, 11, 27, 18, 35];
+
+/** Welche Betreffzeile ab Brett WISH gesucht wird, eine Nummer aus CLASSICS. Jede kommt dran, die schwerste zuletzt */
+const WISHES = [13, 16, 14, 11, 10, 16, 17, 12, 15, 12, 17, 13, 14, 11, 18, 10, 12, 16, 15, 11, 18, 13, 10, 15, 19, 14, 14, 17, 16];
+
+/** Alles, was über Brett k feststeht. wish: die gesuchte Betreffzeile, eine Nummer aus CLASSICS */
+export function plan(k, hard = false) {
+  const known = Object.keys(SINCE).filter(name => hard || SINCE[name] <= k), names = Object.keys(SINCE);
+  const spell = known.length ? SINCE[names[known.length - 1]] === k ? names[known.length - 1] : known[(k * 2 + (hard ? 1 : 0)) % known.length] : "";
+  if (hard) return { k, hard, pace: 1, spell, wish: [16, 12, 14][(k - 1) % 3], ...HARD[(k - 1) % 3] };
+  if (k <= LAST) return { k, hard, pace: 1, spell, wish: WISHES[k - WISH] ?? -1, ...BOARDS[k - 1] };
+  const round = k - LAST - 1, base = LOOP[round % LOOP.length], one = BOARDS[base - 1], more = Math.floor(round / 3), { need, triples, points } = one;
+  return { k, hard, spell, wish: WISHES[base - WISH], ...one, pace: 1 + round * .025, balls: Math.max(4, one.balls + 1 - Math.floor(round / 6)), spam: one.spam + Math.min(8, more), locks: Math.min(12, (one.locks || 0) + more), dears: Math.min(6, (one.dears || 0) + Math.floor(round / 3)),
+    ...need && { need: Object.fromEntries(Object.entries(need).map(([sort, n]) => [sort, n + Math.min(4, Math.floor(more / 2))])) }, ...triples && { triples: triples + Math.min(3, Math.floor(round / 5)) }, ...points && { points: Math.round(points * (1 + round * .08)) } };
+}
+/** Ab wie vielen Kalorien es zwei und drei Sterne gibt, ausgemessen mit mittelguten Testspielern */
+const BARS = [[4500, 6500], [4000, 6000], [8500, 12000], [4000, 6000], [4000, 6000], [4500, 6500], [8500, 12000], [8500, 12000], [5500, 8000], [6500, 9500], [6000, 8500], [6500, 9000],
+  [8500, 12000], [5000, 7500], [8500, 12000], [8000, 11500], [7500, 10500], [5500, 8000], [7000, 11500], [8500, 12000], [7500, 10500], [5500, 8000], [6000, 8500], [7000, 10000],
+  [7500, 11000], [8500, 12000], [6500, 10500], [8500, 12000], [7000, 10000], [6000, 8500], [8500, 12000], [7000, 10000], [6000, 8500], [6000, 8500], [6000, 9000], [8500, 12000]];
+const HARD_BARS = [[6500, 9500], [8500, 12000], [7500, 10500]];
+export const bars = (k, hard = false) => (hard ? HARD_BARS[(k - 1) % 3] : BARS[k - 1]) || [5000, 9000];
+
+export class Board {
+  /** help: 0 bis 4, wie oft es hier schon schiefging. extra: so viele Klopse mehr. change: andere Vorgaben als in plan(), nur zum Prüfen */
+  constructor(k, { seed = 1, hard = false, help = 0, extra = 0, change = {} } = {}) {
+    this.random = dice(seed);
+    this.plan = { ...plan(k, hard), ...change };
+    const { spam, sorts, need, tight, boss, points, triples, locks = 0, links = 1, masks = 0, dears = 0, spell } = this.plan;
+    Object.assign(this, { k, help, time: 0, balls: this.plan.balls + help + extra, fed: 0, score: 0, flying: [], state: "aim", events: [], fever: false, waiting: null, auto: null, again: 0, guide: 0, shot: null, shots: 0, missed: 0, best: 0, wished: false, triples: 0, eaten: {}, boss: null, rest: 0 });
+    this.goal = points ? Math.round(points * (1 - help * .08)) : 0;
+    if (boss) this.boss = { x: WIDE / 2, y: boss.y, vx: 0, vy: 0, half: 0, turn: 0, hp: Math.round(boss.hp * (1 - help * .06)), full: Math.round(boss.hp * (1 - help * .06)), away: false, sore: -1, acts: 0 };
+    this.pegs = spaced(this.plan.pegs(), 1).map((one, id) => ({ ...one, id, hit: false, gone: false, off: false, vx: 0, vy: 0, lock: 0, mask: false, when: -9 }));
+    this.move(0);
+    // Gleiches liegt in Grüppchen beieinander, damit sich ein Dreier planen lässt
+    const free = this.mixed(this.pegs.filter(one => !one.half && one.kind === "mail")), near = (from, list) => list.reduce((a, b) => Math.hypot(b.x - from.x, b.y - from.y) < Math.hypot(a.x - from.x, a.y - from.y) ? b : a);
+    const spare = need ? spam - Object.values(need).reduce((a, b) => a + b, 0) : 0, quota = sorts.map((sort, i) => need ? need[sort] ? need[sort] + 1 : spare - Object.keys(need).length : Math.floor((spam + i) / sorts.length));
+    const chosen = tight ? free : free.splice(0, spam);
+    quota.forEach((many, i) => {
+      const nest = chosen[0];
+      for (let n = 0; n < many && chosen.length; n++) { const one = near(nest, chosen); chosen.splice(chosen.indexOf(one), 1); this.spoil(one, sorts[i]); }
+    });
+    const bad = this.mixed(this.pegs.filter(one => one.kind === "spam"));
+    bad.splice(0, locks).forEach(one => { one.lock = links; });
+    bad.splice(0, masks).forEach(one => { one.mask = true; });
+    free.splice(0, dears).forEach(one => { one.kind = "dear"; });
+    if (spell) free.filter(one => one.y > 280).slice(0, (hard || k > 12) && (need || points || triples) ? 1 : 2).forEach(one => { one.kind = "spell"; });
+    this.hide();
+  }
+  spoil(one, sort) { Object.assign(one, { kind: "spam", sort, hit: false, gone: false, lock: 0, mask: false }); }
+  mixed(list) { const out = [...list]; for (let i = out.length - 1; i > 0; i--) { const k = Math.floor(this.random() * (i + 1)); [out[i], out[k]] = [out[k], out[i]]; } return out; }
+  hide() {   // Der Knopf zum Abbestellen ist nach jedem Klops woanders
+    for (const one of this.pegs) if (one.kind === "quit") one.kind = "mail";
+    const free = this.plan.quit ? this.pegs.filter(one => one.kind === "mail" && !one.gone && !one.half) : [];
+    if (free.length) free[Math.floor(this.random() * free.length)].kind = "quit";
+  }
+  /** Was noch fehlt, Ziel für Ziel. Alles 0: geschafft */
+  get left() {
+    const { need, triples, points } = this.plan;
+    if (this.boss) return [this.boss.hp];
+    if (need) return Object.entries(need).map(([sort, n]) => Math.max(0, n - (this.eaten[sort] || 0)));
+    if (triples) return [Math.max(0, triples - this.triples)];
+    if (points) return [Math.max(0, this.goal - this.score - (this.shot && this.state === "fly" ? this.shot.sum * this.shot.hits.length : 0))];
+    return [this.pegs.reduce((n, one) => n + (one.kind === "spam" && !one.hit && !one.gone), 0)];
+  }
+  /** Wie viel das von allem ist, 0 bis 1 */
+  get share() {
+    const { need, triples, points, spam } = this.plan, sum = list => list.reduce((a, b) => a + b, 0);
+    return sum(this.left) / (this.boss ? this.boss.full : need ? sum(Object.values(need)) : triples || (points ? this.goal : spam));
+  }
+  get gain() { const { share } = this; return GAINS.find(([part]) => share <= part)?.[1] || 1; }
+  /** Übrige Klopse, die zählen: Was es als Trost nach Niederlagen dazugab, gehört nicht dazu */
+  get spare() { return Math.max(0, Math.min(9, this.balls - this.help)); }
+  get wide() { return TIN + this.help * 5; }
+  tin(time = this.time) { return WIDE / 2 + Math.sin(time * .95) * (WIDE / 2 - this.wide - 8); }
+  move(dt) {
+    this.time += dt;
+    const time = this.time * this.plan.pace, { boss } = this;
+    for (const one of this.pegs) {
+      if (one.gone) continue;
+      if (one.blink) { const [on, off, late] = one.blink; one.off = !one.hit && mod(time + late, on + off) > on; }
+      if (one.way) this.put(one, one.way(time), dt);
+    }
+    if (boss) this.put(boss, [WIDE / 2 + Math.sin(time * this.plan.boss.speed) * this.plan.boss.wide, boss.y, 0], dt);
+  }
+  put(one, [x, y, turn], dt) {
+    const dx = x - one.x, dy = y - one.y, jump = Math.abs(dx) + Math.abs(dy) > 40;   // am Ende des Fließbands geht es vorn wieder los
+    one.vx = dt && !jump ? dx / dt : 0;
+    one.vy = dt && !jump ? dy / dt : 0;
+    Object.assign(one, { x, y, turn });
+  }
+
+  /** Mit welchem Winkel (0 ist senkrecht nach unten) der Klops durch diesen Punkt fliegt */
+  aim(x, y) {
+    const side = Math.sign(x - MOUTH.x) || 1, far = Math.abs(x - MOUTH.x), deep = Math.max(20, y - MOUTH.y);
+    let low = 0, high = FAR;
+    for (let i = 0; i < 30; i++) {
+      const w = (low + high) / 2, down = SPEED * Math.cos(w), t = (Math.sqrt(down * down + 2 * FALL * deep) - down) / FALL;
+      if (SPEED * Math.sin(w) * t < far) low = w; else high = w;
+    }
+    return side * low;
+  }
+  ball(x, y, vx, vy) { return { x, y, vx, vy, turn: 0, rest: 0, at: [x, y], burn: 0, calm: 0 }; }
+  start(angle) { const s = Math.sin(angle), c = Math.cos(angle); return this.ball(MOUTH.x + s * 26, MOUTH.y + c * 26, s * SPEED, c * SPEED); }
+  /** Dasselbe Brett noch einmal, zum Vorausrechnen */
+  twin(more = {}) { return Object.assign(Object.create(Board.prototype), this, { pegs: this.pegs.filter(one => !one.gone).map(one => ({ ...one })), boss: this.boss && { ...this.boss }, eaten: { ...this.eaten }, events: [], shot: null, flying: [] }, more); }
+  /** Die Flugbahn als Punkte, bis zum ersten Aufprall, mit SEARCH bis nach dem zweiten */
+  path(angle, bounces = this.guide ? 2 : this.help > 1 ? 1 : 0, long = this.guide ? 2.4 : this.help ? 1.6 : 1.1) {
+    const ball = this.start(angle), out = [[ball.x, ball.y]], twin = this.twin({ flying: [ball], dry: true });   // out.peg: der erste getroffene Stift, out.hop: Ort und Richtung danach, out.tin: wo die Fangdose ist, wenn er ohne Aufprall unten ankommt
+    for (let i = 1; i < long / DT; i++) {
+      const before = twin.events.length;
+      twin.move(DT);
+      twin.fly(ball, DT);
+      const said = twin.events.slice(before), touch = said.find(one => one.kind === "touch");
+      if (touch && !out.peg) { const fast = Math.hypot(ball.vx, ball.vy) || 1; out.peg = touch.peg; out.hop = [ball.x, ball.y, ball.vx / fast, ball.vy / fast]; }
+      if (ball.y > HIGH - 34 && !out.peg) out.tin = twin.tin();
+      if (i % 9 === 0) out.push([ball.x, ball.y]);
+      if (said.length && bounces-- <= 0 || ball.y > HIGH - 34) { out.push([ball.x, ball.y]); break; }
+    }
+    return out;
+  }
+  fire(angle) {
+    if (this.state !== "aim" || this.balls < 1) return false;
+    this.balls--;
+    this.shots++;
+    this.state = "fly";
+    this.shot = { hits: [], sorts: {}, triples: 0, sum: 0, spam: 0, long: 0, done: false, caught: 0, pull: 0, time: 0, touched: false, power: -1, blasts: [], blasting: false };
+    if (this.guide) this.guide--;
+    this.flying = [this.start(Math.max(-FAR, Math.min(FAR, angle)))];
+    return true;
+  }
+  tell(kind, more = {}) { this.events.push({ kind, ...more }); }
+
+  /** Rechnet weiter -> was dabei passiert ist */
+  step(seconds) {
+    this.events = [];
+    this.rest += seconds;
+    while (this.rest >= DT && !this.waiting) {
+      this.rest -= DT;
+      this.move(DT);
+      if (this.state !== "fly") continue;
+      this.shot.time += DT;
+      for (const ball of [...this.flying]) this.fly(ball, DT);
+      this.flying = this.flying.filter(ball => !ball.gone);
+      if (!this.flying.length && !this.waiting) this.landed();
+    }
+    if (this.waiting) this.rest = 0;
+    return this.events;
+  }
+  pull(ball, x, y, reach, strong, dt) { const dx = x - ball.x, dy = y - ball.y, far = Math.hypot(dx, dy); if (far < reach && far > 14) { const by = strong * (1 - far / reach) / far * dt; ball.vx += dx * by; ball.vy += dy * by; } }
+  fly(ball, dt) {
+    const { shot, plan: { magnets = [], pipes = [] } } = this, late = shot?.time > 8;
+    ball.vy += FALL * dt;
+    if (!late) for (const [x, y, reach, strong] of magnets) this.pull(ball, x, y, reach, strong, dt);
+    if (shot?.pull) {   // FETCH: Spam zieht an
+      let near = null, best = 150;
+      for (const one of this.pegs) if (one.kind === "spam" && !one.hit && !one.gone) { const far = Math.hypot(one.x - ball.x, one.y - ball.y); if (far < best) [near, best] = [one, far]; }
+      if (near) { ball.vx += (near.x - ball.x) / best * 1500 * shot.pull * dt; ball.vy += (near.y - ball.y) / best * 1500 * shot.pull * dt; }
+    }
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
+    ball.turn += ball.vx * dt / 14;
+    ball.calm -= dt;
+    for (const pair of pipes) for (const [i, [x, y]] of pair.entries()) if (ball.calm <= 0 && Math.hypot(ball.x - x, ball.y - y) < 21) {   // Strudel: hier hinein, dort hinaus
+      const [to, down] = pair[1 - i];
+      Object.assign(ball, { x: to, y: down, calm: .7, vx: ball.vx * .6 + (to < WIDE / 2 ? 90 : -90) });
+      if (!this.dry) this.tell("pipe", { from: [x, y], to: [to, down] });
+    }
+    if (ball.x < BALL && ball.vx < 0 || ball.x > WIDE - BALL && ball.vx > 0) { ball.vx *= -BOUNCE; ball.x = Math.max(BALL, Math.min(WIDE - BALL, ball.x)); this.tell("wall", { x: ball.x, y: ball.y }); }
+    if (ball.y < BALL && ball.vy < 0) { ball.vy *= -BOUNCE; ball.y = BALL; }
+    for (const one of this.pegs) if (!one.gone && !one.off && Math.abs(one.x - ball.x) < 45 + one.half && Math.abs(one.y - ball.y) < 45 + one.half) this.bump(ball, one);
+    if (this.boss && !this.boss.away && this.boss.hp && this.bump(ball, this.boss, BODY)) this.strike(ball);
+    if (ball.y > HIGH - 78) this.floor(ball);
+    if (!this.dry) this.loosen(ball, dt);
+  }
+  /** Liegt er irgendwo fest, geben die getroffenen Stifte um ihn herum nach. Und kein Klops bleibt ewig oben */
+  loosen(ball, dt) {
+    ball.rest += dt;
+    if (ball.rest <= .6) return;
+    const { time } = this.shot, free = list => { for (const one of list) { one.gone = true; this.tell("loose", { peg: one }); } };
+    if (Math.hypot(ball.x - ball.at[0], ball.y - ball.at[1]) < 30) {
+      const near = this.pegs.filter(one => one.hit && !one.gone && Math.hypot(one.x - ball.x, one.y - ball.y) < 60);
+      free(near);
+      if (!near.length) { ball.vx += (this.random() - .5) * (300 + time * 60); ball.vy -= time * 25; }
+    }
+    if (time > 8) free(this.pegs.filter(one => one.hit && !one.gone));
+    if (time > 14 && !ball.gone) { ball.gone = true; this.tell("out", { x: ball.x }); }
+    ball.rest = 0;
+    ball.at = [ball.x, ball.y];
+  }
+  /** Prallt der Klops an einem Stift ab? Ein Würstchen ist eine Strecke mit Bauch */
+  bump(ball, one, wide = one.half ? THICK : PEG) {
+    const c = Math.cos(one.turn), s = Math.sin(one.turn), along = Math.max(-one.half, Math.min(one.half, (ball.x - one.x) * c + (ball.y - one.y) * s));
+    let nx = ball.x - one.x - c * along, ny = ball.y - one.y - s * along;
+    const far = Math.hypot(nx, ny) || .001, reach = BALL + wide;
+    if (far >= reach) return false;
+    nx /= far; ny /= far;
+    ball.x += nx * (reach - far);
+    ball.y += ny * (reach - far);
+    const into = (ball.vx - one.vx) * nx + (ball.vy - one.vy) * ny, spring = one.kind === "spring" && !(this.shot?.time > 8);
+    if (into < 0) { const by = spring ? Math.max(1 + BOUNCE, 1 + 560 / -into) : 1 + BOUNCE; ball.vx -= by * into * nx; ball.vy -= by * into * ny; }
+    if (one.kind) this.hit(one, ball);
+    return true;
+  }
+  /** Der Endgegner bekommt etwas ab: umso mehr, je mehr Spam dieser Klops schon gesammelt hat */
+  strike(ball) {
+    if (this.dry) return this.tell("touch", { peg: this.boss });
+    if (this.shot.time - this.boss.sore < .15) return undefined;
+    this.shot.touched = this.shot.done = true;
+    this.boss.sore = this.shot.time;
+    const much = 200 + this.shot.spam * 120;
+    this.tell("hurt", { much, x: ball.x, y: ball.y });
+    return this.earn(much);
+  }
+  /** Kalorien gutschreiben. Dem Endgegner tut jede davon weh */
+  earn(much) {
+    const { boss } = this;
+    this.score += much;
+    if (!boss?.hp) return;
+    boss.hp = Math.max(0, boss.hp - much);
+    if (!boss.hp) { this.waiting = { boss: true }; this.tell("down"); if (this.auto !== null) this.beaten(this.auto); }
+  }
+  /** Der letzte Schlag. strength 0: steht noch einmal auf */
+  beaten(strength) {
+    this.waiting = null;
+    if (strength) { this.finished(null); return; }
+    this.boss.hp = Math.round(this.boss.full * .05);
+    this.balls = Math.max(1, this.balls);
+    this.tell("up");
+  }
+  finished(peg) { if (this.fever) return; this.fever = true; this.tell("fever", { peg }); }
+  hit(one, ball) {
+    const { kind } = one;
+    if (this.dry) return this.tell("touch", { peg: one });
+    const first = Boolean(ball) && !this.shot.touched;   // Für das, was als Erstes getroffen wird, kann der Schütze etwas
+    if (first) this.shot.touched = true;
+    if (kind === "rock" || kind === "spring") return this.shot.time - one.when > .05 ? (one.when = this.shot.time, this.tell(kind, { x: ball.x, y: ball.y, peg: one })) : undefined;
+    if (kind === "fire") {   // direkt hineingeschossen verkohlt er, abgeprallt wird er nur heiß
+      if (this.shot.time - one.when < .3) return undefined;
+      one.when = this.shot.time;
+      ball.burn = 1;
+      ball.gone = first && !this.fever;
+      this.shot.done ||= ball.gone;
+      return this.tell(ball.gone ? "burnt" : "singed", { x: ball.x, y: ball.y });
+    }
+    if (one.hit || one.lock && this.shot.time - one.when < .15 && one.when >= 0) return undefined;
+    const { shot, gain } = this;
+    if (first && kind === "spam" && !one.mask) { this.earn(FIRST); this.tell("bull", { peg: one }); }
+    if (one.lock) { one.lock--; one.when = shot.time; shot.done = true; this.earn(WORTH.spam * gain); return this.tell("clank", { peg: one, left: one.lock }); }
+    one.hit = true;
+    one.mask = false;
+    shot.hits.push(one);
+    shot.sum += WORTH[kind] * gain;
+    this.tell("hit", { peg: one, many: shot.hits.length, worth: WORTH[kind] * gain });
+    for (const other of this.pegs) if (other.mask && Math.hypot(other.x - one.x, other.y - one.y) < 95) { other.mask = false; this.tell("unmask", { peg: other }); }
+    if (kind === "dear") { const lost = first ? Math.min(1, this.balls) : 0; this.balls -= lost; this.tell("alarm", { peg: one, lost }); }   // Abpraller verzeiht sie
+    if (kind === "spam") {
+      const same = shot.sorts[one.sort] = (shot.sorts[one.sort] || 0) + 1;
+      this.eaten[one.sort] = (this.eaten[one.sort] || 0) + 1;
+      shot.spam++;
+      if (same % 3 === 0) {
+        shot.triples++; this.triples++;
+        this.earn(150 * gain);
+        this.tell("triple", { peg: one, worth: 150 * gain, triples: shot.triples });
+        shot.blasts.push(one);
+      }
+      if (ball?.last && Math.hypot(one.x - ball.last[0], one.y - ball.last[1]) > 260) { shot.long++; this.earn(200 * gain); this.tell("long", { peg: one, worth: 200 * gain }); }
+    }
+    if (this.gain > gain && !this.fever) this.tell("gain", { gain: this.gain });
+    if (!this.boss && !this.left.some(Boolean)) this.finished(one);
+    if (ball) ball.last = kind === "spam" ? [one.x, one.y] : null;
+    if (kind === "spell") this.cast(one, ball);
+    // Drei Gleiche mit einem Klops: Der dritte platzt und reißt mit, was um ihn herum liegt. Das kann den nächsten Dreier geben.
+    while (!shot.blasting && shot.blasts.length) { const from = shot.blasts.shift(); shot.blasting = true; this.burst(from, BLAST); shot.blasting = false; }
+    return undefined;
+  }
+  burst(from, reach) { for (const other of this.pegs) if (!other.gone && !other.hit && ["spam", "mail", "quit"].includes(other.kind) && Math.hypot(other.x - from.x, other.y - from.y) < reach) { other.lock = 0; this.hit(other, null); } }
+  /** Der Klops bleibt in der Luft stehen, bis das Minispiel vorbei ist. Je Schuss gibt es nur eins, der nächste Zauber wirkt gleich stark. auto: immer ohne */
+  cast(one, ball) {
+    const { spell } = this.plan;
+    this.tell("spell", { peg: one, spell });
+    const known = this.auto ?? (this.shot.power < 0 ? null : this.shot.power);
+    if (known !== null) { this.effect(one, spell, known); return; }
+    if (!this.waiting) this.waiting = { one, ball, spell };
+  }
+  /** strength: 0 schwach, 1 normal, 2 stark */
+  release(strength) {
+    const { one, spell } = this.waiting;
+    this.waiting = null;
+    this.shot.power = strength;
+    this.effect(one, spell, strength);
+  }
+  effect(one, spell, strength) {
+    const { shot } = this;
+    this.tell("cast", { peg: one, spell, strength });
+    if (spell === "EXPUNGE") this.burst(one, [64, 92, 135][strength]);
+    if (spell === "COPY") for (let i = 0; i <= strength; i++) this.flying.push(this.ball(one.x, one.y - 24, (i - strength / 2) * 190 + (this.random() - .5) * 60, -300 - i * 40));
+    if (spell === "SEARCH") { this.guide += [2, 3, 5][strength]; for (const other of this.pegs) if (other.mask) { other.mask = false; this.tell("unmask", { peg: other }); } }
+    if (spell === "MOVE") this.again += Math.max(1, strength);
+    if (spell === "FETCH") shot.pull += [.6, 1, 1.7][strength];
+  }
+  floor(ball) {
+    if (this.fever) {   // fünf Dosen, dazwischen Stege
+      for (let i = 1; i < 5; i++) this.bump(ball, { x: i * WIDE / 5, y: HIGH - 30, half: 34, turn: Math.PI / 2, vx: 0, vy: 0 }, 5);
+      if (ball.y > HIGH + 12) { const slot = Math.max(0, Math.min(4, Math.floor(ball.x / WIDE * 5))); ball.gone = true; this.score += SLOTS[slot]; this.tell("slot", { slot, worth: SLOTS[slot] }); }
+      return;
+    }
+    const x = this.tin(), vx = (this.tin(this.time + .01) - x) / .01, { wide } = this;
+    for (const side of [-1, 1]) if (this.bump(ball, { x: x + side * wide, y: HIGH - 34, half: 0, turn: 0, vx, vy: 0 }, 6)) this.tell("rim", { x: ball.x, y: ball.y });
+    if (this.dry) return;
+    if (ball.y > HIGH - 30 && Math.abs(ball.x - x) < wide && ball.vy > 0) { ball.gone = true; this.shot.caught++; this.balls++; this.tell("caught", { x }); return; }
+    if (ball.y > HIGH + 14) {
+      if (this.again) { this.again--; Object.assign(ball, { y: BALL + 2, vy: 60, vx: ball.vx * .4, at: [ball.x, BALL + 2], calm: .7 }); this.tell("again", { x: ball.x }); return; }
+      ball.gone = true;
+      this.tell("out", { x: ball.x });
+    }
+  }
+  /** Alle Klopse sind unten: abrechnen */
+  landed() {
+    const { shot, plan: { wish } } = this, many = shot.hits.length, worth = shot.sum * many, bonus = Math.max(0, shot.spam - 2) * MORE;
+    const wished = wish >= 0 && !this.wished && fits(CLASSICS[wish], shot.sorts), found = wished ? wish : classic(shot.sorts);
+    this.state = "count";
+    this.best = Math.max(this.best, shot.spam);
+    this.wished ||= wished;
+    this.earn(worth + bonus);
+    if (!this.boss && !this.left.some(Boolean)) this.finished(null);
+    const miss = !many && !shot.caught && !shot.done, back = miss && !this.missed++, extra = EXTRA.filter(least => shot.spam >= least).length + wished;   // Der erste Fehlschuss kommt zurück an den Absender, weitere nie
+    this.balls += extra + back;
+    this.tell("landed", { worth, bonus, many, spam: shot.spam, extra, back, caught: shot.caught, found, wished });
+  }
+  /** Räumt die getroffenen Stifte weg. Danach geht es weiter, oder das Brett ist aus */
+  clear() {
+    const { shot, plan: { spread, triples, points, need, boss, spam } } = this;
+    this.events = [];
+    for (const one of shot.hits) one.gone = true;
+    if (this.fever) { this.score += this.spare * REST; this.state = "won"; return this.state; }
+    this.state = this.balls ? "aim" : "lost";
+    const bad = () => this.pegs.filter(one => one.kind === "spam" && !one.gone).length;
+    if (triples || points || need || boss) {   // hier kommt neuer Spam nach, sonst fehlte am Ende das Futter
+      const empty = this.mixed(this.pegs.filter(one => one.gone && !one.half && one.kind !== "spell")), low = Math.floor(spam * .55);
+      while (bad() < low && empty.length) { const one = empty.pop(); this.spoil(one, this.wanted()); this.tell("born", { peg: one }); }
+    }
+    if (spread && !shot.spam && this.state === "aim") {   // Kein Spam erwischt? Dann leitet sich einer weiter
+      const [one] = this.mixed(this.pegs.filter(peg => !peg.gone && !peg.half && peg.kind === "mail"));
+      if (one) { this.spoil(one, this.wanted()); this.tell("spread", { peg: one }); }
+    }
+    if (boss) this.answer();
+    this.hide();
+    return this.state;
+  }
+  wanted() { const { need, sorts } = this.plan, open = need ? sorts.filter(sort => need[sort] > (this.eaten[sort] || 0)) : sorts; return open[Math.floor(this.random() * open.length)] || sorts[0]; }
+  /** Alle paar Schüsse wehrt sich der Endgegner: kurz nicht da, ein Ring aus Beipackzetteln oder ein Stapel Kettenbriefe */
+  answer() {
+    const { boss, plan: { boss: { every, acts } } } = this;
+    boss.away = false;
+    if (this.shots % every || this.state !== "aim") return;
+    const what = acts[boss.acts++ % acts.length];
+    if (what === "away") boss.away = true;
+    if (what === "chain") this.mixed(this.pegs.filter(one => one.kind === "spam" && !one.gone && !one.lock)).slice(0, 6).forEach(one => { one.lock = 1; one.when = -9; });
+    if (what === "shield") {
+      this.pegs = this.pegs.filter(one => !one.page || !one.gone);
+      const have = new Set(this.pegs.filter(one => one.page).map(one => one.page));
+      for (let i = 1; i <= 8; i++) if (!have.has(i)) this.pegs.push({ ...bar(0, 0, 17), id: 900 + this.shots * 10 + i, page: i, hit: false, gone: false, off: false, vx: 0, vy: 0, lock: 0, mask: false, when: -9,
+        way: time => { const w = i / 8 * TURN + time * .5; return [boss.x + Math.cos(w) * 98, boss.y + Math.sin(w) * 98, w + TURN / 4]; } });
+      this.move(0);
+    }
+    this.tell("act", { what });
+  }
+  /** Der echte Filter hat mitten in der Runde n Spammails gefressen: je Mail ein Klops, höchstens FED je Runde -> wie viele davon gebraucht wurden */
+  feed(n) {
+    const took = this.fever || ["won", "lost"].includes(this.state) ? 0 : Math.max(0, Math.min(Math.floor(n) || 0, FED - this.fed));
+    this.fed += took;
+    this.balls += took;
+    return took;
+  }
+  /** Aus dem Vorrat geht es weiter */
+  more(balls) { this.balls += balls; this.state = "aim"; }
+}
+
+// --- Klassiker: Bestimmte Mischungen ergeben eine Betreffzeile, die jeder schon einmal bekommen hat. Die Titel stehen in cannon-view.js ---
+
+/** needs: so viele von jeder Sorte braucht ein einziger Klops (1 Pille, 2 Prinz, 3 Jeton, 4 Phisch, 5 Paket). Der längste passende Eintrag gewinnt */
+export const CLASSICS = [{ 2: 1, 5: 1 }, { 1: 1, 5: 1 }, { 2: 1, 3: 1 }, { 1: 1, 4: 1 }, { 2: 1, 4: 1 }, { 3: 1, 5: 1 }, { 1: 1, 3: 1 }, { 4: 1, 5: 1 }, { 3: 1, 4: 1 }, { 1: 1, 2: 1 },
+  { 1: 3 }, { 2: 3 }, { 3: 3 }, { 4: 3 }, { 5: 3 },
+  { 1: 1, 3: 1, 5: 1 }, { 1: 1, 2: 1, 4: 1 }, { 2: 1, 3: 1, 5: 1 }, { 3: 1, 4: 1, 5: 1 }, { 1: 1, 3: 1, 4: 1, 5: 1 }, { many: 9 }];
+const size = ({ many = 0, ...needs }) => many + Object.values(needs).reduce((a, b) => a + b, 0), fits = ({ many = 0, ...needs }, sorts) => size(sorts) >= many && Object.entries(needs).every(([sort, n]) => (sorts[sort] || 0) >= n);
+/** sorts: wie oft der Klops welche Sorte getroffen hat -> Nummer des Klassikers oder -1 */
+export function classic(sorts) {
+  const heavy = one => size(one) * 10 + Object.keys(one).length;
+  return CLASSICS.reduce((best, one, i) => fits(one, sorts) && (best < 0 || heavy(one) > heavy(CLASSICS[best])) ? i : best, -1);
+}

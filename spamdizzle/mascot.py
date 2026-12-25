@@ -53,9 +53,19 @@ def playing(store, who=""):
 def game(store, who="", tin=None):
     """Ein Spielstand von Dosenrausch, {} heißt: noch nie gespielt. Mit dem Filtern und den Medaillen hat er nichts zu tun. Ohne tin: der letzte"""
     try:
-        return json.loads(store.get(TINS[playing(store, who) if tin is None else tin] + who) or "{}")
+        return _chapters(json.loads(store.get(TINS[playing(store, who) if tin is None else tin] + who) or "{}"))
     except sqlite3.Error:
         return {}
+
+
+def _chapters(game):
+    """Anfangs gab es nur ein Spiel mit einer einzigen Reihe von Leveln. Das ist heute das erste Kapitel mit seinen 36, der Rest zählt als Endlosrunden.
+    demo/saves.js macht dasselbe."""
+    if not game or "ways" in game:
+        return game
+    done = game.get("level", 1) - 1
+    return dict(game, level=min(36, done) + 1, ways=[min(36, done), 0, 0, 0], told=[0] * 5, fails=[game.get("fails", 0), 0, 0, 0], endless=[max(0, done - 36), 0, 0, 0], chapter=0 if done else -1,
+                stars=game.get("stars", "")[:36], best=[[score, min(36, n), day] for score, n, day in game.get("best", ())])
 
 
 def belly(store, who, eaten):
