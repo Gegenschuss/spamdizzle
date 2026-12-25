@@ -6,6 +6,7 @@ import datetime
 import email
 import email.policy
 import errno
+import gzip
 import http.client
 import http.server
 import imaplib
@@ -1756,6 +1757,17 @@ class WebTest(TempCase):
                     "password = geheim\n" % (extra, password))
         os.chmod(self.config, 0o600)
 
+    def test_large_answers_are_packed(self):
+        self.login()
+        with self.site.store.transaction() as db:
+            db.executemany("INSERT INTO verdicts(ts, account, sender, subject, label, score, reason) VALUES(?, 't', 'a@x.example', 'Hallo', 'spam', 0.95, 'gelernt')",
+                           [(time.time(),)] * 200)
+        for path, packed in (("/app.css", True), ("/en.json", True), ("/", True), ("/api/dots", True), ("/api/mails", False), ("/barlow-400.woff2", False),
+                             ("/dieter.png", False)):
+            (plain, body), (answer, small) = self.ask(path), self.ask(path, headers={"Accept-Encoding": "gzip, deflate"})
+            self.assertEqual((plain.getheader("Content-Encoding"), answer.getheader("Content-Encoding"), small), (None, "gzip" if packed else None, body), path)
+            self.assertEqual(int(answer.getheader("Content-Length")) < int(plain.getheader("Content-Length")) * 0.6, packed, path)
+
     def ask(self, path, data=None, kind="application/json", headers=()):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         headers = dict(headers, Cookie=self.cookie)
@@ -1766,6 +1778,8 @@ class WebTest(TempCase):
         answer = connection.getresponse()
         body = answer.read()
         connection.close()
+        if answer.getheader("Content-Encoding") == "gzip":
+            body = gzip.decompress(body)
         return answer, json.loads(body.decode()) if "json" in answer.getheader("Content-Type", "") else body
 
     def login(self):
@@ -2422,7 +2436,7 @@ class WebTest(TempCase):
             answer, page = self.ask("/", headers={"Accept-Language": header})
             self.assertIn('<html lang="%s"' % code, page.decode())
             self.assertIn(title, page.decode())
-            self.assertEqual(answer.getheader("Vary"), "Accept-Language")
+            self.assertEqual(answer.getheader("Vary"), "Accept-Language, Accept-Encoding")
         self.assertEqual(self.ask("/api/overview", headers={"Accept-Language": "en"})[1], {"error": "Please sign in."})
         self.login()
         for code, text in (("de", "Unbekannte Einstellung: quatsch"), ("en", "Unknown setting: quatsch")):

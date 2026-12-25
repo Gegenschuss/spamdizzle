@@ -121,6 +121,7 @@ class Store:
         self.db.executescript(_SCHEMA)
         self._complete("verdicts", "key", "received", "fixed")
         self._complete("settled", "label")
+        self.db.execute("CREATE INDEX IF NOT EXISTS verdicts_key ON verdicts(key)")   # sonst läse jede Suche nach einer Mail das ganze Protokoll
         self.signature = signature
         if self.get("signature") is None:
             self.set("signature", signature)
@@ -665,6 +666,11 @@ class Store:
         return self._rows("SELECT id, score, label, truth, action, ts, account, sender, reason"
                           + self._MAILS + "WHERE ts>? ORDER BY id",
                           (time.time() - days * 86400,))
+
+    def newest(self, days=30, account=""):
+        """(id der jüngsten Entscheidung, Anzahl) der letzten Tage"""
+        return self._rows("SELECT coalesce(max(id), 0), count(*) FROM verdicts WHERE ts>? AND ? IN ('', account)",
+                          (time.time() - days * 86400, account))[0]
 
     def helped(self, account, since):
         """Hat seither auch eine andere Maschine Mails dieses Postfachs beurteilt?"""

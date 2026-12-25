@@ -8,6 +8,7 @@ Text ein, und die Content-Security-Policy verbietet dem Browser alles, was nicht
 """
 
 import dataclasses
+import gzip
 import hashlib
 import hmac
 import html
@@ -343,7 +344,6 @@ class Site:
             accounts.append({"name": account.name, "user": account.user, "active": account.active, "private": account.private,
                              "ok": float(last) if last else None, "wanted": store.wanted(account.name),
                              "problem": worker.problem if worker else "", "healthy": bool(worker and worker.healthy)})
-        rows = [row for row in store.outcomes(DAYS) if who in ("", row[6])]
         return {
             "who": who, "version": __version__, "machine": socket.gethostname().partition(".")[0], "days": DAYS,
             "active": cfg.active, "spam_from": cfg.spam_threshold, "unsure_from": cfg.unsure_threshold,
@@ -351,7 +351,7 @@ class Site:
             "learned": {"spam": spam, "ham": ham, "contacts": store.contact_count()}, "accounts": accounts,
             "doubts": 0 if who else len(self._doubts()),
             # Ändert sich dieser Wert, holt der Browser Punkte und Liste neu.
-            "stamp": "%d %d %d %d" % (rows[-1][0] if rows else 0, len(rows), spam, ham),
+            "stamp": "%d %d %d %d" % (*store.newest(DAYS, who), spam, ham),
         }
 
     def dots(self, who=""):
@@ -755,13 +755,17 @@ class Handler(BaseHTTPRequestHandler):
                 one.update({key: say(one[key]) for key in ("error", "problem") if one.get(key)})
             self.translate(body.get("settings"))
 
-    def reply(self, status, body, kind="application/json; charset=utf-8", **headers):
+    def reply(self, status, body, kind="application/json; charset=utf-8", pack=False, **headers):
+        """pack: gepackt, wenn der Browser das mag. Nicht für Listen mit Betreffzeilen: Wer die Größe der Antworten
+        beobachten kann und selbst Mails schickt, könnte sonst erraten, was noch darin steht."""
         size = None
         if hasattr(body, "fileno"):   # eine offene Datei
             size = os.fstat(body.fileno()).st_size
         elif not isinstance(body, bytes):
             self.translate(body)
             body = json.dumps(body, ensure_ascii=False).encode("utf-8", "replace")
+        if pack and len(body) > 1400 and "gzip" in self.headers.get("Accept-Encoding", ""):   # so viel passt ohnehin in ein Paket
+            body, headers["Content_Encoding"] = gzip.compress(body, 4), "gzip"
         self.send_response(status)
         for name, value in dict(HEADERS, **{k.replace("_", "-"): v for k, v in headers.items()}).items():
             self.send_header(name, value)
@@ -788,9 +792,9 @@ class Handler(BaseHTTPRequestHandler):
         m = re.search(r"(?:^|;\s*)spamdizzle=([0-9a-f.]{1,100})(?:;|$)", self.headers.get("Cookie", ""))
         return m.group(1) if m else ""
 
-    def answer(self, work):
+    def answer(self, work, pack=False):
         try:
-            self.reply(200, work())
+            self.reply(200, work(), pack=pack)
         except Problem as e:
             self.reply(e.status, {"error": str(e)})
         except ConnectionError:
@@ -811,7 +815,8 @@ class Handler(BaseHTTPRequestHandler):
             kind, body, tag = found
             fresh = self.headers.get("If-None-Match") == tag
             # Der Browser fragt jedes Mal nach, ob sich etwas geändert hat: Nach einem Update passt alles zusammen.
-            return self.reply(304 if fresh else 200, b"" if fresh else body, kind, ETag=tag, Cache_Control="no-cache", Vary="Accept-Language")
+            return self.reply(304 if fresh else 200, b"" if fresh else body, kind, not kind.startswith(("font", "image/png")), ETag=tag, Cache_Control="no-cache",
+                              Vary="Accept-Language, Accept-Encoding")
         if not url.path.startswith("/api/"):
             return self.reply(404, {"error": "Diese Seite gibt es nicht."})
         who = site.known(self.session())
@@ -823,7 +828,7 @@ class Handler(BaseHTTPRequestHandler):
         one = re.fullmatch(r"/api/mails/([0-9]{1,15})", url.path)
         work = {"/api/overview": lambda: site.overview(who), "/api/dots": lambda: site.dots(who), "/api/settings": lambda: site.settings(who),
                 "/api/mails": lambda: site.mails(query, who), "/api/doubts": lambda: [] if who else site.doubts()}.get(url.path) or (one and (lambda: site.mail(int(one.group(1)), who, site.words[self.spoken])))
-        return self.answer(work) if work else self.reply(404, {"error": "Diese Seite gibt es nicht."})
+        return self.answer(work, url.path == "/api/dots") if work else self.reply(404, {"error": "Diese Seite gibt es nicht."})
 
     def export(self):
         site = self.server.site

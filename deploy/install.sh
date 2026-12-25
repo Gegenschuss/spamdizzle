@@ -34,8 +34,15 @@ python3 -c 'import sys, sqlite3, ssl; sys.exit(sys.version_info < (3, 8) or sqli
   { say "Python 3.8 oder neuer (mit sqlite3 und ssl) wird gebraucht." "Python 3.8 or newer (with sqlite3 and ssl) is needed." >&2; exit 1; }
 
 mkdir -p "$app" "$HOME/.local/bin" "$(dirname "$config")"
-rm -rf "$app/spamdizzle"
-cp -R "$here/spamdizzle" "$here/bin" "$here"/config.example*.ini "$here/LICENSE" "$app/"
+# Erst alles daneben kopieren, dann tauschen: Reicht der Platz nicht, läuft das bisherige Programm weiter.
+rm -rf "$app/neu"
+mkdir "$app/neu"
+cp -R "$here/spamdizzle" "$here/bin" "$here"/config.example*.ini "$here/LICENSE" "$app/neu/"
+for part in "$app/neu"/*; do
+  rm -rf "$app/${part##*/}"
+  mv "$part" "$app/"
+done
+rmdir "$app/neu"
 chmod 755 "$app/bin/spamdizzle"
 ln -sf "$app/bin/spamdizzle" "$bin"
 new=
