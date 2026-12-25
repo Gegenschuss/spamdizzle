@@ -1,7 +1,7 @@
 // Die Regeln von Dosenrausch: node tests/test_match.mjs. Aus test_unit.py heraus läuft das mit, wenn es node gibt.
 import assert from "node:assert/strict";
 
-const { CELLS, HURRY, KINDS, Match, OFFERS, PRICE, SINCE, SIZE, SOLID, SPELLS, dice, known, level, near } = await import("../spamdizzle/static/match.js");
+const { CELLS, DEAR, HURRY, KINDS, LEARNS, Match, NEED, OFFERS, PRICE, SINCE, SIZE, SLIP, SOLID, SPELLS, dice, known, level, near } = await import("../spamdizzle/static/match.js");
 
 /** Ein Spielfeld aus Text: 0 bis 5 sind Teile, S eine Spammail, k ein Kettenbrief, u etwas Unverdauliches. Der Rest ist so gefüllt, dass nichts zusammenpasst. */
 function field(...lines) {
@@ -15,7 +15,7 @@ const tests = {
   levels() {
     for (let n = 1; n <= 500; n++) {
       const goal = level(n), match = new Match(goal, dice(n));
-      assert.ok(goal.moves >= 18 && (goal.eat.length || goal.spam || goal.aspic || goal.locks || goal.offers || goal.solid || goal.boss), `Level ${n}`);
+      assert.ok(goal.moves >= 15 && (goal.eat.length || goal.spam || goal.aspic || goal.locks || goal.offers || goal.solid || goal.boss), `Level ${n}`);
       assert.equal(new Set(goal.eat.map(([kind]) => kind)).size, goal.eat.length);
       assert.ok(goal.eat.every(([kind, many]) => kind < goal.kinds && many > 0 && Number.isInteger(many)));
       assert.ok(match.possible().length && !match.groups().length && !match.won, `Level ${n}`);
@@ -121,6 +121,36 @@ const tests = {
     };
     const [bad, plain, good] = [-.8, 0, 1].map(promise);
     assert.ok(bad < plain * .8 && good > plain * 1.3, `Nachschub: ${bad} ${plain} ${good}`);
+  },
+  dieter_learns() {
+    // Nach NEED Reihen derselben Sorte holt sich Dieter alle davon, auch die an der Kette werden dabei frei
+    const lesson = (...lines) => { const match = field(...lines); match.goal = { ...match.goal, number: LEARNS }; match.taught[0] = NEED - 1; match.shuffle = () => ({ what: "shuffle", places: [] }); let next = 100; match.delivery = () => ({ ...match.fresh(), kind: next++ }); return match; };   // nachkommen soll nichts, was dazugehört
+    const match = lesson("00.0", "", "0....0", ".......0"), steps = match.swap(2, 3).filter(({ what }) => what !== "shuffle"), grab = steps.find(({ what }) => what === "learned");
+    assert.deepEqual([steps.map(({ what }) => what).slice(0, 7), grab.cells.length, match.taught[0]], [["swap", "clear", "fall", "taught", "learned", "clear", "fall"], 3, 0]);
+    assert.ok(steps[5].gone.every(({ kind }) => kind === 0) && match.eaten[0] >= 6);
+    const first = lesson("00.0", "", "0....0");   // davor merkt sich Dieter nur, dass es wieder eine war
+    first.taught[0] = 0;
+    assert.deepEqual([first.swap(2, 3).some(({ what }) => what === "learned"), first.taught[0]], [false, 1]);
+    const early = lesson("00.0");
+    early.goal.number = LEARNS - 1;
+    assert.ok(!early.swap(2, 3).some(({ what }) => what === "taught"));
+    // Omas Brief geht mit unter, wenn er daneben liegt, aber nie der letzte Zug
+    for (const [moves, lost] of [[10, SLIP], [2, 0], [3, 1]]) {
+      const near = lesson("00.0", "", "0u"), before = near.cells[17].id;
+      Object.assign(near.cells[17], { dear: true });
+      near.moves = moves;
+      const slip = near.swap(2, 3).find(({ what }) => what === "learned");
+      assert.deepEqual([slip.slip, slip.id, slip.lost, near.count("dear")], [17, before, lost, 0], String(moves));
+    }
+    const far = lesson("00.0", "", "0..u");
+    far.cells[19].dear = true;
+    assert.equal(far.swap(2, 3).find(({ what }) => what === "learned").slip, undefined);
+    // Unten ist er sicher, und das bringt einen Zug
+    const safe = field("", "", "", "", "", "", "u");
+    safe.cells[48].dear = true;
+    const { moves } = safe, saved = safe.swap(48, 56).find(({ what }) => what === "saved");
+    assert.deepEqual([saved.at, saved.more, saved.points, safe.moves, safe.passed, safe.count("dear")], [56, 1, 500, moves, 0, 0]);
+    for (let n = 1; n < 120; n++) assert.equal(new Match(level(n), dice(n)).count("dear"), Number(n >= DEAR && !level(n).solid), `Level ${n}`);
   },
   corners_become_bombs() {
     const match = field(".0", ".0", "0100", ".0");   // oben zwei, rechts zwei, und die Null von unten schließt die Ecke
@@ -239,6 +269,11 @@ const tests = {
             for (const { id, to } of step.fresh) { assert.equal(shown[to], null); shown[to] = id; }
           }
           if (step.what === "exit") for (const { at, id } of step.gone) { assert.ok(at >= CELLS - SIZE); assert.equal(shown[at], id); shown[at] = null; }
+          if (step.what === "saved") { assert.ok(step.at >= CELLS - SIZE); assert.equal(shown[step.at], step.id); shown[step.at] = null; }
+          if (step.what === "learned") {
+            assert.deepEqual(step.cells, match.cells.length === CELLS && step.cells.filter(at => shown[at]));
+            if (step.slip !== undefined) { assert.equal(shown[step.slip], step.id); assert.ok(step.cells.some(at => near(at, step.slip))); shown[step.slip] = null; }
+          }
           if (step.what === "tick") { assert.ok(step.late.every(({ at, id }) => shown[at] === id)); assert.deepEqual(step.left.length, new Set(step.left.map(([id]) => id)).size); }
           if (step.what === "forward") shown[step.at] = step.id;
           if (step.what === "attack") for (const { at, id } of step.hit) shown[at] = id;
@@ -249,8 +284,9 @@ const tests = {
       while (!match.won && match.moves > 0) {
         const before = match.moves, [a, b] = any(match.hints()), steps = match.swap(a, b);
         follow(steps);
-        assert.equal(match.moves, before - 1 - (steps.find(({ what }) => what === "tick")?.lost || 0));
-        assert.ok(match.moves >= 0 && match.passed + match.count("solid") <= match.goal.solid && !match.cells.slice(-SIZE).some(({ solid }) => solid));
+        assert.equal(match.moves, steps.reduce((sum, { what, lost = 0, more = 0 }) => sum - lost + (what === "saved" ? more : 0), before - 1));
+        assert.ok(match.count("dear") <= (match.goal.dear ? 1 : 0));
+        assert.ok(match.moves >= 0 && match.passed + match.count("solid") - match.count("dear") <= match.goal.solid && !match.cells.slice(-SIZE).some(({ solid }) => solid));
         check(`Spiel ${game}`);
         if (random() < .15) { const spell = any(SPELLS); follow(match.cast(spell, Math.floor(random() * CELLS), Math.floor(random() * 3))); check(spell); }
       }

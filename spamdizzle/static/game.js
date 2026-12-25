@@ -2,13 +2,13 @@
 // Geladen wird es erst, wenn jemand spielt. Mit dem Filter hat es nichts zu tun: Die Befehle im Terminal sind Theater, es
 // geht keiner davon hinaus, und die Spammails sind erfunden, bis auf manchen Absender (siehe caught). Gemerkt wird nur der Spielstand.
 
-import { ART, CREAM, INK, MAIL, OFFER, STUFF, STUFF_NAMES, foe, foeName, paint, picture, sheet } from "./art.js";
+import { ART, CREAM, INK, LETTER, MAIL, OFFER, STUFF, STUFF_NAMES, foe, foeName, paint, picture, sheet } from "./art.js";
 import { $, api, complain, el, graft, kindOf, locale, number, shortDay, state, svg, t } from "./core.js";
 import { calm, chomp, hop, placeDieter, spit, spitOut, welcome } from "./dieter.js";
 import { ROUND, world } from "./atlas.js";
 import * as fair from "./fair.js";
 import { badge, cabinet, earned, haul, title as honour } from "./feats.js";
-import { CELLS, HURRY, Match, PRICE, SINCE, SIZE, SPELLS, known, level, near } from "./match.js";
+import { CELLS, DEAR, HURRY, LEARNS, NEED, PRICE, SINCE, SIZE, SLIP, SPELLS, Match, known, level, near } from "./match.js";
 import * as noise from "./noise.js";
 
 const COLORS = ["#ff8fa8", "#4b86f5", "#ffd21f", "#2fb36a", "#9a63f0", "#f0913a", "#23c4c0"];
@@ -17,7 +17,8 @@ const NAMES = [t("Frühstücksfleisch"), t("Blaue Pille"), t("Krone vom Prinzen"
 const MENU = [t("Der Namensgeber: In einem alten Sketch gibt es zu jedem Gericht Dosenfleisch, ob man will oder nicht."), t("Potenzmittel ohne Rezept, seit Jahrzehnten der Dauerbrenner."),
   t("Ein Prinz will Millionen mit dir teilen. Vorher kostet es nur eine kleine Gebühr."), t("Freispiele und Bonusgeld von Casinos, die es nächste Woche nicht mehr gibt."),
   t("Angelt nach Passwörtern: Die Mail tut so, als käme sie von deiner Bank."), t("Angeblich hängt deine Sendung fest, und zwei Euro lösen sie aus. Danach ist die Kartennummer weg."),
-  t("Verspricht Wachstum, mal bei Aktien, mal ein Stück tiefer. Größer wird nur das Konto der Absender."), t("Leitet sich selbst weiter, solange du keine frisst."), t("„Nur noch heute“ steht da morgen auch noch. Wer es eilig hat, prüft nicht nach, darauf setzt die Masche.")];
+  t("Verspricht Wachstum, mal bei Aktien, mal ein Stück tiefer. Größer wird nur das Konto der Absender."), t("Leitet sich selbst weiter, solange du keine frisst."), t("„Nur noch heute“ steht da morgen auch noch. Wer es eilig hat, prüft nicht nach, darauf setzt die Masche."),
+  t("Das Gegenteil von Spam: Post, auf die du wartest. Frisst ein Filter so etwas, heißt das falscher Alarm, und davor fürchten sich alle Filter.")];
 const POWERS = { row: t("räumt die Zeile ab"), col: t("räumt die Spalte ab"), bomb: t("explodiert"), all: t("Allesfresser") };
 
 /** Die Spammails: [Absender, Betreff]. Level n trägt den Betreff der n-ten, deshalb passen die 4., 10., 16. und 22. zu Ketten. */
@@ -52,6 +53,10 @@ const SAYINGS = {
   late: [t("Angebot abgelaufen. Morgen gilt es wieder, aber die Züge sind weg."), t("Zu spät. Jetzt bin ich Stammkunde.")],
   exit: [t("Gute Reise! Und Grüße an die Kanalisation."), t("Das ging glatt durch. Ich sage nicht, wie es sich anfühlt."), t("Hinaus mit dir. Quietsch nicht so.")],
   tough: [t("Das hatte ich schon im Mund. Unverdaulich.")],
+  almost: [t("Noch einmal davon, und ich kann es allein."), t("Das Muster kenne ich doch. Einmal noch!")],
+  learned: [t("Gelernt ist gelernt. Alles meins."), t("Das kann ich jetzt mit geschlossenem Deckel."), t("Mein Filter sagt: Spam. Mein Bauch auch.")],
+  slip: [t("Oh. Das war Omas Brief. Der lag so günstig."), t("Falscher Alarm! Omas Brief schmeckte nach Keksen."), t("Das war kein Spam, das war Oma. Bitte sag nichts.")],
+  saved: [t("Omas Brief ist angekommen. Den fresse ich nicht."), t("Oma schreibt, ich soll mehr essen. Endlich jemand.")],
   weak: [t("Der Umschlag reißt schon ein. Nicht nachlassen!")],
   few: [t("Nur noch fünf Züge. Kein Druck. Doch, Druck.")],
   hint: [t("Psst. Da wackelt was."), t("Ich sage ja nichts. Aber schau mal da.")],
@@ -139,6 +144,10 @@ function measure() {
     paint(ctx, [...MAIL, ...fair.DRESS[today] || []]);
   });
   run.stuff = STUFF.map(shapes => sheet(size, ctx => paint(ctx, shapes)));
+  run.dear = sheet(size, ctx => paint(ctx, LETTER));
+  // Wie oft eine Sorte schon geübt wurde, steht als Punkte auf den Teilen. Fehlt nur noch eine Reihe, leuchten sie.
+  run.pips = Array.from({ length: NEED }, (_, n) => sheet(size, ctx => { for (let i = 0; i <= n; i++) { ctx.beginPath(); ctx.arc(50 + (i - n / 2) * 17, 90, 6.5, 0, 7); ctx.fillStyle = "#ffd21f"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke(); } }));
+  run.halo = sheet(size, ctx => { const glow = ctx.createRadialGradient(50, 50, 20, 50, 50, 50); glow.addColorStop(.55, "rgba(255, 210, 31, .95)"); glow.addColorStop(1, "rgba(255, 210, 31, 0)"); ctx.fillStyle = glow; ctx.fillRect(0, 0, 100, 100); });
   run.offers = ["#ffd21f", "#ff5d73"].map(color => sheet(size, ctx => { ctx.translate(48, 48); ctx.scale(.54, .54); paint(ctx, [[OFFER[0][0], color, INK, 8]]); }));
   run.lock = sheet(size, ctx => { ctx.translate(26, 26); ctx.scale(.48, .48); paint(ctx, CHAIN); });
   run.wake = true;
@@ -232,26 +241,38 @@ function drawField() {
     for (let x = 0; x < SIZE; x++) { ctx.moveTo((x + .36) * size, (SIZE - .16) * size); ctx.lineTo((x + .5) * size, (SIZE - .06) * size); ctx.lineTo((x + .64) * size, (SIZE - .16) * size); }
     ctx.stroke();
   }
+  for (const { x, y, dear } of pieces.values()) if (dear && y < SIZE - 1) {   // hier geht es für Omas Brief in den Eingang
+    ctx.strokeStyle = "#7fe0a8";
+    ctx.globalAlpha = .55;
+    ctx.lineWidth = size * .07;
+    ctx.lineCap = ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo((x - .16) * size, (SIZE - .16) * size); ctx.lineTo(x * size, (SIZE - .05) * size); ctx.lineTo((x + .16) * size, (SIZE - .16) * size);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
   if (run.aim && run.over >= 0) {   // worauf der Zauber zielt
     ctx.fillStyle = "rgba(255, 210, 31, .38)";
     for (const at of target(run.aim, run.over)) { ctx.beginPath(); ctx.roundRect((at % SIZE) * size, Math.floor(at / SIZE) * size, size, size, size * .18); ctx.fill(); }
   }
   for (const piece of pieces.values()) {
-    const { x, y, scale, turn, squash, kind, power, spam, locked, timer, solid, shown } = piece;
+    const { x, y, scale, turn, squash, kind, power, spam, locked, timer, solid, dear, shown } = piece, taught = kind < 0 || locked ? 0 : run.taught[kind];
     if (scale <= 0 || shown <= 0) continue;
     ctx.save();
     ctx.globalAlpha = shown;
     ctx.translate(x * size, y * size);
     const alive = spam && !calm.matches ? Math.sin(clock / 170 + piece.id) * .05 : 0, picked = run.picked === piece.id ? 1.12 + Math.sin(clock / 110) * .04 : 1;
-    ctx.rotate(turn + alive);
+    ctx.rotate(turn + alive + (calm.matches ? 0 : dear && run.worried ? Math.sin(clock / 55) * .09 : taught >= NEED - 1 ? Math.sin(clock / 120 + piece.id) * .06 : 0));
     ctx.scale(scale * picked * (1 + squash), scale * picked * (1 - squash));
     if (power === "all") drawWild(ctx, size, clock);
     else {
       if (power) glow(ctx, size, power, clock);
-      ctx.drawImage(spam ? run.mail : solid ? run.stuff[piece.id % STUFF.length] : run.art[dishes[kind]], -size / 2, -size / 2, size, size);
+      if (taught >= NEED - 1) { ctx.globalAlpha = shown * (calm.matches ? .8 : .7 + Math.sin(clock / 190) * .3); ctx.drawImage(run.halo, -size * .62, -size * .62, size * 1.24, size * 1.24); ctx.globalAlpha = shown; }
+      ctx.drawImage(spam ? run.mail : dear ? run.dear : solid ? run.stuff[piece.id % STUFF.length] : run.art[dishes[kind]], -size / 2, -size / 2, size, size);
       if (power) mark(ctx, size, power, clock);
       if (locked) { chains(ctx, size); ctx.drawImage(run.lock, -size / 2, -size / 2, size, size); }
       if (timer) tagged(ctx, size, timer, clock);
+      if (taught) ctx.drawImage(run.pips[taught - 1], -size / 2, -size / 2, size, size);
     }
     ctx.restore();
   }
@@ -529,7 +550,7 @@ function shock(strong, stop = 0) {
 
 // --- Die Schritte aus match.js zeigen ---
 
-const make = (id, at, cell) => ({ id, x: place(at)[0], y: place(at)[1], scale: 1, turn: 0, squash: 0, shown: 1, kind: cell.kind, power: cell.power || "", spam: Boolean(cell.spam), locked: Boolean(cell.locked), timer: cell.timer || 0, solid: Boolean(cell.solid) });
+const make = (id, at, cell) => ({ id, x: place(at)[0], y: place(at)[1], scale: 1, turn: 0, squash: 0, shown: 1, kind: cell.kind, power: cell.power || "", spam: Boolean(cell.spam), locked: Boolean(cell.locked), timer: cell.timer || 0, solid: Boolean(cell.solid), dear: Boolean(cell.dear) });
 const move = (piece, at, long, wait = 0, ease = smooth) => {
   const { x, y } = piece, [x2, y2] = place(at);
   return glide(long, z => { piece.x = x + (x2 - x) * ease(z); piece.y = y + (y2 - y) * ease(z); }, wait);
@@ -612,8 +633,8 @@ const SHOW = {
     for (const { id, from, to } of moved) { if (board[from] === id) board[from] = null; board[to] = id; all.push([pieces.get(id), to, Math.floor((to - from) / SIZE)]); }
     const deep = Array(SIZE).fill(0);
     for (const { to, high } of fresh) deep[to % SIZE] = Math.max(deep[to % SIZE], high);
-    for (const { id, kind, spam, timer, solid, to, high } of fresh) {
-      const piece = make(id, to, { kind, spam, timer, solid });
+    for (const { id, kind, spam, timer, solid, dear, to, high } of fresh) {
+      const piece = make(id, to, { kind, spam, timer, solid, dear });
       piece.y = .5 - high;
       pieces.set(id, piece);
       board[to] = id;
@@ -693,6 +714,55 @@ const SHOW = {
       return glide(420, z => { piece.y = y + z * z * 1.6; piece.turn = z * .6; piece.shown = 1 - z ** 4; }, i * 80).then(() => pieces.delete(id));
     }));
   },
+  /** Dieter merkt sich, was es gab */
+  taught({ taught }) {
+    const near = taught.findIndex((n, kind) => n === NEED - 1 && run.taught[kind] < n);
+    run.taught = taught;
+    if (near < 0) return;
+    noise.star(1);
+    say(some(SAYINGS.almost));
+  },
+  /** ... und kann es dann allein. Liegt Omas Brief daneben, ist der auch weg. */
+  async learned({ kind, cells, slip, id, lost, taught }) {
+    const { board, pieces } = run, stand = $("stand");
+    run.sparks = [];
+    shout(t("Kenne ich!"));
+    noise.magic();
+    say(some(SAYINGS.learned));
+    print(`* LEARNED (${cells.length}) "${word[dishes[kind]]}"`, "good");
+    const chosen = cells.map(at => pieces.get(board[at]));
+    await Promise.all(chosen.map((piece, i) => glide(520, z => { piece.turn = Math.sin(z * 26 + i) * .2 * z; piece.scale = 1 + Math.sin(z * Math.PI) * .22; })));
+    chomp();
+    for (const at of cells) fly(run.art[dishes[kind]], spot(at), stand, Math.random() * 160);
+    run.taught = taught;
+    if (slip === undefined) return;
+    const letter = pieces.get(id), [x, y] = spot(slip);
+    board[slip] = null;
+    pieces.delete(id);
+    fly(run.dear, [x, y], stand, 60);
+    crumbs(letter.x * run.cell + run.left, y, "#fff", 14, 1.4);
+    ring(x, y, run.cell * 1.2, "#ff5d73", 480, .3);
+    if (lost) floating("−" + number.format(lost), x, y, run.cell, "#ff5d73", 1300);
+    noise.refuse();
+    shock(14, 60);
+    drawMoves(Number(run.tally.dataset.left) - lost);
+    print(`* NO [FALSEPOSITIVE] ${t("Omas Brief gefressen, {0} Züge abgebucht", number.format(lost))}`);
+    say(some(SAYINGS.slip));
+    await rest(520);
+  },
+  /** Omas Brief ist unten und damit im Eingang */
+  async saved({ at, id, more, points }) {
+    const { board, pieces } = run, piece = pieces.get(id), { y } = piece, [x, top] = spot(at);
+    board[at] = null;
+    noise.star(3);
+    ring(x, top, run.cell * 1.3, "#7fe0a8", 520, .3);
+    if (more) { floating("+" + number.format(more), x, top - run.cell * .5, run.cell * .9, "#a5e3c4", 1300); drawMoves(Number(run.tally.dataset.left) + more); }
+    print("* OK [DELIVERED] oma.eml", "good");
+    say(some(SAYINGS.saved));
+    gain(points);
+    await glide(460, z => { piece.y = y + z * z * 1.5; piece.scale = 1 + Math.sin(z * Math.PI) * .25; piece.shown = 1 - z ** 4; });
+    pieces.delete(id);
+  },
   async attack({ how, hit }) {
     const { board, pieces } = run, box = run.aims.firstChild.getBoundingClientRect(), x = (box.left + box.width / 2 - run.left) / run.cell, y = (box.top + box.height / 2 - run.top) / run.cell;
     say(some(SAYINGS[how === "spam" ? "attack" : how]));
@@ -736,7 +806,7 @@ const SHOW = {
   },
   async moves({ more }) {
     noise.magic();
-    for (let i = 0; i < more; i++) { drawMoves(match.moves - more + i + 1); noise.tick(); await rest(90); }
+    for (let i = 0; i < more; i++) { drawMoves(Number(run.tally.dataset.left) + 1); noise.tick(); await rest(90); }
   },
 };
 
@@ -788,6 +858,7 @@ function gain(points) {
 }
 function drawMoves(n) {
   run.tally.textContent = number.format(n);
+  run.tally.dataset.left = n;
   run.lid.classList.toggle("few", n <= 5 && !match.won);
   bump(run.lid);
 }
@@ -943,6 +1014,11 @@ function gift(at, name = some(known(saved.level))) {
 
 const target = (spell, at) => spell === "search" ? match.cells.flatMap(({ kind }, i) => kind >= 0 && kind === match.cells[at].kind ? [i] : []) : spell === "move" ? Array.from({ length: SIZE }, (_, i) => rows(at) * SIZE + i) : match.around(at, 2, true);
 
+/** Omas Brief zittert, solange daneben etwas liegt, das Dieter nach der nächsten Reihe allein holt */
+function worry() {
+  const at = match.cells.findIndex(({ dear }) => dear);
+  run.worried = at >= 0 && match.beside(at).some(i => { const { kind } = match.cells[i]; return kind >= 0 && match.taught[kind] === NEED - 1; });
+}
 /** Spielt Schritte ab und sieht danach nach, ob es vorbei ist. Solange ist das Feld gesperrt. */
 async function act(steps) {
   run.busy = true;
@@ -952,6 +1028,7 @@ async function act(steps) {
   if (!run) return;
   count();
   confess();
+  worry();
   if (match.won && match.goal.boss) await knockout();
   if (!run) return;
   if (match.won) return finish().catch(crash);
@@ -975,8 +1052,8 @@ function draw(a, b) {
   if (run.busy) { run.wish = [a, b]; return; }   // schon den nächsten Zug gemacht, während es noch kracht
   const before = match.moves, steps = match.swap(a, b);
   if (!steps.length) return;
-  if (match.moves !== before) {
-    const now = match.moves + (steps.find(({ what }) => what === "tick")?.lost || 0);   // was die Angebote kosten, zeigt erst tick
+  if (steps[0].what !== "refuse") {
+    const now = before - 1;   // was der Zug sonst noch kostet oder bringt, zeigen erst die Schritte
     drawMoves(now);
     noise.rushed(now <= 5);
     if (now === 5 && !match.won) { say(SAYINGS.few[0]); noise.alarm(); }
@@ -1080,7 +1157,7 @@ function shoot(at) {
   const { kind, solid } = match.cells[at];
   if (run.aim !== "search" || kind >= 0) { cast(run.aim, at); return; }
   noise.refuse();
-  say(solid ? SAYINGS.tough[0] : t("SEARCH braucht eine Sorte. Zeig auf ein ganz normales Teil."));
+  say(match.cells[at].dear ? t("Das ist Omas Brief. Den suchen wir nicht, den lesen wir.") : solid ? SAYINGS.tough[0] : t("SEARCH braucht eine Sorte. Zeig auf ein ganz normales Teil."));
 }
 function choose(name) {
   if (name === "noop") return nothing();
@@ -1150,8 +1227,8 @@ function keys(event) {
     run.cursor = to;
     if (picked) { run.picked = 0; draw(cursor, to); return; }
     if (run.aim) run.over = to;
-    const { id, kind, power, locked, spam, timer, solid } = match.cells[to];
-    run.spoken.textContent = [spam ? t("Spammail") : solid ? STUFF_NAMES[id % STUFF.length] : NAMES[dishes[kind]], power && POWERS[power], locked && t("Kettenbrief"), timer && t("Angebot, läuft in {0} Zügen ab", timer), run.aspic[to] && t("Sülze"), t("Zeile {0}, Spalte {1}", rows(to) + 1, to % SIZE + 1)].filter(Boolean).join(", ");
+    const { id, kind, power, locked, spam, timer, solid, dear } = match.cells[to];
+    run.spoken.textContent = [spam ? t("Spammail") : dear ? t("Omas Brief") : solid ? STUFF_NAMES[id % STUFF.length] : NAMES[dishes[kind]], power && POWERS[power], locked && t("Kettenbrief"), match.taught[kind] && t("{0} von {1} gelernt", match.taught[kind], NEED), timer && t("Angebot, läuft in {0} Zügen ab", timer), run.aspic[to] && t("Sülze"), t("Zeile {0}, Spalte {1}", rows(to) + 1, to % SIZE + 1)].filter(Boolean).join(", ");
   } else if (event.key === " " || event.key === "Enter") {
     event.preventDefault();
     if (run.aim) { shoot(cursor); return; }
@@ -1284,7 +1361,7 @@ function begin(n) {
   run.board = match.cells.map(({ id }) => id);
   run.aspic = [...match.aspic];
   run.glides = [];
-  Object.assign(run, { score: 0, started: false, going: false, renew: null, busy: true, picked: 0, from: -1, cursor: 27, over: -1, aim: "", wish: null, booked: null, casting: false, speed: 1, feast: false, hurry: false, idle: 0, spare: 0, number: n, bought: 0, failed: false, rigged: "", free: known(saved.level).includes(perk()) ? perk() : "", tied: false, watched: false });
+  Object.assign(run, { score: 0, started: false, going: false, renew: null, busy: true, picked: 0, from: -1, cursor: 27, over: -1, aim: "", taught: [...match.taught], worried: false, wish: null, booked: null, casting: false, speed: 1, feast: false, hurry: false, idle: 0, spare: 0, number: n, bought: 0, failed: false, rigged: "", free: known(saved.level).includes(perk()) ? perk() : "", tied: false, watched: false });
   run.tray.dataset.feast = fair.feast();
   run.needle.style.left = "50%";
   run.aims.replaceChildren(...chips(goals()));
@@ -1410,6 +1487,7 @@ function invite(n) {
   card(el("div", { className: "pager" }, turn(-1, t("Voriges Level")), el("h2", { textContent: t("Level {0}", number.format(n)) }), turn(1, t("Nächstes Level"))), stars(n) ? rating(stars(n)) : null,
     el("p", { className: "subject" }, el("span", { textContent: t("Von: {0}", from) }), el("strong", { textContent: subject })), el("ul", { className: "aims" }, ...chips(goals())), el("p", { textContent: how }),
     el("p", { textContent: t("Dafür hast du {0} Züge.", number.format(goal.moves)) }), run.free ? el("p", { className: "perk", textContent: t("Der Hut hilft mit: Ein {0} ist gratis.", run.free.toUpperCase()) }) : perk() || !known(saved.level).length ? null : !bonus() ? el("p", { className: "help" }, t("Mit Hut gäbe es hier einen Zauber gratis."), " ", el("a", { href: "#umkleide", textContent: t("Zur Umkleide") })) : null,
+    n === LEARNS ? el("p", { className: "perk", textContent: t("Neu: Dieter lernt mit! Nach {0} Reihen derselben Sorte holt sich Dieter alle davon allein. Die Punkte auf den Teilen zählen mit.", NEED) }) : n === DEAR ? el("p", { className: "perk", textContent: t("Neu: Omas Brief. Liegt das gute Stück neben Teilen, die Dieter sich holt, ist es mit weg und kostet {0} Züge. Bring es nach unten in den Eingang, dafür gibt es einen Zug dazu.", SLIP) }) : null,
     match.patience ? el("p", { className: "help", textContent: t("Hier ging es schon schief, also wird jetzt für dich geschummelt. Dafür zählen die Kalorien nur zu {0} %.", number.format(Math.round(100 / (1 + match.patience * .1)))) }) : null,
     fresh ? el("p", { className: "perk", textContent: t("Neu: {0}", fresh.toUpperCase()) + ". " + MAGIC[fresh].does + "." }) : null,
     n === 42 ? el("p", { className: "perk", textContent: t("Die Antwort hat 42 Züge. Die Frage ist noch offen.") }) : null,
@@ -1588,7 +1666,7 @@ function highscore() {
 function album() {
   const box = el("dialog", { className: "confirm album", "aria-labelledby": "album-title" }, el("h2", { id: "album-title", textContent: t("Speisekarte und Sammelalbum") }),
     el("div", { className: "pages", tabIndex: 0, role: "region", "aria-labelledby": "album-title" },
-      el("ul", { className: "menu", "aria-label": t("Speisekarte") }, ...MENU.map((why, i) => el("li", {}, picture([...ART, MAIL, OFFER][i]), el("div", {}, el("strong", { textContent: [...NAMES, t("Spammail"), t("Angebote")][i] }), el("span", { textContent: why }))))),
+      el("ul", { className: "menu", "aria-label": t("Speisekarte") }, ...MENU.map((why, i) => el("li", {}, picture([...ART, MAIL, OFFER, LETTER][i]), el("div", {}, el("strong", { textContent: [...NAMES, t("Spammail"), t("Angebote"), t("Omas Brief")][i] }), el("span", { textContent: why }))))),
       el("p", { textContent: t("{0} von {1} Spammails gekostet.", number.format(saved.mails.length), number.format(MAILS.length)) }), el("ol", {}, ...MAILS.map(([from, subject], i) => saved.mails.includes(i) ? el("li", {}, el("span", { textContent: from }), el("strong", { textContent: subject })) : el("li", { className: "missing" }, el("span", { textContent: "???" }), el("strong", { textContent: t("Noch nicht gefressen") })))),
       el("h3", { textContent: t("Medaillen aus dem Spiel") }), cabinet([haul(saved)])),
     el("label", { className: "join" }, el("input", { type: "checkbox", checked: saved.plain, on: { change: event => { decide("plain", event.target.checked); keep(); } } }), el("span", {}, t("Zaubern ohne Minispiel"),

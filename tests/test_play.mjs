@@ -733,8 +733,7 @@ const tests = {
       const { match } = await (byText("Los geht’s").click(), await settle(peek), peek());
       match.moves = 1;
       match.goal.eat = [[0, 900]];
-      swap(...match.possible()[0]);
-      while (card().hidden) await run(33);
+      while (card().hidden) { if (!peek().run.busy) swap(...match.possible()[0]); await run(33); }   // Omas Brief kann einen Zug dazugeben
     };
     await game.enter();
     assert.equal(powers(), 1);
@@ -1084,6 +1083,47 @@ const tests = {
     byText("Weiter fressen").click();
     await walked();
     game.leave();
+  },
+  /** Dieter lernt mit: Zu sehen ist immer, was gilt, und Omas Brief kostet oder bringt Züge */
+  async dieter_learns() {
+    const { game, peek } = await load(stand({ level: 8, stars: "3".repeat(7) }));
+    await game.enter();
+    assert.ok([...card().all()].some(({ textContent }) => /^Neu: Omas Brief/.test(textContent)));
+    const match = await start(peek), { run: now } = peek(), letter = () => match.cells.findIndex(({ dear }) => dear);
+    const same = () => assert.deepEqual([now.board, now.taught, now.tally.textContent, match.cells.map(({ id }) => { const { dear, solid } = now.pieces.get(id); return [dear, solid]; })], [match.cells.map(({ id }) => id), match.taught, String(match.moves), match.cells.map(({ dear, solid }) => [dear, solid])]);
+    same();
+    let learned = 0, slips = 0;
+    for (let i = 0; i < 40 && !(learned && slips); i++) {
+      match.moves = 20;
+      now.tally.textContent = now.tally.dataset.left = 20;
+      match.goal.eat[0][1] = 9000;
+      match.taught.fill(3);
+      now.taught = [...match.taught];
+      swap(...match.possible()[0]);
+      await settle(peek);
+      same();
+      learned = (now.terminal.textContent.match(/LEARNED/g) || []).length;
+      slips = (now.terminal.textContent.match(/FALSEPOSITIVE/g) || []).length;
+    }
+    assert.ok(learned && slips, `${learned} ${slips}`);
+    // Omas Brief kommt an: ein Stück nach unten, und der Zug ist wieder da
+    const at = 48, old = match.cells[at], under = match.cells[at + 8];
+    for (const cell of match.cells) if (cell.dear) Object.assign(cell, { dear: false, solid: false, kind: 1 }), Object.assign(now.pieces.get(cell.id), { dear: false, solid: false, kind: 1 });
+    for (const cell of [old, now.pieces.get(old.id)]) Object.assign(cell, { dear: true, solid: true, kind: -1, power: "", locked: false, spam: false });
+    for (const cell of [under, now.pieces.get(under.id)]) Object.assign(cell, { kind: 0, power: "", locked: false, spam: false });
+    match.taught.fill(0);
+    now.taught = [...match.taught];
+    match.moves = 7;
+    now.cursor = at + 1;
+    $("field").fire("keydown", { key: "ArrowLeft" });
+    assert.match(now.spoken.textContent, /^Omas Brief, Zeile 7/);
+    swap(at, at + 8);
+    await settle(peek);
+    assert.match(now.terminal.textContent, /DELIVERED\] oma\.eml/);
+    assert.ok(match.moves >= 7 && letter() !== at + 8);
+    same();
+    game.leave();
+    assert.deepEqual(errors, []);
   },
   /** Angebote zählen herunter und kosten Züge, Unverdauliches geht unten hinaus, und zu sehen ist immer, was gilt */
   async offers_and_solids() {

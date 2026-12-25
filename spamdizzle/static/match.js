@@ -8,6 +8,9 @@ export const SINCE = { expunge: 5, search: 10, sort: 15, move: 20, store: 25, id
 export const SPELLS = Object.keys(SINCE), known = reached => SPELLS.filter(name => SINCE[name] <= reached);
 /** Ab wann „Nur noch heute!“ und das Unverdauliche mitspielen, wie viele Züge ein Angebot liegen bleibt und was es kostet, wenn es abläuft */
 export const OFFERS = 40, SOLID = 80, HURRY = 9, PRICE = 2;
+/** Ab Level LEARNS lernt Dieter mit: Nach NEED Reihen derselben Sorte holt sich Dieter alle davon allein. Ab Level DEAR liegt Omas Brief
+ * dazwischen. Grenzt der Brief dabei an die Beute, geht er mit unter, und das kostet SLIP Züge. Unten im Eingang ist er sicher und bringt einen. */
+export const LEARNS = 3, NEED = 4, DEAR = 8, SLIP = 2;
 const CROWDED = 26;   // so viele Spammails und Ketten höchstens, sonst ginge irgendwann gar nichts mehr
 const row = at => Math.floor(at / SIZE), col = at => at % SIZE;
 export const near = (a, b) => Math.abs(row(a) - row(b)) + Math.abs(col(a) - col(b)) === 1;
@@ -33,25 +36,25 @@ export function level(n) {
   const offers = n >= OFFERS, solid = n >= SOLID, plan = n < 12 ? [
     { moves: 18, eat: eat(2, 12) },
     { moves: 20, spam: 7 },
-    { moves: 20, eat: eat(2, 15) },
-    { moves: 22, locks: 6, eat: eat(1, 14) },
-    { moves: 20, spam: 10 },
-    { moves: 24, aspic: 12 },
-    { moves: 23, spam: 7, eat: eat(2, 14) },
-    { moves: 23, locks: 8, eat: eat(1, 18) },
-    { moves: 24, aspic: 15 },
-    { moves: 23, locks: 7, spam: 8 },
-    { moves: 25, aspic: 11, locks: 5, spam: 6 },
+    { moves: 15, eat: eat(2, 15) },
+    { moves: 17, locks: 6, eat: eat(1, 14) },
+    { moves: 15, spam: 10 },
+    { moves: 18, aspic: 12 },
+    { moves: 17, spam: 7, eat: eat(2, 14) },
+    { moves: 17, locks: 8, eat: eat(1, 18) },
+    { moves: 20, aspic: 15 },
+    { moves: 18, locks: 7, spam: 8 },
+    { moves: 21, aspic: 11, locks: 5, spam: 6 },
   ][n - 1] : [
-    offers ? { moves: 24, offers: grow(3, 6), eat: eat(1, grow(12, 17)) } : { moves: 20, eat: eat(2, grow(15, 20)) },
-    solid ? { moves: 24, solid: n > SOLID ? 3 : 2, eat: eat(1, grow(8, 15)) } : { moves: 20, spam: grow(9, 19) },
-    { moves: 24, aspic: grow(14, 22) },
-    solid ? { moves: 24, locks: grow(5, 8), solid: 2 } : offers ? { moves: 23, locks: grow(5, 8), offers: grow(3, 6) } : { moves: 23, locks: grow(6, 11), eat: eat(1, grow(16, 24)) },
-    { moves: 23, spam: grow(7, 13), eat: eat(2, grow(14, 20)) },
-    solid ? { moves: 26, aspic: grow(8, 12), offers: 3, solid: 2 } : offers ? { moves: 25, aspic: grow(10, 15), offers: 3, spam: grow(5, 9) } : { moves: 25, aspic: grow(12, 18), locks: grow(5, 8), spam: grow(6, 11) },
-  ][kind], boss = n % 12 ? null : { moves: 25, eat: [], spam: 0, aspic: 0, locks: 0, offers: 0, solid: 0, boss: 100 * grow(84, 124), stars: [100 * grow(105, 140), 100 * grow(135, 170)] };
+    offers ? { moves: 19, offers: grow(3, 6), eat: eat(1, grow(12, 17)) } : { moves: 15, eat: eat(2, grow(15, 20)) },
+    solid ? { moves: 23, solid: n > SOLID ? 3 : 2, eat: eat(1, grow(8, 15)) } : { moves: 16, spam: grow(9, 19) },
+    { moves: 20, aspic: grow(14, 22) },
+    solid ? { moves: 20, locks: grow(5, 8), solid: 2 } : offers ? { moves: 18, locks: grow(5, 8), offers: grow(3, 6) } : { moves: 18, locks: grow(6, 11), eat: eat(1, grow(16, 24)) },
+    { moves: 18, spam: grow(7, 13), eat: eat(2, grow(14, 20)) },
+    solid ? { moves: 22, aspic: grow(8, 12), offers: 3, solid: 2 } : offers ? { moves: 20, aspic: grow(10, 15), offers: 3, spam: grow(5, 9) } : { moves: 21, aspic: grow(12, 18), locks: grow(5, 8), spam: grow(6, 11) },
+  ][kind], boss = n % 12 ? null : { moves: 21, eat: [], spam: 0, aspic: 0, locks: 0, offers: 0, solid: 0, dear: true, boss: 100 * grow(96, 142), stars: [100 * grow(120, 160), 100 * grow(155, 195)] };
   if (n === 42) plan.moves = 42;
-  return { number: n, kinds: n < 3 ? KINDS - 1 : KINDS, eat: [], spam: 0, aspic: 0, locks: 0, offers: 0, solid: 0, boss: 0, stars: [plan.moves * 300, plan.moves * 460], ...plan, ...boss };
+  return { number: n, kinds: n < 3 ? KINDS - 1 : KINDS, eat: [], spam: 0, aspic: 0, locks: 0, offers: 0, solid: 0, boss: 0, dear: n >= DEAR && !plan.solid, stars: [plan.moves * 300, plan.moves * 460], ...plan, ...boss };
 }
 
 export class Match {
@@ -71,6 +74,7 @@ export class Match {
     this.hurt = 0;    // was der Endgegner schon abbekommen hat
     this.caught = 0;  // Angebote, die rechtzeitig weg waren
     this.passed = 0;  // Unverdauliches, das unten angekommen ist
+    this.taught = Array(KINDS).fill(0);   // wie oft es jede Sorte schon zu üben gab
     do this.lay(); while (this.count("locked") < goal.locks || this.possible().length < 3);
     this.whole = this.todo();
     this.sticky = this.left().aspic * 1.6;
@@ -82,6 +86,7 @@ export class Match {
     this.cells = [];
     for (let at = 0; at < CELLS; at++) do this.cells[at] = this.fresh(); while (this.line(at).length);
     if (goal.solid) for (const x of this.mixed([...Array(SIZE).keys()]).slice(0, 2)) this.cells[x + SIZE * Math.min(4, this.patience)] = { ...this.fresh(), kind: -1, solid: true };   // nach jeder Niederlage eine Reihe tiefer
+    if (goal.dear) { const at = this.plain().find(at => row(at) === 1 || row(at) === 2); this.cells[at] = this.letter(); }
     for (const at of this.plain().slice(0, Math.min(goal.spam, 4))) this.cells[at] = { ...this.cells[at], kind: -1, spam: true };
     for (const at of this.plain().slice(0, goal.locks)) this.cells[at].locked = true;
     if (goal.offers) this.plain().slice(0, 2).forEach((at, i) => { this.cells[at].timer = HURRY + i * 2; });
@@ -99,11 +104,14 @@ export class Match {
   }
   get crowded() { return this.count("spam") + this.count("locked") >= CROWDED; }
   count(what) { return this.cells.filter(cell => cell?.[what]).length; }
-  fresh() { return { id: ++this.ids, kind: Math.floor(this.random() * this.goal.kinds), power: "", locked: false, spam: false, timer: 0, solid: false }; }
+  fresh() { return { id: ++this.ids, kind: Math.floor(this.random() * this.goal.kinds), power: "", locked: false, spam: false, timer: 0, solid: false, dear: false }; }
+  /** Omas Brief lässt sich schieben und fällt wie Unverdauliches */
+  letter() { return { ...this.fresh(), kind: -1, solid: true, dear: true }; }
   /** Was von oben auf dieses Feld nachkommt, solange noch etwas bestellt ist */
   delivery(at) {
     const cell = this.fresh(), { goal } = this, solids = goal.solid && this.count("solid"), offers = goal.offers && this.count("timer"), here = this.count("spam");
     if (row(at) === 0 && solids + this.passed < goal.solid && (!solids || solids < 2 && this.random() < .2)) return { ...cell, kind: -1, solid: true };
+    if (goal.dear && row(at) === 0 && !this.count("dear") && this.random() < .1) return this.letter();
     if (offers + this.caught < goal.offers && (!offers || offers < 3 && this.random() < .08)) return { ...cell, timer: HURRY };
     return here + this.mails < this.goal.spam && (!here || here < 5 && this.random() < .07) ? { ...cell, kind: -1, spam: true } : cell;
   }
@@ -157,7 +165,7 @@ export class Match {
   }
   /** Dazu das Schieben: Unverdauliches rückt auch dann ein Feld weiter, wenn nichts zusammenpasst */
   hints() {
-    const down = this.cells.flatMap((cell, a) => { const under = this.cells[a + SIZE]; return cell.solid && under && !under.locked && !under.spam && !under.solid ? [[a, a + SIZE, row(a) > 4 ? 7 : 5]] : []; });
+    const down = this.cells.flatMap((cell, a) => { const under = this.cells[a + SIZE]; return cell.solid && !cell.dear && under && !under.locked && !under.spam && !under.solid ? [[a, a + SIZE, row(a) > 4 ? 7 : 5]] : []; });
     return [...this.possible(), ...down].sort((a, b) => b[2] - a[2]);
   }
 
@@ -189,13 +197,33 @@ export class Match {
     this.moves--;
     this.turns++;
     this.steer();
-    const before = this.mails;
+    const before = this.mails, lessons = mixed ? [] : this.groups().map(({ cells }) => this.cells[cells[0]].kind);
     if (mixed) this.mix(steps, a, b);
     this.settle(steps, [b, a]);
+    this.learn(steps, lessons);
     if (!this.won) this.tick(steps, here);
     if (this.goal.boss && !this.won && this.turns % 3 === 0) this.attack(steps);
     else if (this.mails === before && !this.won) this.forward(steps);
     return steps;
+  }
+
+  /** Dieter merkt sich, was es zu fressen gab, siehe LEARNS */
+  learn(steps, lessons) {
+    if (this.goal.number < LEARNS || !lessons.length || this.won) return;
+    for (const kind of lessons) this.taught[kind]++;
+    steps.push({ what: "taught", taught: [...this.taught] });
+    for (const kind of new Set(lessons)) {
+      if (this.taught[kind] < NEED) continue;
+      this.taught[kind] = 0;
+      const cells = [...this.cells.keys()].filter(at => this.cells[at].kind === kind);
+      if (!cells.length || this.won) continue;
+      const slip = cells.flatMap(at => this.beside(at)).find(at => this.cells[at].dear), lost = slip === undefined ? 0 : Math.min(SLIP, Math.max(0, this.moves - 1));   // den letzten Zug frisst der Irrtum nie
+      steps.push({ what: "learned", kind, cells, slip, id: this.cells[slip]?.id, lost, taught: [...this.taught] });
+      this.moves -= lost;
+      if (slip !== undefined) this.cells[slip] = null;
+      steps.push(this.clear(cells, 1), this.fall());
+      this.settle(steps);
+    }
   }
 
   /** „Nur noch heute!“: Nach jedem Zug zählen die Angebote herunter, die schon vorher da lagen. Läuft eins ab, kostet das Züge, und zurück bleibt ein gewöhnliches Teil. */
@@ -332,7 +360,7 @@ export class Match {
       const value = this.promise(fresh) * (this.luck < 0 ? -1 : 1);
       if (!picked || value > best) [picked, best] = [fresh.map(({ to }) => this.cells[to]), value];
     }
-    fresh.forEach((one, i) => { const { id, kind, spam, timer, solid } = this.cells[one.to] = picked[i]; Object.assign(one, { id, kind, spam, timer, solid }); });
+    fresh.forEach((one, i) => { const { id, kind, spam, timer, solid, dear } = this.cells[one.to] = picked[i]; Object.assign(one, { id, kind, spam, timer, solid, dear }); });
     return { what: "fall", moved, fresh };
   }
 
@@ -354,14 +382,20 @@ export class Match {
     return steps;
   }
 
-  /** Unverdauliches, das ganz unten liegt, geht durch den Ausgang. -> ob eins dabei war */
+  /** Unverdauliches, das ganz unten liegt, geht durch den Ausgang, Omas Brief in den Eingang. -> ob etwas dabei war */
   release(steps) {
-    const gone = this.cells.flatMap((cell, at) => cell.solid && row(at) === SIZE - 1 ? [{ at, id: cell.id }] : []), points = this.earn(gone.length * 500);
-    if (!gone.length) return false;
-    for (const { at } of gone) this.cells[at] = null;
-    this.passed += gone.length;
-    steps.push({ what: "exit", gone, points });
-    return true;
+    const out = this.cells.flatMap(({ id, solid, dear }, at) => solid && row(at) === SIZE - 1 ? [{ at, id, dear }] : []), gone = out.flatMap(({ at, id, dear }) => dear ? [] : [{ at, id }]), letter = out.find(({ dear }) => dear);
+    for (const { at } of out) this.cells[at] = null;
+    if (gone.length) {
+      this.passed += gone.length;
+      steps.push({ what: "exit", gone, points: this.earn(gone.length * 500) });
+    }
+    if (letter) {
+      const more = this.won ? 0 : 1;   // beim Nachtisch gibt es nichts mehr zu ziehen
+      this.moves += more;
+      steps.push({ what: "saved", at: letter.at, id: letter.id, more, points: this.earn(500) });
+    }
+    return out.length > 0;
   }
 
   /** Unverdauliches bleibt beim Mischen liegen, sonst wäre der halbe Weg umsonst */
@@ -418,7 +452,7 @@ export class Match {
     this.luck = moves < 3 && done > .75 ? 1 : Math.max(-.8, Math.min(1, (due - done) * 2.5 + this.patience * .2));
   }
   todo() {
-    const { eat, aspic, locks, spam, offers, solid, boss } = this.left(), way = this.cells.flatMap((cell, at) => cell.solid ? [2 + SIZE - row(at)] : []);
+    const { eat, aspic, locks, spam, offers, solid, boss } = this.left(), way = this.cells.flatMap((cell, at) => cell.solid && !cell.dear ? [2 + SIZE - row(at)] : []);
     return eat.reduce((sum, [, many]) => sum + many, 0) + (aspic + locks + spam) * 1.6 + offers * 3 + way.reduce((sum, far) => sum + far, (solid - way.length) * 10) + boss / 200;
   }
 

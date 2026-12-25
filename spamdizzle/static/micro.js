@@ -4,15 +4,16 @@
 // der letzte Schlag für jeden Endgegner in micro-boss.js. Die Bühne ist 100 mal 100 groß. Jedes Spiel hat step (was in dt Sekunden
 // geschieht), draw, score (0 bis 1) und, wenn es vor der Zeit entschieden ist, over. test_micro.mjs spielt jedes mit jeder Steuerung.
 
-import { ART, INK, MAIL, foe, paint, sheet } from "./art.js";
+import { ART, INK, LETTER, MAIL, foe, paint, sheet } from "./art.js";
 import { el, number, t } from "./core.js";
 import { calm } from "./dieter.js";
 import * as noise from "./noise.js";
 
 export const RED = "#e0304f", PINK = "#ff8fa8", GOLD = "#ffd21f", GREEN = "#2fb36a", BLUE = "#4b86f5", STEEL = "#dfe8ec", WHITE = "#fff", TURN = Math.PI * 2;
+export { LETTER };
 export const MEAT = ART[0], PARCEL = ART[5];
 export const TIN = [["M20 20H80V84H20Z", "#fff3dd"], ["M16 12H84V27H16Z", STEEL], ["M16 78H84V92H16Z", STEEL], ["M38 46h.1M62 46h.1", "", WHITE, 18], ["M39 47h.1M61 47h.1", "", INK, 8], ["M35 61H65Q63 74 50 74Q37 74 35 61Z", INK]];
-export const OPEN = [["M22 22Q50 -4 78 22Z", PINK], ...TIN], LETTER = [["M9 26H91V80H9Z", WHITE], ["M9 26L50 60L91 26Z", "#d5f0e2"], ["M50 80Q32 67 37 58Q44 51 50 60Q56 51 63 58Q68 67 50 80Z", GREEN, INK, 4]];
+export const OPEN = [["M22 22Q50 -4 78 22Z", PINK], ...TIN];
 export const BUG = [["M32 32L20 20M68 32L80 20M26 50H10M74 50H90M32 68L20 80M68 68L80 80", "", INK, 8], ["M50 24A26 26 0 1 1 49.9 24Z", "#7ed957"], ["M40 44h.1M60 44h.1", "", INK, 10], ["M40 62Q50 53 60 62", "", INK, 6]];
 export const STAMP = [["M38 6H62L58 40H42Z", "#c98a5e"], ["M18 38H82V62H18Z", "#7d4452"], ["M22 62H78V74H22Z", RED]], COVER = [["M38 48Q50 26 62 48", "", INK, 7], ["M10 48H90V62H10Z", STEEL]];
 const HOOK = [["M56 0V60Q56 80 39 80Q24 80 24 62L34 68", "", INK, 17], ["M56 0V60Q56 80 39 80Q24 80 24 62L34 68", "", GOLD, 8]];

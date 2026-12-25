@@ -12,6 +12,8 @@ export const ART = [
   [["M39 25H51V46H39Z", "#dfe8ec"], ["M21 10H69V27H21Z", "#e0304f"], ["M25 40H65V80H25Z", "#23c4c0"], ["M11 74H79V91H11Z", "#e0304f"], ["M36 50V65", "", "#fff", 7], ["M65 66Q78 66 78 54", "", INK, 7], ["M78 26A14 14 0 1 1 77.900 26Z", "#fff"], ["M78 40L84 34", "", INK, 5]],
 ];
 export const MAIL = [["M9 26H91V80H9Z", "#fff"], ["M9 26L50 60L91 26Z", "#ffd9df"], ["M27 57L42 62M73 57L58 62", "", INK, 6], ["M36 68h.1M64 68h.1", "", INK, 8]];
+/** Erwünschte Post, zum Beispiel Omas Brief */
+export const LETTER = [["M9 26H91V80H9Z", "#fff"], ["M9 26L50 60L91 26Z", "#d5f0e2"], ["M50 80Q32 67 37 58Q44 51 50 60Q56 51 63 58Q68 67 50 80Z", "#2fb36a", INK, 4]];
 /** Unverdauliches, siehe SOLID in match.js: Gummiente, Schlüssel, Löffel, Fernbedienung */
 export const STUFF = [
   [["M18 60Q14 88 48 88Q86 88 90 52Q76 62 62 56Q72 50 72 34A22 22 0 0 0 28 34Q28 48 36 54Q22 52 18 60Z", "#ffd21f"], ["M29 32L10 37Q12 46 30 43Z", "#f0702f"], ["M44 32h.1", "", INK, 10], ["M44 70Q56 78 68 68", "", INK, 5]],
