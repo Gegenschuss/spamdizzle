@@ -32,6 +32,7 @@ export function level(n) {
     { moves: 23, spam: grow(7, 13), eat: eat(2, grow(14, 20)) },
     { moves: 25, aspic: grow(12, 18), locks: grow(5, 8), spam: grow(6, 11) },
   ][kind], boss = n % 12 ? null : { moves: 25, eat: [], spam: 0, aspic: 0, locks: 0, boss: 100 * grow(84, 124), stars: [100 * grow(105, 140), 100 * grow(135, 170)] };
+  if (n === 42) plan.moves = 42;
   return { number: n, kinds: n < 3 ? KINDS - 1 : KINDS, eat: [], spam: 0, aspic: 0, locks: 0, boss: 0, stars: [plan.moves * 300, plan.moves * 460], ...plan, ...boss };
 }
 

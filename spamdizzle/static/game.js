@@ -86,10 +86,10 @@ const SHOP = [[t("Hosentasche"), 5, 499, t("Nur heute (jeden Tag)")], [t("Famili
 const CHECKOUT = [t("Karte wird gesucht …"), t("Unterm Sofa nachgesehen …"), t("Bank angerufen. Sie lacht noch …")], money = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
 const FULL = 99, SOLD_OUT = 3;   // mehr Züge passen nicht in den Vorrat, öfter verkauft der Laden in einem Level nichts
 
-let micro = null, story = null;   // die Minispiele, geladen beim ersten Zauber, und die Geschichte
+let micro = null, story = null, shell = null;   // die Minispiele, geladen beim ersten Zauber, und die Geschichte
 let saved = null, match = null, run = null, generous = true, bored = 0;   // run: alles, was gerade zu sehen ist
 const spare = { level: 1, stars: "", mails: [], spells: { search: 2, move: 2, expunge: 2, store: 1, idle: 1, sort: 1 }, sound: true, music: true, fails: 0, moves: 0, counted: 0, spent: 0, day: 0, streak: 0, best: [], open: false, plain: false, seen: 0,
-  wins: 0, pig: 0, wheel: 0, season: 0, meat: 0, gold: false, who: "", rev: 0 };   // von wins an gehört alles zum Jahrmarkt, siehe fair.js
+  wins: 0, pig: 0, wheel: 0, season: 0, meat: 0, gold: false, lore: [], who: "", rev: 0 };   // von wins an gehört alles zum Jahrmarkt, siehe fair.js. lore: die Geheimnisse aus shell.js
 
 // --- Bilder ---
 //
@@ -109,10 +109,12 @@ function measure() {
   if (!box.width) return;
   run.cell = box.width / SIZE;
   run.sharp = sharp;
-  field.width = field.height = Math.round(box.width * sharp);
+  run.grain = pixel ? 17 / run.cell : sharp;   // im Pixelmodus sind es nur 17 Punkte je Feld
+  field.width = field.height = Math.round(box.width * run.grain);
+  run.tray.classList.toggle("pixel", pixel);
   sky.width = Math.round(innerWidth * sharp);
   sky.height = Math.round(innerHeight * sharp);
-  const size = run.cell * sharp;
+  const size = run.cell * run.grain;
   run.plate = sheet(size * SIZE, ctx => {
     ctx.scale(100 / SIZE, 100 / SIZE);
     for (let at = 0; at < CELLS; at++) {
@@ -188,7 +190,7 @@ function spot(at) {
 }
 
 function drawField() {
-  const { field, cell, sharp, pieces, clock } = run, ctx = run.ctx ??= field.getContext("2d"), size = cell * sharp;
+  const { field, cell, grain: sharp, pieces, clock } = run, ctx = run.ctx ??= field.getContext("2d"), size = cell * sharp;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, field.width, field.height);
   ctx.drawImage(run.plate, 0, 0);
@@ -771,6 +773,36 @@ async function type(text) {
   run.terminal.scrollTop = run.terminal.scrollHeight;
 }
 
+let pixel = false;
+function blocky() {
+  pixel = !pixel;
+  noise.chip(pixel);
+  measure();
+  if (match) drawSpells();
+  return pixel;
+}
+/** Jemand hat selbst etwas eingetippt. Was es alles versteht, steht in shell.js. */
+async function command(event) {
+  event.preventDefault();
+  const here = run, { cli } = here, line = cli.value;
+  if (!line.trim()) return;
+  cli.value = "";
+  noise.open();
+  print("> " + line, "typed");
+  try { shell ??= await import("./shell.js"); } catch { shell = null; print(t("Das Terminal ist gerade verstopft.")); return; }
+  if (run !== here) return;
+  const before = saved.lore.length;
+  const lines = shell.answer(line, {
+    lore: saved.lore, moves: match.moves, place: Math.floor((run.number - 1) / 12) % 3, pixel: blocky,
+    cast(name) { if (name !== "noop" && (!run.started || run.busy)) return false; choose(name); return true; },
+    eat() { chomp(); noise.crunch(3, 4); }, boom() { shock(16); noise.boom(1); }, sparkle() { rain(); noise.magic(); }, cheer() { hop(); noise.cheer(2); },
+  });
+  for (const one of lines) print("* " + one, one === lines[0] ? "" : "good");
+  run.cli.classList.toggle("root", saved.lore.length >= shell.SECRETS);
+  run.spoken.textContent = lines.join(" ");
+  if (saved.lore.length !== before) { dirty = true; keep(); }
+}
+
 /** Manchmal ist es eine, die wirklich kam: Dann steht da der Absender, den der Filter in den letzten Wochen aussortiert hat. */
 function caught() {
   const dots = state.dots.filter(dot => dot.from && kindOf(dot) === "spam");
@@ -955,8 +987,12 @@ function drag(event) {
   run.picked = 0;
   if (to >= 0 && to < CELLS && near(from, to)) draw(from, to);
 }
+const SECRET = "ArrowUp ArrowUp ArrowDown ArrowDown ArrowLeft ArrowRight ArrowLeft ArrowRight b a".split(" ");
+let typed = 0;
 function keys(event) {
   run.keyed = true;
+  typed = event.key === SECRET[typed] ? typed + 1 : event.key !== SECRET[0] ? 0 : typed === 2 ? 2 : 1;   // dreimal hoch zählt wie zweimal
+  if (typed === SECRET.length) { typed = 0; print("* " + (blocky() ? t("Ab jetzt hat alles Ecken.") : t("Und wieder rund.")), "good"); noise.magic(); }
   const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -SIZE, ArrowDown: SIZE }[event.key], { cursor } = run;
   if (event.key === "Escape" && (run.aim || run.picked)) { run.aim = ""; run.picked = 0; drawSpells(); return; }
   if (run.feast && ["Enter", " "].includes(event.key)) { event.preventDefault(); run.hurry = true; }
@@ -1020,12 +1056,14 @@ function harvest() {
   act([{ what: "moves", more }]);
   return more;
 }
+/** Zu jedem Abschnitt der Karte gehört ein Stück, und die Endgegner haben ihr eigenes */
+const song = () => run.number % 12 ? ["polka", "waltz", "cha"][Math.floor((run.number - 1) / 12) % 3] : "tango";
 /** Weiter im Level, mit mehr Zügen */
 async function resume(more = 0) {
   run.card.hidden = true;
   run.started = true;
   run.fared = "left";
-  noise.music(saved.music);
+  noise.music(saved.music, song());
   run.field.focus({ preventScroll: true });
   if (!more) { run.busy = false; return; }
   match.moves += more;
@@ -1207,6 +1245,7 @@ function invite(n) {
   card(el("div", { className: "pager" }, turn(-1, t("Voriges Level")), el("h2", { textContent: t("Level {0}", number.format(n)) }), turn(1, t("Nächstes Level"))), stars(n) ? rating(stars(n)) : null,
     el("p", { className: "subject" }, el("span", { textContent: t("Von: {0}", from) }), el("strong", { textContent: subject })), el("ul", { className: "aims" }, ...chips(goals())), el("p", { textContent: how }),
     el("p", { textContent: t("Dafür hast du {0} Züge.", number.format(goal.moves)) }), run.free ? el("p", { className: "perk", textContent: t("Der Hut hilft mit: Ein {0} ist gratis.", run.free.toUpperCase()) }) : n > 1 && !bonus() ? el("p", { className: "help" }, t("Mit Hut gäbe es hier einen Zauber gratis."), " ", el("a", { href: "#umkleide", textContent: t("Zur Umkleide") })) : null,
+    n === 42 ? el("p", { className: "perk", textContent: t("Die Antwort hat 42 Züge. Die Frage ist noch offen.") }) : null,
     bonus() ? el("p", { className: "perk", textContent: t("Siegesserie: {0}. Der Sprengstoff liegt schon bereit.", number.format(saved.wins)) }) : null,
     button(t("Los geht’s"), start),
     el("div", { className: "actions" }, button(t("Zur Karte"), () => chart(), "plain"), scene(n) && saved.seen >= n ? button(t("Szene noch mal ansehen"), () => watch(scene(n)).then(shown => { if (shown) invite(n); }).catch(crash), "plain") : null));
@@ -1235,7 +1274,7 @@ function onwards(n, first) {
 }
 async function start() {
   noise.open();
-  noise.music(saved.music);
+  noise.music(saved.music, song());
   noise.pick();
   run.card.hidden = true;
   run.fared = "left";
@@ -1365,10 +1404,10 @@ function album() {
 
 // --- Kommen und Gehen ---
 
-const whole = stand => { const all = { ...spare, ...stand, spells: { ...spare.spells, ...stand.spells }, mails: [...stand.mails || []] }; delete all.table; return all; };   // die Rekorde der anderen gehören nicht dazu
+const whole = stand => { const all = { ...spare, ...stand, spells: { ...spare.spells, ...stand.spells }, mails: [...stand.mails || []], lore: [...stand.lore || []] }; delete all.table; return all; };   // die Rekorde der anderen gehören nicht dazu
 /** Zwei Geräte haben gespielt: Der Fortschritt zählt von beiden, der Rest vom neueren Stand, außer was hier gerade umgestellt wurde */
 const unite = (newer, mine) => ({
-  ...newer, ...Object.fromEntries([...decided].map(what => [what, mine[what]])), level: Math.max(newer.level, mine.level), fails: mine.level > newer.level ? mine.fails : newer.fails, mails: [...new Set([...newer.mails, ...mine.mails])], seen: Math.max(newer.seen, mine.seen), wheel: Math.max(newer.wheel, mine.wheel), gold: newer.gold || mine.gold,
+  ...newer, ...Object.fromEntries([...decided].map(what => [what, mine[what]])), level: Math.max(newer.level, mine.level), fails: mine.level > newer.level ? mine.fails : newer.fails, mails: [...new Set([...newer.mails, ...mine.mails])], seen: Math.max(newer.seen, mine.seen), wheel: Math.max(newer.wheel, mine.wheel), gold: newer.gold || mine.gold, lore: [...new Set([...newer.lore, ...mine.lore])],
   stars: Array.from({ length: Math.max(newer.stars.length, mine.stars.length) }, (_, i) => Math.max(newer.stars[i] || 0, mine.stars[i] || 0)).join(""),
   best: [...newer.best, ...mine.best.filter(one => !newer.best.some(other => String(other) === String(one)))].sort((a, b) => b[0] - a[0]).slice(0, 10),
 });
@@ -1425,7 +1464,7 @@ function toggle(what, label, icon) {
     decide(what, !saved[what]);
     node.setAttribute("aria-pressed", saved[what]);
     noise.open();
-    if (what === "sound") noise.mute(!saved.sound); else noise.music(saved.music && run.started);
+    if (what === "sound") noise.mute(!saved.sound); else noise.music(saved.music && run.started, song());
     noise.pick();
   } } }, graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), icon));
   return node;
@@ -1445,7 +1484,8 @@ export async function enter() {
   const part = (tagName, className, more = {}) => el(tagName, { className, ...more });
   const title = el("button", { type: "button", className: "level", title: t("Verdauungsplan"), "aria-haspopup": "dialog", on: { click: () => chart() } }), banter = part("p", "banter", { role: "status" }), aims = part("ul", "aims"), left = el("b"), lid = el("button", { type: "button", className: "canlid", title: t("Züge nachlegen"), on: { click: reload } }, left, el("span", { textContent: t("Züge") }), el("em", { textContent: "+", "aria-hidden": "true" })), needle = el("i"), figure = el("strong", { textContent: "0" }), bar = el("i"),
     trophy = el("button", { type: "button", className: "trophy", title: t("Highscore"), on: { click: highscore } }, graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.500q0 5 4 5M17 6h3.500q0 5-4 5M12 15v4M8 20h8"/>'), el("span", { className: "unseen", textContent: t("Highscore") + ": " }), el("b", { textContent: "–" })),
-    marks = [part("em", "mark"), part("em", "mark")], panel = part("div", "card", { hidden: true }), tray = el("div", { className: "tray" }, field, panel), terminal = part("div", "terminal", { role: "log", "aria-live": "off", "aria-label": t("Terminal"), tabIndex: 0 }), sky = el("canvas", { id: "sky", "aria-hidden": "true" }), spoken = part("p", "unseen", { role: "status" });
+    marks = [part("em", "mark"), part("em", "mark")], panel = part("div", "card", { hidden: true }), tray = el("div", { className: "tray" }, field, panel), terminal = part("div", "terminal", { role: "log", "aria-live": "off", "aria-label": t("Terminal"), tabIndex: 0 }), sky = el("canvas", { id: "sky", "aria-hidden": "true" }),
+    cli = el("input", { type: "text", maxLength: 60, placeholder: t("HELP eintippen"), "aria-label": t("Befehl ans Terminal"), autocomplete: "off", autocapitalize: "none", spellcheck: false, enterKeyHint: "send", on: { keydown: event => { if (event.key === "Escape") run.field.focus({ preventScroll: true }); } } }), spoken = part("p", "unseen", { role: "status" });
   $("view-spiel").replaceChildren(
     el("header", { className: "top" }, el("a", { className: "round", href: "#uebersicht", "aria-label": t("Zurück zur Übersicht"), title: t("Zurück zur Übersicht") }, graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M15 5l-7 7 7 7"/>')),
       el("div", { className: "name" }, el("h1", { textContent: t("Dosenrausch") }), title),
@@ -1457,11 +1497,11 @@ export async function enter() {
         el("div", { className: "cheat", "aria-hidden": "true" }, el("span", { textContent: t("gegen dich") }), el("div", {}, needle), el("span", { textContent: t("für dich") })))),
       tray,
       el("div", { className: "spells", role: "group", "aria-label": t("Zauberbefehle") }, ...Object.values(spells), spell("noop", t("Tut nichts. Kostet auch nichts."), '<circle cx="50" cy="50" r="32" stroke-dasharray="10 14"/>')),
-      el("div", { className: "shell" }, terminal, el("p", { className: "help", textContent: t("Alles nur Theater: Diese Befehle laufen nirgends, kein Postfach wird angefasst.") }),
+      el("div", { className: "shell" }, terminal, el("form", { className: "cli", autocomplete: "off", on: { submit: command } }, el("span", { "aria-hidden": "true", textContent: ">" }), cli), el("p", { className: "help", textContent: t("Alles nur Theater: Diese Befehle laufen nirgends, kein Postfach wird angefasst.") }),
         el("p", { className: "help", textContent: t("Und ja, das Spiel schummelt: Wer vorn liegt, bekommt schlechteren Nachschub, wer zurückliegt, besseren.") }))),
     sky, spoken);
   document.documentElement.classList.add("playing");
-  run = { field, sky, tray, title, banter, aims, tally: left, lid, figure, trophy, bar, marks, needle, card: panel, terminal, spells, spoken, tag: 0, pieces: new Map(), board: [], aspic: [], glides: [], sparks: [], shake: 0, stop: 0, speed: 1, clock: 0, now: performance.now(), left: 0, top: 0, cursor: 27, over: -1, aim: "" };
+  run = { field, sky, tray, title, banter, aims, tally: left, lid, figure, trophy, bar, marks, needle, card: panel, terminal, cli, spells, spoken, tag: 0, pieces: new Map(), board: [], aspic: [], glides: [], sparks: [], shake: 0, stop: 0, speed: 1, clock: 0, now: performance.now(), left: 0, top: 0, cursor: 27, over: -1, aim: "" };
   noise.mute(!saved.sound);
   placeDieter("stand");
   print("* OK [CAPABILITY IMAP4rev1 IDLE MOVE RUELPS] " + t("Dosenserver bereit"));

@@ -33,7 +33,9 @@ export function close() {
 }
 export const pause = still => { woken = still ? -Infinity : performance.now(); (still ? audio?.suspend?.() : audio?.resume?.())?.catch(() => {}); };   // wird sie dabei geschlossen, ist es eh egal
 
-let muted = false;
+let muted = false, chips = false;
+/** Alles auf Rechteck: So klang es, als Spiele noch aus Pixeln waren */
+export const chip = on => { chips = on; };
 export const mute = still => { muted = still; };
 /** Solange die Tonausgabe schläft, etwa in einem anderen Tab, steht ihre Uhr. Alles bis dahin Bestellte ginge beim Aufwachen auf
  * einen Schlag los. Gleich nach dem Wecken braucht sie nur einen Augenblick. */
@@ -43,7 +45,8 @@ const silent = into => !audio || muted && into === sounds || audio.state !== "ru
 function note(from, { to = from, wait = 0, long = .2, wave = "sine", loud = .3, attack = .004, into = sounds, at = null } = {}) {
   if (silent(into)) return null;
   const start = at ?? audio.currentTime + wait, voice = audio.createOscillator(), volume = audio.createGain();
-  voice.type = wave;
+  voice.type = chips ? "square" : wave;
+  if (chips && wave !== "square") loud *= .4;   // Rechteck klingt viel lauter
   voice.frequency.setValueAtTime(from, start);
   if (to !== from) voice.frequency.exponentialRampToValueAtTime(to, start + long);
   volume.gain.setValueAtTime(.0001, start);
@@ -137,34 +140,74 @@ export const lose = () => [[311, .28], [294, .28], [277, .28], [262, 1]].forEach
   note(one / 2, { to: i === 3 ? one * .4 : one * .485, wait: i * .32, long, wave: "square", loud: .05, attack: .03 });
 });
 
-// --- Die Dosenpolka ---
+// --- Die Kapelle ---
 
-const CHORDS = "CCGGGGCCFFCCGGCC", ROOTS = { C: 130.8, F: 174.6, G: 98 }, TONES = { C: [523.3, 659.3, 784], F: [523.3, 698.5, 880], G: [493.9, 587.3, 784] };
-const D = 587.3, E = 659.3, F = 698.5, G = 784, A = 880, B = 493.9, C = 523.3, H = 1046.5, L = 392;   // H: das hohe C, L: das tiefe G
-const TUNE = [E, G, E, C, E, 0, G, 0, D, F, D, B, D, 0, L, 0, D, E, F, D, B, 0, D, 0, E, D, C, E, G, 0, 0, 0,
-  A, H, A, F, A, 0, F, 0, G, A, G, E, C, 0, E, 0, D, G, F, D, B, D, L, B, C, E, G, E, C, 0, C, 0];
+/* Je Stück: steps Achtel im Takt, long Sekunden je Achtel. bass: 1 Grundton, 5 die Quinte darunter, 8 die Oktave. chop: Akkordschlag,
+ * kick und hat: Schlagzeug. bass darf auch über zwei Takte gehen. tune: eine Achtel je Eintrag, _ schweigt, - hält den Ton davor. */
+const SONGS = {
+  // Speiseröhre: die Dosenpolka
+  polka: { steps: 4, long: .235, waves: ["square"], chords: "C C G G G G C C F F C C G G C C", bass: "1.1.1.5.", chop: ".x.x", kick: "x...", hat: ".x.x",
+    tune: "e5 g5 e5 c5 e5 _ g5 _ d5 f5 d5 b4 d5 _ g4 _ d5 e5 f5 d5 b4 _ d5 _ e5 d5 c5 e5 g5 _ _ _ a5 c6 a5 f5 a5 _ f5 _ g5 a5 g5 e5 c5 _ e5 _ d5 g5 f5 d5 b4 d5 g4 b4 c5 e5 g5 e5 c5 _ c5 _" },
+  // Magen: der Magensaft-Walzer, auf dem Leierkasten
+  waltz: { steps: 6, long: .172, waves: ["square", "triangle"], chords: "F F C7 C7 C7 C7 F F F F7 Bb Bb Gm C7 F F", bass: "1.....", chop: "..x.x.", kick: "x.....", hat: "..x.x.",
+    tune: "c5 _ f5 _ a5 _ a5 - - - f5 _ g5 _ e5 _ c5 _ bb5 - - - g5 _ c5 _ e5 _ g5 _ bb5 _ a5 _ g5 _ a5 _ c6 _ a5 _ f5 - - - _ _ " +
+      "c5 _ f5 _ a5 _ c6 - - - a5 _ bb5 _ f5 _ d5 _ d6 - - - bb5 _ d6 _ bb5 _ g5 _ c6 _ g5 _ e5 _ f5 _ a5 g5 f5 e5 f5 - - - _ _" },
+  // Darm: der Blinddarm-Cha-Cha
+  cha: { steps: 8, long: .198, waves: ["sine", "bell"], chords: "Am Am Dm Am E7 E7 Am Am Dm G C F Dm E7 Am Am", bass: "1..58.5.", chop: "..x...xx", kick: "x..x....", hat: "x.xxx.xx",
+    tune: "a4 _ c5 _ e5 _ d5 c5 e5 - - _ _ _ _ _ d5 _ f5 _ a5 _ g5 f5 e5 - - _ _ _ _ _ g#4 _ b4 _ d5 _ c5 b4 d5 - - _ e5 d5 b4 g#4 a4 _ _ c5 _ _ e5 _ a5 - - _ _ _ _ _ " +
+      "a5 _ f5 _ d5 _ f5 a5 g5 - - _ b4 _ d5 _ g5 _ e5 _ c5 _ e5 g5 f5 - - _ a4 _ c5 _ f5 _ e5 d5 _ _ a4 _ e5 _ d5 _ b4 _ g#4 _ a4 _ c5 e5 _ a5 _ _ _ e5 _ a4 - _ _ _" },
+  // Endgegner: der Haltbarkeits-Tango
+  tango: { steps: 8, long: .186, waves: ["sawtooth"], chords: "Dm Dm Gm Dm A7 A7 Dm Dm Gm Dm A7 Dm Bb Gm A7 Dm", bass: "1.1.1.15", chop: "x.x.x.xx", kick: "x.x.x.x.", hat: "......xx",
+    tune: "d5 _ d5 f5 e5 d5 c#5 _ d5 - _ a4 _ a4 _ _ g5 _ g5 bb5 a5 g5 f5 _ a5 - _ f5 _ d5 _ _ c#5 _ e5 _ g5 _ e5 _ bb5 _ a5 g5 _ e5 _ c#5 d5 _ f5 _ a5 _ f5 _ d6 - - _ _ a5 _ _ " +
+      "bb5 _ g5 _ d5 _ g5 bb5 a5 _ f5 _ d5 _ f5 a5 g5 _ e5 _ c#5 _ e5 g5 f5 - _ e5 d5 _ _ _ d6 _ bb5 _ f5 _ bb5 d6 bb5 _ g5 _ d5 _ _ _ a5 g5 f5 e5 d5 c#5 b4 c#5 d5 _ d5 _ d5 - _ _" },
+};
+const STEPS = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }, hertz = key => 440 * 2 ** ((key - 69) / 12);
+const keyOf = name => STEPS[name[0].toLowerCase()] + (name[1] === "#") - (name[1] === "b");
+for (const song of Object.values(SONGS)) {
+  song.tune = song.tune.split(" ").map((one, i, all) => {   // -> [Ton, wie viele Achtel] oder nichts
+    let held = 1;
+    while (all[i + held] === "-") held++;
+    return one.length > 1 ? [hertz(12 + keyOf(one) + 12 * one.at(-1)), held + (all[(i + held) % all.length] === "_" ? .7 : -.1)] : one === "_" ? [0, .9] : null;
+  });
+  song.chords = song.chords.split(" ").map(name => {
+    const root = keyOf(name), minor = /m/.test(name);
+    const tones = [0, minor ? 3 : 4, 7, ...name.endsWith("7") ? [10] : []].map(up => hertz(root + up + (root + up > 9 ? 60 : 72)));   // eng beieinander, zwischen b4 und a5
+    return { bass: { 1: hertz(root + (root > 5 ? 36 : 48)), 5: hertz(root + 43), 8: hertz(root + (root > 5 ? 48 : 60)) }, tones: tones.sort((a, b) => a - b) };
+  });
+}
+let song = SONGS.polka;
 
-/** Eine Achtel. Im zweiten Durchgang spielt die Melodie, was ihr zu den Akkorden gerade einfällt. */
+/** Eine Achtel. In jedem dritten Durchgang spielt die Melodie, was ihr zu den Akkorden gerade einfällt. */
 function eighth(at, long) {
-  const bar = Math.floor(beat / 4) % 16, part = beat % 4, chord = CHORDS[bar], root = ROOTS[chord], into = band, free = Math.floor(beat / 64) % 3 === 2;
-  if (part % 2 === 0) note(part && bar % 2 ? root * .75 : root, { at, long: long * 1.5, wave: "triangle", loud: .8, attack: .01, into });
-  else for (const one of TONES[chord].slice(0, 2)) note(one / 2 * 1.004, { at, long: long * .55, wave: "square", loud: .1, into });
-  const tone = free ? TONES[chord][Math.floor(Math.random() * 3)] * (Math.random() < .3 ? 2 : 1) : TUNE[beat % 64];
-  if (tone) for (const off of [.996, 1.004]) note(tone * off, { at, long: long * (TUNE[(beat + 1) % 64] ? .9 : 1.7), wave: free ? "triangle" : "square", loud: free ? .35 : .13, attack: .01, into });
-  if (part % 2 || hurry) hiss(7000, 9000, { at, long: .03, loud: .18, kind: "highpass", into });
-  if (part === 0) hiss(300, 60, { at, long: .09, loud: .7, kind: "lowpass", into });
+  const { steps, chords, tune, waves } = song, part = beat % steps, chord = chords[Math.floor(beat / steps) % chords.length], into = band;
+  const place = beat % tune.length, free = Math.floor(beat / tune.length) % 3 === 2, deep = song.bass[beat % song.bass.length];
+  if (deep !== ".") note(chord.bass[deep], { at, long: long * 1.5, wave: "triangle", loud: .8, attack: .01, into });
+  if (song.chop[part] === "x") for (const one of [chord.tones[0], chord.tones.at(-2)]) note(one / 2 * 1.004, { at, long: long * .55, wave: "square", loud: .1, into });
+  const some = () => chord.tones[Math.floor(Math.random() * chord.tones.length)] * (Math.random() < .3 ? 2 : 1), [written, held] = tune[place] || [], tone = free ? held && Math.random() < .75 && some() : written;
+  if (tone) {
+    const length = long * held;
+    if (free) for (const off of [.996, 1.004]) note(tone * off, { at, long: length, wave: "triangle", loud: .35, attack: .01, into });
+    else for (const wave of waves) {
+      if (wave === "bell") note(tone * 4, { at, long: .12, loud: .12, into });   // der Schlegel aufs Holz
+      else for (const off of [.996, 1.004]) note(tone * off, { at, long: length, wave, loud: LOUD[wave], attack: .01, into });
+    }
+  }
+  if (song.hat[part] === "x" || hurry) hiss(7000, 9000, { at, long: .03, loud: .18, kind: "highpass", into });
+  if (song.kick[part] === "x") hiss(300, 60, { at, long: .09, loud: .7, kind: "lowpass", into });
   beat++;
 }
+const LOUD = { square: .13, triangle: .2, sine: .34, sawtooth: .12 };
 /** Alles, was in der nächsten halben Sekunde klingt, wird vorab bestellt: So stolpert die Musik nicht, wenn es im Bild kracht. */
 export function perform(until) {
   while (next < until) {
-    const long = hurry ? .19 : .235;
+    const long = song.long * (hurry ? .81 : 1);
     eighth(next, long);
     next += long;
   }
 }
-export function music(on) {
+export function music(on, name) {
   clearInterval(playing);
+  if (name && song !== SONGS[name]) [song, beat] = [SONGS[name], 0];
   playing = 0;
   if (!on || !audio) return;
   next = Math.max(next, audio.currentTime + .1);

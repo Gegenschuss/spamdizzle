@@ -623,12 +623,12 @@ class Site:
     def play(self, data, who=""):
         """Merkt sich, wie weit jemand im Spiel ist. Geprüft wird die Form, nicht ob es stimmt: Zu gewinnen gibt es nichts."""
         kept = mascot.game(self.store, who)
-        late = {"plain": False, "seen": 0, "wins": 0, "pig": 0, "wheel": 0, "season": 0, "meat": 0, "gold": False}
+        late = {"plain": False, "seen": 0, "wins": 0, "pig": 0, "wheel": 0, "season": 0, "meat": 0, "gold": False, "lore": []}
         data = {**{key: kept.get(key, start) for key, start in late.items()}, **data}   # nach einer Aktualisierung kennt eine offene Seite die neuesten Felder noch nicht
         level, stars, mails, spells, best = (data.get(key) for key in ("level", "stars", "mails", "spells", "best"))
         whole = lambda n, most: isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= most
         if not (whole(level, 999) and level and isinstance(stars, str) and re.fullmatch(r"[0-3]{0,999}", stars)
-                and isinstance(mails, list) and len(mails) < 100 and all(whole(n, 99) for n in mails)
+                and all(isinstance(some, list) and len(some) < 100 and all(whole(n, 99) for n in some) for some in (mails, data["lore"]))
                 and isinstance(spells, dict) and len(spells) < 20 and all(re.fullmatch(r"[a-z]{1,10}", name) and whole(n, 99) for name, n in spells.items())
                 and all(whole(data.get(key), most) for key, most in (("fails", 99), ("moves", 99), ("counted", 10 ** 9), ("spent", 10 ** 15), ("day", 10 ** 6), ("streak", 9999), ("seen", 999), ("wins", 999), ("pig", 99), ("wheel", 10 ** 6), ("season", 10 ** 5), ("meat", 9999)))
                 and isinstance(best, list) and len(best) <= 10 and all(isinstance(row, list) and len(row) == 3 and all(map(whole, row, (10 ** 7, 999, 10 ** 6))) for row in best)

@@ -126,7 +126,7 @@ export async function load(stand, { eaten = 0 } = {}) {
   const folder = join(temporary, String(++shows));
   for (const name of readdirSync(source)) if (name.endsWith(".js")) cpSync(join(source, name), join(folder, name));
   appendFileSync(join(folder, "game.js"), "\nexport const peek = () => ({ run, match, saved, dishes, dirty, eatMail });\n");
-  appendFileSync(join(folder, "noise.js"), "\nexport const peek = () => ({ audio, next, playing, beat });\n");
+  appendFileSync(join(folder, "noise.js"), "\nexport const peek = () => ({ audio, next, playing, beat, song: Object.keys(SONGS).find(name => SONGS[name] === song) });\n");
   win.handlers = {}; later.all = []; later.live.clear(); frames = []; errors.length = 0; location.hash = "#spiel";
   Object.assign(server, { who: "", games: stand ? { "": stand } : {}, delay: { get: 0, post: 0 }, fail: 0, reloads: 0, overview: { total: { eaten } } });
   G.document = new Doc();

@@ -16,6 +16,18 @@ const stand = more => ({ level: 3, stars: "33", mails: [1, 2], spells: { search:
 const start = async peek => { byText("Los geht’s").click(); assert.equal(await settle(peek), "frei"); return peek().match; };
 const hide = async () => { document.hidden = true; document.fire("visibilitychange"); await run(50); document.hidden = false; document.fire("visibilitychange"); };
 const spell = name => [...$("view-spiel").all()].find(n => n.className.split(" ")[0] === "spell" && n.textContent.startsWith(name));
+/** Eine Tonausgabe, die alles annimmt und nichts von sich gibt */
+const quietAudio = () => {
+  const node = () => new Proxy({ connect: x => x }, { get: (o, key) => key in o ? o[key] : ["gain", "frequency", "Q", "threshold", "ratio"].includes(key) ? { setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} } : () => {}, set: () => true });
+  return class {
+    constructor() { this.born = clock.now; this.state = "running"; this.sampleRate = 100; for (const name of ["DynamicsCompressor", "Gain", "Oscillator", "BiquadFilter", "BufferSource"]) this["create" + name] = node; }
+    get currentTime() { return (clock.now - this.born) / 1000; }
+    createBuffer() { return { getChannelData: () => new Float32Array(100) }; }
+    resume() {}
+    suspend() {}
+    async close() {}
+  };
+};
 /** Nur noch ein Zug bis zum Sieg */
 async function win(peek) {
   const { match } = peek();
@@ -310,15 +322,7 @@ const tests = {
     assert.ok(!/schlecht|Tschüs/.test(says()));
   },
   async music_plays_again_on_the_second_visit() {
-    const node = () => new Proxy({ connect: x => x }, { get: (o, key) => key in o ? o[key] : ["gain", "frequency", "Q", "threshold", "ratio"].includes(key) ? { setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} } : () => {}, set: () => true });
-    globalThis.AudioContext = class {
-      constructor() { this.born = clock.now; this.state = "running"; this.sampleRate = 100; for (const name of ["DynamicsCompressor", "Gain", "Oscillator", "BiquadFilter", "BufferSource"]) this["create" + name] = node; }
-      get currentTime() { return (clock.now - this.born) / 1000; }
-      createBuffer() { return { getChannelData: () => new Float32Array(100) }; }
-      resume() {}
-      suspend() {}
-      async close() {}
-    };
+    globalThis.AudioContext = quietAudio();
     const { game, noise, peek } = await load(stand());
     await game.enter();
     await start(peek);
@@ -751,6 +755,53 @@ const tests = {
     await game.enter();
     assert.equal(spells(), before + 2);   // an Feiertagen doppelt
     time = was;
+  },
+  async every_section_has_its_song() {
+    globalThis.AudioContext = quietAudio();
+    for (const [level, song] of [[1, "polka"], [12, "tango"], [13, "waltz"], [25, "cha"], [36, "tango"], [37, "polka"]]) {
+      const { game, noise, peek } = await load(stand({ level, stars: "1".repeat(level - 1), seen: 999 }));
+      await game.enter();
+      await start(peek);
+      assert.deepEqual([level, noise.peek().song], [level, song]);
+    }
+    delete globalThis.AudioContext;
+  },
+  async typed_commands() {
+    const { game, peek } = await load(stand());
+    await game.enter();
+    const { terminal, cli } = peek().run, type = async line => { const { length } = terminal.children; cli.value = line; [...$("view-spiel").all()].find(n => n.className === "cli").fire("submit", {}); for (let i = 0; i < 20; i++) await run(33); return terminal.children.slice(length).map(n => n.textContent); };
+    assert.deepEqual(await type("search"), ["> search", "* Erst das Level anfangen, dann zaubern."]);
+    await start(peek);
+    assert.deepEqual(await type("   "), []);
+    assert.deepEqual(await type("a001 Look"), ["> a001 Look", "* Speiseröhre. Es geht steil abwärts. Von oben kommt Post.", "* Geheimnis 1 von 36"]);
+    assert.deepEqual(await type("LOOK"), ["> LOOK", "* Speiseröhre. Es geht steil abwärts. Von oben kommt Post."]);   // kein zweites Mal gezählt
+    assert.deepEqual((await type("sudo make me a sandwich")).at(-1), "* Geheimnis 2 von 36");
+    assert.deepEqual(await type("<b>constructor</b>"), ["> <b>constructor</b>", "* <B>CONSTRUCTOR</B>: Befehl nicht gefunden. Vermutlich gegessen."]);
+    assert.equal((await type("help")).at(-1), "* Gefunden: 2 von 36");
+    assert.deepEqual(server.games[""].lore, [0, 5]);
+    const { sort } = peek().saved.spells;   // ein getippter Zauber ist ein echter
+    await type("SORT");
+    assert.equal(await settle(peek), "frei");
+    assert.equal(peek().saved.spells.sort, sort - 1);
+    peek().saved.lore.push(...Array.from({ length: 36 }, (_, i) => i).filter(i => ![0, 5, 11].includes(i)));
+    assert.match((await type("cat")).at(-1), /Root/);
+    assert.ok(cli.classList.contains("root"));
+    game.leave();
+  },
+  async secret_keys() {
+    const { game, peek } = await load(stand());
+    await game.enter();
+    const { field, tray } = peek().run, press = key => field.fire("keydown", { key }), way = "ArrowUp ArrowUp ArrowDown ArrowDown ArrowLeft ArrowRight ArrowLeft ArrowRight b a".split(" ");
+    await start(peek);
+    const fine = field.width;
+    for (const key of way.slice(1)) press(key);
+    assert.equal(field.width, fine);   // eine fehlt
+    for (const key of ["ArrowUp", ...way]) press(key);
+    assert.ok(tray.classList.contains("pixel") && field.width < fine, `${field.width} statt ${fine}`);
+    await win(peek);
+    for (const key of way) press(key);
+    assert.equal(field.width, fine);
+    game.leave();
   },
   async random_player() {
     const random = dice(Number(process.argv[3]) || 7), any = list => list[Math.floor(random() * list.length)];
