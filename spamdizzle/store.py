@@ -52,6 +52,15 @@ DOUBT = 0.9            # So sicher muss er sich sein, dass eine gelernte Mail zu
 CHECKED, MODEL_DOUBTS = 150, 40   # so viele sieht er sich dafür genauer an, und nach so vielen fragt er höchstens
 
 
+def _unpack(blob):
+    """Die Merkmale einer gelernten Mail. Ist ein Eintrag auf der Platte verdorben, fällt nur er weg: Sonst ließe sich nie
+    wieder ein Modell rechnen."""
+    try:
+        return json.loads(zlib.decompress(blob).decode("utf-8"))
+    except (zlib.error, ValueError):
+        return []
+
+
 class Store:
     def __init__(self, path, signature):
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
@@ -231,7 +240,7 @@ class Store:
                     continue
                 if row:   # auch bei gleichem Urteil: Import wird zu selbst Gelerntem und übersteht dessen Austausch
                     self._count(db, counts, total, layer)   # erst Gezähltes kann zurückgenommen werden
-                    self._uncount(db, json.loads(zlib.decompress(row[2]).decode("utf-8")), row[0], row[1])
+                    self._uncount(db, _unpack(row[2]), row[0], row[1])
                 column = 0 if label == "spam" else 1
                 for token in tokens:
                     if token[0] == "+":   # Machart, zählt nur im Modell
@@ -269,7 +278,7 @@ class Store:
             rows = self._rows(" UNION ALL ".join(["SELECT * FROM (SELECT key, label, tokens FROM learned WHERE label=? ORDER BY rowid DESC LIMIT ?)"] * 2),
                               ("spam", MODEL_MAILS, "ham", MODEL_MAILS))   # in einem Zug, damit keine Mail in beiden Sorten steht
             rows.sort()
-            new = model.train((label == "spam", json.loads(zlib.decompress(blob).decode("utf-8"))) for _, label, blob in rows)
+            new = model.train((label == "spam", _unpack(blob)) for _, label, blob in rows)
             with self.transaction() as db:
                 db.execute("DELETE FROM model")
                 db.execute("DELETE FROM model_head")
@@ -299,7 +308,7 @@ class Store:
             key, label, blob = rows[number]
             if key in settled:
                 continue
-            tokens, own = json.loads(zlib.decompress(blob).decode("utf-8")), (1, 0) if label == "spam" else (0, 1)
+            tokens, own = _unpack(blob), (1, 0) if label == "spam" else (0, 1)
             counts = {t: (max(0, s - own[0]), max(0, h - own[1])) for t, (s, h) in self.counts(tokens).items()}
             estimate, _ = bayes.score({t: pair for t, pair in counts.items() if any(pair)}, max(0, spam - own[0]), max(0, ham - own[1]))
             value = model.second_look(new, number, tokens, estimate)
@@ -330,7 +339,7 @@ class Store:
 
     def learned_tokens(self, key):
         rows = self._rows("SELECT tokens FROM learned WHERE key=?", (key,))
-        return json.loads(zlib.decompress(rows[0][0]).decode("utf-8")) if rows else []
+        return _unpack(rows[0][0]) if rows else []
 
     def settle_doubt(self, key, label):
         """Ein Mensch hat entschieden. Danach fragt der Filter bei dieser Mail nie wieder."""

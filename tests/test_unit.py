@@ -20,6 +20,7 @@ import threading
 import time
 import unittest
 import zipfile
+import zlib
 from unittest import mock
 
 from spamdizzle import (addressbook, bayes, cli, config, corpus, engine, evaluate, imapbox, language, model, palette, report,
@@ -612,6 +613,19 @@ class ModelTest(TempCase):
             self.assertTrue(s.renew_model())
         self.assertEqual(hit, ["changed"])
 
+    def test_one_damaged_entry_does_not_stop_everything(self):
+        store = self.store()
+        self.learn(store, self.sample())
+        good = store._rows("SELECT key, tokens FROM learned ORDER BY key LIMIT 3")
+        for (key, blob), bad in zip(good, (b"", blob_with_a_flaw(good[1][1]), zlib.compress(b"\xff["))):
+            store.db.execute("UPDATE learned SET tokens=? WHERE key=?", (bad, key))
+            self.assertEqual(store.learned_tokens(key), [])
+        self.assertTrue(store.renew_model())
+        self.assertGreater(len(store.model({"casino"}).rows), 0)
+        other = "ham" if store.learned_as(good[0][0])[0] == "spam" else "spam"
+        self.assertEqual(store.learn(good[0][0], {"casino"}, other), "changed")
+        self.assertEqual(store.learned_tokens(good[0][0]), ["casino"])
+
     def test_doubts_are_not_searched_all_the_time(self):
         store = self.store()
         with mock.patch("spamdizzle.store.MODEL_PAUSE", 0), mock.patch.object(model, "misfits", wraps=model.misfits) as search:
@@ -643,6 +657,10 @@ class ModelTest(TempCase):
             self.assertEqual(len(known.spam), len(mails) + n + 1)
             self.assertLess(max(known.rows["casino"][1]), len(known.spam))
             self.assertIn("nur-hier%d" % n, known.rows)
+
+
+def blob_with_a_flaw(blob):
+    return blob[:len(blob) // 2] + bytes([blob[len(blob) // 2] ^ 255]) + blob[len(blob) // 2 + 1:]
 
 
 class StoreTest(TempCase):

@@ -115,7 +115,7 @@ def restore(store, config_path, source, edit=config.edit):
         store.copy_to(backup)
         try:
             store.take(learned)
-        except sqlite3.Error:
+        except (sqlite3.Error, ValueError):   # auch schon die Fehlermeldung kann unlesbar sein
             raise TransferError("Die Lerndaten in der Datei sind beschädigt. Hier hat sich nichts geändert.") from None
         try:
             if changes:
