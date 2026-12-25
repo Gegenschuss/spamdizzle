@@ -2126,7 +2126,7 @@ class CliTest(ImapCase):
         self.assertIn("30 Spam, 31 erwünscht", out)
         self.assertEqual(before, {f: self.content(f) for f in before})
         out = self.run_cli("status")[1]
-        self.assertRegex(out, r"kaputt, zuletzt.*\n +filtert noch nicht: erst 0 von 10 .*\n.* t, zuletzt.*\n(?! +filtert)")
+        self.assertRegex(out, r"kaputt, zuletzt.*\n +filtert noch nicht: erst 0 von 20 .*\n.* t, zuletzt.*\n(?! +filtert)")
         code, out = self.run_cli("evaluate")
         self.assertEqual(code, 1)
         self.assertIn("eingestellt", out)

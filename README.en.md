@@ -61,8 +61,8 @@ it is unread. The bar is higher then, 0.95 instead of 0.9. That is how it also c
 For the extra folder this works both ways: if an email no longer looks suspicious, it goes back to the inbox. After three days
 that was true of 8 of the 15 wanted emails in the test, and of one spam email.
 
-Filtering only starts once 200 emails of each kind have been learned (`min_trained`), including at least 100 wanted ones
-from the mailbox in question. A mailbox you add later therefore waits until the filter knows it.
+Filtering only starts once 100 spam emails (`min_trained`) and 100 wanted ones from the mailbox in question
+have been learned. A mailbox you add later therefore waits until the filter knows it.
 
 ## Setup
 
@@ -311,8 +311,8 @@ day and 87% after three, still with 1 of 2,538.
 
 Word statistics alone, as used by most learning filters, reached 67.3% and 10 of 2,538 at 0.90.
 
-This applies with a few thousand learned emails. Starting with only 200 of each kind and learning from there on, it reached 81
-to 83% and 1 to 5 false alarms over the same eleven months (seven runs with different starting sets). Below that the filter
+This applies with a few thousand learned emails. Starting with only 100 of each kind and learning from there on, it reached 79
+to 82% and 2 to 4 false alarms over the same eleven months (four runs with different starting sets). Below that the filter
 does not judge anything yet (`min_trained`). If far more spam than wanted mail has been learned, it becomes more careful by itself.
 
 What slips through is mostly advertising and cold calls from new senders. What counts as spam or wanted is the classification

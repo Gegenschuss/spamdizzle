@@ -114,7 +114,7 @@ class Config:
     active: bool = False
     spam_threshold: float = 0.9
     unsure_threshold: float = 0.5
-    min_trained: int = 200
+    min_trained: int = 100
     max_age_days: int = 3
     confirm_days: int = 1
     ham_days: int = 3
@@ -126,6 +126,11 @@ class Config:
     accounts: list = field(default_factory=list)
     books: list = field(default_factory=list)
     web: Web = field(default_factory=Web)
+
+    @property
+    def min_wanted(self):
+        """So viele erwünschte Mails müssen aus dem Postfach selbst stammen"""
+        return min(self.min_trained, 100)
 
 
 def _split(value):

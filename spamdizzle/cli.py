@@ -127,14 +127,14 @@ def cmd_learn(args, cfg, store):
     def work(worker, box):
         worker.learn(box)
         wanted = store.wanted(worker.account.name)
-        if wanted < cfg.min_trained // 2:
+        if wanted < cfg.min_wanted:
             short.append("%s (%d)" % (worker.account.name, wanted))
     failed = _each(cfg, args, store, work)
     say("Gelernt: %d Spam, %d erwünscht, %d Kontakte", *store.totals(), store.contact_count())
     if min(store.totals()) < cfg.min_trained:
         say("Der Filter greift erst ab je %d Mails (min_trained).", cfg.min_trained)
     if short:
-        say("Er wartet außerdem je Postfach auf %d erwünschte Mails von dort, noch zu wenige: %s", cfg.min_trained // 2, ", ".join(short))
+        say("Er wartet außerdem je Postfach auf %d erwünschte Mails von dort, noch zu wenige: %s", cfg.min_wanted, ", ".join(short))
     return 1 if failed else 0
 
 
@@ -226,9 +226,9 @@ def cmd_status(args, cfg, store):
         say("Konto:     %s, zuletzt in Ordnung: %s", account.name, when(last) if last else word("noch nie"))
         if cfg.active and not account.active:
             say("           bleibt im Probelauf (active = no in diesem Abschnitt)")
-        if store.wanted(account.name) < cfg.min_trained // 2:
+        if store.wanted(account.name) < cfg.min_wanted:
             say("           filtert noch nicht: erst %d von %d erwünschten Mails aus diesem Postfach gelernt",
-                store.wanted(account.name), cfg.min_trained // 2)
+                store.wanted(account.name), cfg.min_wanted)
     for label, action, count in store.verdict_summary():
         say("30 Tage:   %5d x %s, %s", count, label, word(action))
     rows = store.verdicts(args.last)

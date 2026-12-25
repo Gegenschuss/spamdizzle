@@ -59,8 +59,8 @@ ist. Die Hürde liegt dann höher, bei 0,95 statt 0,9. So erwischt er auch die e
 Im Zwischenordner gilt das in beide Richtungen: Erscheint ihm eine Mail inzwischen unverdächtig, legt er sie zurück in den
 Posteingang. Nach drei Tagen waren das im Test 8 der 15 erwünschten Mails und eine Spam-Mail.
 
-Gefiltert wird erst, wenn je 200 Mails beider Sorten gelernt sind (`min_trained`), davon mindestens 100
-erwünschte aus dem jeweiligen Postfach. Ein später hinzugefügtes wartet also, bis der Filter es kennt.
+Gefiltert wird erst, wenn 100 Spam-Mails (`min_trained`) und 100 erwünschte aus dem jeweiligen Postfach gelernt sind.
+Ein später hinzugefügtes wartet also, bis der Filter es kennt.
 
 ## Einrichten
 
@@ -313,8 +313,8 @@ Das ist das erste Urteil. Der zweite Blick auf noch Ungelesenes hebt die Erkennu
 
 Die Wortstatistik allein, wie sie die meisten lernenden Filter verwenden, kam bei 0.90 auf 67,3 % und 10 von 2.538.
 
-Das gilt mit einigen tausend gelernten Mails. Wer mit nur je 200 anfängt und von da an dazulernt, kam über dieselben elf
-Monate auf 81 bis 83 % und 1 bis 5 Fehlalarme (sieben Versuche mit verschiedenen Anfängen). Darunter beurteilt der Filter
+Das gilt mit einigen tausend gelernten Mails. Wer mit nur je 100 anfängt und von da an dazulernt, kam über dieselben elf
+Monate auf 79 bis 82 % und 2 bis 4 Fehlalarme (vier Versuche mit verschiedenen Anfängen). Darunter beurteilt der Filter
 noch nichts (`min_trained`). Ist viel mehr Spam als Erwünschtes gelernt, wird er von selbst vorsichtiger.
 
 Was durchrutscht, ist überwiegend Werbung und Kaltakquise von neuen Absendern. Als Spam oder erwünscht gelten

@@ -348,7 +348,7 @@ class Site:
         return {
             "who": who, "version": __version__, "build": self.build, "machine": socket.gethostname().partition(".")[0], "days": DAYS,
             "active": cfg.active, "spam_from": cfg.spam_threshold, "unsure_from": cfg.unsure_threshold,
-            "need": cfg.min_trained, "need_wanted": cfg.min_trained // 2, "error": "" if who else self.service.watch.error, "repaired": None if who else self._repaired(),
+            "need": cfg.min_trained, "need_wanted": cfg.min_wanted, "error": "" if who else self.service.watch.error, "repaired": None if who else self._repaired(),
             "learned": {"spam": spam, "ham": ham, "contacts": store.contact_count()}, "accounts": accounts,
             "doubts": 0 if who else len(self._doubts()),
             # Ändert sich dieser Wert, holt der Browser Punkte und Liste neu.

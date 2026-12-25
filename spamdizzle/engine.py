@@ -545,7 +545,7 @@ class Filter:
         """Genug gelernt, und auch genug Erwünschtes aus diesem Postfach? Ein neu hinzugekommenes kennt der
         Filter sonst nur aus dessen Spamordner, dann spricht schon die Empfängeradresse gegen jede Mail."""
         return (min(self.store.totals()) >= self.cfg.min_trained
-                and self.store.wanted(self.account.name) >= self.cfg.min_trained // 2)
+                and self.store.wanted(self.account.name) >= self.cfg.min_wanted)
 
     def classify(self, msg, tokens=None):
         cfg, account = self.cfg, self.account
@@ -590,7 +590,7 @@ class Filter:
                 self.log.warning("noch zu wenig gelernt (%d Spam / %d erwünscht, nötig je %d; davon %d erwünscht aus "
                                  "diesem Postfach, nötig %d): filtere noch nicht", *self.store.totals(),
                                  self.cfg.min_trained, self.store.wanted(self.account.name),
-                                 self.cfg.min_trained // 2)
+                                 self.cfg.min_wanted)
                 self.warned_untrained = True
             return 0
         name, inbox = self.account.name, self.account.inbox
