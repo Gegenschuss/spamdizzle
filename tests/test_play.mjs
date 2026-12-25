@@ -357,7 +357,7 @@ const tests = {
   /** Klickt sich zufällig durch alles, auch mitten in Animationen. Danach muss das Bild zu den Regeln passen, und nichts darf übrig bleiben. */
   async the_story() {
     const { game, story, peek } = await load(stand({ level: 1, stars: "", seen: 0, day: 0 }));
-    assert.deepEqual(Object.keys(story.SCENES).map(Number).filter(n => n < 48), game.SCENES);
+    assert.deepEqual(Object.keys(story.SCENES).map(Number).filter(n => n < 84), game.SCENES);
     for (const [key, [, ...lines]] of Object.entries(story.SCENES)) {
       assert.ok(lines.length >= 4 && lines.length <= 6 && lines.some(([who]) => who === "dieter") && lines.some(([who]) => who !== "dieter"), key);
       assert.ok(lines.every(([, text]) => text.length < 125), key);
@@ -495,7 +495,7 @@ const tests = {
     assert.deepEqual([stage(), peek().saved.spells.sort], [null, 2]);
     game.leave();
     await run(50);
-    for (const [level, who] of [[48, "Norbert"], [60, "Angela Haken"], [72, "Prinz Vorkasse"], [73, "Elfriede"], [84, "Norbert"], [109, "Elfriede"], [999, ""]]) {
+    for (const [level, who] of [[48, "Das Modem"], [60, "Großrechner"], [72, "Wikingerchor"], [73, "Norbert"], [84, "Norbert"], [96, "Angela Haken"], [108, "Prinz Vorkasse"], [109, "Elfriede"], [120, "Norbert"], [999, ""]]) {
       server.games[""] = stand({ level, stars: "", seen: 37 });
       await game.enter();
       if (who) await opened();
@@ -758,7 +758,7 @@ const tests = {
   },
   async every_section_has_its_song() {
     globalThis.AudioContext = quietAudio();
-    for (const [level, song] of [[1, "polka"], [12, "tango"], [13, "waltz"], [25, "cha"], [36, "tango"], [37, "polka"]]) {
+    for (const [level, song] of [[1, "polka"], [12, "tango"], [13, "waltz"], [25, "cha"], [36, "tango"], [37, "polka"], [60, "tango"], [72, "vikings"]]) {
       const { game, noise, peek } = await load(stand({ level, stars: "1".repeat(level - 1), seen: 999 }));
       await game.enter();
       await start(peek);

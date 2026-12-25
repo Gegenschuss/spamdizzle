@@ -1,7 +1,7 @@
 // Die Geschichte zu Dosenrausch: kurze Szenen zwischen den Leveln, höchstens sechs Sätze, jeder mit einem Klick weg.
-// Nach Level 36 ist sie auserzählt, danach geht das Spiel als New Game+ weiter und Norbert kommt immer wieder.
+// Nach Level 36 ist sie auserzählt. Im New Game+ folgt eine Zeitreise bis Level 73, und danach kommt Norbert immer wieder.
 
-import { BOSS, INK } from "./art.js";
+import { BOSS, INK, foe, foeName } from "./art.js";
 import { el, graft, number, svg, t } from "./core.js";
 import { calm, hop, placeDieter } from "./dieter.js";
 import * as noise from "./noise.js";
@@ -10,6 +10,7 @@ import * as noise from "./noise.js";
 
 const WHITE = "#fff", RED = "#e0304f", GOLD = "#ffd21f", BARE = "none";
 const eyes = (x, y, far = 11, big = 15) => [[`M${x - far} ${y}h.1M${x + far} ${y}h.1`, "", INK, big + 5], [`M${x - far} ${y}h.1M${x + far} ${y}h.1`, "", WHITE, big], [`M${x - far + 1.5} ${y + 1.5}h.1M${x + far + 1.5} ${y + 1.5}h.1`, "", INK, big * .42]];
+const thin = shapes => shapes.map(([d, fill, line = INK, wide = 6]) => [d, fill, line, wide * .7]);
 const CAST = {
   dieter: { name: t("Dieter"), pitch: 210 },
   post: { name: t("Elfriede"), pitch: 330, art: [
@@ -34,13 +35,14 @@ const CAST = {
     ["M44 14a6 8 0 0 1 12 0Z", GOLD], ["M50 2v-1M39 5l-2-2M61 5l2-2", "", GOLD, 3], ["M17 30Q17 14 31 14H69Q83 14 83 30V97H17Z", RED], ["M23 34H77V60H23Z", WHITE], ["M41 34V60M59 34V60", "", INK, 2.5],
     ["M46 42H54L49 53", "", RED, 4.500], ["M32 47h.1M68 47h.1", "", INK, 18], ["M32 47h.1M68 47h.1", "", WHITE, 13], ["M34 48h.1M70 48h.1", "", INK, 6], ["M25 28Q31 22 38 27M62 27Q69 22 75 28", "", INK, 3],
     ["M31 73H69Q67 91 50 91Q33 91 31 73Z", INK], ["M34 73H66V78H34Z", WHITE, BARE], ["M41 87Q50 80 59 87Q50 91 41 87Z", "#ff8fa8", BARE], ["M50 66L37 61V71ZM50 66L63 61V71Z", GOLD, INK, 2]] },
-  boss: { name: t("Noreply"), pitch: 85, art: BOSS.map(([d, fill, line = INK, wide = 6]) => [d, fill, line, wide * .7]) },
+  boss: { name: t("Noreply"), pitch: 85, art: thin(BOSS) },
+  modem: { name: foeName(48), pitch: 700, art: thin(foe(48)) }, giant: { name: foeName(60), pitch: 65, art: thin(foe(60)) }, vikings: { name: foeName(72), pitch: 100, art: thin(foe(72)) },
   norbert: { name: t("Norbert"), pitch: 130, art: [
     ["M7 26H93V90H7Z", WHITE], ["M7 26L50 53L93 26Z", "#ffd9df"], ...eyes(50, 60, 15, 13), ["M27 50Q33 45 40 50M60 50Q67 45 73 50", "", INK, 3], ["M38 74Q50 86 62 74Z", INK],
     ["M27 69Q21 78 27 80Q33 78 27 69Z", "#8ccbf5", INK, 2], ["M17 26L14 14L31 26ZM83 26L86 14L69 26Z", RED]] },
 };
 
-// --- Wo es spielt: im Posteingang, im Serverraum und ganz oben bei den Absendern ---
+// --- Wo es spielt: im Posteingang, im Serverraum, ganz oben bei den Absendern, im Rechenzentrum von 1978 und in einem Café von 1970 ---
 
 const grid = (wide, high, draw) => Array.from({ length: wide * high }, (_, i) => draw(i % wide, Math.floor(i / wide), i)).join("");
 const PLACES = {
@@ -48,6 +50,10 @@ const PLACES = {
   servers: ["#2b3a6b", grid(5, 1, x => `<rect x="${x * 82 + 2}" y="-6" width="70" height="208" rx="5" fill="#1d2850"/>` + grid(1, 9, (_, y) => `<rect x="${x * 82 + 9}" y="${y * 22 + 4}" width="56" height="15" rx="3" fill="#35467f"/><path d="M${x * 82 + 16} ${y * 22 + 11.5}h.1m8 0h.1" stroke="${["#a5e3c4", "#ffd21f", "#ff5d73"][(x * 5 + y * 3) % 3]}" stroke-width="4" stroke-linecap="round"/><path d="M${x * 82 + 38} ${y * 22 + 11.5}h20" stroke="#1d2850" stroke-width="3"/>`)) + '<rect y="196" width="400" height="60" fill="#141c3b"/>'],
   tower: ["#3c1d5e", grid(11, 5, (x, y, i) => `<path d="M${(i * 53 + y * 17) % 400} ${(i * 31) % 150 + 6}h.1" stroke="#ffe9a8" stroke-width="${1 + i % 3}" stroke-linecap="round"/>`) + '<circle cx="200" cy="66" r="44" fill="#ffe9a8"/><text x="200" y="87" text-anchor="middle" font-family="Shrikhand" font-size="62" fill="#e3b94e">@</text>' +
     '<path d="M0 200V150h30v-20h24v34h20v-46h34v40h26v-16h20v30h30v-14h40v18h24v-44h30v30h22v-52h32v40h26v-14h42v64z" fill="#241038"/><rect y="196" width="400" height="60" fill="#170925"/>'],
+  past: ["#c9762f", grid(8, 5, (x, y) => `<circle cx="${x * 58}" cy="${y * 46}" r="25" fill="#e39a3c"/><circle cx="${x * 58}" cy="${y * 46}" r="13" fill="#8a4a24"/>`) + grid(3, 1, x => `<path d="M${x * 140 + 14} 46h92v154h-92z" fill="#d8cfb4" stroke="#5a3018" stroke-width="4"/><path d="M${x * 140 + 26} 118h68v62h-68z" fill="#b8ad8c"/>` +
+    `<path d="M${x * 140 + 39} 82h.1m42 0h.1" stroke="#5a3018" stroke-width="34" stroke-linecap="round"/><path d="M${x * 140 + 39} 82h.1m42 0h.1" stroke="#d8cfb4" stroke-width="11" stroke-linecap="round"/><path d="M${x * 140 + 34} 132h52m-52 14h30m-30 14h44" stroke="#7d7357" stroke-width="5"/>`) + '<rect y="196" width="400" height="60" fill="#5a3018"/>'],
+  cafe: ["#9ccfba", grid(20, 5, (x, y) => (x + y) % 2 ? `<rect x="${x * 20}" y="${y * 20 + 100}" width="20" height="20" fill="#f4fbf6"/>` : "") + '<path d="M22 20h150v64h-150z" fill="#cdeaf6" stroke="#3f7a66" stroke-width="6"/><path d="M97 20v64M22 42h150" stroke="#3f7a66" stroke-width="4"/><path d="M228 16h140v70h-140z" fill="#2f4a40" stroke="#6b4a2a" stroke-width="6"/>' +
+    '<path d="M244 34h64m-64 16h84m-84 16h50" stroke="#f4fbf6" stroke-width="5" stroke-linecap="round"/><path d="M344 34h8m-8 16h8m-8 16h8" stroke="#ffd21f" stroke-width="5" stroke-linecap="round"/><rect y="180" width="400" height="16" fill="#e0304f"/><rect y="196" width="400" height="60" fill="#8a2338"/>'],
 };
 
 // --- Was gesagt wird ---
@@ -149,26 +155,87 @@ export const SCENES = {
     ["norbert", t("Schon erledigt! Ich habe auf „Allen antworten“ gedrückt.")],
     ["dieter", t("Allen? Wie viele sind das?")],
     ["norbert", t("Alle.")]],
-  // Ab hier New Game+: 48, 60 und 72 kommen reihum vor jedem Endgegner, 73 am Anfang jeder weiteren Runde
-  48: ["inbox",
+  // Zweite Runde: die Zeitreise. Das Jahr, die rund 400 Empfänger und der Computer als Ware stimmen, das Faxgerät eher nicht.
+  40: ["inbox",
+    ["norbert", t("Alle haben geantwortet! Sogar welche von früher!")],
+    ["dieter", t("Von wie viel früher?")],
+    ["norbert", t("Von 1978. Da steht: „Hören Sie sofort damit auf.“")],
+    ["post", t("1978! Da ging die allererste Spammail herum. Wer die auffrisst, bevor sie jemand liest, rettet uns alle.")],
+    ["dieter", t("Schon unterwegs. Wie kommt man da hin?")]],
+  44: ["inbox",
+    ["post", t("Darf ich vorstellen: unsere Zeitmaschine.")],
+    ["dieter", t("Das ist ein Faxgerät.")],
+    ["post", t("Eben. Was da hineingeht, kommt in der Vergangenheit an.")],
+    ["prince", t("Ich komme mit! 1978 waren vierzig Millionen noch richtig viel Geld!")],
+    ["dieter", t("Deckel zu. Es geht los.")]],
+  48: ["servers",
+    ["modem", t("PIIIEP. KRRRCH. BOING. BOING. KRRRCH.")],
+    ["dieter", t("Hat das Husten?")],
+    ["post", t("Das ist ein Modem. So klang früher das Internet, kurz bevor jemand telefonieren wollte.")],
+    ["modem", t("VERBINDUNG WIRD HERGESTELLT. BITTE LEGEN SIE NICHT AUF.")],
+    ["dieter", t("Ich lege nie auf. Ich lege nach.")]],
+  49: ["past",
+    ["dieter", t("Alles ist braun und orange. Ist das Soße?")],
+    ["post", t("Das ist 1978. Das ganze Netz passt in ein gedrucktes Adressbuch.")],
+    ["fish", t("Ich habe es gelesen. Kein einziges Passwort! Hier vertrauen sich alle.")],
+    ["dieter", t("Ist doch schön.")],
+    ["fish", t("Es ist entsetzlich. Ich bin arbeitslos, und ich bin noch nicht einmal geschlüpft.")]],
+  54: ["past",
+    ["norbert", t("Da ist sie. Die allererste. An rund 400 Leute, die Adressen von Hand abgetippt.")],
+    ["dieter", t("Und was steht drin?")],
+    ["norbert", t("Jemand will Computer verkaufen.")],
+    ["dieter", t("Riecht noch ganz frisch.")],
+    ["norbert", t("Sie ist wunderschön.")]],
+  60: ["past",
+    ["giant", t("ICH BIN EIN GROSSRECHNER. ICH WIEGE ZWEI TONNEN UND KANN WENIGER ALS IHR TOASTER.")],
+    ["dieter", t("Kannst du Toast?")],
+    ["giant", t("NEIN. BITTE LOCHKARTE EINFÜHREN.")],
+    ["prince", t("Nehmen Sie meine Kreditkarte. Da klafft auch ein Loch.")],
+    ["giant", t("FALSCHES LOCH.")]],
+  61: ["past",
+    ["dieter", t("Wenn ich die hier esse, gibt es nie wieder Spam.")],
+    ["post", t("Dann wäre die Welt gerettet.")],
+    ["dieter", t("Und ich wäre leer. Für immer.")],
+    ["norbert", t("Und mich gäbe es gar nicht.")],
+    ["dieter", t("… Ich beiße nur eine Ecke ab. Wegen des Geschmacks.")]],
+  66: ["cafe",
+    ["post", t("Papierstau! Das Fax hat uns im falschen Jahr ausgespuckt. Wir haben 1970.")],
+    ["dieter", t("Hier riecht es nach mir.")],
+    ["jack", t("Ein CAFÉ! Es gibt Dose mit Ei, Dose mit Speck und Dose mit DOSE!")],
+    ["dieter", t("Endlich ein Lokal mit Niveau.")],
+    ["prince", t("Und warum sitzen da hinten Wikinger?")]],
+  72: ["cafe",
+    ["vikings", t("DOSE! DOSE! DOSE! DOSE!")],
+    ["dieter", t("Ja? Ihr habt gerufen?")],
+    ["post", t("Die singen so laut, dass man nichts anderes mehr versteht. Genau daher hat Spam seinen Namen.")],
+    ["vikings", t("WIR SINGEN, BIS DER NACHTISCH KOMMT!")],
+    ["dieter", t("Der Nachtisch seid ihr.")]],
+  73: ["inbox",
+    ["norbert", t("Zurück in der Gegenwart! Ist jetzt alles anders?")],
+    ["post", t("Fast nichts. Nur der allerersten Spammail fehlt eine Ecke.")],
+    ["dieter", t("Jahrgang 1978. Sehr würzig.")],
+    ["jack", t("Und das Postfach ist wieder VOLL! Herzlichen Glückwunsch!")],
+    ["dieter", t("Gut. Ich bin nämlich wieder leer.")]],
+  // Ab der dritten Runde: 84, 96 und 108 kommen reihum vor jedem Endgegner, 109 am Anfang jeder weiteren Runde
+  84: ["inbox",
     ["norbert", t("Guten Tag! Ich wollte nur fragen, ob meine Mail angekommen ist.")],
     ["dieter", t("Alle {0}.", number.format(9624))],
     ["norbert", t("Und? Hast du schon geantwortet?")],
     ["dieter", t("Ich hatte den Mund voll.")],
     ["boss", t("DANN FRAGE ICH NOCH EINMAL NACH. HÖFLICH. MIT HÖRNERN.")]],
-  60: ["servers",
+  96: ["servers",
     ["fish", t("Kleine Warnung unter Freunden: Norbert hat den Kalender entdeckt.")],
     ["dieter", t("Ist das schlimm?")],
     ["boss", t("TERMINEINLADUNG: ENDGEGNER. HEUTE, GANZTÄGIG. TEILNAHME ERFORDERLICH.")],
     ["dieter", t("Gibt es Häppchen?")],
     ["boss", t("BITTE SELBST MITBRINGEN.")]],
-  72: ["tower",
+  108: ["tower",
     ["prince", t("Norbert dichtet jetzt! Ich habe ihm vierzig Millionen dafür geboten.")],
     ["dieter", t("Rabattpunkte?")],
     ["prince", t("Rabattpunkte.")],
     ["boss", t("ROSEN SIND ROT, DIE BETREFFZEILE AUCH. HIER IST MEIN NEWSLETTER, DIREKT IN DEN BAUCH.")],
     ["dieter", t("Reimt sich. Mahlzeit.")]],
-  73: ["inbox",
+  109: ["inbox",
     ["post", t("Guten Morgen! Das Postfach ist wieder voll.")],
     ["dieter", t("Schon wieder?")],
     ["post", t("So ist das mit der Post. Gestern kam sie, heute kommt sie auch.")],

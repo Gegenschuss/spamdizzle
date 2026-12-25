@@ -160,6 +160,9 @@ const SONGS = {
   tango: { steps: 8, long: .186, waves: ["sawtooth"], chords: "Dm Dm Gm Dm A7 A7 Dm Dm Gm Dm A7 Dm Bb Gm A7 Dm", bass: "1.1.1.15", chop: "x.x.x.xx", kick: "x.x.x.x.", hat: "......xx",
     tune: "d5 _ d5 f5 e5 d5 c#5 _ d5 - _ a4 _ a4 _ _ g5 _ g5 bb5 a5 g5 f5 _ a5 - _ f5 _ d5 _ _ c#5 _ e5 _ g5 _ e5 _ bb5 _ a5 g5 _ e5 _ c#5 d5 _ f5 _ a5 _ f5 _ d6 - - _ _ a5 _ _ " +
       "bb5 _ g5 _ d5 _ g5 bb5 a5 _ f5 _ d5 _ f5 a5 g5 _ e5 _ c#5 _ e5 g5 f5 - _ e5 d5 _ _ _ d6 _ bb5 _ f5 _ bb5 d6 bb5 _ g5 _ d5 _ _ _ a5 g5 f5 e5 d5 c#5 b4 c#5 d5 _ d5 _ d5 - _ _" },
+  // Der Wikingerchor, in Quinten, und jeder ein bisschen zu tief
+  vikings: { steps: 4, long: .2, waves: ["choir"], chords: "G G C G Am D G D G G C G Am D G G", bass: "1.5.", chop: "....", kick: "x.xx", hat: "....",
+    tune: "d5 - b4 - d5 - b4 - e5 - c5 - d5 - b4 - c5 c5 c5 a4 d5 - a4 - b4 - - _ a4 - - _ d5 - b4 - g5 - d5 - e5 - g5 - d5 - b4 - c5 c5 e5 c5 d5 c5 a4 f#4 g4 - - _ g4 _ d5 _" },
 };
 const STEPS = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }, hertz = key => 440 * 2 ** ((key - 69) / 12);
 const keyOf = name => STEPS[name[0].toLowerCase()] + (name[1] === "#") - (name[1] === "b");
@@ -189,6 +192,7 @@ function eighth(at, long) {
     if (free) for (const off of [.996, 1.004]) note(tone * off, { at, long: length, wave: "triangle", loud: .35, attack: .01, into });
     else for (const wave of waves) {
       if (wave === "bell") note(tone * 4, { at, long: .12, loud: .12, into });   // der Schlegel aufs Holz
+      else if (wave === "choir") for (const [off, loud] of [[.5, .13], [.497, .1], [.75, .08], [.25, .12]]) note(tone * off, { at, long: length, wave: "sawtooth", loud, attack: .03, into });
       else for (const off of [.996, 1.004]) note(tone * off, { at, long: length, wave, loud: LOUD[wave], attack: .01, into });
     }
   }

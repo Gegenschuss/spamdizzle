@@ -1,5 +1,5 @@
 // Die Zeichnungen für Dosenrausch, alle auf einem Feld von 100 mal 100: [Pfad, Füllung, Linie, Breite]
-import { el, graft, svg } from "./core.js";
+import { el, graft, svg, t } from "./core.js";
 
 export const INK = "#3b0a18", CREAM = "#fff6f2";
 export const ART = [
@@ -14,6 +14,15 @@ export const ART = [
 export const MAIL = [["M9 26H91V80H9Z", "#fff"], ["M9 26L50 60L91 26Z", "#ffd9df"], ["M27 57L42 62M73 57L58 62", "", INK, 6], ["M36 68h.1M64 68h.1", "", INK, 8]];
 export const BOSS = [["M20 34L6 8L38 26Z", "#e0304f"], ["M80 34L94 8L62 26Z", "#e0304f"], ["M7 28H93V90H7Z", "#fff"], ["M7 28L50 52L93 28Z", "#ffd9df"], ["M22 47L43 56M78 47L57 56", "", INK, 7], ["M35 62h.1M65 62h.1", "", "#e0304f", 9],
   ["M28 71H72Q70 86 50 86Q30 86 28 71Z", INK], ["M36 72L41 79L46 72ZM54 72L59 79L64 72Z", "#fff", "#fff", 2]];
+const MODEM = [["M9 40H91V84H9Z", "#e9dfc8"], ["M16 34Q14 12 36 12H64Q86 12 84 34L68 38Q68 28 58 28H42Q32 28 32 38Z", "#4a4f66"], ["M22 45L43 53M78 45L57 53", "", INK, 6], ["M35 58h.1M65 58h.1", "", "#e0304f", 9],
+  ["M36 72L42 67L48 75L54 67L60 75L66 69", "", INK, 5], ["M17 75h.1M27 75h.1", "", "#2fb36a", 7], ["M76 75h.1M84 75h.1", "", "#ffb52e", 7]];
+const MAINFRAME = [["M11 5H89V95H11Z", "#8fb3c4"], ["M11 5H89V20H11Z", "#5d7f91"], ["M21 13h.1M31 13h.1M51 13h.1M71 13h.1", "", "#ffd21f", 6], ["M41 13h.1M61 13h.1", "", "#ff8fa8", 6],
+  ["M32 30A14 14 0 1 1 31.900 30ZM68 30A14 14 0 1 1 67.900 30Z", "#fff"], ["M32 44h.1M68 44h.1", "", "#e0304f", 11], ["M17 25L43 34M83 25L57 34", "", INK, 6], ["M25 66H75V74H25Z", INK], ["M32 70H68V89H32Z", "#ffe9a8", INK, 4], ["M41 78h.1M41 84h.1M50 78h.1M59 84h.1", "", INK, 4]];
+const VIKING = [["M24 36Q3 32 7 6Q14 23 34 21Z", CREAM], ["M76 36Q97 32 93 6Q86 23 66 21Z", CREAM], ["M20 40Q20 10 50 10Q80 10 80 40Z", "#c9d4da"], ["M50 10V36", "", INK, 5], ["M22 42H78V66H22Z", "#ffd9a0"],
+  ["M18 50Q16 95 50 95Q84 95 82 50Q75 61 63 60Q50 53 37 60Q25 61 18 50Z", "#e0702f"], ["M17 34H83V45H17Z", "#f7c232"], ["M37 52h.1M63 52h.1", "", INK, 8], ["M36 69Q50 61 64 69Q64 86 50 86Q36 86 36 69Z", INK], ["M44 81Q50 77 56 81", "", "#ff8fa8", 6]];
+/** Die meisten Endgegner sind Umschläge mit Hörnern. In der zweiten Runde stehen drei andere im Weg. */
+const FOES = { 48: [MODEM, t("Das Modem")], 60: [MAINFRAME, t("Großrechner")], 72: [VIKING, t("Wikingerchor")] };
+export const foe = level => FOES[level]?.[0] || BOSS, foeName = level => FOES[level]?.[1];
 
 export function paint(ctx, shapes, sticker = true) {
   ctx.lineJoin = ctx.lineCap = "round";

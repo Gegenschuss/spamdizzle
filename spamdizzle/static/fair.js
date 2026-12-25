@@ -2,7 +2,7 @@
 // Bewertung, Wartezeit und Feiertage. Hier ist es Theater und gibt das auch zu: Nichts kostet etwas, niemand muss
 // warten, und hinaus geht gar nichts. g sind die Handgriffe aus game.js.
 
-import { ART, BOSS, INK, picture } from "./art.js";
+import { ART, INK, foe, picture } from "./art.js";
 import { $, el, graft, locale, number, svg, t } from "./core.js";
 import { calm, hop, placeDieter } from "./dieter.js";
 import { SPELLS } from "./match.js";
@@ -68,7 +68,7 @@ function path(g, n, pick) {
     const at = base + i + 1, boss = at % 12 === 0, got = g.stars(at), open = at <= saved.level;
     const label = [t("Level {0}", number.format(at)), boss && t("Endgegner"), got ? t("{0} von {1} Sternen", got, 3) : open ? t("noch offen") : t("noch verschlossen")].filter(Boolean).join(", ");
     return put(el("button", { type: "button", className: ["stop", boss && "foe", got && "done", at === saved.level && "now", g.scene(at) && "told"].filter(Boolean).join(" "), disabled: !open, "aria-label": label, title: label, on: { click: () => pick(at) } },
-      boss ? picture(BOSS) : null, el("b", { textContent: number.format(at) }), got ? el("span", { className: "rating", "aria-hidden": "true" }, ...[1, 2, 3].map(one => el("i", { className: one <= got ? "lit" : "" }))) : null), ...bend(i));
+      boss ? picture(foe(at)) : null, el("b", { textContent: number.format(at) }), got ? el("span", { className: "rating", "aria-hidden": "true" }, ...[1, 2, 3].map(one => el("i", { className: one <= got ? "lit" : "" }))) : null), ...bend(i));
   });
   const token = put(el("div", { id: "map-dieter", "aria-hidden": "true" }), ...bend((n - 1) % ROUND));
   const signs = ORGANS.map(([name, from]) => { const [x, y] = bend(Math.max(-.62, from)); return put(el("p", { className: "organ", textContent: name }), from < 0 ? WIDE / 2 : x + (x < WIDE / 2 ? 100 : -100), y); });

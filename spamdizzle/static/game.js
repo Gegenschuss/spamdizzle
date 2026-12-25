@@ -2,7 +2,7 @@
 // Geladen wird es erst, wenn jemand spielt. Mit dem Filter hat es nichts zu tun: Die Befehle im Terminal sind Theater, es
 // geht keiner davon hinaus, und die Spammails sind erfunden, bis auf manchen Absender (siehe caught). Gemerkt wird nur der Spielstand.
 
-import { ART, BOSS, CREAM, INK, MAIL, paint, picture, sheet } from "./art.js";
+import { ART, CREAM, INK, MAIL, foe, foeName, paint, picture, sheet } from "./art.js";
 import { $, api, complain, el, graft, kindOf, locale, number, shortDay, state, svg, t } from "./core.js";
 import { calm, chomp, hop, placeDieter, spit, spitOut, welcome } from "./dieter.js";
 import * as fair from "./fair.js";
@@ -131,7 +131,6 @@ function measure() {
     if (today === "fools") { ctx.translate(100, 100); ctx.rotate(Math.PI); }
     paint(ctx, [...MAIL, ...fair.DRESS[today] || []]);
   });
-  run.foe = sheet(size, ctx => paint(ctx, BOSS));
   run.lock = sheet(size, ctx => { ctx.translate(26, 26); ctx.scale(.48, .48); paint(ctx, CHAIN); });
   run.wake = true;
 }
@@ -748,7 +747,7 @@ function count(only) {
 }
 function goals(of = match) {
   const { eat, aspic, locks, spam, boss } = of.left(), { goal } = of;
-  if (goal.boss) return [{ left: boss, name: t("Endgegner {0}", MAILS[(goal.number - 1) % MAILS.length][0]), shapes: BOSS, boss: true }];
+  if (goal.boss) return [{ left: boss, name: t("Endgegner {0}", foeName(goal.number) || MAILS[(goal.number - 1) % MAILS.length][0]), shapes: foe(goal.number), boss: true }];
   return [...eat.map(([kind, left]) => ({ left, name: NAMES[dishes[kind]], shapes: ART[dishes[kind]] })), ...goal.spam ? [{ left: spam, name: t("Spammails"), shapes: MAIL }] : [],
     ...goal.aspic ? [{ left: aspic, name: t("Sülze"), shapes: ASPIC }] : [], ...goal.locks ? [{ left: locks, name: t("Kettenbriefe"), shapes: CHAIN }] : []];
 }
@@ -1057,7 +1056,7 @@ function harvest() {
   return more;
 }
 /** Zu jedem Abschnitt der Karte gehört ein Stück, und die Endgegner haben ihr eigenes */
-const song = () => run.number % 12 ? ["polka", "waltz", "cha"][Math.floor((run.number - 1) / 12) % 3] : "tango";
+const song = () => run.number === 72 ? "vikings" : run.number % 12 ? ["polka", "waltz", "cha"][Math.floor((run.number - 1) / 12) % 3] : "tango";
 /** Weiter im Level, mit mehr Zügen */
 async function resume(more = 0) {
   run.card.hidden = true;
@@ -1197,9 +1196,9 @@ const button = (text, click, className = "solid go") => el("button", { type: "bu
 
 // --- Die Geschichte ---
 
-export const LAST = 36, SCENES = [1, 3, 6, 9, 12, 13, 16, 19, 22, 24, 25, 28, 31, 34, 36, 37];
-/** Welche Szene vor Level n kommt, 0 heißt: keine. Nach dem Ende geht es als New Game+ weiter, mit einer Szene vor jedem Endgegner. */
-const scene = n => n <= LAST + 1 ? SCENES.includes(n) && n : n % LAST === 1 ? 73 : n % 12 ? 0 : 48 + (n / 12 + 2) % 3 * 12;
+export const LAST = 36, SCENES = [1, 3, 6, 9, 12, 13, 16, 19, 22, 24, 25, 28, 31, 34, 36, 37, 40, 44, 48, 49, 54, 60, 61, 66, 72, 73];
+/** Welche Szene vor Level n kommt, 0 heißt: keine. Nach dem Ende geht es als New Game+ weiter: erst mit der Zeitreise, ab der dritten Runde mit einer Szene vor jedem Endgegner. */
+const scene = n => n <= 2 * LAST + 1 ? SCENES.includes(n) && n : n % LAST === 1 ? 109 : n % 12 ? 0 : 84 + (n / 12 + 2) % 3 * 12;
 const plus = n => Math.floor((n - 1) / LAST), plusName = n => t("New Game+") + (plus(n) > 1 ? " " + number.format(plus(n)) : "");
 /** Zeigt, was vor Level n noch nicht erzählt ist, und danach dessen Karte. -> ob es etwas zu erzählen gibt */
 function plot(n) {
