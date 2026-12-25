@@ -1321,6 +1321,16 @@ class AsideTest(ImapCase):
         self.assertIn(start, self.content("INBOX"))
         self.assertEqual(self.learned(), ["ham", "ham"])
 
+    def test_comes_back_even_if_the_server_hides_new_uids(self):
+        """COPYUID ist nur empfohlen, und mancher Server antwortet unverständlich"""
+        real = imaplib.IMAP4.response
+
+        def garbled(connection, code):
+            answer = real(connection, code)
+            return (code, [b"1798213374 31,31:32 1,1:2"]) if code == "COPYUID" and answer[1] != [None] else answer
+        with mock.patch.object(imaplib.IMAP4, "response", garbled):
+            self.test_comes_back_once_it_is_known()
+
     def test_comes_back_once_it_is_known(self):
         """Der Nutzer holt eine zurück, die übrigen vom selben Absender kommen von selbst, gelten aber nicht als seine Entscheidung"""
         first, second = self.odd(), self.new("ham", sender="info@neu.example", subject="dachsanierung", body=self.WAVE)

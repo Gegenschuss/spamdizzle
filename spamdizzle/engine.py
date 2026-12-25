@@ -747,7 +747,12 @@ class Filter:
         if any(places) and self.marks:
             box.select(folder, readonly=False)
             (self.confirm_maybe if kind == "maybe" else self.confirm_news)(box, [place for place in places if place])
-            arrived = {place[1]: mail for place, mail in zip(places, mails) if place and place[1] and place[0] == box.validity}
+            arrived = {}
+            for place, mail in zip(places, mails):
+                if place and place[1] and place[0] == box.validity:
+                    arrived[place[1]] = mail
+                elif place and not place[1]:   # der Server verriet nicht, wohin: ohne das bekäme sie nie einen zweiten Blick
+                    arrived.update(dict.fromkeys(self.locate(box, mail.key, mail.received), mail))
             self.store.mark_handled("check", self.account.name, folder, box.validity, arrived)
             self.store.mark_handled("again", self.account.name, folder, box.validity, [
                 u for u, mail in arrived.items() if mail.verdict.score >= WAVERED and mail.verdict.reason != "Mailflut"])   # die gälte danach als erwünscht
