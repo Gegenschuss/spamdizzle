@@ -936,7 +936,7 @@ class SecondLookTest(ImapCase):
             self.assertRaises(imaplib.IMAP4.abort, self.worker.check, self.box)
         self.assertIn(self.row()["label"], ("ham", "unsure"))   # steht weiter in der Liste
         self.assertEqual(self.content("INBOX")[self.mail], ["sf-claim"])
-        with mock.patch.object(engine, "STUCK_SECONDS", 0):
+        with mock.patch.object(engine, "STUCK_SECONDS", -1):
             self.worker.learn(self.box)
         self.worker.store.learn("anderes", {"wort"}, "ham")
         self.worker.store.renew_model()
@@ -1172,7 +1172,7 @@ class AsideTest(ImapCase):
         self.box_a.mark(uid, add="sf-claim")
         self.b.learn(self.box_b)
         self.assertIn("sf-claim", self.content(self.NAME)[start])   # vielleicht ist die andere gerade dabei
-        with mock.patch.object(engine, "STUCK_SECONDS", 0):
+        with mock.patch.object(engine, "STUCK_SECONDS", -1):
             self.b.learn(self.box_b)
         self.assertEqual(self.content(self.NAME)[start], ["sf-maybe", "sf-unsure"])
         self.user_move(start, self.NAME, "Junk")
@@ -1289,7 +1289,7 @@ class ChaosTest(AsideTest):
                     (unseen.add if target == "INBOX" and not flags & {"sf-spam", "sf-maybe"} else unseen.discard)(id_)
             else:
                 self.work(dice.choice("ab"), dice.choice(["check", "check", "learn"]), (dice.randrange(1, 40), dice.random() < .5) if dice.random() < .25 else None)
-        with mock.patch.object(engine, "STUCK_SECONDS", 0):
+        with mock.patch.object(engine, "STUCK_SECONDS", -1):
             for name, job in itertools.product("aabb" * 2, ("learn", "check")):
                 self.work(name, job)
         for id_, key in keys.items():

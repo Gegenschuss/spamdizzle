@@ -87,7 +87,7 @@ def retry(connect):
         except imaplib.IMAP4.abort as e:
             if not left or "EOF" not in str(e):
                 raise
-            time.sleep(0.3)
+            time.sleep(0.3 * (10 - left))   # unter hoher Last dauert es länger
 
 
 def free_port():
