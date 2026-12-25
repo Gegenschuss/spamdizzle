@@ -395,9 +395,10 @@ are noticed, and whatever is only in the plain text version of an HTML email, wh
 
 But anyone can also write harmless text visibly below their spam. That is why the filter also practises every email without the
 words in the text. And the methods judge a second time without reading those words; the stricter opinion counts if it is very sure
-(from 1,000 learned wanted emails). In a test, spam had up to 3,000 characters from wanted mail of the same mailbox appended. The
-filter still recognised 53 instead of 10 out of 100 of these; without the appended text it is 72. But a spammer can hardly get hold
-of that mail: with text from elsewhere, a public collection of English emails, it was 69.
+(from 1,000 learned wanted emails). In a test, spam had wanted mail of the same mailbox appended, about 1,000 characters on average.
+The filter still recognised 53 instead of 10 out of 100 of these; without the appended text it is 72. With 3,000 characters, only 36
+are left. But a spammer can hardly get hold of that mail: with 3,000 characters from elsewhere, be it a public collection of English
+emails, a German encyclopedia or a novel, it was 63 to 64.
 
 One process per machine (`spamdizzle/service.py`) runs the mailboxes and the web interface (`spamdizzle/web.py`,
 `spamdizzle/static/`).

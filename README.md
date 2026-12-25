@@ -399,9 +399,10 @@ Wort fallen auf, und was nur in der Textfassung einer HTML-Mail steht, wo es kei
 
 Harmlosen Text kann aber jeder auch sichtbar unter seinen Spam schreiben. Deshalb übt der Filter jede Mail zusätzlich ohne die
 Wörter im Text. Und die Verfahren urteilen ein zweites Mal, ohne diese Wörter zu lesen. Die strengere Meinung zählt, wenn sie
-sich sehr sicher ist (ab 1.000 gelernten erwünschten Mails). Im Versuch bekam Spam bis zu 3.000 Zeichen aus erwünschter Post
-desselben Postfachs angehängt. Davon erkannte der Filter noch 53 statt 10 von 100, ohne das Anhängsel sind es 72. An diese Post
-kommt ein Spammer aber kaum: Mit fremdem Text, aus einer öffentlichen englischen Mailsammlung, waren es 69.
+sich sehr sicher ist (ab 1.000 gelernten erwünschten Mails). Im Versuch bekam Spam erwünschte Post desselben Postfachs angehängt,
+im Mittel rund 1.000 Zeichen. Davon erkannte der Filter noch 53 statt 10 von 100, ohne das Anhängsel sind es 72. Bei 3.000 Zeichen
+sind es nur noch 36. An diese Post kommt ein Spammer aber kaum: Mit 3.000 Zeichen fremdem Text, ob aus einer öffentlichen
+englischen Mailsammlung, einem deutschen Lexikon oder einem Roman, waren es 63 bis 64.
 
 Ein Prozess je Maschine (`spamdizzle/service.py`) betreibt die Postfächer und die Weboberfläche (`spamdizzle/web.py`,
 `spamdizzle/static/`).

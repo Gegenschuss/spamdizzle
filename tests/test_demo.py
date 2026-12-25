@@ -104,6 +104,7 @@ class DemoTest(unittest.TestCase):
         odd.update({key: [0, -1, .5, None, "5", True] + [10 ** n + d for n in range(1, 17) for d in (-1, 0, 1)]
                     for key in ("fails", "moves", "counted", "spent", "day", "streak", "seen", "wins", "pig", "wheel", "season", "meat")})
         stands = [STAND] + [dict(STAND, **{key: value}) for key, values in odd.items() for value in values]
+        shutil.copy(os.path.join(ROOT, "package.json"), self.dir)
         done = subprocess.run(["node", os.path.join(HERE, "test_demo.mjs"), self.dir], input=json.dumps(stands), capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual((done.returncode, done.stderr), (0, ""))
         folder = tempfile.mkdtemp()

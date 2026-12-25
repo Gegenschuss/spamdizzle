@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "Nur für die Tests: Damit versteht auch Node 18 die Skripte in spamdizzle/static und demo als Module.",
+  "type": "module"
+}

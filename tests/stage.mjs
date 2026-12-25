@@ -1,5 +1,5 @@
 // Eine Bühne aus Pappe für test_play.mjs: gerade so viel Browser, dass game.js läuft, mit eigener Uhr und einem nachgestellten Server
-import { cpSync, mkdtempSync, readdirSync, rmSync, appendFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, rmSync, appendFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -120,6 +120,7 @@ export const card = () => document.body.querySelector(".card");
 export const stage = () => document.body.querySelector(".tale");
 export const onward = (skip = false) => stage().fire("click", { target: stage().querySelector(skip ? ".hurry" : ".go") });
 const source = fileURLToPath(new URL("../spamdizzle/static/", import.meta.url)), temporary = mkdtempSync(join(tmpdir(), "buehne-"));
+writeFileSync(join(temporary, "package.json"), '{"type": "module"}');   // sonst hält Node 18 die Kopien nicht für Module
 process.on("exit", () => rmSync(temporary, { recursive: true, force: true }));
 let shows = 0;
 /** Alles auf Anfang, mit frisch geladenen Modulen. peek() schaut hinein, das gibt es nur in dieser Kopie. */
