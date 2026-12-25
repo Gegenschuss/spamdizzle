@@ -1,0 +1,41 @@
+# Stellt das Spiel als Demoseite auf GitHub Pages. Vorher einmal einschalten: Settings > Pages > Source: GitHub Actions.
+# Wer ein Impressum braucht, legt unter Settings > Variables die Variable IMPRINT mit dessen Adresse an.
+name: Demo
+on:
+  push:
+    branches: [main]
+    paths: [demo/**, spamdizzle/static/**, docs/tin-frenzy.png, .github/workflows/demo.yml]
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.server_url == 'https://github.com'   # auf Forgejo gibt es keine Pages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 demo/build.py _site --base "https://$OWNER.github.io/$NAME" --imprint "$IMPRINT"
+        env:
+          OWNER: ${{ github.repository_owner }}
+          NAME: ${{ github.event.repository.name }}
+          IMPRINT: ${{ vars.IMPRINT }}
+      - uses: actions/upload-pages-artifact@v5
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deployment

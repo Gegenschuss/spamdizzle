@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="de" data-name="Dieter">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Dosenrausch / Tin Frenzy</title>
+<meta name="description" content="Drei gewinnt im Bauch einer Dose, mit allem, was in Spam so vorkommt. A match-three game inside a tin, with everything that turns up in spam.">
+<!--vorschau-->
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="symbol.png">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="dieter.css">
+<link rel="stylesheet" href="game.css" id="game-style">
+<link rel="stylesheet" href="demo.css">
+<script type="module" src="start.js"></script>
+</head>
+<body>
+<noscript><p class="wrap">Das Spiel braucht JavaScript. / The game needs JavaScript.</p></noscript>
+
+<div id="login" hidden><input id="password" type="password" hidden></div>
+<div id="app" hidden>
+  <header class="band">
+    <div class="wrap">
+      <div class="bar">
+        <strong data-t>Dosenrausch</strong>
+        <nav id="nav" aria-label="Sprache">
+          <a href="?lang=de" lang="de">Deutsch</a>
+          <a href="?lang=en" lang="en">English</a>
+          <a href="?lang=es" lang="es">Español</a>
+          <a href="?lang=fr" lang="fr">Français</a>
+          <a href="?lang=pt" lang="pt">Português</a>
+        </nav>
+      </div>
+      <div id="hero">
+        <div class="lead">
+          <h1 id="headline" tabindex="-1" data-t>Drei gewinnt im Bauch einer Dose.</h1>
+          <p data-t>Mit Zaubersprüchen aus der Mailtechnik, Minispielen, Endgegnern und einer Geschichte. Wie du hineinkommst, steht auf dem Schild.</p>
+        </div>
+        <div class="stage">
+          <button id="say" class="say" type="button" title="Nächster Spruch"></button>
+          <div class="perch">
+            <button id="poke" class="poke" type="button" aria-label="Dieter anstupsen" title="Anstupsen auf eigene Gefahr">
+<!--dieter-->            </button>
+            <div class="doors"><button id="hat" class="dress" type="button" data-t>Anderer Hut</button></div>
+            <a id="beware" class="beware" href="#spiel" title="Dosenrausch, das Spiel in meinem Bauch" data-t>Nicht in den Mund fassen!</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+  <main id="view-uebersicht" class="wrap view about">
+    <section>
+      <h2 data-t>Dein Spielstand</h2>
+      <p id="kept" role="status"></p>
+      <div class="actions">
+        <button id="save" class="verdict" type="button" data-t>Als Datei sichern</button>
+        <button id="load" class="verdict" type="button" data-t>Aus Datei laden</button>
+        <button id="wipe" class="plain" type="button" data-t>Löschen</button>
+        <input id="file" type="file" accept=".json,application/json" aria-label="Aus Datei laden" hidden>
+      </div>
+      <p class="help" data-t>Er liegt nur in diesem Browser. Räumst du dessen Daten auf, ist er weg. Safari tut das nach einer Woche ohne Besuch von selbst. Dagegen hilft die Datei.</p>
+    </section>
+    <section>
+      <h2 data-t>Woher die Dose kommt</h2>
+      <p data-t>Das Spiel steckt in spamdizzle, einem lernenden Spamfilter für das eigene Postfach. Dort bringt jede Spammail, die er frisst, einen Zug.</p>
+      <p data-t>Hier gibt es weder Filter noch Postfach. Damit trotzdem Züge nachkommen, tut die Seite alle zwei Minuten so, als wäre eine Spammail gekommen.</p>
+      <p><a href="https://github.com/Gegenschuss/spamdizzle" data-t>Zum Spamfilter auf GitHub</a></p>
+    </section>
+  </main>
+  <main id="view-spiel" class="game" hidden></main>
+</div>
+<footer class="wrap foot"><span data-t>Keine Cookies, keine Zählung, kein Konto. Ausgeliefert wird die Seite von GitHub.</span>
+  <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" data-t>Datenschutz bei GitHub</a><!--impressum--></footer>
+
+<div id="tip" class="tip" hidden></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<dialog id="confirm" class="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title"></h2>
+  <p id="confirm-text"></p>
+  <div class="actions">
+    <button id="confirm-yes" class="solid" type="button"></button>
+    <button id="confirm-no" class="plain" type="button" data-t>Abbrechen</button>
+  </div>
+</dialog>
+</body>
+</html>

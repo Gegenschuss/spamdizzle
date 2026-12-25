@@ -11,6 +11,7 @@ It uses about 100 MB of memory, so a Raspberry Pi from model 3 on should do as w
 | ![Overview with Dieter the tin: 109 of 534 emails gobbled up, below it every email as a symbol sorted by its spam score](docs/overview.png) | ![The same overview in the plain look](docs/overview-serious.png) |
 
 Both looks do the same, you switch in the settings. The emails in the pictures are made up.
+The built-in game also runs [in your browser, with nothing to install](https://gegenschuss.github.io/spamdizzle/).
 
 - **Learns from your folders** what is spam and what isn't. There are no built-in rules.
 - **Correcting means moving:** drag an email into the spam folder, or from there back to the inbox.
@@ -124,7 +125,9 @@ The wardrobe has to be earned: each of the 20 **medals** brings a costume and ne
 made of shredded spam. Only what the filter really did counts, from the first spam eaten to 10,000 good emails let through. The
 hardest one takes all the others plus a thousand working days.
 
-![The game Tin Frenzy: a tray of luncheon meat, pills, crowns, pumps and phishing fish, with magic commands and a terminal beside it](docs/tin-frenzy.png)
+[![The game Tin Frenzy: a tray of luncheon meat, pills, crowns, pumps and phishing fish, with magic commands and a terminal beside it](docs/tin-frenzy.png)](https://gegenschuss.github.io/spamdizzle/)
+
+**[Play Tin Frenzy in your browser](https://gegenschuss.github.io/spamdizzle/)**, with nothing to install and no account. Your game is saved in the browser.
 
 For a break there is **Tin Frenzy**, a match-three game with everything that turns up in spam. There is no play button,
 just a sign on the tin saying "Keep hands out of mouth!". The magic commands have names
@@ -398,6 +401,9 @@ of that mail: with text from elsewhere, a public collection of English emails, i
 
 One process per machine (`spamdizzle/service.py`) runs the mailboxes and the web interface (`spamdizzle/web.py`,
 `spamdizzle/static/`).
+
+`demo/build.py TARGET` builds the game's demo page from the same files; it needs no server. On GitHub,
+`.github/workflows/demo.yml` does this.
 
 Everything is written in German, and every German text is the key to its translation in `spamdizzle/static/en.json` and so
 on. Another language needs such a file, the three long pages and an entry in `spamdizzle/language.py`.

@@ -11,6 +11,7 @@ Er belegt rund 100 MB Arbeitsspeicher, da sollte auch ein Raspberry Pi ab Modell
 | ![Übersicht mit Dieter, der Dose: 109 von 534 Mails verputzt, darunter jede Mail als Symbol nach ihrem Spamwert](docs/uebersicht.png) | ![Dieselbe Übersicht in der schlichten Fassung](docs/uebersicht-schlicht.png) |
 
 Beide Fassungen können dasselbe, umgeschaltet wird in den Einstellungen. Die Mails auf den Bildern sind erfunden.
+Das eingebaute Spiel gibt es auch [ohne Installation im Browser](https://gegenschuss.github.io/spamdizzle/).
 
 - **Lernt aus deinen Ordnern**, was Spam ist und was nicht. Es gibt keine mitgelieferten Regeln.
 - **Korrigieren heißt verschieben:** Mail in den Spamordner ziehen oder von dort zurück in den Posteingang.
@@ -121,7 +122,9 @@ Die Garderobe muss sich die Dose verdienen: Jede der 20 **Medaillen** bringt ein
 mit Konfetti aus geschreddertem Spam. Gezählt wird nur, was der Filter wirklich getan hat, vom ersten gefressenen Spam bis zu
 10.000 durchgelassenen guten Mails. Die schwerste verlangt alle anderen und tausend Arbeitstage.
 
-![Das Spiel Dosenrausch: ein Blech mit Frühstücksfleisch, Pillen, Kronen, Pumpen und Phishing-Fischen, daneben Zauberbefehle und ein Terminal](docs/dosenrausch.png)
+[![Das Spiel Dosenrausch: ein Blech mit Frühstücksfleisch, Pillen, Kronen, Pumpen und Phishing-Fischen, daneben Zauberbefehle und ein Terminal](docs/dosenrausch.png)](https://gegenschuss.github.io/spamdizzle/)
+
+**[Dosenrausch gleich im Browser spielen](https://gegenschuss.github.io/spamdizzle/)**, ohne Installation und Konto. Der Spielstand bleibt im Browser.
 
 Für die Pause gibt es **Dosenrausch**, ein Drei-gewinnt mit allem, was in Spam so vorkommt. Einen Knopf „Spielen“ sucht
 man vergeblich: Es hängt nur ein Schild „Nicht in den Mund fassen!“ an der Dose. Die Zauberbefehle heißen EXPUNGE
@@ -402,6 +405,9 @@ kommt ein Spammer aber kaum: Mit fremdem Text, aus einer öffentlichen englische
 
 Ein Prozess je Maschine (`spamdizzle/service.py`) betreibt die Postfächer und die Weboberfläche (`spamdizzle/web.py`,
 `spamdizzle/static/`).
+
+`demo/build.py ZIEL` stellt aus denselben Dateien die Demoseite des Spiels zusammen, die ohne Server auskommt.
+Auf GitHub erledigt das `.github/workflows/demo.yml`.
 
 Geschrieben ist alles auf Deutsch, und jeder deutsche Text ist der Schlüssel für seine Übersetzung in
 `spamdizzle/static/en.json` und so weiter. Eine weitere Sprache braucht eine solche Datei, die drei langen Seiten und einen

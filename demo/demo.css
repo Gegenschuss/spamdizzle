@@ -1,0 +1,9 @@
+/* Nur, was die Seite um das Spiel herum braucht. Alles andere kommt aus dem Programm. */
+.about { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 28px 48px; padding-top: 30px; padding-bottom: 20px; }
+.about section { display: grid; gap: 12px; align-content: start; }
+.about p { max-width: 62ch; }
+button.dress { font: inherit; font-weight: 600; }
+.about .actions { display: flex; flex-wrap: wrap; gap: 12px 14px; align-items: center; }
+.foot span { max-width: 62ch; }
+#nav { flex-wrap: wrap; justify-content: flex-start; }
+.highscore :is(.join, .others) { display: none; }   /* hier gibt es keine anderen Zugänge zum Vergleichen */
