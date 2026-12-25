@@ -15,7 +15,7 @@ Both looks do the same, you switch in the settings. The emails in the pictures a
 - **Correcting means moving:** drag an email into the spam folder, or from there back to the inbox.
 - **Web interface** with an overview, the reasons behind every decision, mailboxes and settings, on your phone too.
   In English, German, Spanish, French and Portuguese.
-- **Never deletes.** Spam goes to the spam folder, and only once you end the trial run.
+- **Never deletes.** Spam goes to the spam folder, and only once you end trial mode.
 - **Reacts at once:** the server announces new mail via IDLE.
 - **Several machines** may filter the same mailbox at the same time.
 - **Protects contacts:** anyone you have written to, or who is in your [address book](#address-book), does not end up in
@@ -54,7 +54,7 @@ If you would rather have fewer doubtful emails in the inbox, give a mailbox an e
 interface “Set aside unsure mail”). Unsure emails go there, provided nothing wanted has ever come from the sender's domain. In
 the eleven-month test described below, only 8 instead of 17 out of 100 spam emails still reached the inbox. The folder held
 104 spam emails and 15 wanted ones, so you do have to look inside. That is why it is off by default. It needs a server that
-stores markings.
+stores marks.
 
 If the filter was undecided about an email and learns something similar as spam later on, it judges the email again as long as
 it is unread. The bar is higher then, 0.95 instead of 0.9. That is how it also catches the first emails of a wave.
@@ -76,12 +76,12 @@ On each machine, as a normal user:
      15 minutes for 895 seconds. That way it comes back by itself after a restart, a crash or a DSM update, and DSM reports
      problems by email. During the handover it is away for a few seconds.
 3. Add your mailboxes in the web interface. It checks the connection and shows what the filter will learn from.
-4. Watch the trial run for a few days. The mailbox is not changed during that time, and the overview shows what the filter
-   would have sorted out. If you are happy with it, switch from “Just sniff” to “Eat” at the top right (in Serious Mode
-   from “Trial run” to “Active”).
+4. Leave it in trial mode for a few days. The mailbox is not changed during that time, and the overview shows what the filter
+   would have filtered out. If you are happy with it, switch from “Just sniff” to “Eat” at the top right (in Serious Mode
+   from “Trial mode” to “Active”).
 
 It works without a browser too: edit `~/.config/spamdizzle/config.ini`, then run `check`, `learn` and `evaluate`, none of
-which change anything in the mailbox. After the trial run, set `active = yes`.
+which change anything in the mailbox. After trial mode, set `active = yes`.
 
 Changes take effect immediately when made in the web interface, and after about ten seconds when the file was edited by
 hand. If it contains a mistake, the filter keeps running with the old values and says so.
@@ -103,7 +103,7 @@ the same interface without Dieter and without jokes. You find it in the settings
   learn from it. The arrow keys, `S` and `E` make it faster. If a learned email does not fit its kind, the filter asks about
   it under “Tummy rumbles” (plain: “Doubts”). That is how you find what your provider or an earlier filter sorted wrongly.
   The “Sniff test” (plain: “Check an email”) judges a single email you drop in, without keeping it.
-- **Mailboxes:** add, check, change, remove. The switch keeps a single one in trial run. If you like, a weekly report is
+- **Mailboxes:** add, check, change, remove. The switch keeps a single one in trial mode. If you like, a weekly report is
   waiting in that inbox every Monday: figures and the closest calls. Nothing is sent for this, the filter puts the email
   there itself, and only once even with two machines.
 - **Settings:** strictness, with a preview of what it would have changed for your recent mail, block and allow lists,
@@ -179,7 +179,7 @@ Four things keep the learned data clean:
   `confirm_days`. If you take it back later, the filter relearns.
 - **List your filing folders.** The filter never gets to know newsletters, receipts and notifications that you delete after
   reading or file elsewhere, and easily takes them for advertising. `check` names the folders it does not use: if a folder
-  holds only wanted mail, add its name to `ham_folders`. During the trial run, `status` shows what would have been moved.
+  holds only wanted mail, add its name to `ham_folders`. In trial mode, `status` shows what would have been moved.
 - **Turn off the spam filter in your mail program**, such as the junk filter in Apple Mail or Thunderbird. The filter takes
   whatever they move for your decision and learns it at once, including their mistakes.
 
@@ -271,7 +271,7 @@ spamdizzle restore move.zip         # new machine, stop the filter first
 - If the spam folder is emptied faster than `confirm_days`, the filter learns nothing from its own hits, but still learns from
   your corrections.
 - Only unread emails that are at most `max_age_days` old are touched.
-- If you take back an email your provider has only just sorted out, the filter may move it once more. It stays the second time.
+- If you take back an email your provider has only just filtered out, the filter may move it once more. It stays the second time.
 - If the server can only copy and delete instead of moving (`check` shows “MOVE: nein”), the same spam may be in the spam folder
   twice after a crash at the wrong moment.
 - Some programs upload an email again when you take it back instead of moving it, for example between two accounts. The filter

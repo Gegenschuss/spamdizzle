@@ -2,7 +2,7 @@
   <div>
     <h1>Ayuda</h1>
     <p class="intro">{{Dieter es una lata de carne que come spam. Suena a broma, pero es un filtro que aprende|spamdizzle es un filtro de spam que aprende}}
-      y funciona con buzones IMAP. Corre en tu propio equipo, aprende de tu correo y lleva el spam a la carpeta de spam. Nunca borra nada.</p>
+      y funciona con buzones IMAP. Se ejecuta en tu propio equipo, aprende de tu correo y lleva el spam a la carpeta de spam. Nunca borra nada.</p>
   </div>
 {{<!--dieter-->|}}</div>
 <div class="reading">
@@ -43,11 +43,11 @@
     <li><b>Llega.</b> El servidor de correo avisa enseguida del correo nuevo. El filtro solo toca correos sin leer que tengan como mucho tres días.</li>
     <li><b>Primero, los casos claros.</b> Si el remitente está en tu lista de bloqueados, o si ya mandó spam varias veces y nunca nada deseado, es spam. Si está en la lista de permitidos o en la libreta de direcciones, si ya le
       escribiste alguna vez o si hasta ahora solo mandó correo deseado, el correo se queda. Esto no vale cuando está demostrado que el remitente es falso.</li>
-    <li><b>El resto se {{prueba a bocados|evalúa}}.</b> El filtro descompone el correo en rasgos: palabras, asunto, remitente, enlaces, estructura, recorrido, prueba de autenticidad.
+    <li><b>El resto se {{prueba a bocados|evalúa}}.</b> El filtro descompone el correo en rasgos: palabras, asunto, remitente, enlaces, estructura, recorrido, comprobación de autenticidad.
       Con ellos, tres métodos forman juntos un veredicto, un valor entre 0 y 1.</li>
     <li><b>El valor decide.</b> A partir de 0,9 va a la carpeta de spam. Entre 0,5 y 0,9 se queda donde está y espera tu decisión en «{{Huele raro|Por decidir}}».
       Todo lo que queda por debajo sigue sin más en la bandeja de entrada.</li>
-    <li><b>Aparte, si quieres.</b> En <a href="/#postfaecher">Buzones</a> puedes activar «Apartar los dudosos». Los correos dudosos de desconocidos van entonces a la carpeta «Quizá spam»
+    <li><b>Aparte, si quieres.</b> En <a href="/#postfaecher">Buzones</a> puedes activar «Poner aparte los dudosos». Los correos dudosos de desconocidos van entonces a la carpeta «Quizá spam»
       en vez de a la bandeja de entrada. Arrástralos de ahí a la bandeja de entrada o a la carpeta de spam, y aprende de ello al momento.
       Si más tarde alguno deja de parecerle sospechoso, lo pasa él mismo a la bandeja de entrada.</li>
     <li><b>Una segunda mirada.</b> Si no estaba del todo seguro y después aprende algo parecido como spam, vuelve a mirar el correo. Solo ocurre mientras no lo hayas leído, y entonces el listón
@@ -64,9 +64,9 @@
         filtros que aprenden, y ahí se quedan.</dd></div>
     <div><dt>{{La nariz: ponderar patrones|Ponderar patrones}}</dt>
       <dd>Una máquina de vectores de soporte busca la frontera que mejor separa los dos tipos. También cuenta lo que no se lee: cómo está hecho el correo, por dónde llegó,
-        si un enlace lleva a otro sitio que el indicado, si una «respuesta» no lo es o si alguien usa tu nombre.</dd></div>
+        si un enlace lleva a un sitio distinto del indicado, si una «respuesta» no lo es o si alguien usa tu nombre.</dd></div>
     <div><dt>{{La memoria: comparar parecidos|Comparar parecidos}}</dt>
-      <dd>¿A qué correos ya aprendidos se parece más este? Así reconoce la publicidad en frío hecha con plantilla, aunque el remitente y el texto cambien cada vez.</dd></div>
+      <dd>¿A qué correos ya aprendidos se parece más este? Así reconoce los correos de venta en frío hechos con plantilla, aunque el remitente y el texto cambien cada vez.</dd></div>
   </dl>
   <p>Un ejemplo real: con once meses de correo profesional auténtico, y conociendo siempre solo los días anteriores, los tres juntos encontraron 83 de cada 100 correos spam y apartaron
     uno de 2538 deseados. Contar palabras por sí solo llegó a 67 de cada 100 y se equivocó diez veces.</p>
@@ -80,7 +80,7 @@
     <i>0</i><i>0,5</i><i>0,9</i><i>1</i>
   </div>
   <p>Los límites se pueden mover en <a href="/#einstellungen">Ajustes</a>. Allí ves al momento qué habría cambiado en el correo de los últimos 30 días.
-    De fábrica es prudente, porque una factura perdida es peor que un {{príncipe con problemas de oro|correo spam}} en la bandeja de entrada.</p>
+    De fábrica es prudente, porque una factura perdida es peor que un {{príncipe en apuros económicos|correo spam}} en la bandeja de entrada.</p>
 </section>
 
 <section id="lernen">
@@ -105,7 +105,7 @@
     <li><b>Mira la carpeta de spam una vez por semana</b> y recupera lo que no debería estar ahí. Tu proveedor también filtra antes, y también se equivoca.</li>
     <li><b>Elige carpetas con correo deseado.</b> Si guardas boletines y recibos en otro sitio, el filtro no los conoce y es fácil que los tome por publicidad.
       Se hace en <a href="/#postfaecher">Buzones</a>.</li>
-    <li><b>Decide los correos dudosos.</b> {{Diez segundos de cata le ayudan más que cien casos claros.|Con ellos aprende más que con los casos claros.}}</li>
+    <li><b>Decide sobre los correos dudosos.</b> {{Diez segundos de cata le ayudan más que cien casos claros.|Con ellos aprende más que con los casos claros.}}</li>
   </ul>
 </section>
 
@@ -166,8 +166,8 @@
   <div class="wide"><table class="versus">
     <thead><tr><th></th><th>spamdizzle</th><th>Filtro del programa de correo</th><th>SpamSieve</th><th>Rspamd, SpamAssassin</th></tr></thead>
     <tbody>
-      <tr><th>Funciona</th><td>en un NAS, servidor u ordenador con Linux, día y noche</td><td>solo mientras el programa está abierto</td><td>en un Mac, mientras el programa de correo está abierto</td><td>en un servidor de correo</td></tr>
-      <tr><th>Ayuda también en el teléfono</th><td>sí, clasifica en el propio buzón</td><td>solo mientras el ordenador está encendido</td><td>sí, mientras el Mac está encendido</td><td>sí</td></tr>
+      <tr><th>Funciona</th><td>en un NAS, servidor o equipo con Linux, día y noche</td><td>solo mientras el programa está abierto</td><td>en un Mac, mientras el programa de correo está abierto</td><td>en un servidor de correo</td></tr>
+      <tr><th>Ayuda también en el teléfono</th><td>sí, clasifica en el propio buzón</td><td>solo mientras el equipo está encendido</td><td>sí, mientras el Mac está encendido</td><td>sí</td></tr>
       <tr><th>Necesita</th><td>Python y nada más</td><td>nada más</td><td>un Mac y un programa de correo compatible</td><td>un servidor de correo propio o programas adicionales</td></tr>
       <tr><th>Aprende</th><td>sobre la marcha de tus carpetas, con tres métodos juntos</td><td>de tus clics</td><td>de lo que le muestras, con estadística de palabras</td><td>cuando se lo pides, además de reglas fijas</td></tr>
       <tr><th>Explica sus motivos</th><td>sí, con palabras</td><td>normalmente no</td><td>sí, en su registro</td><td>sí, como lista de reglas activadas</td></tr>
@@ -177,12 +177,12 @@
       <tr><th>Cuesta</th><td>nada, software libre</td><td>nada adicional</td><td>39,99 $ una sola vez, 30 días de prueba</td><td>nada, software libre</td></tr>
     </tbody>
   </table></div>
-  <p><b>El filtro de tu proveedor</b> no es un rival, sino el portero de la entrada: conoce el correo de miles de personas, consulta listas de bloqueo y para lo más burdo. Lo que aun así
+  <p><b>El filtro de tu proveedor</b> no es un rival, sino el portero de la entrada: conoce el correo de miles de personas, consulta listas de bloqueo y frena lo más burdo. Lo que aun así
     se cuela está hecho a tu medida, y para eso hace falta un filtro que te conozca.</p>
-  <p><b>Los filtros del programa de correo</b> son cómodos si solo lees el correo en un ordenador y ese ya está encendido. spamdizzle es para cuando varios dispositivos miran el mismo
+  <p><b>Los filtros del programa de correo</b> son cómodos si solo lees el correo en un equipo y ese ya está encendido. spamdizzle es para cuando varios dispositivos miran el mismo
     buzón.</p>
   <p><b>SpamSieve</b> también aprende de tu propio correo y se integra en el programa de correo del Mac. Si lo haces todo en un Mac que ya está encendido, o si tu buzón es de Microsoft, es una
-    buena opción. En un NAS, spamdizzle sigue filtrando aunque todos los ordenadores estén apagados.</p>
+    buena opción. En un NAS, spamdizzle sigue filtrando aunque todos los demás equipos estén apagados.</p>
   <p><b>Elige otra cosa</b> si tienes un servidor de correo propio (Rspamd), si quieres atender a mucha gente con reglas propias o si tu correo está en Outlook.com.</p>
   <p class="help">A fecha de diciembre de 2026, según los datos de los proyectos y fabricantes. Los nombres citados pertenecen a sus titulares.</p>
 </section>
@@ -192,7 +192,7 @@
   <ul class="points">
     <li>Trabajar con buzones de Outlook.com y Microsoft 365, porque solo admiten OAuth.</li>
     <li>Protegerte del software malicioso. No busca virus en los adjuntos.</li>
-    <li>Encontrarlo todo. Se cuela más o menos uno de cada cinco correos spam, casi siempre publicidad en frío de remitentes que ayer aún no existían.</li>
+    <li>Encontrarlo todo. Se cuela más o menos uno de cada cinco correos spam, casi siempre correos de venta en frío de remitentes que ayer aún no existían.</li>
     <li>{{Borrar. Solo tiene un estómago, y se llama carpeta de spam.|Borrar. Eso queda en tus manos o en las de tu proveedor.}}</li>
   </ul>
 </section>

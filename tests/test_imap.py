@@ -1213,7 +1213,15 @@ class AsideTest(ImapCase):
             [t.start() for t in threads]
             [t.join() for t in threads]
         self.assertEqual(problems, [])
+        # Sehr selten geben beide im selben Augenblick nach. Dann bleibt die Reservierung liegen, wie absichtlich hier:
+        both = self.odd("info@beide.example")
+        self.me.select("INBOX")
+        self.me.uid("STORE", self.me.uid("SEARCH", "HEADER", "MESSAGE-ID", both)[1][0], "+FLAGS", "(sf-claim)")
         self.rounds()
+        self.assertEqual(self.content("INBOX")[both], ["sf-claim"])
+        with mock.patch.object(engine, "STUCK_SECONDS", -1):
+            self.rounds()
+        starts.add(both)
         aside = self.content(self.NAME)
         self.assertEqual(set(aside), starts)
         self.assertEqual({tuple(m) for m in aside.values()}, {("sf-maybe", "sf-unsure")})
@@ -2083,7 +2091,7 @@ class CliTest(ImapCase):
             code, out = self.run_cli("run", "--for", "5")
         self.assertEqual((code, "Konto/Konten, aktiv" in out, "Konto/Konten, Probelauf" in out), (0, True, True), out)
         self.assertIn("Passwort: ", self.run_cli("password")[1])
-        for command, text in (("password", "Password: "), ("status", "State:     stopped, trial run"), ("check", "Spam folder:     Junk"),
+        for command, text in (("password", "Password: "), ("status", "State:     stopped, trial mode"), ("check", "Spam folder:     Junk"),
                               ("evaluate", "Every email was judged"), ("learn", "60 spam, 60 wanted")):
             out = self.run_cli(command, speak="en_US.UTF-8")[1]
             self.assertIn(text, out)
