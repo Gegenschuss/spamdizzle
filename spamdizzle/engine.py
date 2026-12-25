@@ -1091,6 +1091,7 @@ class Worker(threading.Thread):
             self.join(0.2)
         return not self.is_alive()
 
+    SETTLE, PAUSE = 5, 60   # so lange nach einem Handgriff im Posteingang wird gelernt, aber höchstens einmal je Minute
     RETRY, PATIENCE = 10, 300   # Sekunden bis zum ersten neuen Versuch, danach jeweils doppelt so lang, höchstens aber so lang
 
     def run(self):
@@ -1131,16 +1132,25 @@ class Worker(threading.Thread):
     def session(self, box):
         cfg, worker = self.basis, self.filter
         worker.prepare(box)
-        next_learn = 0.0
+        next_learn = learned = 0.0
         again = hasty = 0
+        told = set()
+
+        def soon():
+            """Jemand hat Mails verschoben, vielleicht in den Spamordner oder zurück: bald daraus lernen, nicht erst in einer Viertelstunde"""
+            return min(next_learn, max(time.monotonic() + self.SETTLE, learned + self.PAUSE))
         while not self.stop.is_set():
             if self.due or time.monotonic() >= next_learn:
                 self.due = False
                 worker.learn(box)
+                learned = time.monotonic()
                 # Riss vorhin beim Verschieben die Verbindung ab, soll die Mail nicht bis zum nächsten Lernen liegen bleiben
                 next_learn = time.monotonic() + (min(cfg.learn_interval, STUCK_SECONDS + 1) if worker.waiting else cfg.learn_interval)
             box.reset_news()
             found = worker.check(box)
+            if "EXPUNGE" in told or "EXISTS" in told and not found:   # etwas kam dazu, war aber nicht neu
+                next_learn = soon()
+            told = set()
             self.healthy = not worker.refused
             self.problem = "" if self.healthy else "Der Server gibt gerade keine Mails heraus"
             if self.healthy:
@@ -1158,7 +1168,7 @@ class Worker(threading.Thread):
             wait = max(1.0, min(cfg.check_interval, next_learn - time.monotonic()))
             started = time.monotonic()
             if "IDLE" in box.caps and box.folder == self.account.inbox and hasty < 5:
-                box.idle(wait, self.stop.fd)
+                told = box.idle(wait, self.stop.fd)
             else:
                 pause(min(wait, 60 if hasty < 5 else 10), self.stop.fd)
             hasty = hasty + 1 if not found and time.monotonic() - started < 1 else 0

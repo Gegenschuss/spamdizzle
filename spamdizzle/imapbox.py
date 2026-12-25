@@ -462,21 +462,24 @@ class Mailbox:
         return self.imap.response("EXISTS")[1] != [None]
 
     def idle(self, seconds, wake_fd):
-        """Wartet per IDLE auf neue Post. Kehrt zurück bei Meldung, Zeitablauf oder Wecksignal."""
+        """Wartet per IDLE auf neue Post. Kehrt zurück bei Meldung, Zeitablauf oder Wecksignal. -> was der Server dabei gemeldet hat, etwa {"EXISTS"}"""
         imap = self.imap
         tag = imap._new_tag()
         imap.send(tag + b" IDLE\r\n")
-        news = False
+        told = set()
+
+        def hear(line):
+            told.update({"EXISTS", "EXPUNGE"} & set(line.decode("ascii", "replace").upper().split()))
         while True:
             line = self._line()
             if line.startswith(b"+"):
                 break
             if line.startswith(tag):   # angekündigt, aber abgelehnt: ab jetzt regelmäßig nachsehen
                 self.caps.discard("IDLE")
-                return
-            news = news or b"EXISTS" in line.upper()
+                return told
+            hear(line)
         # Eine Meldung kann zusammen mit dem "+" angekommen sein und schon in Pythons Puffer liegen.
-        if not news and not self._buffered():
+        if "EXISTS" not in told and not self._buffered():
             select.select([imap.socket(), wake_fd], [], [], seconds)
         imap.send(b"DONE\r\n")
         while True:
@@ -484,7 +487,8 @@ class Mailbox:
             if line.startswith(tag):
                 if b" OK" not in line.upper():
                     raise MailboxError("IDLE: %s" % line.decode("utf-8", "replace").strip())
-                return
+                return told
+            hear(line)
 
     def _buffered(self):
         """Ist schon etwas empfangen, das select() nicht mehr melden würde?"""

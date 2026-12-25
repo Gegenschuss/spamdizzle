@@ -215,7 +215,7 @@ Konfiguration `ca_file` im Abschnitt `[addressbook:NAME]` angeben.
 | Posteingang, aus dem Spamordner oder `maybe_folder` zurückgeholt | erwünscht, sofort |
 | `maybe_folder` | nichts, bis du die Mail von dort in den Posteingang oder den Spamordner ziehst |
 
-Korrekturen in der Weboberfläche lernt der Filter sofort, solche im Mailprogramm spätestens nach 15 Minuten.
+Korrekturen in der Weboberfläche lernt der Filter sofort, solche im Mailprogramm meist binnen einer Minute, spätestens nach 15 Minuten.
 
 Vier Dinge halten die Lerndaten sauber:
 

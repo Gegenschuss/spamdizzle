@@ -2454,6 +2454,20 @@ class DaemonTest(ImapCase):
         self.assertFalse(thread.is_alive())
         self.assertLess(time.time() - start, 1.5)
 
+    def test_learns_soon_from_what_someone_moves(self):
+        """In den Spamordner gezogen oder zurückgeholt: nicht erst beim nächsten Lernen in einer Viertelstunde"""
+        self.train()
+        with mock.patch.multiple(engine.Worker, SETTLE=.2, PAUSE=.5):
+            thread, _ = self.start()
+            store = thread.store
+            missed, wrong = self.new("ham"), self.new("spam")
+            self.wait(lambda: wrong in self.content("Junk") and len(store.mails("all")) >= 2)
+            spam, ham = store.totals()
+            time.sleep(1)   # auch das eigene Verschieben ist jetzt vorbei
+            for start, source, target, expected in ((missed, "INBOX", "Junk", (spam + 1, ham)), (wrong, "Junk", "INBOX", (spam + 1, ham + 1))):
+                self.user_move(start, source, target)
+                self.wait(lambda: store.totals() == expected, 15)
+
     def test_mail_whose_move_was_cut_off_is_looked_at_again_soon(self):
         """Reservieren ging noch, beim Verschieben riss die Leitung ab: nicht bis zum nächsten Lernen (15 min) liegen lassen"""
         self.train()

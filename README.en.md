@@ -217,7 +217,7 @@ runs on the same machine (`http://localhost:...`). For a self-signed certificate
 | Inbox, taken back from the spam folder or `maybe_folder` | wanted, at once |
 | `maybe_folder` | nothing, until you drag the email to the inbox or the spam folder |
 
-Corrections in the web interface are learned immediately, those made in a mail program within 15 minutes.
+Corrections in the web interface are learned immediately, those made in a mail program usually within a minute, at the latest after 15 minutes.
 
 Four things keep the learned data clean:
 
