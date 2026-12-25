@@ -1,10 +1,12 @@
 """Liest die Konfiguration (INI, weil Python 3.8 noch kein TOML mitbringt)."""
 
 import configparser
+import errno
 import logging
 import os
 import re
 import shlex
+import sqlite3
 import subprocess
 import tempfile
 import threading
@@ -212,8 +214,17 @@ class Watch:
             return False
 
 
+FULL = "Die Festplatte ist voll."
+
+
+def disk_full(e):
+    return getattr(e, "errno", None) in (errno.ENOSPC, errno.EDQUOT) or isinstance(e, sqlite3.Error) and "is full" in str(e)
+
+
 def _trouble(e):
     """Ohne den Inhalt der Zeile, denn in der kann ein Passwort stehen"""
+    if disk_full(e):
+        return FULL
     if isinstance(e, configparser.ParsingError):
         lines = [getattr(e, "lineno", None)] if hasattr(e, "lineno") else [n for n, _ in e.errors]
         return "Zeile %s ist unverständlich" % ", ".join(map(str, lines))

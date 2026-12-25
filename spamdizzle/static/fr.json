@@ -584,6 +584,7 @@
 "Die Bezeichnung darf aus Buchstaben, Ziffern, Leerzeichen und . - _ @ + bestehen.": "Le nom ne peut contenir que des lettres, des chiffres, des espaces et . - _ @ +.",
 "Die Datei ist zu groß.": "Le fichier est trop volumineux.",
 "Die Datei stammt von einer Version, die Mails anders auswertet (%s, hier %s). Bitte beide Maschinen auf denselben Stand bringen und neu exportieren.": "Le fichier vient d’une version qui analyse les mails autrement (%s, ici %s). Mets les deux machines à la même version, puis exporte à nouveau.",
+"Die Festplatte ist voll.": "Le disque est plein.",
 "Die Lerndaten in der Datei sind beschädigt. Hier hat sich nichts geändert.": "Les données apprises dans le fichier sont endommagées. Rien n’a changé ici.",
 "Die Verbindung zum Server ist abgerissen.": "La connexion au serveur a été coupée.",
 "Die Woche vom %s bis %s in Zahlen:": "La semaine du %s au %s en chiffres :",

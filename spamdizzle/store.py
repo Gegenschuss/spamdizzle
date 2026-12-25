@@ -115,8 +115,11 @@ class Store:
             copy.execute("PRAGMA journal_mode=DELETE")
             copy.execute("DELETE FROM meta WHERE key IN ('web-secret', 'moving')")
             copy.execute("VACUUM")
-        finally:
+        except BaseException:   # eine halbe Kopie nützt niemandem und belegt nur Platz
             copy.close()
+            os.unlink(path)
+            raise
+        copy.close()
 
     def take(self, path):
         """Ersetzt alles hier Gespeicherte durch eine solche Kopie, ganz oder gar nicht"""

@@ -34,7 +34,7 @@ def say(text="", *values):
 
 def explain(error):
     """Eine Fehlermeldung oder ein Ergebnis des Filters in der Sprache des Terminals"""
-    return Voice.words.say(str(error))
+    return Voice.words.say(config.FULL if config.disk_full(error) else str(error))
 
 
 def _accounts(cfg, name):

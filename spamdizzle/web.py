@@ -790,7 +790,10 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(e.status, {"error": str(e)})
         except ConnectionError:
             self.close_connection = True
-        except Exception:
+        except Exception as e:
+            if config.disk_full(e):
+                LOG.error("Weboberfläche: %s", config.FULL)
+                return self.reply(507, {"error": config.FULL})
             LOG.exception("Weboberfläche: unerwarteter Fehler")
             self.reply(500, {"error": "Unerwarteter Fehler, Einzelheiten stehen im Protokoll."})
 
@@ -828,7 +831,7 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
         except (OSError, sqlite3.Error) as e:
             LOG.error("Weboberfläche: Export gescheitert: %s", e)
-            self.reply(500, {"error": "Export gescheitert: %s" % (getattr(e, "strerror", None) or e)})
+            self.reply(500, {"error": "Export gescheitert: %s" % (config.FULL if config.disk_full(e) else getattr(e, "strerror", None) or e)})
 
     def restore(self, length):
         """Nimmt eine Umzugsdatei entgegen. Sie darf groß sein und landet deshalb auf der Platte, nicht im Speicher."""

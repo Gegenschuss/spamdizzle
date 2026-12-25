@@ -584,6 +584,7 @@
 "Die Bezeichnung darf aus Buchstaben, Ziffern, Leerzeichen und . - _ @ + bestehen.": "El nombre solo puede contener letras, cifras, espacios y . - _ @ +",
 "Die Datei ist zu groß.": "El archivo es demasiado grande.",
 "Die Datei stammt von einer Version, die Mails anders auswertet (%s, hier %s). Bitte beide Maschinen auf denselben Stand bringen und neu exportieren.": "El archivo procede de una versión que analiza los correos de otra forma (%s, aquí %s). Pon ambos equipos en la misma versión y vuelve a exportar.",
+"Die Festplatte ist voll.": "El disco está lleno.",
 "Die Lerndaten in der Datei sind beschädigt. Hier hat sich nichts geändert.": "Los datos aprendidos del archivo están dañados. Aquí no ha cambiado nada.",
 "Die Verbindung zum Server ist abgerissen.": "Se cortó la conexión con el servidor.",
 "Die Woche vom %s bis %s in Zahlen:": "La semana del %s al %s en cifras:",

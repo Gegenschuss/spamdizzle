@@ -14,7 +14,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from spamdizzle import engine, language, web  # noqa: E402
+from spamdizzle import config, engine, language, web  # noqa: E402
 
 STATIC = os.path.join(ROOT, "spamdizzle", "static")
 TEXT = r'"(?:[^"\\]|\\.)*"'
@@ -49,7 +49,7 @@ def page_texts():
 
 def server_texts():
     """Alles, was der Filter melden kann und der Browser anzeigt"""
-    out = {web.NO_IMPRINT} | set(web._FIXED.values()) | {text for _, text in web._PATTERNS}
+    out = {web.NO_IMPRINT, config.FULL} | set(web._FIXED.values()) | {text for _, text in web._PATTERNS}
     for name in ("web", "config", "transfer", "addressbook", "imapbox", "engine", "service", "report", "corpus"):
         with open(os.path.join(ROOT, "spamdizzle", name + ".py"), encoding="utf-8") as f:
             tree = ast.parse(f.read())

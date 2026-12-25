@@ -86,7 +86,9 @@ def _read(source, folder):
             raise ValueError
     except TransferError:
         raise
-    except (OSError, zipfile.BadZipFile, zlib.error, KeyError, ValueError, TypeError, AttributeError, RuntimeError, EOFError):
+    except (OSError, zipfile.BadZipFile, zlib.error, KeyError, ValueError, TypeError, AttributeError, RuntimeError, EOFError) as e:
+        if config.disk_full(e):
+            raise TransferError(config.FULL) from None
         raise TransferError("Das ist keine Umzugsdatei von spamdizzle, oder sie ist beschädigt.") from None
     return about, learned
 
@@ -115,7 +117,9 @@ def restore(store, config_path, source, edit=config.edit):
         store.copy_to(backup)
         try:
             store.take(learned)
-        except (sqlite3.Error, ValueError):   # auch schon die Fehlermeldung kann unlesbar sein
+        except (sqlite3.Error, ValueError) as e:   # auch schon die Fehlermeldung kann unlesbar sein
+            if config.disk_full(e):
+                raise
             raise TransferError("Die Lerndaten in der Datei sind beschädigt. Hier hat sich nichts geändert.") from None
         try:
             if changes:

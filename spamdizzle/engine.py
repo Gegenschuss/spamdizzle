@@ -39,7 +39,7 @@ import time
 from dataclasses import dataclass, field, replace
 
 from . import addressbook, bayes, language, model, report, tokenizer
-from .config import ConfigError
+from .config import FULL, ConfigError, disk_full
 from .imapbox import LoginError, Mailbox, MailboxError, imap_date, imap_day, pause
 from .store import CORPUS
 
@@ -89,6 +89,8 @@ def clean(text, limit=80):
 
 def trouble(e):
     """Eine Störung in Worten, mit denen man etwas anfangen kann"""
+    if disk_full(e):
+        return FULL
     for kind, text in ((socket.gaierror, "Server nicht gefunden. Stimmt der Name, und ist das Netz da?"),
                        (ConnectionRefusedError, "Der Server nimmt auf diesem Port keine Verbindung an."),
                        (socket.timeout, "Der Server antwortet nicht. Stimmen Port und Verschlüsselung?"),

@@ -5,6 +5,7 @@ import dataclasses
 import datetime
 import email
 import email.policy
+import errno
 import http.client
 import http.server
 import imaplib
@@ -1288,6 +1289,29 @@ class TransferTest(TempCase):
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
         os.chmod(path, 0o600)
+
+    def test_full_disk_is_named(self):
+        transfer.export(self.here, self.old, self.box)
+        full, before = OSError(errno.ENOSPC, "No space left on device"), sorted(self.there.db.execute("SELECT * FROM learned"))
+        for trouble, options in ((transfer.TransferError, dict(target="zipfile.ZipFile.open", side_effect=full)),
+                                 (sqlite3.Error, dict(target="spamdizzle.store.Store.take", side_effect=sqlite3.OperationalError("database or disk is full")))):
+            with mock.patch(**options), self.assertRaises(trouble) as caught:
+                transfer.restore(self.there, self.new, self.box)
+            self.assertEqual(engine.trouble(caught.exception), "Die Festplatte ist voll.")
+        with mock.patch("spamdizzle.config.os.fsync", side_effect=full), self.assertRaisesRegex(config.ConfigError, "nicht änderbar: Die Festplatte ist voll.$"):
+            config.edit(self.new, {"filter": {"ham_days": "5"}})
+        self.assertEqual(sorted(self.there.db.execute("SELECT * FROM learned")), before)
+
+    def test_no_half_copy_is_left(self):
+        path = os.path.join(self.dir, "kopie.db")
+        self.here.copy_to(path)
+        with self.here.lock:   # nichts, was sich kopieren ließe
+            real, self.here.db = self.here.db, mock.Mock(backup=mock.Mock(side_effect=sqlite3.OperationalError("database or disk is full")))
+            try:
+                self.assertRaises(sqlite3.Error, self.here.copy_to, path)
+            finally:
+                self.here.db = real
+        self.assertFalse(os.path.exists(path))
 
     def test_passwords_arrive_unchanged(self):
         for password in ("geheim,", ",geheim", "ge,heim", "a ,"):

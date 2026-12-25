@@ -584,6 +584,7 @@
 "Die Bezeichnung darf aus Buchstaben, Ziffern, Leerzeichen und . - _ @ + bestehen.": "The name may contain letters, digits, spaces and . - _ @ + only.",
 "Die Datei ist zu groß.": "The file is too large.",
 "Die Datei stammt von einer Version, die Mails anders auswertet (%s, hier %s). Bitte beide Maschinen auf denselben Stand bringen und neu exportieren.": "The file comes from a version that reads emails differently (%s, here %s). Please bring both machines to the same version and export again.",
+"Die Festplatte ist voll.": "The disk is full.",
 "Die Lerndaten in der Datei sind beschädigt. Hier hat sich nichts geändert.": "The learning data in the file is damaged. Nothing has changed here.",
 "Die Verbindung zum Server ist abgerissen.": "The connection to the server was lost.",
 "Die Woche vom %s bis %s in Zahlen:": "The week from %s to %s in figures:",
