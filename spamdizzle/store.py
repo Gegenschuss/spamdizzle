@@ -1,7 +1,7 @@
 """Lokaler Speicher (SQLite): gelernte Tokens, Kontakte, Protokoll der Entscheidungen.
 
 Jede Maschine hat ihren eigenen. Abgeglichen wird nichts: beide lernen aus denselben
-Ordnern auf dem Server und kommen so zum gleichen Stand.
+Ordnern auf dem Server und kommen so zu fast dem gleichen Stand.
 """
 
 import collections
@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS tokens(token TEXT, layer INT, spam INT NOT NULL, ham 
     PRIMARY KEY(token, layer)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS totals(layer INT PRIMARY KEY, spam INT NOT NULL, ham INT NOT NULL);
 CREATE TABLE IF NOT EXISTS learned(key TEXT PRIMARY KEY, label TEXT NOT NULL, layer INT NOT NULL, tokens BLOB);
+CREATE TABLE IF NOT EXISTS partly(key TEXT PRIMARY KEY) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS rumours(token TEXT PRIMARY KEY, home TEXT NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS junked(account TEXT, key TEXT, received TEXT, validity INT, uid INT, moved INT, ts REAL,
     PRIMARY KEY(account, key, received, validity, uid)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS handled(purpose TEXT, account TEXT, folder TEXT, validity INT, uid INT, ts REAL,
@@ -53,6 +55,7 @@ CREATE TABLE IF NOT EXISTS model_head(changes INT, ts REAL, seconds REAL, spam B
 
 _CHUNK = 100   # immer gleich viele Platzhalter: so bereitet SQLite die Abfrage nur einmal vor
 _COUNTS = "SELECT token, spam, ham FROM tokens WHERE token IN (%s)" % ",".join("?" * _CHUNK)
+_HOMES = "SELECT token, home FROM rumours WHERE token IN (%s)" % ",".join("?" * _CHUNK)
 _MODEL = "SELECT token, weight, mails FROM model WHERE token IN (%s)" % ",".join("?" * _CHUNK)
 MODEL_MAILS = 10_000   # so viele der neuesten je Sorte gehen ins Modell ein, damit es auch auf dem NAS schnell bleibt
 MODEL_PAUSE = 20       # Neu gerechnet wird höchstens ein Zwanzigstel der Zeit
@@ -324,8 +327,23 @@ class Store:
         """-> 'new', 'same' oder 'changed' (war bisher andersherum gelernt)."""
         return self.learn_all([(key, tokens, label)], layer)[0]
 
-    def learn_all(self, mails, layer=LIVE):
-        """[(key, tokens, label)] ganz oder gar nicht lernen. -> je Mail 'new', 'same' oder 'changed'
+    def _hearsay(self, db, tokens):
+        """Was aus einem eigenen Fund zählt, siehe tokenizer.unconfirmed. Was er zum ersten Mal sieht, steht so lange in rumours."""
+        known, homes = self.counts(tokens), {}
+        new = [t for t in tokens if t[0] != "+" and t not in known]
+        for i in range(0, len(new), _CHUNK):
+            part = new[i:i + _CHUNK]
+            homes.update(self._rows(_HOMES, part + [None] * (_CHUNK - len(part))))
+        before = set(homes)
+        kept = tokenizer.unconfirmed(tokens, known, homes)
+        db.executemany("INSERT INTO rumours VALUES(?,?)", [(t, home) for t, home in homes.items() if t not in before])
+        db.executemany("DELETE FROM rumours WHERE token=?", [(t,) for t in before & kept])
+        return kept
+
+    def learn_all(self, mails, layer=LIVE, own=False):
+        """[(key, tokens, label)] ganz oder gar nicht lernen. -> je Mail 'new', 'same', 'changed' oder 'fuller'
+        own: eigene Funde, denen bloß niemand widersprochen hat. Sie zählen nur zum Teil und stehen dann in partly, bis ein
+        Mensch sie bestätigt.
 
         Ein Stapel geht viel schneller als einzelne Mails, weil sich die meisten Merkmale wiederholen.
         Die Tokens werden mitgespeichert, damit Umlernen genau das zurücknimmt, was gezählt wurde.
@@ -336,12 +354,20 @@ class Store:
                 row = db.execute("SELECT label, layer, tokens FROM learned WHERE key=?", (key,)).fetchone()
                 if layer == CORPUS or row and row[1] == FORMER:   # noch einmal gelernt: Was ein Mensch dazu entschieden hat, bleibt
                     label = next((said for said, in db.execute("SELECT label FROM settled WHERE key=? AND label IS NOT NULL", (key,))), label)
-                if row and row[0] == label and (row[1] == layer or layer == CORPUS):
+                thin = bool(row and db.execute("SELECT 1 FROM partly WHERE key=?", (key,)).fetchone())
+                fuller = thin and not own and layer == LIVE and row[0] == label
+                if row and row[0] == label and (row[1] == layer or layer == CORPUS) and not fuller:
                     results.append("same")
                     continue
-                if row:   # auch bei gleichem Urteil: Import wird zu selbst Gelerntem und übersteht dessen Austausch
+                if row or own:
                     self._count(db, counts, total, layer)   # erst Gezähltes kann zurückgenommen werden
+                if row:   # auch bei gleichem Urteil: Import wird zu selbst Gelerntem und übersteht dessen Austausch
                     self._uncount(db, _unpack(row[2]), row[0], row[1])
+                if own:
+                    whole, tokens = len(tokens), self._hearsay(db, tokens)
+                    thin = len(tokens) < whole
+                elif thin:   # umgelernt aus dem, was davon gespeichert ist: Der Rest fehlt immer noch
+                    thin = sorted(tokens) == _unpack(row[2])
                 column = 0 if label == "spam" else 1
                 for token in tokens:
                     if token[0] == "+":   # Machart, zählt nur im Modell
@@ -352,7 +378,8 @@ class Store:
                 total[column] += 1
                 blob = zlib.compress(json.dumps(sorted(tokens), ensure_ascii=False).encode("utf-8"), 1)
                 db.execute("INSERT OR REPLACE INTO learned VALUES(?,?,?,?)", (key, label, layer, blob))
-                results.append("new" if not row else "same" if row[0] == label else "changed")
+                db.execute("INSERT OR IGNORE INTO partly VALUES(?)" if thin else "DELETE FROM partly WHERE key=?", (key,))
+                results.append("new" if not row else "changed" if row[0] != label else "fuller" if fuller else "same")
                 if results[-1] == "changed":   # die jüngste Entscheidung gilt
                     db.execute("UPDATE settled SET label=? WHERE key=?", (label, key))
                 if results[-1] != "same" and layer == LIVE:
@@ -371,14 +398,15 @@ class Store:
 
     # --- Das Modell aus allem Gelernten ---
 
-    def renew_model(self):
-        """Neu rechnen, falls seither gelernt wurde. -> ob es neu ist"""
+    def renew_model(self, update=False):
+        """Neu rechnen, falls seither gelernt wurde oder eine frühere Version es gerechnet hat. update: nur dann. -> ob es neu ist"""
         if not self.training.acquire(blocking=False):   # ein anderer Worker rechnet schon
             return False
         try:
             changes, began = int(self.get("changes", 0)), time.time()
             last = self._rows("SELECT changes, ts, seconds FROM model_head")
-            if last and (last[0][0] == changes or 0 <= began - last[0][1] < MODEL_PAUSE * last[0][2]):
+            former = bool(last) and self.get("method") != model.METHOD
+            if update and not former or last and not former and (last[0][0] == changes or 0 <= began - last[0][1] < MODEL_PAUSE * last[0][2]):
                 return False
             rows = self._rows(" UNION ALL ".join(["SELECT * FROM (SELECT key, label, tokens FROM learned WHERE label=? ORDER BY rowid DESC LIMIT ?)"] * 2),
                               ("spam", MODEL_MAILS, "ham", MODEL_MAILS))   # in einem Zug, damit keine Mail in beiden Sorten steht
@@ -387,6 +415,7 @@ class Store:
             with self.transaction() as db:
                 db.execute("DELETE FROM model")
                 db.execute("DELETE FROM model_head")
+                db.execute("INSERT OR REPLACE INTO meta VALUES('method', ?)", (model.METHOD,))
                 if new:
                     db.executemany("INSERT INTO model VALUES(?,?,?)",
                                    ((t, w, places.tobytes()) for t, (w, places) in sorted(new.rows.items())))
@@ -522,6 +551,7 @@ class Store:
                            % (table, key.replace("layer", str(FORMER)), table, key), (LIVE,))
                 db.execute("DELETE FROM %s WHERE layer=?" % table, (LIVE,))
             db.execute("UPDATE learned SET layer=? WHERE layer=?", (FORMER, LIVE))
+            db.execute("DELETE FROM rumours")
             db.execute("DELETE FROM handled WHERE purpose='learn'")
             db.execute("DELETE FROM meta WHERE key LIKE 'boot:%'")
 
@@ -531,6 +561,8 @@ class Store:
             for table in ("tokens", "totals", "learned"):
                 db.execute("DELETE FROM %s WHERE layer=?" % table, (layer,))
             if layer == LIVE:
+                db.execute("DELETE FROM partly")
+                db.execute("DELETE FROM rumours")
                 db.execute("DELETE FROM handled WHERE purpose='learn'")
                 db.execute("DELETE FROM meta WHERE key LIKE 'boot:%'")
 
@@ -590,6 +622,12 @@ class Store:
         """UIDs im Spamordner, die dieser Filter nach dem Zeitpunkt since selbst dorthin verschoben hat"""
         return {uid for uid, in self._rows(
             "SELECT uid FROM junked WHERE account=? AND validity=? AND moved=1 AND ts>?", (account, validity, since))}
+
+    def half_learned(self, account, validity):
+        """{uid im Spamordner: hat ein Mensch hier gesagt, dass es Spam ist?} für eigene Funde, die nur zum Teil gelernt sind"""
+        return dict(self._rows("SELECT j.uid, EXISTS(SELECT 1 FROM settled s WHERE s.key=j.key AND s.label='spam') "
+                               "OR EXISTS(SELECT 1 FROM verdicts v WHERE v.key=j.key AND v.fixed='spam') "
+                               "FROM partly p JOIN junked j ON j.key=p.key WHERE j.account=? AND j.validity=? AND j.uid>0", (account, validity)))
 
     def junked(self, account, key, received):
         """{(uidvalidity, uid) im Spamordner: (vom Filter verschoben, Zeitpunkt)} für diese Zustellung"""

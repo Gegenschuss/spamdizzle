@@ -42,8 +42,11 @@ Inhalt: [Einrichten](#einrichten) · [Sicherheit](#sicherheit-in-kürze) · [Web
 ## So arbeitet er
 
 1. Neue, ungelesene Mail holen, sofern sie noch keine Maschine beurteilt hat.
-2. Steht der Absender in `block` oder kam von ihm schon mehrfach Spam und nie etwas Erwünschtes, ist es Spam. Steht er in `allow`, ist er ein Kontakt oder ein bekannter,
-   nachweislich echter Absender, bleibt sie. Eine einzelne Adresse in `allow` sticht ihre Domain in `block`.
+2. Steht der Absender in `block`, ist es Spam. Steht er in `allow`, ist er ein Kontakt oder ein bekannter, nachweislich echter
+   Absender, bleibt sie. Sieht die Mail eines bekannten Absenders trotzdem klar nach Spam aus, gilt sie als unsicher. Eine
+   einzelne Adresse in `allow` sticht ihre Domain in `block`. Von selbst sperrt der Filter kaum jemanden: Nur wenn von genau
+   dieser Adresse mindestens zweimal nachweislich echter Spam kam, den du oder dein Anbieter einsortiert oder bestätigt hast, und nie
+   etwas Erwünschtes, genügt ihm schon ein leiser Verdacht. Wer sicher nichts mehr von jemandem will, trägt ihn in `block` ein.
 3. Sonst entscheidet ein Wert von 0 bis 1, zu dem drei Verfahren beitragen: eine Stützvektormaschine über alle
    Wörter und Merkmale, der Vergleich mit den ähnlichsten schon gelernten Mails und die klassische Wortstatistik:
 
@@ -277,7 +280,7 @@ protokollieren), `--log DATEI`, `--config` und `--state`. `spamdizzle BEFEHL --h
 | Ordner | gilt als |
 | --- | --- |
 | Spamordner, vom Nutzer oder Anbieter dorthin gelegt | Spam, sofort |
-| Spamordner, vom Filter dorthin gelegt | Spam, frühestens nach `confirm_days` ohne Widerspruch |
+| Spamordner, vom Filter dorthin gelegt | Spam, frühestens nach `confirm_days` ohne Widerspruch. Gegen den Absender zählt es nicht, und Neues erst, wenn es auch von einer zweiten Domain kam. Bestätigt es jemand, auch später, zählt alles |
 | Posteingang oder `news_folder`, seit `ham_days` gelesen | erwünscht |
 | Archiv und eigene `ham_folders` | erwünscht |
 | Posteingang, aus dem Spamordner oder `maybe_folder` zurückgeholt | erwünscht, sofort |
@@ -316,7 +319,7 @@ Der Ordner `privat` ist für eigene Mails gedacht, Git ignoriert ihn.
 
 **Auf saubere Einstufungen achten.** Wenige falsche genügen, um die Erkennung zu halbieren. Der Filter sucht sie selbst
 und fragt in der Weboberfläche nach, die auffälligsten zuerst. Von einem Prozent absichtlich vertauschter Mails standen
-in Versuchen 83 bis 92 % unter den ersten 60 Fragen.
+in Versuchen 89 bis 93 % unter den ersten 60 Fragen.
 
 **Aus einem anderen Filter umsteigen:** Gebraucht werden die Mails selbst, je Sorte ein Ordner. Exporte, die nur
 Wortzählungen enthalten, lassen sich nicht übernehmen.
@@ -328,9 +331,9 @@ lernen gemeinsam, auch Kontakte und bekannte Absender gelten überall. Gemessen 
 
 | Postfach | gemeinsam: erkannt, falsch | getrennt: erkannt, falsch |
 | --- | --- | --- |
-| groß, viel Spam | 252 von 264, 0 von 295 | 245 von 264, 1 von 295 |
-| mittel, wenig Gelerntes | 70 von 93, 1 von 128 | 66 von 93, 3 von 128 |
-| klein | 10 von 17, 0 von 186 | 8 von 17, 0 von 186 |
+| groß, viel Spam | 253 von 264, 0 von 295 | 244 von 264, 1 von 295 |
+| mittel, wenig Gelerntes | 76 von 93, 1 von 128 | 74 von 93, 2 von 128 |
+| klein | 12 von 17, 0 von 186 | 8 von 17, 0 von 186 |
 
 Gemeinsam findet er also in jedem Postfach mehr Spam und irrt sich seltener. Wer Postfächer trotzdem trennen will,
 startet den Filter mit `--config` und `--state` ein zweites Mal.
@@ -354,6 +357,11 @@ Jede Maschine hat eigene Lerndaten, lernt aber aus denselben Ordnern. Was beurte
 IMAP-Markierung (`sf-ham`, `sf-unsure`, `sf-claim`, `sf-spam`, `sf-maybe`, `sf-news`) an der Mail und gilt für alle. Vor dem
 Verschieben reserviert eine Maschine die Mail, damit sie nicht doppelt im Spamordner landet. `status`
 zeigt dann bei der anderen „andere Maschine". Das genaue Zusammenspiel steht oben in `spamdizzle/engine.py`.
+
+Kommt eine Maschine später dazu, gib ihr das Gelernte per [Umzug](#umzug-auf-eine-andere-maschine) mit. Aus den Ordnern allein
+lernt sie weniger, wenn den Spamordner fast nur der Filter gefüllt hat, denn eigenen Funden traut er nur halb. In einem Versuch
+mit 1.749 Spammails erkannte sie danach 371 von 570 neuen. Waren 30 % davon von Hand einsortiert, waren es 401, und mit allen 417.
+Dasselbe gilt, wenn die Lerndaten verloren sind und es keine Sicherung gibt.
 
 Beide Konfigurationen sollten gleich sein, vor allem `active`, `allow` und `block`. Die Weboberfläche ändert nur die der
 eigenen Maschine.
@@ -398,7 +406,8 @@ die Erlaubnis zurück, ohne Anmeldung zu laufen, falls sonst nichts sie braucht.
 - Kann der Server keine eigenen Markierungen speichern (`check` zeigt es an), merkt sich jede Maschine
   selbst, was erledigt ist. Dann kann Spam selten doppelt im Spamordner liegen, aus dem Spamordner wird
   erst nach `confirm_days` gelernt, und eine sofort zurückgeholte Mail kann von der zweiten Maschine
-  noch einmal verschoben werden.
+  noch einmal verschoben werden. Was die andere Maschine verschoben hat, hält jede dann für deine Entscheidung und lernt es
+  ganz, auch einen Irrtum.
 - Wird der Spamordner schneller geleert als `confirm_days`, lernt der Filter aus seinen eigenen Treffern
   nichts dazu, aus deinen Korrekturen schon.
 - Angefasst werden nur ungelesene Mails, die höchstens `max_age_days` alt sind.
@@ -432,17 +441,20 @@ dazugelernt, mit denselben Wartezeiten wie im Betrieb (`confirm_days`, `ham_days
 
 | `spam_threshold` | 9. bis 24. Dezember 2026: erkannt, falsch | Februar bis Dezember 2026: erkannt, falsch |
 | --- | --- | --- |
-| 0.80 | 91,2 %, 1 von 955 | 87,8 %, 5 von 2.538 |
-| **0.90** | **87,0 %, 0 von 955** | **84,1 %, 1 von 2.538** |
-| 0.95 | 82,5 %, 0 von 955 | 79,7 %, 1 von 2.538 |
+| 0.80 | 90,9 %, 0 von 955 | 88,1 %, 4 von 2.538 |
+| **0.90** | **88,4 %, 0 von 955** | **84,5 %, 1 von 2.538** |
+| 0.95 | 84,9 %, 0 von 955 | 79,8 %, 1 von 2.538 |
 
-Das ist das erste Urteil. Der zweite Blick auf noch Ungelesenes hebt die Erkennung über elf Monate auf 86,6 % nach einem Tag und
-87,4 % nach dreien, bei weiterhin 1 von 2.538.
+So wenige Irrtümer verraten nur eine Obergrenze: Bei 0.90 trifft es auf Dauer höchstens 0,19 % der erwünschten Mails, mit 95 %
+Sicherheit gerechnet aus dem einen unter 2.538. Aus keinem unter 955 folgt nur: höchstens 0,32 %.
 
-Die Wortstatistik allein, wie sie die meisten lernenden Filter verwenden, kam bei 0.90 auf 67,9 % und 14 von 2.538.
+Das ist das erste Urteil. Der zweite Blick auf noch Ungelesenes hebt die Erkennung über elf Monate auf 86,8 % nach einem Tag und
+87,7 % nach dreien, bei weiterhin 1 von 2.538.
+
+Die Wortstatistik allein, wie sie die meisten lernenden Filter verwenden, kam bei 0.90 auf 67,8 % und 14 von 2.538.
 
 Das gilt mit einigen tausend gelernten Mails. Wer mit nur je 100 anfängt und von da an dazulernt, kam über dieselben elf
-Monate auf 80 bis 83 % und 1 bis 3 Fehlalarme (vier Versuche mit verschiedenen Anfängen). Darunter beurteilt der Filter
+Monate auf 80 bis 82 % und 1 bis 3 Fehlalarme (vier Versuche mit verschiedenen Anfängen). Darunter beurteilt der Filter
 noch nichts (`min_trained`). Ist viel mehr Spam als Erwünschtes gelernt, wird er von selbst vorsichtiger.
 
 Was durchrutscht, ist überwiegend Werbung und Kaltakquise von neuen Absendern. Als Spam oder erwünscht gelten
@@ -451,10 +463,10 @@ Ausreißer dieses Filters, und welche Merkmale etwas taugen, wurde an derselben 
 also eher etwas zu günstig.
 
 Zum Vergleich der öffentliche SpamAssassin-Bestand (6.046 Mails, frühe 2000er, englisch, fünffache
-Kreuzvalidierung): bei 0.90 werden 96 % erkannt und je nach Aufteilung der Mails 3 bis 6 von 4.150 fälschlich verschoben.
+Kreuzvalidierung): bei 0.90 werden 97 % erkannt und je nach Aufteilung der Mails 4 bis 6 von 4.150 fälschlich verschoben.
 
 Was für dein Postfach gilt, misst `evaluate`: Es beurteilt die jüngeren Mails, jede nur mit dem, was der Filter bis dahin gelernt
-hätte, und beginnt damit, sobald von beiden Sorten die Hälfte da war. An der Post von oben ergibt das 86 % und eine fälschlich
+hätte, und beginnt damit, sobald von beiden Sorten die Hälfte da war. An der Post von oben ergibt das 88 % und eine fälschlich
 verschobene von 1.493.
 
 ## Technik
@@ -462,7 +474,7 @@ verschobene von 1.493.
 Drei Verfahren urteilen gemeinsam (`spamdizzle/model.py`): eine lineare Stützvektormaschine, der Vergleich mit den fünf
 ähnlichsten gelernten Mails je Sorte und die Wortstatistik nach Robinson und Fisher wie in SpamBayes
 (`spamdizzle/bayes.py`). Alles ist selbst geschrieben und braucht keine Rechenbibliothek: 5.000 Mails sind auf einem
-aktuellen Rechner in gut einer Sekunde gelernt. Nach jedem Lernen wird neu gerechnet, höchstens ein Zwanzigstel der Zeit.
+aktuellen Rechner in weniger als drei Sekunden gelernt. Nach jedem Lernen wird neu gerechnet, höchstens ein Zwanzigstel der Zeit.
 Auffälligkeiten wie fehlgeschlagenes DMARC, versteckter Text, abweichende Linkziele, der Zustellweg oder das
 Urteil des Anbieters (`X-Spam-Flag`, `X-Spamd-Bar` und ähnliche) sind normale Merkmale, deren Gewicht gelernt
 wird (`spamdizzle/tokenizer.py`). Dazu kommt die Machart: die Reihenfolge der Kopfzeilen, Vorlage und Schriften, die
@@ -473,11 +485,11 @@ Die üblichen Tricks laufen ins Leere: Unsichtbare Zeichen zwischen den Buchstab
 Wort fallen auf, und was nur in der Textfassung einer HTML-Mail steht, wo es kein Mensch liest, wird nicht mitgezählt.
 
 Harmlosen Text kann aber jeder auch sichtbar unter seinen Spam schreiben. Deshalb übt der Filter jede Mail zusätzlich ohne die
-Wörter im Text. Und die Verfahren urteilen ein zweites Mal, ohne diese Wörter zu lesen. Die strengere Meinung zählt, wenn sie
+Wörter im Text, ab 1.000 gelernten erwünschten auch ohne die in Betreff und Absendername. Und die Verfahren urteilen ein zweites Mal, ohne diese Wörter zu lesen. Die strengere Meinung zählt, wenn sie
 sich sehr sicher ist (ab 1.000 gelernten erwünschten Mails). Im Versuch bekam Spam erwünschte Post desselben Postfachs angehängt,
-im Mittel rund 1.000 Zeichen. Davon erkannte der Filter noch 53 statt 10 von 100, ohne das Anhängsel sind es 72. Bei 3.000 Zeichen
-sind es nur noch 36. An diese Post kommt ein Spammer aber kaum: Mit 3.000 Zeichen fremdem Text, ob aus einer öffentlichen
-englischen Mailsammlung, einem deutschen Lexikon oder einem Roman, waren es 63 bis 64.
+im Mittel rund 1.000 Zeichen. Davon erkannte der Filter noch 56 statt 10 von 100, ohne das Anhängsel sind es 72. Bei 3.000 Zeichen
+sind es nur noch 32. An diese Post kommt ein Spammer aber kaum: Mit 3.000 Zeichen fremdem Text, ob aus einer öffentlichen
+englischen Mailsammlung, einem deutschen Lexikon oder einem Roman, waren es 64 bis 66.
 
 Ein Prozess je Maschine (`spamdizzle/service.py`) betreibt die Postfächer und die Weboberfläche (`spamdizzle/web.py`,
 `spamdizzle/static/`).

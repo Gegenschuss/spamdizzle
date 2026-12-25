@@ -587,6 +587,19 @@ class ModelTest(TempCase):
                     self.assertTrue(twice[1] and all(":" in t for t, _ in twice[1]))   # die Begründung gehört zu dem Urteil, das zählt
             if is_spam:
                 self.assertGreater(once[0], .8)   # geübt hat er auch ohne die Wörter im Text
+        # Auch Betreff und angezeigter Name sind nur Wörter, die sich der Absender aussucht
+        said = ("s:", "s2:", "name:")
+        kind = {t for t, (spam, ham) in counts.items() if t.startswith(said) and ham > 5 > spam}
+        self.assertGreater(len(kind), 10)
+        with mock.patch.object(model, "ENOUGH", 60):
+            known = model.train(sample)
+        for is_spam, tokens in self.sample(20, 500):
+            if is_spam:
+                dressed = {t for t in tokens if not t.startswith(said)} | nice | kind
+                first, final = judge(dressed, 61)[0], judge(dressed, 60)[0]
+                self.assertGreater(final, max(.6, first))   # früher blieb davon ein Wert unter 0,02
+        self.assertEqual(model._wordless(["wort", "s:gratis", "s2:a_b", "name:eva", "s:!caps", "name:!mixed-script", "+an:ask0", "from:a@b.de"]),
+                         ["s:!caps", "name:!mixed-script", "+an:ask0", "from:a@b.de"])
         # Spricht der Text fast sicher für erwünscht, bleibt es dabei, und auch das zweite Urteil allein muss sich sehr sicher sein
         for first, second, final in ((.02, 1, .02), (.03, .98, .9), (.5, .9, .62), (.95, .98, .95), (.995, 1, .995)):
             with mock.patch.object(model, "score", side_effect=[(first, ["a"]), (second, ["b"])]):
@@ -598,10 +611,11 @@ class ModelTest(TempCase):
         mails = self.sample(12) + [(True, {"from:a", "x", "+an:ask0"}), (False, {"from:a", "y", "+an:ask0"}), (True, set()), (False, {"x", "+an:ask0"})]
         mails += [m for m in self.sample(20, 300) if m[0]]   # viel mehr Spam: beide Sorten zählen trotzdem gleich viel
 
-        def loss(known):
+        def loss(known, homes=None):
             total, spam = 0.0, sum(s for s, _ in mails)
-            for is_spam, tokens, much in [(*m, 1) for m in mails] + [(is_spam, {t for t in tokens if ":" in t}, model.SILENT) for is_spam, tokens in mails]:
-                margin = sum(scale * known.rows[t][0] / len(part) ** .5 for scale, part in model._split(tokens) for t in part)
+            for is_spam, tokens, much, seen in [(*m, 1, None) for m in mails] + [(is_spam, model._wordless(tokens) if homes else [t for t in tokens if ":" in t], model.SILENT, None) for is_spam, tokens in mails] \
+                    + [(*m, model.SILENT, homes) for m in mails if homes]:
+                margin = sum(scale * known.rows[t][0] / len(part) ** .5 for scale, part in model._split(tokens) for t in part if not seen or len(seen[t]) > 1)
                 share = len(mails) / 2 / (spam if is_spam else len(mails) - spam)
                 total += model.STRICTNESS * much * share * max(0, 1 - (margin if is_spam else -margin)) ** 2
             return total + sum(weight ** 2 for weight, _ in known.rows.values()) / 2
@@ -618,6 +632,26 @@ class ModelTest(TempCase):
                 exact.rows[token] = weight + step, places
                 self.assertGreater(loss(exact), best)
             exact.rows[token] = weight, places
+        homes = collections.defaultdict(set)   # mit genug Erwünschtem übt er jede noch einmal ohne das, was nur ihre Domain verwendet
+        for _, tokens in mails:
+            for token in tokens:
+                homes[token].add(tokenizer.home(tokens))
+        with mock.patch.object(model, "ENOUGH", 1), mock.patch.object(model, "PRECISION", 1e-9), mock.patch.object(model, "MAX_ROUNDS", 5000):
+            full = model.train(mails)
+        self.assertLess(loss(full, homes), loss(exact, homes))
+        self.assertGreater(loss(full), best)
+        self.assertLess(loss(full, homes), min(loss(model.Model(full.spam, full.norms, {t: (w * f, p) for t, (w, p) in full.rows.items()}), homes) for f in (.99, 1.01)))
+
+    def test_strangers_are_practised(self):
+        """Was nur ein einziger Absender verwendet, hilft bei einem neuen nicht. Den Rest gewichtet er deshalb stärker"""
+        mails = [(kind == "spam", {"from:@%s%d.example" % (kind, n % 6), "art:" + kind, "auch:%d" % (n % 3)} | {"eigen%d:%s%d" % (i, kind, n % 6) for i in range(8)})
+                 for n in range(60) for kind in ("spam", "ham")]
+        strange = {kind: {"from:@neu.example", "art:" + kind, "auch:1"} | {"eigen%d:neu" % i for i in range(8)} for kind in ("spam", "ham")}
+        few = model.train(mails)
+        with mock.patch.object(model, "ENOUGH", 60):
+            enough = model.train(mails)
+        self.assertGreater(model.score(enough, strange["spam"], .5)[0], model.score(few, strange["spam"], .5)[0])
+        self.assertLess(model.score(enough, strange["ham"], .5)[0], model.score(few, strange["ham"], .5)[0])
 
     def test_manner_waits_until_nearly_all_have_it(self):
         """Nach einem Update tragen erst die neu gelernten Mails diese Merkmale, und das sind anfangs fast nur erwünschte."""
@@ -649,6 +683,18 @@ class ModelTest(TempCase):
         self.assertGreater(model._nearness(known, rows, len(mails) + 1), .5)
         pulls = [abs(p - .5) for t, p in model.score(known, copy, .5)[1] if not t.startswith("like:")]
         self.assertEqual(pulls, sorted(pulls, reverse=True))
+
+    def test_one_twin_is_no_proof(self):
+        """Eine einzige falsch gelernte Mail darf ihren Zwilling nicht verurteilen, und ähnlicher als gleich geht nicht."""
+        mails, wave = self.sample(), {"welle%d" % n for n in range(12)}
+        near = lambda known: model._nearness(known, {t: known.rows[t] for t in wave})
+        self.assertTrue(.5 < near(model.train(mails + [(True, wave)])) <= .8)
+        self.assertGreater(near(model.train(mails + [(True, wave)] * 2)), .9)
+        self.assertLess(near(model.train(mails + [(False, wave)])), -.9)   # wer Erwünschtem gleicht, bleibt entlastet
+        # Was sonst keine hat, wog in der Ähnlichkeit, aber nicht in der Länge: So kam eine halb gleiche Mail auf ein Vielfaches
+        known = model.train(mails + [(True, wave | {"a", "b"}), (True, wave | {"a", "c"}), (True, wave | {"b", "c"}), (False, {"welle1", *("nur%d" % n for n in range(40))})])
+        whole = wave | {"nur%d" % n for n in range(40)}
+        self.assertGreater(model._nearness(known, {t: known.rows[t] for t in whole if t in known.rows}), -.7)
 
     def test_nothing_known_stays_in_the_middle(self):
         known = model.train(self.sample())
@@ -747,6 +793,14 @@ class ModelTest(TempCase):
             if number != 4:
                 rest = model.train(mails[:number] + mails[number + 1:])
                 self.assertEqual(model.score(rest, tokens, .5)[0] > .5, model.second_look(known, number, tokens, .5) > .5, number)
+        margin = lambda known, tokens: sum(scale * known.rows[t][0] / len(part) ** .5 for scale, part in model._split(tokens) for t in part if t in known.rows)
+        with mock.patch.object(model, "ENOUGH", 1):   # auch, wenn er jede noch als Fremde übt
+            known = model.train(mails)
+            whole, really = margin(known, mails[4][1]), margin(model.train(mails[:4] + mails[5:]), mails[4][1])
+            undamped = whole + (known.apart[4] - whole) / model.APART
+            self.assertLess(abs(known.apart[4] - really), abs(undamped - really) / 2)   # ganz abgezogen schösse es weit übers Ziel hinaus
+        self.assertEqual(model.misfits(known, 1), [4])
+        self.assertGreater(model.second_look(known, 4, mails[4][1], .5), .9)
 
     def test_doubts(self):
         store = self.store()
@@ -850,6 +904,46 @@ def blob_with_a_flaw(blob):
 
 
 class StoreTest(TempCase):
+    def test_own_finds_count_in_part(self):
+        s, known = self.store(), lambda *tokens: [s.counts([t]).get(t, (0, 0)) for t in tokens]
+        s.learn_all([("a", {"bekannt", "from:x@alt.example"}, "spam"), ("b", {"brief"}, "ham")])
+        find = lambda n, domain, *more: ("own%d" % n, {"from:@" + domain, "from:%d@%s" % (n, domain), "bekannt", "neu", "+form", *more}, "spam")
+        self.assertEqual(s.learn_all([find(1, "eins.example", "nur1"), find(2, "eins.example")], own=True), ["new", "new"])
+        self.assertEqual(known("bekannt", "neu", "nur1", "from:@eins.example", "from:1@eins.example"), [(3, 0), (0, 0), (0, 0), (0, 0), (0, 0)])
+        self.assertEqual(s.learned_tokens("own1"), ["+form", "bekannt"])
+        self.assertEqual(s.learn_all([find(3, "zwei.example"), find(4, "eins.example")], own=True), ["new", "new"])
+        self.assertEqual(known("neu", "nur1", "from:@zwei.example"), [(2, 0), (0, 0), (0, 0)])   # von zwei Domains, also keine Eigenheit eines Absenders
+        self.assertEqual(s._rows("SELECT token, home FROM rumours"), [("nur1", "eins.example")])
+        self.assertEqual(s.learn_all([find(1, "eins.example", "nur1")], own=True), ["same"])
+        before = s.totals()
+        for expected in ("fuller", "same"):                       # jemand hat sie bestätigt
+            self.assertEqual(s.learn_all([find(1, "eins.example", "nur1")]), [expected])
+            self.assertEqual((known("bekannt", "neu", "nur1", "from:1@eins.example"), s.totals()), ([(5, 0), (3, 0), (1, 0), (1, 0)], before))
+        self.assertEqual(s.learn_all([find(1, "eins.example", "nur1")], own=True), ["same"])   # das nimmt niemand mehr zurück
+        s.settle_doubt("own2", "ham")                             # ein Irrtum: erst aus dem Gespeicherten umgelernt
+        self.assertEqual(known("from:@eins.example"), [(1, 0)])
+        self.assertEqual(s.learn_all([find(2, "eins.example")[:2] + ("ham",)]), ["fuller"])   # dann aus der ganzen Mail im Posteingang
+        self.assertEqual(known("from:@eins.example", "from:2@eins.example", "neu"), [(1, 1), (0, 1), (3, 1)])
+        s.learn_all([("ohne", {"nochnie", "bekannt"}, "spam"), ("ohne2", {"nochnie", "bekannt"}, "spam")], own=True)   # kein Absender, keine Domain
+        self.assertEqual(known("nochnie"), [(0, 0)])
+        s.reset(LIVE)
+        self.assertEqual((s._rows("SELECT * FROM rumours"), s._rows("SELECT * FROM partly"), s.totals()), ([], [], (0, 0)))
+
+    def test_update_renews_the_model(self):
+        """Nach einem Update urteilt nicht das Modell der alten Version weiter, bis zufällig etwas gelernt wird"""
+        s = self.store()
+        self.assertFalse(s.renew_model(update=True))              # noch gar keines
+        s.learn_all([("a", {"casino"}, "spam"), ("b", {"brief"}, "ham")])
+        self.assertTrue(s.renew_model())
+        self.assertFalse(s.renew_model(update=True))
+        for forget in ("DELETE FROM meta WHERE key='method'", "UPDATE meta SET value='1' WHERE key='method'"):
+            s.db.execute(forget)
+            s.db.execute("UPDATE model SET weight=77")
+            self.assertTrue(s.renew_model(update=True))
+            self.assertLess(s.model({"casino"}).rows["casino"][0], 5)
+        s.learn("c", {"brief"}, "ham")
+        self.assertFalse(s.renew_model(update=True))              # das hat Zeit
+
     def test_older_database_is_completed(self):
         path = os.path.join(self.dir, "state", "a.db")
         os.makedirs(os.path.dirname(path))
@@ -1863,7 +1957,7 @@ class ClassifyTest(TempCase):
             return verdict.label, verdict.reason
 
         for sender, result, expected in (
-                ("shop@laden.example", "pass", ("ham", "bekannter Absender")),
+                ("shop@laden.example", "pass", ("unsure", "bekannt, aber verdächtig")),   # bleibt liegen, fällt aber auf
                 ("shop@laden.example", None, ("spam", "gelernt")),          # kann jeder behaupten
                 ("shop@laden.example", "fail", ("spam", "gelernt")),
                 ("fremd@laden.example", "pass", ("spam", "gelernt")),
@@ -1886,14 +1980,20 @@ class ClassifyTest(TempCase):
         self.assertEqual(label("shop@laden.example", "pass"), ("spam", "gelernt"))
 
         # Wer mehrfach Spam schickte und nie Erwünschtes, ist bekannt, auch wenn die Mail selbst harmlos klingt.
-        def pest(kind, address, value):
+        def pest(kind, address, value, result="pass"):
+            headers = "Authentication-Results: mx; dmarc=%s header.from=%s\r\n" % (result, address.split("@")[1]) if result else ""
             with mock.patch.object(engine.model, "score", return_value=(value, [])), mock.patch.object(engine.bayes, "score", return_value=(value, [])):
-                verdict = worker.classify(tokenizer.parse(mail(kind, 950, sender=address)))
+                verdict = worker.classify(tokenizer.parse(mail(kind, 950, sender=address, headers=headers)))
             return verdict.label, verdict.reason
         for n, expected in ((1, ("unsure", "gelernt")), (2, ("spam", "bekannter Spam-Absender"))):
             for address in ("pest@neu.example", "ich@studio.example"):
-                store.learn("%s%d" % (address, n), {"from:" + address, "k%d" % n}, "spam")
+                store.learn("%s%d" % (address, n), {"from:" + address, "auth:pass", "k%d" % n}, "spam")
+                store.learn("fremd%s%d" % (address, n), {"from:chefin@partner.example", "auth:none", "k%d" % n}, "spam")
+            with mock.patch("spamdizzle.store.MODEL_PAUSE", 0):
+                store.renew_model()
             self.assertEqual(pest("spam", "pest@neu.example", .7), expected)
+        self.assertEqual(pest("spam", "pest@neu.example", .7, None), ("unsure", "gelernt"))   # das kann jeder behaupten
+        self.assertEqual(pest("spam", "chefin@partner.example", .7), ("unsure", "gelernt"))   # der Spam in ihrem Namen kam nicht nachweislich von ihr
         self.assertEqual(pest("ham", "pest@neu.example", .1), ("ham", "gelernt"))
         self.assertEqual(pest("spam", "ich@studio.example", .7), ("unsure", "gelernt"))   # die eigene Adresse fälscht jeder
         store.learn("gut", {"from:pest@neu.example", "k"}, "ham")
@@ -4493,6 +4593,36 @@ class EvaluateTest(unittest.TestCase):
         self.assertEqual(len(seen[-1]), 2 * 48)
         few, together = evaluate.rehearse([mails[0], mails[50]])   # auch mit fast nichts kein Fehler
         self.assertEqual(([r[0] for r in few], together), ([.5, .5], False))
+
+    def test_rehearsal_decides_like_the_filter(self):
+        """Auch bei diskreten Postfächern, aus denen kein Absender mitkommt, und mit denselben Vorsichtsmaßnahmen wie im Betrieb"""
+        def sample(kind, n, sender, *more):
+            return kind, "%s%d" % (kind, n), {"w%s" % kind, "from:" + sender, "from:local:x@y", "from:@" + sender.split("@")[1], "auth:pass", *more}, "", "", n, kind == "spam" and n < 5
+        samples = [sample("spam", n, "pest@neu.example", "erst%d" % n) for n in range(40)] + [sample("ham", n, "eva@firma.example") for n in range(40)]
+        taught = []
+
+        def train(known, real=evaluate.model.train):
+            known = list(known)
+            taught.append(known)
+            return real(known)
+        for value, spam, ham in ((.95, .95, .5), (.6, 1, 0), (.2, .2, 0)):   # Vertrauen genügt nicht mehr für 0, und bekannter Spam wird 1
+            taught.clear()
+            with mock.patch.object(evaluate.model, "judge", return_value=(value, [])), mock.patch.object(evaluate.model, "train", side_effect=train):
+                results, _ = evaluate.rehearse(samples, .9)
+            self.assertEqual({(r[1], r[0]) for r in results}, {("spam", spam), ("ham", ham)})
+            self.assertEqual({r[5] for r in results}, {False})
+            late = [tokens for is_spam, tokens in taught[-1] if is_spam][-5:]
+            self.assertEqual({"from:pest@neu.example" in tokens for tokens in late}, {spam < .9})
+            self.assertEqual({any(t.startswith("erst") for t in tokens) for tokens in late}, {spam < .9})
+        with mock.patch.object(evaluate, "MODEL_MAILS", 7), mock.patch.object(evaluate.model, "train", side_effect=train):
+            taught.clear()
+            evaluate.rehearse(samples)
+        self.assertEqual({len(known) for known in taught}, {14})   # wie im Betrieb nur die jüngsten
+
+    def test_how_sure_that_is(self):
+        """Kein Fehler unter 955 Mails heißt nicht, dass es nie einen gibt"""
+        for wrong, ham, most in ((0, 955, .00313), (1, 2538, .00187), (0, 100000, .00003), (3, 10, .60662), (5, 5, 1), (0, 0, 1)):
+            self.assertAlmostEqual(evaluate.ceiling(wrong, ham), most, places=5)
 
     def test_young_junk_and_old_inbox(self):
         """Der Spamordner reicht oft nur ein paar Wochen zurück, der Posteingang Jahre. Alte Mails mit Spam von heute zu beurteilen wäre geschummelt."""

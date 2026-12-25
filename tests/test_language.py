@@ -20,7 +20,7 @@ STATIC = os.path.join(ROOT, "spamdizzle", "static")
 TEXT = r'"(?:[^"\\]|\\.)*"'
 RAISED = ("Problem", "ConfigError", "TransferError", "BookError", "MailboxError", "LoginError", "AlarmError", "CorpusError", "refuse", "abort")
 # Was der Filter einträgt und das Terminal zeigt: Gründe, Folgen, Ergebnisse eines Imports
-NOTED = {"gelernt", "Doppelgänger", "Mailflut", "Sperrliste", "Freigabeliste", "bekannter Kontakt", "bekannter Absender", "bekannter Spam-Absender", "zurückgeholt", "nachträglich",
+NOTED = {"gelernt", "Doppelgänger", "Mailflut", "Sperrliste", "Freigabeliste", "bekannter Kontakt", "bekannter Absender", "bekannt, aber verdächtig", "bekannter Spam-Absender", "zurückgeholt", "nachträglich",
          "verschoben", "behalten", "beiseitegelegt", "zurückgelegt", "einsortiert", "andere Maschine", "war schon weg", "nicht verschiebbar", "Probelauf", "diskret",
          "doppelt", "widersprüchlich", "unbrauchbar", "schon bekannt", "Absender"}
 FOREIGN = [code for code in language.LANGUAGES if code != "de"]
@@ -119,6 +119,18 @@ class LanguageTest(unittest.TestCase):
             for _, text in texts:
                 if re.search(r"\w \w.*[.!?]$", text[1:-1]) and text[0] in '"`':
                     self.assertIn(text[1:-1] if text[0] == "`" else json.loads(text), known, os.path.basename(path))
+
+    def test_every_reason_is_explained(self):
+        """Zu jedem Grund, den der Filter ins Protokoll schreibt, sagt die Oberfläche einen ganzen Satz. Der Name allein erklärt nichts"""
+        with open(os.path.join(ROOT, "spamdizzle", "engine.py"), encoding="utf-8") as f:
+            code = f.read()
+        written = {node.args[2].value for node in ast.walk(ast.parse(code)) if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "Verdict"
+                   and isinstance(node.args[2], ast.Constant)} | set(re.findall(r'\breason ?= ?"([^"]+)"', code))
+        self.assertTrue({"gelernt", "Mailflut", "nachträglich", "bekannt, aber verdächtig"} <= written <= NOTED, written)
+        brief, full = (dict(re.findall(r'"([^"]+)": t\("([^"]+)"\)', re.search(r"const %s = \{(.*?)\n\};" % name, read("mails.js"), re.S)[1])) for name in ("BRIEF", "REASONS"))
+        self.assertEqual(set(brief), set(full))
+        self.assertEqual(written - {"gelernt"} - set(full), set())
+        self.assertEqual(full["bekannt, aber verdächtig"], "Der Absender ist bekannt, der Inhalt sieht aber nach Spam aus.")   # nicht bloß: Er ist bekannt
 
     def test_everything_is_translated(self):
         wanted = {"page": page_texts(), "server": server_texts(), "terminal": terminal_texts()}

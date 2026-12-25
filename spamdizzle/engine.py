@@ -342,6 +342,7 @@ class Filter:
         if self.maybe_name or self.news_name:
             self.find_own({name for _, name in box.folders()})
         self.learn_contacts(box)
+        later = None
         for folder, label, criteria in self.training_sets(box):
             if self.stop.is_set():
                 break
@@ -374,11 +375,22 @@ class Filter:
                 rested = self.store.rested(name, box.validity, time.time() - self.cfg.confirm_days * DAY).difference(uids)
                 uids = sorted(rested.intersection(box.search("UNDELETED")).union(uids)) if rested else uids
             known = self.store.handled("learn", name, folder, box.validity)
+            if folder == self.spam_folder:   # eigene Funde, die erst später jemand bestätigt hat: jetzt ganz lernen
+                confirmed = {u for u, here in self.store.half_learned(name, box.validity).items() if here or u in decided}
+                decided |= confirmed
+                known = known.keys() - confirmed
             uids = [u for u in uids[-self.cfg.learn_max:] if u not in known]
+            if folder == self.spam_folder:   # eigene Funde erst nach allem, was sicher ist
+                own = self.own_finds(box) - decided
+                later, uids = (box.validity, [u for u in uids if u in own], passive), [u for u in uids if u not in own]
             done[label] += self.learn_messages(box, uids, label, passive, decided)
             self.store.forget_handled(name, folder, box.validity, present)
             if first and not self.stop.is_set() and not self.refused:
                 self.store.set(boot, 1)
+        if later and later[1] and not self.stop.is_set():
+            box.select(self.spam_folder)
+            if box.validity == later[0]:
+                done["spam"] += self.learn_messages(box, later[1], "spam", later[2], own=True)
         if self.maybe_folder and self.cfg.active and self.marks and not self.stop.is_set():
             box.select(self.maybe_folder, readonly=False)
             self.confirm_maybe(box)
@@ -422,9 +434,10 @@ class Filter:
                 self.store.add_verdicts(name, mails, "andere Maschine", self.hush)
                 self.store.mark_handled("check", name, folder, box.validity, batch)
 
-    def learn_messages(self, box, uids, label, passive=(), decided=()):
+    def learn_messages(self, box, uids, label, passive=(), decided=(), own=False):
         """passive: vom Filter verschoben und bloß unwidersprochen, also ein schwächerer Hinweis.
-        decided: hat der Nutzer als Spam bestätigt, auch wenn der Filter sie verschoben hatte."""
+        decided: hat der Nutzer als Spam bestätigt, auch wenn der Filter sie verschoben hatte.
+        own: lauter eigene Funde, siehe store.learn_all"""
         name, count = self.account.name, 0
         if label == "spam":
             # Selbst verschoben, aber der Server hat die Markierung dabei verloren: noch abwarten.
@@ -440,11 +453,16 @@ class Filter:
                 if known and known[0] == "ham" and known[1] != CORPUS:
                     continue   # eine zweite Zustellung derselben Mail wurde zurückgeholt, das zählt mehr
                 ready.append((parsed[0], parsed[1], label))
-            count += sum(result != "same" for result in self.store.learn_all(ready))
+            count += sum(result != "same" for result in self.store.learn_all(ready, own=own))
             if label == "ham":   # auch, was schon aus einem Import bekannt ist
                 self.store.add_wanted(name, [key for key, _, _ in ready])
             self.store.mark_handled("learn", name, box.folder, box.validity, batch)
         return count
+
+    def own_finds(self, box):
+        """UIDs im offenen Spamordner, die der Filter selbst dorthin verschoben und die noch niemand bestätigt hat"""
+        claimed, decided = (set(box.search("KEYWORD", mark)) if self.marks else set() for mark in (CLAIM, HAM))
+        return (claimed | self.store.just_moved(self.account.name, box.validity, 0)) - decided
 
     def confirm_moves(self, box, moved=()):
         """Im Spamordner angekommen: aus der Reservierung wird das endgültige sf-spam.
@@ -646,8 +664,12 @@ class Filter:
         known = self.store.model(tokens)   # fehlt nur vor dem ersten Lernen
         value, clues = model.judge(known, tokens, counts, *self.store.totals()) if known else bayes.score(counts, *self.store.totals())
         if genuine and bayes.familiar(counts, tokens, address, value):
-            return Verdict("ham", 0.0, "bekannter Absender")
-        if address not in self.own and value < cfg.spam_threshold and bayes.notorious(counts, address, value):
+            if value < cfg.spam_threshold:
+                return Verdict("ham", 0.0, "bekannter Absender")
+            # Vertrauen lässt sich mit zwei harmlosen Mails erschleichen. Verschoben wird trotzdem nichts, aber es fällt auf.
+            return Verdict("unsure", cfg.unsure_threshold, "bekannt, aber verdächtig", clues)
+        if known and address not in self.own and value < cfg.spam_threshold \
+                and bayes.notorious(counts, address, value, model.proven_spam(known, tokens, address)):
             return Verdict("spam", 1.0, "bekannter Spam-Absender")
         label = "spam" if value >= cfg.spam_threshold else "unsure" if value >= cfg.unsure_threshold else "ham"
         host = tokenizer.domain_of(address)
@@ -892,7 +914,7 @@ class Filter:
         for purpose in ("check", "trial") if action == "Probelauf" else ("check",):
             self.store.mark_handled(purpose, self.account.name, box.folder, box.validity, [m.uid for m in mails])
         self.store.mark_handled("again", self.account.name, box.folder, box.validity, [
-            m.uid for m in mails if m.verdict.label != "spam" and m.verdict.reason in ("gelernt", "Doppelgänger") and m.verdict.score >= WAVERED])
+            m.uid for m in mails if m.verdict.label != "spam" and m.verdict.reason in ("gelernt", "Doppelgänger", "bekannt, aber verdächtig") and m.verdict.score >= WAVERED])
         for m in mails:
             self.log.log(logging.INFO if m.verdict.label != "ham" else logging.DEBUG, "%s %.3f (%s) %s: %s | %s",
                          m.verdict.label, m.verdict.score, m.verdict.reason, action,

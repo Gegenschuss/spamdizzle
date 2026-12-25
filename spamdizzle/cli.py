@@ -149,7 +149,7 @@ def cmd_evaluate(args, cfg, store):
     if min(sum(s[0] == label for s in samples) for label in ("spam", "ham")) < 20:
         say("Zu wenig Material: je mindestens 20 Mails nötig.")
         return 1
-    results, together = evaluate.rehearse(samples)
+    results, together = evaluate.rehearse(samples, cfg.spam_threshold)
     say("Beurteilt wurden die jüngeren Mails, jede nur mit dem, was der Filter bis dahin gelernt hätte." if together else
         "Spam und Erwünschtes haben keine gemeinsame Zeitachse. Beurteilt wurde deshalb von beidem die jüngere Hälfte, jede Sorte in ihrer eigenen Reihenfolge.")
     print("%-22s %-24s %s" % (word("Schwelle"), word("Spam erkannt"), word("Erwünschtes verschoben")))
@@ -157,6 +157,13 @@ def cmd_evaluate(args, cfg, store):
         hit, spam, wrong, ham = evaluate.rates(results, threshold)
         say("%-22s %5d von %5d (%5.1f%%)   %3d von %5d (%.2f%%)", word("%.3f <- eingestellt", threshold) if threshold == cfg.spam_threshold else
             "%.3f" % threshold, hit, spam, 100 * hit / spam, wrong, ham, 100 * wrong / ham)
+    wrong, ham = evaluate.rates(results, cfg.spam_threshold)[2:]
+    say("Aus %d erwünschten Mails folgt mit 95%% Sicherheit nur: Auf Dauer trifft es höchstens %.2f%% davon.", ham, 100 * evaluate.ceiling(wrong, ham))
+    hit, shown = evaluate.rates([r for r in results if not r[5]], cfg.spam_threshold)[:2]
+    if any(r[5] for r in results) and shown:
+        say("%d Spammails hatte der Filter selbst verschoben. Von den übrigen, die jemand von Hand oder der Anbieter dorthin gelegt hat, erkennt er %d von %d (%.1f%%).",
+            sum(r[5] for r in results), hit, shown, 100 * hit / shown)
+    say("Erwünschtes, das unbemerkt im Spamordner liegt, zählt hier als Spam, und Gelöschtes fehlt.")
     aside = [r[1] for r in results if r[4] and cfg.unsure_threshold <= r[0] < cfg.spam_threshold]
     say("Unsicher und von Unbekannten: %d Spam, %d Erwünschte. Mit maybe_folder kämen sie in einen eigenen Ordner.",
         aside.count("spam"), aside.count("ham"))
@@ -164,7 +171,7 @@ def cmd_evaluate(args, cfg, store):
     if wrong:
         print()
         say("Würden fälschlich verschoben (Kontakte und Freigabeliste sind hier nicht berücksichtigt):")
-        for value, _, address, title, _ in wrong[:25]:
+        for value, _, address, title, *_ in wrong[:25]:
             print("  %.3f  %s | %s" % (value, engine.clean(address, 40), engine.clean(title) or ("" if address else word("(diskret)"))))
     return 1 if failed else 0
 
@@ -198,6 +205,7 @@ def _run(args, cfg, store, began):
         LOG.warning("Mails werden mit dieser Version anders ausgewertet: lerne aus den Ordnern neu. Einen Import bitte "
                     "mit --replace wiederholen")
         store.adopt()
+    store.renew_model(update=True)   # sonst urteilte die neue Version bis zur nächsten gelernten Mail mit dem Modell der alten
     if args.once:
         _accounts(cfg, None)
         code = engine.run_once(cfg, store)

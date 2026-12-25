@@ -745,6 +745,57 @@ class FlowTest(ImapCase):
         self.assertEqual(worker.learn(box)["spam"], 1)
         self.assertEqual(worker.learn(box)["spam"], 0)
 
+    def test_own_finds_teach_less(self):
+        """Hat der Filter eine Mail selbst verschoben und niemand widerspricht, lernt er daraus nichts gegen den Absender und nichts
+        ganz Neues. Sonst schaukelte sich ein einziger Irrtum auf: Bald hielte er alles von dort für Spam."""
+        self.train()
+        worker, box = self.machine()
+        headers = "Authentication-Results: mx; dmarc=pass header.from=partner.example\r\nReply-To: chefin@partnerpost.example\r\n"
+        letter = lambda n, words="": mail("spam", n, sender="chefin@partner.example", headers=headers, body="casino gewinn bonus sommerfest " + words)
+        for n in range(3):
+            self.put("Junk", letter(990 + n), "(sf-claim sf-spam)", OLD)
+        self.assertEqual(worker.learn(box)["spam"], 33)   # sie zählen mit, auch wenn sie als Erste an der Reihe wären
+        ask = lambda *tokens: [worker.store.counts([t]).get(t, (0, 0))[0] for t in tokens]
+        sender = "from:chefin@partner.example", "from:@partner.example", "replyto:@partnerpost.example"
+        self.assertEqual(ask(*sender, "sommerfest"), [0, 0, 0, 0])
+        self.assertGreater(ask("casino")[0], 3)
+        verdict = worker.classify(tokenizer.parse(mail("ham", 993, sender="chefin@partner.example", headers=headers)))
+        self.assertEqual((verdict.label, verdict.reason), ("ham", "gelernt"))
+        self.put("Junk", letter(995), "(sf-claim sf-spam sf-ham)", OLD)   # diese hat ein Mensch bestätigt
+        self.put("Junk", letter(996), "", OLD)                             # und diese einer hingelegt
+        self.assertEqual(worker.learn(box)["spam"], 2)
+        self.assertEqual(ask(*sender, "sommerfest"), [2, 2, 2, 2])
+        self.assertEqual(worker.own_finds(box), set(box.search("KEYWORD", "sf-claim", "UNKEYWORD", "sf-ham")))
+
+    def test_late_confirmation_counts_in_full(self):
+        """Erst nur zum Teil gelernt, weil niemand widersprach. Sagt später doch noch ein Mensch, dass es Spam ist, zählt alles daran,
+        egal auf welcher Maschine und auf welchem Weg er es sagt."""
+        self.train()
+        worker, box = self.machine()
+        headers = "Authentication-Results: mx; dmarc=pass header.from=win.example\r\n"
+        raws = [mail("spam", 990 + n, sender="pest%d@win.example" % n, headers=headers, body="casino gewinn bonus sommerfest") for n in range(5)]
+        for raw in raws:
+            self.put("Junk", raw, "(sf-claim sf-spam)", OLD)
+        self.assertEqual(worker.learn(box)["spam"], 35)
+        ask = lambda: [worker.store.counts([t]).get(t, (0, 0))[0] for t in ("from:@win.example", "sommerfest")]
+        spam = worker.store.totals()[0]
+        self.assertEqual((ask(), worker.learn(box)["spam"]), ([0, 0], 0))
+        box.select("Junk", readonly=False)
+        uids = {tokenizer.message_key(tokenizer.parse(raw)): uid for raw in raws for uid in box.search("FROM", tokenizer.sender(tokenizer.parse(raw))[1])}
+        keys = list(uids)
+        received = {m.uid: m.received for m in box.fetch(sorted(uids.values()), engine.KEY_FIELDS)}
+        box.mark([uids[keys[0]]], add="sf-ham")                    # die andere Maschine meldet eine Bestätigung
+        self.assertEqual((worker.learn(box)["spam"], ask()), (1, [1, 1]))
+        self.assertEqual(worker.correct(box, keys[1], received[uids[keys[1]]], True), "there")   # hier in der Weboberfläche
+        self.assertEqual((worker.learn(box)["spam"], ask()), (1, [2, 2]))
+        worker.store.settle_doubt(keys[2], "spam")                 # als Antwort auf eine Nachfrage
+        self.assertEqual((worker.learn(box)["spam"], ask()), (1, [3, 3]))
+        worker.marks = False                                       # der Server kann keine Markierungen speichern
+        worker.store.add_verdicts("t", [engine.Judged(uids[keys[3]], keys[3], received[uids[keys[3]]], (), "", "", engine.Verdict("spam", 1.0, "gelernt", []))], "verschoben")
+        worker.store.fix(worker.store.verdicts(1)[0][0], "spam")
+        self.assertEqual((worker.learn(box)["spam"], ask()), (1, [4, 4]))
+        self.assertEqual((worker.learn(box)["spam"], worker.store.totals()[0]), (0, spam))   # und keine zweimal
+
     def test_contacts_and_lists(self):
         self.train()
         self.put(SENT, mail("ham", 900).replace(b"To: ich@studio.example", b'To: "Kunde, Der" <Kunde@firma.example>,\r\n b@x.example'))

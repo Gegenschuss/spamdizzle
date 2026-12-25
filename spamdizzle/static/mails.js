@@ -302,6 +302,7 @@ function decide(mail, spam, byKey = false) {
 /** Kurz für die Liste */
 const BRIEF = {
   "Sperrliste": t("Sperrliste"), "Freigabeliste": t("Freigabeliste"), "bekannter Kontakt": t("bekannter Kontakt"), "bekannter Absender": t("bekannter Absender"),
+  "bekannt, aber verdächtig": t("bekannt, aber verdächtig"),
   "bekannter Spam-Absender": t("bekannter Spam-Absender"), "zurückgeholt": t("zurückgeholt"), "nachträglich": t("nachträglich erkannt"),
   "Doppelgänger": t("Doppelgänger"),
   "Mailflut": t("Mailflut"),
@@ -314,6 +315,7 @@ const REASONS = {
   "Freigabeliste": t("Dieser Absender steht auf deiner Freigabeliste."),
   "bekannter Kontakt": t("Du hast dieser Adresse schon geschrieben, deshalb bleibt ihre Post im Posteingang."),
   "bekannter Absender": t("Von diesem Absender kam schon Erwünschtes und noch nie Spam, und er ist nachweislich echt."),
+  "bekannt, aber verdächtig": t("Der Absender ist bekannt, der Inhalt sieht aber nach Spam aus."),
   "bekannter Spam-Absender": t("Von diesem Absender kam schon mehrfach Spam und noch nie etwas Erwünschtes."),
   "zurückgeholt": t("Du hast diese Mail aus dem Spamordner zurückgeholt. Der Filter lässt sie seitdem in Ruhe."),
 };

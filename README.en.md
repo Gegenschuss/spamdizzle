@@ -43,9 +43,11 @@ Contents: [Setup](#setup) · [Security](#security-in-brief) · [Web interface](#
 ## How it works
 
 1. Fetch a new, unread email, unless one of the machines has already judged it.
-2. If the sender is in `block`, or has sent spam several times and never anything wanted, it is spam. If the sender is in
-   `allow`, is a contact, or is a known sender verified as genuine, the email stays. A single address in `allow` beats
-   its domain in `block`.
+2. If the sender is in `block`, it is spam. If the sender is in `allow`, is a contact, or is a known sender verified as genuine,
+   the email stays. If an email from a known sender clearly looks like spam all the same, it counts as unsure. A single address in
+   `allow` beats its domain in `block`. The filter hardly ever blocks anyone by itself: only if this very address has sent spam at
+   least twice, verified as genuine and sorted or confirmed by you or your provider, and never anything wanted, is a faint
+   suspicion enough. To be sure of never hearing from someone again, add them to `block`.
 3. Otherwise a score from 0 to 1 decides. Three methods contribute to it: a support vector machine over all words and
    features, a comparison with the most similar emails learned so far, and classic word statistics:
 
@@ -277,7 +279,7 @@ command. `spamdizzle COMMAND --help` explains the rest.
 | Folder | counts as |
 | --- | --- |
 | Spam folder, put there by you or your provider | spam, at once |
-| Spam folder, put there by the filter | spam, after `confirm_days` without objection at the earliest |
+| Spam folder, put there by the filter | spam, after `confirm_days` without objection at the earliest. It does not count against the sender, and anything new only counts once it has also come from a second domain. If someone confirms it, even later, all of it counts |
 | Inbox or `news_folder`, read for `ham_days` | wanted |
 | Archive and your own `ham_folders` | wanted |
 | Inbox, taken back from the spam folder or `maybe_folder` | wanted, at once |
@@ -314,7 +316,7 @@ The folder `privat` is meant for your own emails; Git ignores it.
 
 **Make sure the emails are sorted correctly.** A few in the wrong pile are enough to halve detection. The filter looks for them itself
 and asks in the web interface, the most conspicuous first. In tests with one per cent of the emails deliberately swapped,
-83 to 92% of those were among the first 60 questions.
+89 to 93% of those were among the first 60 questions.
 
 **Switching from another filter:** what you need are the emails themselves, one folder for each kind. Exports that contain only
 word counts cannot be used.
@@ -326,9 +328,9 @@ contacts and known senders apply everywhere. Measured on four weeks of real mail
 
 | Mailbox | together: detected, wrong | separate: detected, wrong |
 | --- | --- | --- |
-| large, lots of spam | 252 of 264, 0 of 295 | 245 of 264, 1 of 295 |
-| medium, little learned | 70 of 93, 1 of 128 | 66 of 93, 3 of 128 |
-| small | 10 of 17, 0 of 186 | 8 of 17, 0 of 186 |
+| large, lots of spam | 253 of 264, 0 of 295 | 244 of 264, 1 of 295 |
+| medium, little learned | 76 of 93, 1 of 128 | 74 of 93, 2 of 128 |
+| small | 12 of 17, 0 of 186 | 8 of 17, 0 of 186 |
 
 So learning together finds more spam in every mailbox, with fewer mistakes. If you want to keep mailboxes separate anyway,
 start the filter a second time with `--config` and `--state`.
@@ -352,6 +354,11 @@ Each machine has its own learned data but learns from the same folders. What has
 IMAP keyword (`sf-ham`, `sf-unsure`, `sf-claim`, `sf-spam`, `sf-maybe`, `sf-news`) and applies to all of them. Before moving an email, a machine
 reserves it so that it doesn't end up in the spam folder twice. `status` then shows “other machine” on the
 other one. The exact interplay is described at the top of `spamdizzle/engine.py`.
+
+If a machine joins later, give it what has been learned by [moving](#moving-to-another-machine) it. From the folders alone it learns
+less if it was almost only the filter that filled the spam folder, because the filter only half trusts its own finds. In a test with
+1,749 spam emails it then recognised 371 of 570 new ones. If 30% of them had been sorted by hand, it was 401, and with all of
+them 417. The same applies if the learned data is lost and there is no backup.
 
 Both configurations should be the same, above all `active`, `allow` and `block`. The web interface only changes that of its own
 machine.
@@ -395,7 +402,8 @@ without anyone being logged in, if nothing else needs it.
   work, Gmail only works with an app password.
 - If the server cannot store custom flags (`check` shows this), each machine remembers for itself what is done. Spam may
   then occasionally end up in the spam folder twice, the spam folder is only learned from after `confirm_days`, and an email
-  you take back at once may be moved again by the second machine.
+  you take back at once may be moved again by the second machine. Whatever the other machine has moved, each one then takes for
+  your decision and learns all of it, mistakes included.
 - If the spam folder is emptied faster than `confirm_days`, the filter learns nothing from its own hits, but still learns from
   your corrections.
 - Only unread emails that are at most `max_age_days` old are touched.
@@ -428,17 +436,20 @@ kept learning, with the same waiting times as in operation (`confirm_days`, `ham
 
 | `spam_threshold` | 9 to 24 December 2026: detected, wrong | February to December 2026: detected, wrong |
 | --- | --- | --- |
-| 0.80 | 91.2%, 1 of 955 | 87.8%, 5 of 2,538 |
-| **0.90** | **87.0%, 0 of 955** | **84.1%, 1 of 2,538** |
-| 0.95 | 82.5%, 0 of 955 | 79.7%, 1 of 2,538 |
+| 0.80 | 90.9%, 0 of 955 | 88.1%, 4 of 2,538 |
+| **0.90** | **88.4%, 0 of 955** | **84.5%, 1 of 2,538** |
+| 0.95 | 84.9%, 0 of 955 | 79.8%, 1 of 2,538 |
 
-That is the first verdict. The second look at mail that is still unread raises detection over the eleven months to 86.6% after one
-day and 87.4% after three, still with 1 of 2,538.
+So few mistakes only give an upper limit: at 0.90, at most 0.19% of wanted mail is hit in the long run, calculated with 95%
+confidence from the one in 2,538. None in 955 only means: at most 0.32%.
 
-Word statistics alone, as used by most learning filters, reached 67.9% and 14 of 2,538 at 0.90.
+That is the first verdict. The second look at mail that is still unread raises detection over the eleven months to 86.8% after one
+day and 87.7% after three, still with 1 of 2,538.
+
+Word statistics alone, as used by most learning filters, reached 67.8% and 14 of 2,538 at 0.90.
 
 This applies with a few thousand learned emails. Starting with only 100 of each kind and learning from there on, it reached 80
-to 83% and 1 to 3 false alarms over the same eleven months (four runs with different starting sets). Below that the filter
+to 82% and 1 to 3 false alarms over the same eleven months (four runs with different starting sets). Below that the filter
 does not judge anything yet (`min_trained`). If far more spam than wanted mail has been learned, it becomes more careful by itself.
 
 What slips through is mostly advertising and cold sales emails from new senders. What counts as spam or wanted is the classification
@@ -446,17 +457,17 @@ from daily use, corrected and without unclear cases. The outliers of this very f
 features are any good was tried out on the same mail. So the figures are probably a little too favourable.
 
 For comparison, the public SpamAssassin corpus (6,046 emails, early 2000s, English, five-fold cross-validation): at 0.90,
-96% are detected and, depending on how the emails are split, 3 to 6 of 4,150 moved by mistake.
+97% are detected and, depending on how the emails are split, 4 to 6 of 4,150 moved by mistake.
 
 `evaluate` measures what applies to your own mailbox: it judges the more recent emails, each one only with what the filter
-would have learned by then, starting once half of each kind was there. For the mail described above this gives 86%, with one of
+would have learned by then, starting once half of each kind was there. For the mail described above this gives 88%, with one of
 1,493 moved by mistake.
 
 ## Internals
 
 Three methods judge together (`spamdizzle/model.py`): a linear support vector machine, a comparison with the five most similar
 learned emails of each kind, and the word statistics by Robinson and Fisher as in SpamBayes (`spamdizzle/bayes.py`). All of it is
-written from scratch and needs no maths library: 5,000 emails are learned in little more than a second on a current computer.
+written from scratch and needs no maths library: 5,000 emails are learned in less than three seconds on a current computer.
 The model is recalculated after learning, using at most a twentieth of the time. Peculiarities such as a failed DMARC check,
 hidden text, mismatched link targets, the delivery route or the provider's verdict (`X-Spam-Flag`, `X-Spamd-Bar` and the like)
 are normal features whose weight is learned (`spamdizzle/tokenizer.py`). In addition there is the way an email is built: the
@@ -467,11 +478,11 @@ The usual tricks lead nowhere: invisible characters between the letters are drop
 are noticed, and whatever is only in the plain text version of an HTML email, where nobody reads it, is not counted.
 
 But anyone can also write harmless text visibly below their spam. That is why the filter also trains on every email a second time
-without the words in the body. And the methods judge a second time without reading those words; the stricter opinion counts if it is very sure
+without the words in the body, and from 1,000 learned wanted emails also without those in the subject and the sender name. And the methods judge a second time without reading those words; the stricter opinion counts if it is very sure
 (from 1,000 learned wanted emails). In a test, wanted mail from the same mailbox was appended to spam, about 1,000 characters on average.
-The filter still recognised 53 instead of 10 out of 100 of these; without the appended text it is 72. With 3,000 characters, only 36
+The filter still recognised 56 instead of 10 out of 100 of these; without the appended text it is 72. With 3,000 characters, only 32
 are left. But a spammer can hardly get hold of that mail: with 3,000 characters from elsewhere, be it a public collection of English
-emails, a German encyclopedia or a novel, it was 63 to 64.
+emails, a German encyclopedia or a novel, it was 64 to 66.
 
 One process per machine (`spamdizzle/service.py`) runs the mailboxes and the web interface (`spamdizzle/web.py`,
 `spamdizzle/static/`).
