@@ -548,15 +548,22 @@ const tests = {
     await through(206);
     await dealt();
     assert.equal(card().querySelector("h2").textContent, "Runde 1");
+    assert.match(card().textContent, /30 Züge für alles.*höchstens 3 Zauber/);
     await start(peek);
     await win(peek);
+    const saving = peek().match.moves, calories = peek().match.score;
     for (let i = 0; i < 400 && peek().run.number !== 1002; i++) await run(33);
+    assert.deepEqual([peek().match.moves, peek().match.score, peek().run.score], [saving + 17, calories, calories]);   // Runde 2 legt 17 nach, das Übrige und die Kalorien bleiben
+    assert.ok(saving > 5 && calories && peek().match.suspect >= 0);
     await settle(peek);
+    peek().run.casts = 3;
+    peek().run.spells.expunge.click();
+    assert.deepEqual([peek().run.aim, /Drei Zauber je Lauf/.test(peek().run.banter.textContent)], ["", true]);
     assert.deepEqual([peek().run.number, card().hidden, peek().saved.endless, peek().saved.ways, peek().saved.stars.length], [1002, true, [1, 0, 0, 0], [36, 0, 0, 0], 36]);
     peek().match.moves = 1;
     peek().match.goal.eat = [[0, 900]];
     while (card().hidden) { if (!peek().run.busy) swap(...peek().match.possible()[0]); await run(33); }
-    assert.match(card().textContent, /^Endstation.*1 Runde geschafft.*So weit bist du noch nie gekommen/);
+    assert.match(card().textContent, /^Endstation.*1 Runde geschafft.*Verhungert vor vollem Teller.*So weit bist du noch nie gekommen/);
     assert.equal(peek().saved.best.length, 2);   // die Bestenliste zählt nur Level
     game.leave();
   },

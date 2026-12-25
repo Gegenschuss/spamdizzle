@@ -1,7 +1,7 @@
 // Die Regeln von Dosenrausch: node tests/test_match.mjs. Aus test_unit.py heraus läuft das mit, wenn es node gibt.
 import assert from "node:assert/strict";
 
-const { CELLS, DEAR, HURRY, KINDS, LEARNS, Match, NEED, OFFERS, PRICE, SINCE, SIZE, SLIP, SOLID, SPELLS, SUSPECT, dice, known, level, near } = await import("../spamdizzle/static/match.js");
+const { CELLS, DEAR, HURRY, KINDS, LEARNS, Match, NEED, OFFERS, PRICE, SINCE, SIZE, SLIP, SOLID, SPELLS, START, SUSPECT, dice, known, level, near, supply } = await import("../spamdizzle/static/match.js");
 
 /** Ein Spielfeld aus Text: 0 bis 5 sind Teile, S eine Spammail, k ein Kettenbrief, u etwas Unverdauliches. Der Rest ist so gefüllt, dass nichts zusammenpasst. */
 function field(...lines) {
@@ -13,6 +13,18 @@ function field(...lines) {
 }
 const cleared = steps => steps.filter(({ what }) => what === "clear");
 const tests = {
+  /** Endlos: ein Zügekonto für alle Runden. Gespartes geht mit, die Kalorien laufen weiter, und Sparen macht das Spiel nicht strenger */
+  one_account() {
+    assert.deepEqual([START, supply(2), supply(3), supply(4), supply(22), supply(999)], [30, 17, 17, 16, 7, 7]);
+    const rich = new Match(level(40), dice(4)), poor = new Match(level(40), dice(4));
+    rich.carry(90, 1234);
+    poor.carry(12);
+    assert.deepEqual([rich.moves, rich.score, poor.moves, poor.score], [90, 1234, 12, 0]);
+    for (const match of [rich, poor]) { match.turns = 5; match.steer(); }
+    assert.equal(rich.luck, poor.luck);
+    rich.swap(...rich.possible()[0]);
+    assert.ok(rich.moves <= 90 && rich.moves >= 86 && rich.score > 1234);
+  },
   /** Die Sorte auf dem Filter: eine Reihe weniger, Ketten zählen mit, doppelte Kalorien, und ein Irrtum kostet einen Zug mehr */
   suspects() {
     const learned = (suspect, taught, ...lines) => { const match = field(...lines); match.goal = { ...match.goal, number: 9 }; match.suspect = suspect; match.taught[0] = taught; const steps = match.swap(2, 10); return [match, steps.find(({ what }) => what === "learned"), steps]; };

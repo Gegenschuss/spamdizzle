@@ -14,6 +14,9 @@ export const LEARNS = 3, NEED = 4, DEAR = 8, SLIP = 2;
 /** Ab Level SUSPECT setzt man eine Sorte auf den Filter: Davon reicht eine Reihe weniger, Ketten zählen mit, und der Fang gilt doppelt.
  * Dafür ist Dieter dann übereifrig: Geht Omas Brief mit unter, kostet das einen Zug mehr. */
 export const SUSPECT = 5;
+/** Endlos gibt es nur ein Zügekonto: womit es losgeht, und was jede weitere Runde dazulegt. Was übrig bleibt, geht mit.
+ * Gemessen: Ein mittlerer Testspieler kommt so in Runde 7, ein starker in Runde 13. */
+export const START = 30, supply = round => Math.max(7, 18 - Math.floor(round / 2)), CASTS = 3;
 const CROWDED = 26;   // so viele Spammails und Ketten höchstens, sonst ginge irgendwann gar nichts mehr
 const row = at => Math.floor(at / SIZE), col = at => at % SIZE;
 export const near = (a, b) => Math.abs(row(a) - row(b)) + Math.abs(col(a) - col(b)) === 1;
@@ -87,6 +90,12 @@ export class Match {
     do this.lay(); while (this.count("locked") < goal.locks || this.possible().length < 3);
     this.whole = this.todo();
     this.sticky = this.left().aspic * 1.6;
+    this.steer();
+  }
+
+  /** Spielt aus dem Zügekonto statt mit eigenen Zügen, siehe START. Kalorien laufen weiter. */
+  carry(moves, score = 0) {
+    Object.assign(this, { purse: true, moves, score });
     this.steer();
   }
 
@@ -466,7 +475,8 @@ export class Match {
 
   /** Nach jedem Zug: Ist vom Ziel so viel geschafft wie von den Zügen verbraucht? Wer vorn liegt, bekommt es schwerer, wer zurückliegt, leichter. */
   steer() {
-    const { goal, turns, moves } = this, used = turns / Math.max(1, turns + moves), done = 1 - this.todo() / this.whole;
+    const { goal, turns, moves } = this, rest = this.purse ? Math.max(0, goal.moves - turns) : moves, used = turns / Math.max(1, turns + rest),   // wer im Zügekonto spart, wird dafür nicht bestraft
+      done = 1 - this.todo() / this.whole;
     const sticky = (goal.locks * 1.6 + this.sticky) / this.whole, due = used + sticky * (1 - used - (1 - used) ** 3);   // Sülze und Ketten gehen anfangs flott, die letzten dauern
     this.luck = moves < 3 && done > .75 ? 1 : Math.max(-.8, Math.min(1, (due - done) * 2.5 + this.patience * .2));
   }
