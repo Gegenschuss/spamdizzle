@@ -522,6 +522,35 @@ class ModelTest(TempCase):
             self.assertTrue(all(0 < p < 1 for _, p in clues) and len(clues) <= model.MAX_CLUES)
             self.assertAlmostEqual(max(abs(p - .5) for _, p in clues), .49, places=3)   # das stärkste gibt das Maß vor
 
+    def test_harmless_words_do_not_hide_spam(self):
+        """Wer seinem Spam Text aus erwünschten Mails anhängt, kommt damit nicht durch, und Erwünschtes leidet nicht darunter"""
+        sample = self.sample()
+        known, counts = model.train(sample), {}
+        for is_spam, tokens in sample:
+            for t in tokens:
+                pair = counts.get(t, (0, 0))
+                counts[t] = pair[0] + is_spam, pair[1] + (not is_spam)
+        nice = set(sorted((t for t, (spam, ham) in counts.items() if ":" not in t and ham > 5 > spam), key=lambda t: -counts[t][1])[:60])
+
+        def judge(tokens, enough):
+            with mock.patch.object(model, "ENOUGH", enough):
+                return model.judge(known, tokens, {t: counts.get(t, (0, 0)) for t in tokens if t[0] != "+"}, 60, 60)
+        for is_spam, tokens in self.sample(20, 500):
+            for more in (set(), nice):
+                once, twice = judge(tokens | more, 61), judge(tokens | more, 60)   # bei zu wenig Gelerntem bleibt es beim ersten Urteil
+                self.assertEqual(once, model.score(known, tokens | more, bayes.score({t: counts.get(t, (0, 0)) for t in tokens | more if t[0] != "+"}, 60, 60)[0]))
+                self.assertEqual(twice[0] > .5, is_spam)
+                self.assertGreaterEqual(twice[0], once[0])
+            if is_spam:
+                self.assertLess(once[0], .8)
+                self.assertGreater(twice[0], .8)
+                self.assertTrue(twice[1] and all(":" in t for t, _ in twice[1]))   # die Begründung gehört zu dem Urteil, das zählt
+        # Spricht der Text fast sicher für erwünscht, bleibt es dabei, und auch das zweite Urteil allein muss sich sehr sicher sein
+        for first, second, final in ((.02, 1, .02), (.03, .98, .9), (.5, .9, .62), (.95, .98, .95), (.995, 1, .995)):
+            with mock.patch.object(model, "score", side_effect=[(first, ["a"]), (second, ["b"])]):
+                value, clues = model.judge(known, {"a", "b:c"}, {}, 1, model.ENOUGH)
+            self.assertEqual((round(value, 2 if value < .99 else 3), clues), (final, ["b" if final != first else "a"]))
+
     def test_solves_the_stated_problem(self):
         """An einer Handvoll Mails nachgerechnet: Ein besseres Ergebnis darf auch eine viel längere Suche nicht finden."""
         mails = self.sample(12) + [(True, {"from:a", "x", "+an:ask0"}), (False, {"from:a", "y", "+an:ask0"}), (True, set()), (False, {"x", "+an:ask0"})]

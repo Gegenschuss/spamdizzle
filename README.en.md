@@ -55,8 +55,8 @@ Contents: [Setup](#setup) · [Web interface](#web-interface) · [Address book](#
 
 If you would rather have fewer doubtful emails in the inbox, give a mailbox an extra folder (`maybe_folder`, in the web
 interface “Set aside unsure mail”). Unsure emails go there, provided nothing wanted has ever come from the sender's domain. In
-the eleven-month test described below, only 8 instead of 17 out of 100 spam emails still reached the inbox. The folder held
-104 spam emails and 15 wanted ones, so you do have to look inside. That is why it is off by default. It needs a server that
+the eleven-month test described below, only 8 instead of 16 out of 100 spam emails still reached the inbox. The folder held
+96 spam emails and 14 wanted ones, so you do have to look inside. That is why it is off by default. It needs a server that
 stores marks.
 
 Wanted newsletters can have a folder of their own as well (`news_folder`). It takes everything that can be unsubscribed from
@@ -73,7 +73,7 @@ many strangers, the threshold is four times the usual number.
 If the filter was undecided about an email and learns something similar as spam later on, it judges the email again as long as
 it is unread. The bar is higher then, 0.95 instead of 0.9. That is how it also catches the first emails of a wave.
 For the extra folder this works both ways: if an email no longer looks suspicious, it goes back to the inbox. After three days
-that was true of 8 of the 15 wanted emails in the test, and of one spam email.
+that was true of 8 of the 14 wanted emails in the test, and of one spam email.
 
 Filtering only starts once 100 spam emails (`min_trained`) and 100 wanted ones from the mailbox in question
 have been learned. A mailbox you add later therefore waits until the filter knows it.
@@ -347,16 +347,16 @@ kept learning, with the same waiting times as in operation (`confirm_days`, `ham
 
 | `spam_threshold` | 9 to 24 December 2026: detected, wrong | February to December 2026: detected, wrong |
 | --- | --- | --- |
-| 0.80 | 91.6%, 1 of 955 | 87.5%, 4 of 2,538 |
-| **0.90** | **85.3%, 0 of 955** | **83.3%, 1 of 2,538** |
-| 0.95 | 80.4%, 0 of 955 | 77.7%, 1 of 2,538 |
+| 0.80 | 91.9%, 1 of 955 | 87.7%, 4 of 2,538 |
+| **0.90** | **87.0%, 0 of 955** | **83.9%, 1 of 2,538** |
+| 0.95 | 82.1%, 0 of 955 | 78.9%, 1 of 2,538 |
 
 That is the first verdict. The second look at mail that is still unread raises detection over the eleven months to 86% after one
 day and 87% after three, still with 1 of 2,538.
 
 Word statistics alone, as used by most learning filters, reached 67.9% and 14 of 2,538 at 0.90.
 
-This applies with a few thousand learned emails. Starting with only 100 of each kind and learning from there on, it reached 79
+This applies with a few thousand learned emails. Starting with only 100 of each kind and learning from there on, it reached 80
 to 82% and 1 to 2 false alarms over the same eleven months (four runs with different starting sets). Below that the filter
 does not judge anything yet (`min_trained`). If far more spam than wanted mail has been learned, it becomes more careful by itself.
 
@@ -382,6 +382,11 @@ sender. Anyone can rewrite a text in seconds these days, but hardly anyone chang
 
 The usual tricks lead nowhere: invisible characters between the letters are dropped, Cyrillic letters in the middle of a word
 are noticed, and whatever is only in the plain text version of an HTML email, where nobody reads it, is not counted.
+
+But anyone can also write harmless text visibly below their spam. That is why the methods judge a second time without the words
+in the text, and the stricter opinion counts if it is very sure (from 1,000 learned wanted emails). In a test, spam had 300 words
+from wanted mail of the same mailbox appended. The filter still recognised 48 instead of 10 out of 100 of these; without the
+appended text it is 72.
 
 One process per machine (`spamdizzle/service.py`) runs the mailboxes and the web interface (`spamdizzle/web.py`,
 `spamdizzle/static/`).

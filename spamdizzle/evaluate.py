@@ -43,9 +43,8 @@ def cross_validate(samples):
         for own, (label, _, tokens, address, subject) in zip(fold_of, samples):
             if own == fold:
                 pairs = {t: (train["spam"][t], train["ham"][t]) for t in tokens if t[0] != "+"}
-                value = bayes.score(pairs, total["spam"], total["ham"])[0]
-                if known:
-                    value = model.score(known, tokens, value)[0]
+                evidence = pairs, total["spam"], total["ham"]
+                value = (model.judge(known, tokens, *evidence) if known else bayes.score(*evidence))[0]
                 if bayes.familiar(pairs, tokens, address, value):
                     value = 0.0
                 strange = not any(ham for t, (_, ham) in pairs.items() if t.startswith("from:@"))

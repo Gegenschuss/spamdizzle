@@ -621,10 +621,8 @@ class Filter:
         # Spam reicht nicht: der kann in seinem Namen gefälscht gewesen sein.
         if genuine and spam <= ham and self.store.is_contact(address):
             return Verdict("ham", 0.0, "bekannter Kontakt")
-        value, clues = bayes.score(counts, *self.store.totals())
-        known = self.store.model(tokens)
-        if known:   # fehlt nur vor dem ersten Lernen
-            value, clues = model.score(known, tokens, value)
+        known = self.store.model(tokens)   # fehlt nur vor dem ersten Lernen
+        value, clues = model.judge(known, tokens, counts, *self.store.totals()) if known else bayes.score(counts, *self.store.totals())
         if genuine and bayes.familiar(counts, tokens, address, value):
             return Verdict("ham", 0.0, "bekannter Absender")
         if address not in self.own and value < cfg.spam_threshold and bayes.notorious(counts, address, value):
@@ -756,7 +754,7 @@ class Filter:
 
     def reconsider_aside(self, box):
         """Der zweite Blick auch auf das Beiseitegelegte. Was inzwischen unverdächtig ist, kommt in den Posteingang. Nach drei
-        Tagen betraf das im Test 8 von 15 erwünschten und 1 von 104 Spam-Mails. Newsletter bleiben, wenn sie kein Spam sind."""
+        Tagen betraf das im Test 8 von 14 erwünschten und 1 von 96 Spam-Mails. Newsletter bleiben, wenn sie kein Spam sind."""
         since, moved = self.store.model_time(), []
         for folder in filter(None, (self.maybe_folder, self.news_folder)):
             if self.cfg.active and self.marks and self.looked.get(folder) != since and not self.stop.is_set():
@@ -767,7 +765,7 @@ class Filter:
 
     def reconsider(self, box):
         """Beurteilt noch ungelesene Mails, bei denen er schwankte, noch einmal, sobald er dazugelernt hat: Oft ist inzwischen
-        Ähnliches als Spam bekannt. An elf Monaten echter Post steigt die Erkennung damit von 83 auf 86 bis 87 %, ohne einen
+        Ähnliches als Spam bekannt. An elf Monaten echter Post steigt die Erkennung damit von 84 auf 86 bis 87 %, ohne einen
         Irrtum mehr. Weil die Mail schon im Posteingang zu sehen war, liegt die Hürde höher, und was einmal gelesen war
         oder worüber jemand entschieden hat, bleibt liegen. -> [(uidvalidity, uid) im Spamordner oder None]"""
         where = self.account.name, box.folder, box.validity

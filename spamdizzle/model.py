@@ -6,8 +6,10 @@
 2. Der Vergleich mit den ähnlichsten schon gelernten Mails erkennt Wellen und Serien, auch in leicht geänderter Fassung.
 3. Die Wortstatistik aus bayes.py kennt auch, was gerade eben erst gelernt wurde.
 
-An 3.700 echten Mails, Tag für Tag beurteilt und erst danach gelernt, fangen sie zusammen 83 % statt 67 % des Spams, und das
-mit 1 statt 10 falsch aussortierten von 2.538 erwünschten. Gelernt wird aus den Merkmalen, die der Speicher ohnehin zu jeder
+Danach urteilen sie noch einmal, ohne den Text zu lesen (judge): Harmlose Worte kann jeder dazuschreiben.
+
+An 3.700 echten Mails, Tag für Tag beurteilt und erst danach gelernt, fangen sie zusammen 84 % statt 68 % des Spams, und das
+mit 1 statt 14 falsch aussortierten von 2.538 erwünschten. Gelernt wird aus den Merkmalen, die der Speicher ohnehin zu jeder
 Mail aufhebt. Gleicher Bestand ergibt auf jeder Maschine praktisch dasselbe Modell.
 """
 
@@ -15,6 +17,8 @@ import math
 import random
 import re
 from array import array
+
+from . import bayes
 
 STRICTNESS = 3.0     # wie sehr sich die Maschine an einzelne Ausreißer anpasst (C)
 PRECISION = 0.1      # so genau wird gerechnet, mehr ändert an den Urteilen nichts
@@ -25,6 +29,11 @@ BAYES_WEIGHT = 1 / 14
 MIDDLE, SLOPE = 0.25, 2.93   # Umrechnung in 0 bis 1: 0,5 bei 0,25 und 0,9 bei 1
 CAUTION = 0.15       # Aufschlag auf die Hürde, sooft sich der gelernte Spam gegenüber dem Erwünschten verdoppelt
 MAX_CLUES = 25
+# Das zweite Urteil, ohne die Wörter im Text, zählt vorsichtiger: 0,98 ist dann erst 0,9. Und es zählt gar nicht, wenn der Text
+# fast sicher für erwünscht spricht. An echter Post bringt es so einen halben bis zwei Punkte mehr Erkennung ohne einen Fehlalarm
+# mehr. Hängt jemand seinem Spam Text aus erwünschten Mails an, erkennt der Filter noch 48 statt 10 von 100. Bei Neulingen hielt
+# es Mails aus unbekannten Versandprogrammen für Spam, deshalb braucht es genügend erwünschte.
+RESERVE, SURELY_WANTED, CLEAR, ENOUGH = 1.7, 0.03, 0.99, 1000
 BARE = 0.05          # Kennt mehr als dieser Anteil der gelernten Mails die Machart noch nicht, bleibt sie außen vor
 MANNER = {"ho": .7, "st": .7, "li": .7, "an": .7, "re": .5}   # Gewicht jeder Merkmalsgruppe zur Machart, siehe tokenizer
 # Was der Spamfilter des Anbieters dazuschreibt, wiegt so schwer, dass die Maschine daneben wenig anderes lernt. Den beiden
@@ -148,6 +157,19 @@ def _value(model, margin, near, estimate):
     many = sum(model.spam)
     total -= CAUTION * max(0.0, math.log2(many / (len(model.spam) - many)))
     return 1 / (1 + math.exp(-SLOPE * (total - MIDDLE)))
+
+
+def judge(model, tokens, counts, spam, ham):
+    """Das ganze Urteil über eine neue Mail, wie score. counts, spam, ham: wie für bayes.score"""
+    value, clues = score(model, tokens, bayes.score(counts, spam, ham)[0])
+    if ham >= ENOUGH and SURELY_WANTED <= value < CLEAR:
+        signs = {t: pair for t, pair in counts.items() if ":" in t}   # nur Wörter haben keinen Doppelpunkt
+        other, others = score(model, [t for t in tokens if ":" in t], bayes.score(signs, spam, ham)[0])
+        other = min(max(other, 1e-9), 1 - 1e-9)
+        other = 1 / (1 + math.exp(RESERVE) * (1 - other) / other)
+        if other > value:
+            return other, others
+    return value, clues
 
 
 def misfits(model, most):

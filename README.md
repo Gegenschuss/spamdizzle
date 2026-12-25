@@ -53,8 +53,8 @@ Inhalt: [Einrichten](#einrichten) · [Weboberfläche](#weboberfläche) · [Adres
 
 Wer lieber weniger Zweifelhaftes im Posteingang hat, legt je Postfach einen Zwischenordner fest (`maybe_folder`, in der
 Weboberfläche „Unsicheres beiseitelegen"). Dorthin kommen unsichere Mails, sofern von der Domain des Absenders noch nie etwas
-Erwünschtes kam. Im Test über elf Monate (siehe unten) kamen so nur noch 8 statt 17 von 100 Spam-Mails in den Posteingang.
-Im Ordner lagen 104 Spam-Mails und 15 erwünschte, hineinsehen muss man also. Voreingestellt ist er deshalb aus, und er
+Erwünschtes kam. Im Test über elf Monate (siehe unten) kamen so nur noch 8 statt 16 von 100 Spam-Mails in den Posteingang.
+Im Ordner lagen 96 Spam-Mails und 14 erwünschte, hineinsehen muss man also. Voreingestellt ist er deshalb aus, und er
 braucht einen Server mit Markierungen.
 
 Auch erwünschte Newsletter dürfen auf Wunsch in einen eigenen Ordner (`news_folder`). Dorthin kommt, was sich abbestellen
@@ -71,7 +71,7 @@ Stunde, Spam eingerechnet. Schreiben in einem Postfach immer viele Fremde, liegt
 Schwankte der Filter bei einer Mail und lernt er danach Ähnliches als Spam, urteilt er noch einmal, solange sie ungelesen
 ist. Die Hürde liegt dann höher, bei 0,95 statt 0,9. So erwischt er auch die ersten Mails einer Welle.
 Im Zwischenordner gilt das in beide Richtungen: Erscheint ihm eine Mail inzwischen unverdächtig, legt er sie zurück in den
-Posteingang. Nach drei Tagen waren das im Test 8 der 15 erwünschten Mails und eine Spam-Mail.
+Posteingang. Nach drei Tagen waren das im Test 8 der 14 erwünschten Mails und eine Spam-Mail.
 
 Gefiltert wird erst, wenn 100 Spam-Mails (`min_trained`) und 100 erwünschte aus dem jeweiligen Postfach gelernt sind.
 Ein später hinzugefügtes wartet also, bis der Filter es kennt.
@@ -349,9 +349,9 @@ dazugelernt, mit denselben Wartezeiten wie im Betrieb (`confirm_days`, `ham_days
 
 | `spam_threshold` | 9. bis 24. Dezember 2026: erkannt, falsch | Februar bis Dezember 2026: erkannt, falsch |
 | --- | --- | --- |
-| 0.80 | 91,6 %, 1 von 955 | 87,5 %, 4 von 2.538 |
-| **0.90** | **85,3 %, 0 von 955** | **83,3 %, 1 von 2.538** |
-| 0.95 | 80,4 %, 0 von 955 | 77,7 %, 1 von 2.538 |
+| 0.80 | 91,9 %, 1 von 955 | 87,7 %, 4 von 2.538 |
+| **0.90** | **87,0 %, 0 von 955** | **83,9 %, 1 von 2.538** |
+| 0.95 | 82,1 %, 0 von 955 | 78,9 %, 1 von 2.538 |
 
 Das ist das erste Urteil. Der zweite Blick auf noch Ungelesenes hebt die Erkennung über elf Monate auf 86 % nach einem Tag und
 87 % nach dreien, bei weiterhin 1 von 2.538.
@@ -359,7 +359,7 @@ Das ist das erste Urteil. Der zweite Blick auf noch Ungelesenes hebt die Erkennu
 Die Wortstatistik allein, wie sie die meisten lernenden Filter verwenden, kam bei 0.90 auf 67,9 % und 14 von 2.538.
 
 Das gilt mit einigen tausend gelernten Mails. Wer mit nur je 100 anfängt und von da an dazulernt, kam über dieselben elf
-Monate auf 79 bis 82 % und 1 bis 2 Fehlalarme (vier Versuche mit verschiedenen Anfängen). Darunter beurteilt der Filter
+Monate auf 80 bis 82 % und 1 bis 2 Fehlalarme (vier Versuche mit verschiedenen Anfängen). Darunter beurteilt der Filter
 noch nichts (`min_trained`). Ist viel mehr Spam als Erwünschtes gelernt, wird er von selbst vorsichtiger.
 
 Was durchrutscht, ist überwiegend Werbung und Kaltakquise von neuen Absendern. Als Spam oder erwünscht gelten
@@ -386,6 +386,11 @@ jeder in Sekunden um, sein Versandprogramm wechselt kaum jemand.
 
 Die üblichen Tricks laufen ins Leere: Unsichtbare Zeichen zwischen den Buchstaben fallen weg, kyrillische Buchstaben mitten im
 Wort fallen auf, und was nur in der Textfassung einer HTML-Mail steht, wo es kein Mensch liest, wird nicht mitgezählt.
+
+Harmlosen Text kann aber jeder auch sichtbar unter seinen Spam schreiben. Deshalb urteilen die Verfahren ein zweites Mal, ohne die
+Wörter im Text, und die strengere Meinung zählt, wenn sie sich sehr sicher ist (ab 1.000 gelernten erwünschten Mails). Im Versuch
+bekam Spam 300 Wörter aus erwünschter Post desselben Postfachs angehängt. Davon erkannte der Filter so noch 48 statt 10 von 100,
+ohne das Anhängsel sind es 72.
 
 Ein Prozess je Maschine (`spamdizzle/service.py`) betreibt die Postfächer und die Weboberfläche (`spamdizzle/web.py`,
 `spamdizzle/static/`).
