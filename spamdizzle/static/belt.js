@@ -5,7 +5,7 @@ import { dice } from "./match.js";
 
 export const LAST = 36, EAT = "eat", PASS = "pass", HOLD = "hold", LETTERS = 3;   // LETTERS: so viele Beschwerden steckt die Dienststelle weg, ab Level 25 eine weniger, und die nächste ist eine zu viel
 export const STEPS = [4, 8, 13, 19], CHARGE = 7, QUEUE = 5;   // ab so vielen Richtigen in Folge zählt alles doppelt, dreifach …; so viele laden den Zauber; so viele Mails liegen auf dem Band
-export const GAP = [.2, .18, .16, .14, .12], OOPS = .42, NEWS = 1.5, SICK = 2.5, GOLD = 5, NUGGETS = 3, SEATS = 2, BREAK = 4;   // Weg der nächsten Mail, Schreck nach einem Fehler, Stillstand bei einer Eilmeldung, was Bauchweh kostet, was echter Spam bringt und wie oft, freie Plätze in der Ablage, was eine Kaffeepause bringt
+export const GAP = [.2, .18, .16, .14, .12], OOPS = .42, NEWS = 1.5, SICK = 2.5, GOLD = 5, NUGGETS = 3, SEATS = 2, BREAK = 4, SPURT = 5, RISE = 5;   // Weg der nächsten Mail, Schreck nach einem Fehler, Stillstand bei einer Eilmeldung, was Bauchweh kostet, was echter Spam bringt und wie oft, freie Plätze in der Ablage, was eine Kaffeepause bringt
 const POINT = 50, REST = 60, BRISK = 2.4, EARLY = .4, HEAL = 3;   // BRISK: Wer schneller ist, bekommt mehr. EARLY: So wenig darf vom Modem erst da sein, dann trifft es doppelt
 
 /** Ohne Anweisung zählt das Motiv: Das hier ist Spam, alles andere kommt durch */
@@ -85,12 +85,20 @@ const LEVELS = [
 /** Der Chor lässt Zettel 2 fallen, dann zählen Empfänger statt Bärte: Solche Post braucht es dafür */
 const LATE = { crowd: ["cake~crowd", "cat~crowd", "tin@viking~crowd", "cat~few"] };
 
-/** Der Plan für Level k, nach dem letzten geht es endlos weiter. goal: So viel Spam muss weg, damit es reicht. gut: Dieters Bauch redet mit. seats: So viele freie Plätze hat die Ablage */
-export function plan(k) {
-  const round = Math.max(0, k - LAST), random = dice(k * 977 + 5), pool = LEVELS.filter((one, i) => i > 5 && !one[8].boss), one = round ? pool[Math.floor(random() * pool.length)] : LEVELS[k - 1];
+/** Die Reihenfolge im Endlosmodus, jeden Tag eine andere: die ersten drei Runden aus den Leveln 7 bis 18, danach kommt jedes einmal dran, bevor sich eins wiederholt, und jede fünfte Runde ist ein Endgegner */
+const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), BIG = [12, 24, 36], SMALL = LEVELS.map((_, i) => i + 1).filter(k => k > 6 && !BIG.includes(k));
+export function roster(round, day = today()) {
+  if (round % 5 === 0) return BIG[(round / 5 - 1) % 3];
+  const mix = (list, seed) => { const random = dice(seed), all = [...list]; for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; } return all; };
+  const n = round - Math.floor(round / 5) - 1, turn = Math.floor(n / SMALL.length), pot = mix(SMALL, day * 131 + turn * 17 + 5), easy = pot.filter(k => k < 19).slice(0, 3);
+  return (turn ? pot : [...easy, ...pot.filter(k => !easy.includes(k))])[n % SMALL.length];
+}
+/** Der Plan für Level k, nach dem letzten geht es endlos weiter. at: welches Level das eigentlich ist. goal: So viel Spam muss weg, damit es reicht. gut: Dieters Bauch redet mit. seats: So viele freie Plätze hat die Ablage */
+export function plan(k, day) {
+  const round = Math.max(0, k - LAST), at = round ? roster(round, day) : k, one = LEVELS[at - 1];
   const [name, time, many, spam, notes, plain, lure, lies, more] = one, extra = Math.min(6, round >> 1), split = text => text ? text.split(" ") : [];
-  const own = { spell: "", boss: false, look: "", first: [], news: [], flood: [], after: [], choir: 0, ...more }, list = own.boss ? 0 : spam + extra, [holds, held] = own.holds || [0, ""];
-  return { ...own, k, name, round, time: Math.round(time * (round ? 1.02 * .968 ** round : 1)), many: many + extra, spam: list, goal: own.boss ? many : list - (k < 7 ? 3 : 2), notes, plain: split(plain), lure: split(lure), lies, holds, held: split(held), gut: k > 9, seats: k > 18 ? SEATS : 0, letters: k > 24 ? LETTERS - 1 : LETTERS, old: k > 22 && !round };
+  const own = { spell: "", boss: false, double: at > 6 && !more.boss ? SPURT : 0, look: "", first: [], news: [], flood: [], after: [], choir: 0, ...more }, list = own.boss ? 0 : spam + extra, [holds, held] = own.holds || [0, ""];
+  return { ...own, k, at, name, round, time: Math.round(time * (round ? (own.boss ? 1.16 : 1.07) * .965 ** round : 1)), many: many + extra, spam: list, goal: own.boss ? many : list - (k < 7 ? 3 : 2), notes, plain: split(plain), lure: split(lure), lies, holds, held: split(held), gut: k > 9, seats: at > 18 ? SEATS : 0, letters: at > 24 || round > 9 ? LETTERS - 1 : LETTERS, old: k > 22 && !round };
 }
 /** Aus der Kurzschrift wird eine Mail */
 export function read(text) {
@@ -104,7 +112,7 @@ export class Shift {
     const p = this.plan = { ...plan(k), ...change };
     Object.assign(this, { k, help, random: dice(seed), time: p.time * (1 + help * .12) + extra, state: "ready", events: [], notes: [...p.notes], ids: 0, clock: 0 });
     Object.assign(this, { streak: 0, best: 0, shaky: false, seats: p.seats, still: 0, audit: 0, flipped: false, score: 0, right: 0, eaten: 0, missed: 0, complaints: 0, letters: p.letters + (help > 1 ? 1 : 0), spare: (k < 7 ? 3 : 2) + (help > 2 ? 1 : 0), why: {}, hp: p.boss ? p.goal -= help : 0 });
-    Object.assign(this, { wait: 0, span: .2, pause: 0, deaf: 0, age: 0, idle: 0, charge: 0, beam: 0, waiting: null, bulletin: null, next: null, met: new Set(), nuggets: 0, row: 0 });
+    Object.assign(this, { wait: 0, span: .2, pause: 0, deaf: 0, age: 0, idle: 0, charge: 0, beam: 0, waiting: null, bulletin: null, next: null, met: new Set(), nuggets: 0, row: 0, sweep: 0, lines: {} });
     this.whole = this.time;
     this.deck = p.boss ? [] : this.shuffle();
     this.belt = [];
@@ -150,9 +158,11 @@ export class Shift {
         eats += mail.way === EAT; tricks += mail.lie; laid += mail.way === HOLD;
         deck.push(mail);
       }
-      if (eats === spam && laid === holds && tricks >= lies - 1 || go > 900) return this.tear(deck);
+      if (eats === spam && laid === holds && tricks >= lies - 1 || go > 900) return this.tear(deck.map(mail => this.line(mail)));
     }
   }
+  /** Die Betreffe eines Motivs kommen reihum, damit keiner gleich noch einmal dran ist */
+  line(mail) { const { motif } = mail; mail.line = this.lines[motif] = (this.lines[motif] ?? mail.n) + 1; return mail; }
   /** Ein paar Spammails fehlt eine Ecke. Dazu sagt der Bauch nichts. */
   tear(deck) { if (this.plan.gut) for (const n of [6, 17]) { const mail = deck.slice(n).find(one => one.way === EAT && !one.lie); if (mail) mail.torn = true; } return deck; }
   /** Legt nach. Beim Endgegner geht der Stapel nie zu Ende */
@@ -165,7 +175,7 @@ export class Shift {
       for (let i = 0; i < 40; i++) { this.ids = n; mail = this.make(first[n] || this.any(this.random() < .5 ? plain : [...lure, ...LATE[this.valid(n).at(-1)] || []]), n); if (first[n] || mail.way === way && mail.text !== old?.text) break; }
       mail.run = old?.way === mail.way ? old.run + 1 : 1;
       mail.torn = n % 13 === 9 && mail.way === EAT && !mail.lie;
-      this.belt.push(this.last = mail);
+      this.belt.push(this.last = this.line(mail));
     }
   }
   get front() { return this.belt[0]; }
@@ -208,7 +218,7 @@ export class Shift {
     this.best = Math.max(this.best, this.streak);
     this.charge = Math.min(CHARGE, this.charge + 1);
     const points = Math.round(POINT * this.gain * times * (1 + quick) / 10) * 10;
-    if (mail.gold) { this.time += GOLD; this.eaten += Number(!this.plan.boss); }
+    if (mail.gold) this.eaten += Number(!this.plan.boss);
     this.settle(mail, to, points, early ? 2 : 1);
     this.tell("right", { mail, to, points, streak: this.streak, quick, early, times });
     if (this.gain > before) this.tell("gain", { gain: this.gain });
@@ -242,6 +252,7 @@ export class Shift {
     this.belt.shift();
     this.fill();
     this.wait = this.span = this.front?.rush ? .1 : GAP[this.gain - 1]; this.age = 0; this.row++;
+    if (this.open === this.plan.double) this.tell("spurt");
     if (this.plan.choir && this.row % this.plan.choir === 0) this.tell("choir");
     if (this.beam > 0) this.beam--;
     if (this.audit > 0) this.audit--;
@@ -253,6 +264,7 @@ export class Shift {
     if (many <= 0 || !["ready", "play"].includes(this.state)) return 0;
     const { ids } = this;
     this.nuggets += many;
+    this.time += GOLD * many;   // gleich, denn so wird es auch angesagt
     for (let i = 0; i < many; i++) this.belt.splice(Math.min(this.belt.length, 2 + i), 0, { ...this.make("pill", 0), id: -this.nuggets - i, motif: "gold", from: "filter", mark: "", gold: true, way: EAT, field: "motif", note: "gold", lie: false });
     this.ids = ids;
     return many;
@@ -260,18 +272,23 @@ export class Shift {
 
   // --- Zauber und Endgegner ---
 
-  cast() { if (!this.ready || this.waiting || this.state !== "play") return false; this.waiting = "spell"; return true; }
-  /** SEARCH umkringelt, worauf es ankommt. EXPUNGE räumt die nächsten Mails richtig weg. IDLE hält die Uhr an. */
+  cast() { if (!this.ready || this.waiting || this.state !== "play") return false; this.waiting = "spell"; this.next = null; return true; }
+  /** SEARCH umkringelt, worauf es ankommt. EXPUNGE räumt die nächsten Mails richtig weg und macht nach einer Eilmeldung weiter. IDLE hält die Uhr an. */
   release(strength = 0) {
-    const { spell } = this.plan, swept = [];
+    const { spell } = this.plan;
     this.waiting = null; this.charge = 0; this.told = false;
     if (spell === "SEARCH") this.beam = 4 + strength * 2;
     if (spell === "IDLE") this.still = 6 + strength * 3;
-    if (spell === "EXPUNGE") for (let i = 0; i < 3 + strength && this.front && !this.bulletin; i++) { const mail = this.front; this.settle(mail, mail.way, POINT * this.gain); swept.push(mail); this.roll(); }
-    this.tell("cast", { spell, strength, swept });
+    this.tell("cast", { spell, strength, swept: spell === "EXPUNGE" ? this.clear(3 + strength) : [] });
   }
-  /** Nach dem letzten Schlag: Bei 0 steht der Endgegner noch einmal auf, beim zweiten Mal bleibt er liegen */
-  finish(strength) { this.waiting = null; if (strength > 0 || this.risen) this.end("won"); else { this.risen = true; this.hp = 2; this.tell("up"); } }
+  clear(many) {
+    const swept = [];
+    for (this.sweep = many; this.sweep && this.front && !this.bulletin; this.sweep--) { const mail = this.front; this.settle(mail, mail.way, POINT * this.gain); swept.push(mail); this.roll(); }
+    if (!this.front) this.sweep = 0;
+    return swept;
+  }
+  /** Nach dem letzten Schlag: Bei 0 steht der Endgegner noch einmal auf, und es bleibt Zeit, ihn zu erwischen. Beim zweiten Mal bleibt er liegen */
+  finish(strength) { this.waiting = null; if (strength > 0 || this.risen) this.end("won"); else { this.risen = true; this.hp = 2; this.time = Math.max(this.time, RISE); this.tell("up"); } }
   /** Nachschlag nach einer Niederlage: Sekunden, und eine Beschwerde wandert in den Schredder */
   more(seconds) {
     if (this.state !== "lost" || !this.front) return false;
@@ -298,6 +315,7 @@ export class Shift {
     if (!boss && this.missed > this.spare) return this.end("lost", "spam");
     if (!this.front) return this.end("won");
     if (this.pause > 0 && (this.pause -= dt) > 0) return;
+    if (this.sweep && !this.bulletin) { this.tell("cast", { spell: "EXPUNGE", strength: 0, swept: this.clear(this.sweep) }); return; }
     this.deaf -= dt;
     if (this.bulletin) {   // Eilmeldung: Der neue Zettel hängt, bevor die nächste Mail kommt
       const [, slot, note] = this.bulletin;
@@ -319,7 +337,7 @@ export class Shift {
   get rest() { return Math.round(Math.max(0, this.time)) * REST; }
 }
 /** Punktgrenzen für zwei und drei Sterne, geeicht mit den Bots aus test_belt.mjs: Ein starker holt in knapp der Hälfte seiner Siege den dritten */
-const STARS = [4100, 5500, 5900, 7900, 7600, 10500, 8900, 8800, 9400, 9700, 9700, 11500, 13100, 13100, 13400, 12200, 11200, 10100, 10400, 10800, 8800, 13600, 13500, 12500, 12500, 10000, 13700, 11600, 9100, 11500, 11400, 12700, 9300, 11200, 12300, 15800];
+const STARS = [4100, 5500, 5900, 7900, 7600, 10500, 11100, 10600, 11200, 11600, 11500, 11500, 15000, 15100, 15400, 14300, 11700, 10600, 11200, 11500, 9700, 15100, 14900, 12500, 14400, 10800, 15100, 13200, 10000, 13100, 11900, 14700, 10100, 11800, 13800, 15800];
 /** Fürs Arbeitszeugnis: [wie sorgfältig, wie schnell]. 0 fehlerlos, 1 fast, 2 hat vor allem echte Post gefressen, 3 hat vor allem Spam durchgelassen. Tempo: 0 sehr, 1 ordentlich, 2 stets bemüht */
 export function grade({ missed, complaints, best }) {
   const slips = missed + complaints;

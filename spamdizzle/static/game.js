@@ -308,7 +308,7 @@ function drawField() {
       if (locked) { chains(ctx, size); ctx.drawImage(run.lock, -size / 2, -size / 2, size, size); }
       if (timer) tagged(ctx, size, timer, clock);
       if (kind >= 0 && kind === match.suspect && !locked) ctx.drawImage(run.stamp, -size / 2, -size / 2, size, size);
-      if (taught) ctx.drawImage(run.pips[taught - 1], -size / 2, -size / 2, size, size);
+      if (taught) ctx.drawImage(run.pips[Math.min(taught, NEED) - 1], -size / 2, -size / 2, size, size);
     }
     ctx.restore();
   }
@@ -1142,7 +1142,7 @@ async function contest(here, last, more = {}) {
     micro ??= await import("./micro.js");
     if (run !== here) return null;
     const how = { pace: course.chapter(run.number) === course.MASH ? 1.25 : Math.min(1.45, 1 + course.step(run.number) * .01), keys: run.keyed, say: text => { here.spoken.textContent = text; } };
-    return await (last ? micro.finale(here.tray, run.number, { ...how, ...last }) : micro.duel(here.tray, { ...how, ...more }));
+    return await (last ? micro.finale(here.tray, last.level || run.number, { ...how, ...last }) : micro.duel(here.tray, { ...how, ...more }));
   } catch (error) {
     console.error(error);
     return last ? -1 : 1;
@@ -1281,6 +1281,7 @@ function keys(event) {
   } else if (event.key === " " || event.key === "Enter") {
     event.preventDefault();
     if (event.repeat) return;   // wer die Taste hält, greift nicht zehnmal zu
+    if (match.cells[cursor].wall) { noise.refuse(); return; }
     if (run.aim) { shoot(cursor); return; }
     run.picked = run.picked ? 0 : run.board[cursor];
     noise.pick();
@@ -1423,7 +1424,7 @@ const drawTrophy = () => { run.trophy.lastChild.textContent = saved.best.length 
 const help = n => course.fresh(saved, n) ? saved.fails[course.chapter(n)] : 0;
 function begin(n, on = false) {
   if (run.fared === "lost") giveUp();
-  if (!on) run.former = course.endless(n) ? saved.endless[course.chapter(n)] : 0;   // der Rekord, den es zu schlagen gilt
+  if (!on) Object.assign(run, { former: course.endless(n) ? saved.endless[course.chapter(n)] : 0, entry: course.place(n) });   // der Rekord, den es zu schlagen gilt, und wo es losging
   run.halt?.abort();   // die Runde davor, falls noch eine läuft
   run.gala?.close();
   run.gala = null;
@@ -1441,7 +1442,7 @@ function begin(n, on = false) {
   run.board = match?.cells.map(({ id }) => id) || [];
   run.aspic = [...match?.aspic || []];
   run.glides = [];
-  Object.assign(run, { score: 0, started: false, going: false, renew: null, busy: true, picked: 0, from: -1, cursor: 27, over: -1, aim: "", taught: [...match?.taught || []], worried: false, wish: null, booked: null, casting: false, speed: 1, feast: false, hurry: false, idle: 0, spare: 0, number: n, bought: 0, failed: false, rigged: "", free: match && known(skill()).includes(perk()) ? perk() : "", tied: false, watched: false, few: 5, refills: 0, halt: null, result: null, extra: null, fed: null, per: 1, pack: false, waved: false });
+  Object.assign(run, { score: 0, started: false, going: false, renew: null, busy: true, picked: 0, from: -1, cursor: [27, 28, 35, 36, 19, 20, 26, 29, 34, 37].find(at => !match?.cells[at].wall) ?? 27, over: -1, aim: "", taught: [...match?.taught || []], worried: false, wish: null, booked: null, casting: false, speed: 1, feast: false, hurry: false, idle: 0, spare: 0, number: n, bought: 0, failed: false, rigged: "", free: match && known(skill()).includes(perk()) ? perk() : "", tied: false, watched: false, few: 5, refills: 0, halt: null, result: null, extra: null, fed: null, per: 1, pack: false, waved: false });
   run.tray.dataset.feast = fair.feast();
   run.needle.style.left = "50%";
   run.aims.replaceChildren(...match ? chips(goals()) : []);
@@ -1467,7 +1468,7 @@ function headline() {
  * Niederlage von vorn anfängt oder geht: Wer Züge nachlegt und doch noch gewinnt, behält die Serie. */
 const bonus = () => skill() < SINCE.expunge ? 0 : Math.min(3, saved.wins);   // ganz am Anfang noch nicht
 function giveUp() {
-  if (!saved.wins) return;
+  if (!saved.wins || course.endless(run.number)) return;   // Endlos endet immer so, das kostet keine Siegesserie
   saved.wins = 0;
   dirty = true;
 }
@@ -1722,7 +1723,7 @@ async function start() {
   say(opener());
   hop();
   if (run.other) return (run.other === "clicker" ? business() : shift()).catch(crash);
-  print(`* 64 EXISTS`);
+  print(`* ${match.cells.filter(({ wall }) => !wall).length} EXISTS`);
   if (match.suspect >= 0) print(`* FILTER ON "${word[dishes[match.suspect]]}"`, "good");
   const all = [...run.pieces.values()];
   for (const piece of all) piece.y -= 9;
@@ -1761,12 +1762,12 @@ async function shift() {
       report(news);
     },
     /** sure: Diesmal bleibt der Endgegner auf jeden Fall liegen */
-    finale: async ({ sure = false } = {}) => {
+    finale: async ({ sure = false, level } = {}) => {
       shout(t("Letzter Schlag!"), "#ff5d73");
       noise.growl();
       Object.assign(here, { final: true, result: { won: true, stars: 1, spare: 0 } });   // Fenster zu heißt gewonnen, siehe book()
       await rest(700);
-      const how = saved.plain || gone() ? 1 : await contest(here, { sure });
+      const how = saved.plain || gone() ? 1 : await contest(here, { sure, level });
       Object.assign(here, { final: false, result: null });
       return how === null ? 1 : Math.abs(how);
     },
@@ -1997,8 +1998,8 @@ function wave() {
 }
 /** Endlos ist auch nur ein Wort: Hier ist Schluss */
 function terminus() {
-  const n = run.number, c = course.chapter(n), far = course.place(n) - 1, best = run.former;
-  card(el("h2", { textContent: t("Endstation") }), ...honours().map(badge), el("p", { className: "score" }, el("strong", { textContent: far ? t("{0} geschafft", plural(far, "Runde", "Runden")) : t("Gleich in Runde 1") })),
+  const n = run.number, c = course.chapter(n), far = course.place(n) - run.entry, best = run.former;
+  card(el("h2", { textContent: t("Endstation") }), ...honours().map(badge), el("p", { className: "score" }, el("strong", { textContent: far ? t("{0} geschafft", plural(far, "Runde", "Runden")) : t("Gleich in Runde {0}", run.entry) })),
     match ? el("p", { textContent: t("Verhungert vor vollem Teller. {0} Kalorien, und der Magen ist trotzdem leer.", number.format(match.score)) }) : null,
     far > best ? el("p", { className: "best-ever", textContent: t("So weit bist du noch nie gekommen.") }) : far && far === best ? el("p", { textContent: t("Genau so weit wie dein Rekord. Die Dose ist beeindruckt, aber nur höflich.") }) : best ? el("p", { textContent: t("Dein Rekord: Runde {0}", number.format(best)) }) : null,
     button(t("Noch mal von vorn"), () => invite((c + 1) * 1000 + 1)), button(t("Andere Spiele"), () => pickChapter(), "plain"));

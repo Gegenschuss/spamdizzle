@@ -2,7 +2,7 @@
 // Alles hängt an der Uhr der Regeln: Wo eine Karte gerade liegt, folgt aus shift.wait, shift.pause und shift.age.
 
 import { foe, paint, picture as drawing } from "./art.js";
-import { CHARGE, EAT, HOLD, NEWS, NOTES, PASS, SPAM, Shift, bars, grade, plan } from "./belt.js";
+import { CHARGE, EAT, GOLD as GAIN, HOLD, LAST, NEWS, NOTES, PASS, SPAM, Shift, bars, grade, plan } from "./belt.js";
 import { COAL, CREAM, DOOR, EATS, FACE, GOLD, GREEN, GREY, INK, MARKS, MOTIF, PINK, RED, SPOT, STEEL, TAIL, WEAR, WHITE, because, describe, dress, note, target } from "./belt-mails.js";
 import { el, graft, number, svg, t } from "./core.js";
 import { WORLD } from "./town.js";
@@ -35,24 +35,24 @@ const SAYINGS = {
 const HAPS = t("HAPS!"), FREE = t("DURCH!"), ASIDE = t("ABLAGE"), HEATS = [t("Läuft!"), t("Akkord!"), t("Fließband!"), t("Dosenrausch!")];
 /** Was in einem Level zum ersten Mal vorkommt */
 const FRESH = {
-  2: t("Neu: Oma. Sie klebt Briefmarken, schreibt mit der Hand und SCHREIT IMMER. Oma darf immer durch."), 3: t("Neu: Dienstanweisungen. Was auf dem Zettel steht, geht vor."),
+  2: t("Neu: Oma. Sie klebt Briefmarken, schreibt mit der Hand und SCHREIT IMMER. Oma darf immer durch."), 3: t("Neu: Dienstanweisungen. Was auf dem Zettel steht, geht vor. Nur Oma steht über jedem Zettel."),
   4: t("Neu: die Briefmarke, oben rechts. Und Schlussverkauf: Gleiches kommt im Dutzend."), 5: t("Neu: Bekannte. Oben links siehst du, wer schreibt."), 6: t("Neu: Akkord. Je mehr Richtige in Folge, desto mehr zählt jede. Und die letzten acht zählen doppelt."),
   7: t("Neu: {0} umkringelt, worauf es ankommt. Sieben Richtige laden den Zauber auf. Und Eilmeldungen: Zettel können sich ändern.", "SEARCH"), 8: t("Neu: zwei Zettel. Streiten sie sich, gilt die höhere Nummer."), 9: t("Neu: Anhänge. Ein Foto ist ein Foto. Ein Zahnrad ist keins."),
   10: t("Neu: das Bauchgefühl von Dieter. Es kennt den Spam, aber nicht die Zettel. Und bei Fremden rät es."), 11: t("Neu: Hausmarken. Auf der Briefmarke klebt, wer wirklich schreibt."), 12: t("Endgegner! Jede richtige Mail trifft ihn. Die Post lädt zeilenweise: Wer früh entscheidet, trifft doppelt. Ein Fehler heilt ihn."),
-  13: t("Neu: falsche Bärte. Wer einen trägt, ist nicht, wer er sagt. Auch Oma nicht."), 14: t("Neu: Wegweiser. Zeigt er auf etwas anderes als das Bild in der Mitte, ist es eine Falle."), 15: t("Neu: Siegel. Ganz ist gut, zerbrochen ist Spam."), 16: t("Neu: Pillen auf Rezept. Und mittags macht die Apotheke, was sie will."),
+  13: t("Neu: falsche Bärte. Wer einen trägt, ist nicht, wer er sagt. Auch Oma nicht."), 14: t("Neu: Wegweiser. Zeigt er auf etwas anderes als das Bild in der Mitte, ist es eine Falle."), 15: t("Neu: Siegel. Ein ganzes ändert nichts, ein zerbrochenes ist Spam."), 16: t("Neu: Pillen auf Rezept. Und mittags macht die Apotheke, was sie will."),
   17: t("Neu: {0} räumt die nächsten Mails richtig weg, Spam in den Bauch und Post ins Fach.", "EXPUNGE"), 18: t("Neu: Seitenwechsel. Nach der Durchsage sitzt Dieter auf der anderen Seite."), 19: t("Neu: die Ablage. Chefpost gehört nach oben. Und zwei Plätze sind frei für alles, bei dem du unsicher bist."), 20: t("Neu: drei Zettel auf einmal. Der Prinz schreibt heute ununterbrochen."),
-  21: t("Neu: Fotos, hinter denen ein Zahnrad steckt. Genau hinschauen."), 22: t("Neu: {0} hält die Uhr an. Und das Fax schickt alles zweimal, einmal davon in Grau.", "IDLE"), 23: t("Neu: Papierpost von 1978. Und ein Adressbuch, in dem jemand umblättert."), 24: t("Endgegner! Der Großrechner ändert die Vorschriften, während du arbeitest. Drei Fehler verzeiht er, jeder heilt ihn."),
-  25: t("Neu: das übergelaufene Adressfeld. Zwei Empfänger sind Post, eine Menschenmenge ist Spam."), 26: t("Neu: ein Praktikant. Er stempelt schon mal vor. Er rät."), 27: t("Neu: Kettenbriefe. Nicht fressen, nicht weiterleiten: ab in die Ablage."), 28: t("Neu: Stromausfall. Du hast eine Lampe, und sie wandert."),
+  21: t("Neu: Fotos, hinter denen ein Zahnrad steckt. Genau hinschauen."), 22: t("Neu: {0} hält die Uhr an. Und das Fax schickt alles zweimal, einmal davon in Grau. Grau ist nie echt, auch Oma nicht.", "IDLE"), 23: t("Neu: Papierpost von 1978. Und ein Adressbuch, in dem jemand umblättert."), 24: t("Endgegner! Der Großrechner ändert die Vorschriften, während du arbeitest. Drei Fehler verzeiht er, jeder heilt ihn."),
+  25: t("Neu: das übergelaufene Adressfeld. Zwei Empfänger ändern nichts, eine Menschenmenge ist Spam."), 26: t("Neu: ein Praktikant. Er stempelt schon mal vor. Er rät."), 27: t("Neu: Kettenbriefe. Nicht fressen, nicht weiterleiten: ab in die Ablage."), 28: t("Neu: Stromausfall. Du hast eine Lampe, und sie wandert."),
   29: t("Neu: ein Zettel, der einen anderen Zettel ungültig macht."), 30: t("Neu: die Speisekarte. Morgens, mittags und abends gilt etwas anderes."), 31: t("Neu: Betriebsprüfung. Solange der Prüfer schaut, zählt alles doppelt."), 32: t("Neu: Wind. Die Post hält nicht still."),
-  33: t("Neu: Kaffeepause. Vier Sekunden geschenkt, danach kommt der ganze Bus auf einmal."), 34: t("Neu: Doktorhüte. Und das Licht flackert, die Rechnung ist wohl auch von gestern."), 35: t("Neu: Zaubertinte. Nach einer guten Sekunde ist sie weg."), 36: t("Endgegner! Der Wikingerchor übertönt alle Worte. Trau nur den Bildern. Zwei Fehler verzeiht er."),
+  33: t("Neu: Kaffeepause. Vier Sekunden geschenkt, danach kommt der ganze Bus auf einmal."), 34: t("Neu: Doktorhüte. Oma hat keinen. Und das Licht flackert, die Rechnung ist wohl auch von gestern."), 35: t("Neu: Zaubertinte. Nach zwei Sekunden ist sie weg."), 36: t("Endgegner! Der Wikingerchor übertönt alle Worte. Trau nur den Bildern. Zwei Fehler verzeiht er."),
 };
 const HOW = { 1: t("Links frisst Dieter den Spam, rechts geht die Post durch. Wischen, Pfeiltasten oder unten antippen.") };
 
-const aimsOf = ({ k, boss, goal }) => boss ? [[t("Endgegner"), foe(LEVEL + k), goal]] : [[t("Spammails"), MOTIF.pill, goal]];
+const aimsOf = ({ at, boss, goal }) => boss ? [[t("Endgegner"), foe(LEVEL + at), goal]] : [[t("Spammails"), MOTIF.pill, goal]];
 /** Für die Karte vor dem Level. per: so viele Sekunden bringt eine Hilfe aus dem Vorrat */
 export function brief(k) {
   const one = plan(k), rules = one.notes.map(name => note(name).text);
-  return { how: HOW[k] || `${rules.length ? t("Heute gilt: {0}.", rules.join(" · ")) : t("Spam fressen, Post durchlassen.")} ${one.boss ? "" : t("Höchstens {0} Spammails dürfen dir entwischen.", one.spam - one.goal)}`.trim(), count: one.time, label: t("Sekunden"), per: 15, aims: aimsOf(one), fresh: FRESH[k] };
+  return { how: HOW[k] || `${rules.length ? t("Heute gilt: {0}.", rules.join(" · ")) : t("Spam fressen, Post durchlassen.")} ${one.boss ? "" : t("Höchstens {0} Spammails dürfen dir entwischen.", one.spam - one.goal)}`.trim(), count: one.time, label: t("Sekunden"), per: 15, aims: aimsOf(one), fresh: k === LAST + 1 ? t("Neu: Der Dienstplan wechselt jeden Tag, und in jeder fünften Runde wartet ein Endgegner.") : FRESH[k] };
 }
 
 // --- Bilder ---
@@ -194,7 +194,7 @@ export class Round {
     this.orders = this.pin_up();
     stage.append(this.canvas, this.voice, this.buttons, this.orders);
     this.done = new Promise(done => { this.finish = done; });
-    g.fed?.(n => { const took = this.gone ? 0 : this.shift.feed(n); if (took) { this.sound("star", 3); this.say("gold", true); } return took; });
+    g.fed?.(n => { const took = this.gone ? 0 : this.shift.feed(n); if (took) { this.sound("star", 3); this.say("gold", true); this.loud(`+${took * GAIN} ${t("Sekunden")}`, { size: 44, fill: MINT, long: 1.3 }); } return took; });
     this.listen();
     this.fit();
     this.show();
@@ -284,7 +284,8 @@ export class Round {
       if (!held && performance.now() - born > 260) act();   // die Taste, die eben noch die Karte geschlossen hat, zählt nicht
     });
     this.on(globalThis, "keyup", event => this.keys.delete(event.key));
-    this.on(globalThis, "blur", () => { this.keys.clear(); this.hold = null; });
+    this.on(globalThis, "blur", () => { this.keys.clear(); this.hold = null; this.away = true; });
+    for (const kind of ["focus", "pointerdown", "keydown"]) this.on(globalThis, kind, () => this.back(), true);
     if (this.g.signal) this.on(this.g.signal, "abort", () => this.close());
   }
   /** Was auf dieser Seite sitzt. Nach einem Seitenwechsel ist es andersherum. */
@@ -298,6 +299,9 @@ export class Round {
     else if (y > 560) this.decide(this.side(x - WIDE / 2));
     else if (this.shift.plan.seats && x > 508 && y > 210 && y < 430) this.decide(HOLD);
   }
+  /** Das Fenster hat wieder die Aufmerksamkeit */
+  back() { this.away = false; }
+  get foe() { const { at, round } = this.shift.plan; return !round && this.g.foe || foe(LEVEL + at); }
   decide(to) { if (this.shift.state !== "play" || this.g.paused?.()) return; if (this.shift.decide(to)) this.heard(this.shift.step(0)); }
   cast() {
     if (this.g.paused?.() || !this.shift.cast()) return;
@@ -320,7 +324,7 @@ export class Round {
     if (said === this.told) return;
     this.told = said;
     const [[name, shapes]] = aimsOf(shift.plan);
-    this.g.show?.({ count, score: shift.score + (this.paid || 0), aims: [[name, shift.plan.boss && this.g.foe || shapes, shift.left]], bar: this.bar });
+    this.g.show?.({ count, score: shift.score + (this.paid || 0), aims: [[name, shift.plan.boss ? this.foe : shapes, shift.left]], bar: this.bar });
     const hurry = shift.state === "play" && (shift.time < 9 || shift.gain > 3);
     if (hurry !== this.hurry) this.g.hurry?.(this.hurry = hurry);
     this.g.mood?.(shift.heat);
@@ -350,7 +354,7 @@ export class Round {
     const [x, y] = to === HOLD ? [520, 250] : [this.spot(to)[0], 690];   // über Mund und Klappe, nicht über der nächsten Mail
     this.word(x, y, `+${number.format(points)}`, { size: 30 + this.shift.gain * 5, fill: times > 1 || to === HOLD ? GOLD : to === EAT ? "#ffd0d8" : MINT, long: .7 });
     this.badge = 1;
-    if (mail.gold) { this.loud(t("Echter Spam! +5 Sekunden"), { size: 40, long: 1.3 }); this.sound("cash"); this.fluff.burst(...HOME, [GOLD, WHITE], 40, 420); }
+    if (mail.gold) { this.loud(t("Echter Spam!"), { size: 44, long: 1.3 }); this.sound("cash"); this.fluff.burst(...HOME, [GOLD, WHITE], 40, 420); }
     if (this.shift.plan.boss) this.balls.push({ x, y: 600, age: 0, big: early });
   }
   on_gain({ gain }) {
@@ -363,6 +367,7 @@ export class Round {
   }
   on_wrong({ mail, to }) { this.launch(mail, to, false); }
   on_ready() { this.sound("born"); if (!this.fluff.words.some(one => one.lane)) this.loud(t("Zauber bereit!"), { size: 36, fill: MINT, long: 1.2 }); }
+  on_spurt() { this.loud(t("Schlussspurt! Alles ×2"), { size: 46, fill: PINK, long: 1.4 }); this.sound("star", 2); }
   on_cast({ spell, swept }) {
     this.sound("magic"); this.say(spell, true); this.glad = .6;
     if (spell === "IDLE") this.loud(t("Die Uhr steht!"), { size: 46, fill: "#9cd8ff" });
@@ -380,7 +385,7 @@ export class Round {
     this.voice.textContent = `${slot < 0 ? t("Durchsage") : t("Eilmeldung")}: ${note(name).text}`;
   }
   on_redial() { this.sound("dial"); this.loud(t("Besetzt! Noch mal von vorn"), { size: 34, fill: PINK }); }
-  on_down() { this.sound("alarm"); this.shake = 1; this.ask(new Promise(done => setTimeout(done, 450)).then(() => this.gone ? 0 : this.g.finale({ sure: Boolean(this.shift.risen) })), strength => this.shift.finish(strength)); }
+  on_down() { this.sound("alarm"); this.shake = 1; this.ask(new Promise(done => setTimeout(done, 450)).then(() => this.gone ? 0 : this.g.finale({ sure: Boolean(this.shift.risen), level: LEVEL + this.shift.plan.at })), strength => this.shift.finish(strength)); }
   on_up() { this.g.shout?.(t("Steht wieder auf!"), PINK); this.shake = 1; }
   on_won() {
     this.ending = 1.5; this.say("won", true); this.glad = 9;
@@ -421,7 +426,8 @@ export class Round {
     const dt = Math.min(.05, (now - this.last) / 1000 || 0), { shift } = this;
     this.last = now;
     if (this.stage.clientWidth !== this.wide || this.stage.clientHeight !== this.tall) this.fit();
-    if (this.g.paused?.() && this.painted) return;
+    if ((this.g.paused?.() || this.away) && this.painted) { this.held = true; return; }
+    if (this.held) { this.held = false; shift.pause = Math.max(shift.pause, .5); }   // eine Atempause, bis man wieder im Bild ist
     this.painted = true;
     this.clock += dt;
     const row = shift.row;
@@ -613,7 +619,7 @@ export class Round {
     const { ctx: c, shift: { plan: { look }, age, help }, calm, clock } = this;
     if (!["lamp", "flicker", "fade"].includes(look)) return;
     c.save(); c.translate(x, y); c.rotate(turn); c.beginPath(); c.roundRect(-W / 2, -H / 2, W, H, 18); c.fillStyle = "#1d0a16";
-    if (look === "fade") { c.fillStyle = "#fdf3da"; c.globalAlpha = clamp((age - (help > 1 ? 2.4 : 1.3)) / .4) * .96; c.fill(); }
+    if (look === "fade") { c.fillStyle = "#fdf3da"; c.globalAlpha = clamp((age - (help > 1 ? 2.6 : 1.6)) / .6) * .96; c.fill(); }
     else if (calm) { c.globalAlpha = .28; c.fill(); }
     else if (look === "flicker") { const beat = clock % 2.6; c.globalAlpha = beat < .8 ? Math.sin(beat / .8 * Math.PI) * .93 : 0; c.fill(); }
     else {   // die Lampe wandert in einer liegenden Acht über die Karte
@@ -733,7 +739,7 @@ export class Round {
     c.restore(); c.globalAlpha = 1;
   }
   boss() {
-    const { ctx: c, shift, clock, calm } = this, shapes = this.g.foe || foe(LEVEL + this.k), big = this.drawn("boss", 92, 92, p => icon(p, shapes, 0, 0, 152, true)), part = shift.hp / shift.plan.goal, shown = this.seen = (this.seen ?? 1) + (part - (this.seen ?? 1)) * .14;
+    const { ctx: c, shift, clock, calm } = this, shapes = this.foe, big = this.drawn("boss", 92, 92, p => icon(p, shapes, 0, 0, 152, true)), part = shift.hp / shift.plan.goal, shown = this.seen = (this.seen ?? 1) + (part - (this.seen ?? 1)) * .14;
     this.put(big, 300 + (calm ? 0 : Math.sin(clock * 60) * 8 * this.sore), 74 + (calm ? 0 : Math.sin(clock * 2) * 3), shift.hp > 0 ? 0 : .4, 1 + this.sore * .1);
     c.fillStyle = INK; c.beginPath(); c.roundRect(206, 2, 188, 20, 10); c.fill(); if (shown > .02) { c.fillStyle = part < .3 ? RED : PINK; c.beginPath(); c.roundRect(210, 6, 180 * shown, 12, 6); c.fill(); }
   }

@@ -1,9 +1,9 @@
 // Klickbetrug auf dem Bildschirm: die Firma, die angebissen wird, das Regal mit Helfern und Ausbauten und alles, was dazwischenfunkt. Das Gewimmel macht clicker-crowd.js.
 
 import { ART, CREAM, INK, LETTER, paint, sheet } from "./art.js";
-import { FLOORS, HIGH, HOME, LAST, PERKS, SINCE, SPELLS, STAFF, STARS, TIERS, WIDE, Works } from "./clicker.js";
+import { FLOORS, HIGH, HOME, LAST, PERKS, SHOWS, SINCE, SPELLS, STAFF, STARS, TIERS, WIDE, Works } from "./clicker.js";
 import { Crowd, FLOOR } from "./clicker-crowd.js";
-import { ALL, AWAY, BROKE, BUILT, EFFECT, FAKES, GEAR, GIFT, GOLD, GOLDEN, LINES, MEMO, NEWS, PERK, PLEAS, SIGNS, TIN, TROUPE, WHITE, WOOD, digits, firmOf, portrait, ruleOf, short, unit } from "./clicker-firms.js";
+import { ALL, AWAY, BROKE, BUILT, EFFECT, FAKES, GEAR, GIFT, GOLD, GOLDEN, LINES, MEMO, MISSED, NEWS, PARTY, PERK, PLEAS, SIGNS, TIN, TROUPE, WHITE, WOOD, digits, firmOf, portrait, ruleOf, short, unit } from "./clicker-firms.js";
 import { el, number, plural, t } from "./core.js";
 import { dice } from "./match.js";
 
@@ -139,7 +139,14 @@ export async function play(stage, k, g) {
       if (kind === "shred") { crowd.glitter(one.x, one.y, 24); word(one.x, one.y, t("Geschreddert"), { size: 28 }); }
       if (kind === "letter") { noise.refuse(); sad = 1.6; word(one.x, one.y - 20, t("Das war Omas Brief!"), { size: 34, fill: OUCH, long: 1.4 }); say("letter", true); }
       if (kind === "post") { noise.letter(true); glad = 1; word(WIDE / 2, 200, t("Oma hat Geld beigelegt"), { size: 32, fill: HAPPY, long: 1.3 }); say("post"); }
-      if (kind === "spawn") { if (one.what === "letter") { noise.letter(false); voice.textContent = t("Omas Brief kommt, loslassen"); } else voice.textContent = one.what === "fake" ? t("Köder mit Sternchen: {0}", text(FAKES, one)) : t("Köder: {0}", text(GOLDEN, one)); }
+      if (kind === "show") { const [title, how, , shapes] = PARTY[one.name]; noise.alarm(); shake = calm ? 0 : 1; g.shout(title, GOLD); voice.textContent = `${title} ${how}`; note(how, 5, title); later = null; picture("prop" + one.name, 92, shapes); }
+      if (kind === "prop") { noise.pick(); mouth = .18; crowd.glitter(one.x, one.y, 10, .7); if (one.got % (w.show?.way === "rush" ? 5 : 1) === 0) word(one.x, one.y - 30, `${one.got}/${SHOWS[one.name][1]}`, { size: 30, fill: GOLD }); if (w.show?.way === "rush" || one.name === "calendar") sheetsOff.push({ x: one.x, y: one.y, vx: rand(-190, 190), vy: rand(-380, -200), turn: rand(-5, 5), age: 0 }); }
+      if (kind === "shown") {
+        const words = one.won ? PARTY[one.name][2] : MISSED.replace("{0}", one.got).replace("{1}", one.want);
+        if (one.won) { noise.cheer(2); glad = 2; crowd.glitter(WIDE / 2, 250, 70, 1.6); shake = calm ? 0 : .8; word(WIDE / 2, 230, t("Alle erwischt!"), { size: 52, fill: GOLD, long: 1.6, rise: 20 }); word(WIDE / 2, 288, "+" + short(one.much), { size: 34, fill: HAPPY, long: 1.6, rise: 20 }); }
+        voice.textContent = words; if (one.won || one.got) note(words, 4, PARTY[one.name][0]);
+      }
+      if (kind === "spawn" && one.what !== "prop") { if (one.what === "letter") { noise.letter(false); voice.textContent = t("Omas Brief kommt, loslassen"); } else voice.textContent = one.what === "fake" ? t("Köder mit Sternchen: {0}", text(FAKES, one)) : t("Köder: {0}", text(GOLDEN, one)); }
       if (kind === "memo") { note(MEMO[one.trick].replace("{0}", GEAR[STAFF[one.who]][0]), 4); noise.letter(true); }
       if (kind === "strike") { noise.alarm(); memo.hidden = true; obstacle(one); }
       if (kind === "over") obstacle();
@@ -311,6 +318,14 @@ export async function play(stage, k, g) {
     if (fake) { ctx.beginPath(); ctx.roundRect(40, -54, 88, 26, 6); ctx.fillStyle = WHITE; ctx.fill(); ctx.lineWidth = 3; ctx.stroke(); lines(t("Anzeige"), 84, -40, 80, 20); }
     ctx.restore();
   }
+  /** Was beim Großereignis zu erwischen ist. Taucht es auf, wächst es heraus, und bevor es verschwindet, schrumpft es. */
+  let sheetsOff = [];
+  function prop({ name, x, y, vx, age, life }) {
+    const grow = calm ? 1 : Math.min(1, age * 6, Math.max(0, life - age) * 4 + .2);
+    ctx.save(); ctx.translate(x, y + (vx && !calm && name !== "bank" && name !== "copier" ? -Math.abs(Math.sin(age * 9)) * 14 : 0)); ctx.scale(grow, grow);
+    if (!calm) ctx.rotate(name === "bank" || name === "copier" ? age * Math.sign(vx) * 3 : Math.sin(age * (vx ? 9 : 26)) * .12);
+    ctx.beginPath(); ctx.arc(0, 0, 50, 0, 7); ctx.fillStyle = "#ffffffd0"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 10; ctx.stroke(); ctx.strokeStyle = GOLD; ctx.lineWidth = 5; ctx.stroke(); ctx.drawImage(picture("prop" + name, 92, PARTY[name][3]), -39, -39, 78, 78); ctx.restore();
+  }
   /** Der wandernde Link. Wer ihn trifft, sieht ihn leuchten */
   function link() {
     const [x, y] = w.link, word = t("abmelden"), hit = (w.held || w.coast > 0) && w.onLink;
@@ -321,6 +336,7 @@ export async function play(stage, k, g) {
   }
   /** Was gerade gilt, steht in einer ruhigen Zeile über dem Regal */
   function status() {
+    if (w.show) return [`${PARTY[w.show.name][0]} ${w.show.got}/${w.show.want}, ${t("noch {0} s", Math.max(0, Math.ceil(w.show.until - w.clock)))}`, GOLD];
     if (w.leak > 0) return [t("Abo-Falle: Die Hälfte geht an die Firma"), OUCH];
     if (w.turbo > 0) return [t("Turbo: alles zählt dreifach"), GOLD];
     if (w.idle > 0) return [t("IDLE: alle schaffen doppelt so viel, noch {0} s", Math.ceil(w.idle)), HAPPY];
@@ -369,9 +385,12 @@ export async function play(stage, k, g) {
     // Ab hier liegt alles vorn, was man treffen oder lesen soll
     if (!gone && slide > .9) link();
     for (const one of w.things) {
+      if (one.kind === "prop") { prop(one); continue; }
       if (one.kind !== "letter") { banner(one); continue; }
       ctx.save(); ctx.translate(one.x, one.y + (calm ? 0 : Math.sin(one.age * 4) * 7)); if (!calm) ctx.rotate(Math.sin(one.age * 5) * .12); ctx.beginPath(); ctx.arc(0, 0, 56, 0, 7); ctx.fillStyle = "#ffffffaa"; ctx.fill(); ctx.drawImage(picture("letter", 96, LETTER), -48, -48, 96, 96); ctx.restore();
     }
+    sheetsOff = sheetsOff.filter(one => (one.age += dt) < 1.4).slice(-24);
+    for (const one of sheetsOff) { one.x += one.vx * dt; one.y += one.vy * dt; one.vy += 700 * dt; ctx.save(); ctx.translate(one.x, one.y); if (!calm) ctx.rotate(one.age * one.turn); ctx.globalAlpha = Math.min(1, (1.4 - one.age) * 3); ctx.drawImage(picture("propcalendar", 92, PARTY.calendar[3]), -23, -23, 46, 46); ctx.restore(); }
     const [px, py] = w.point;
     if (stab > 0 || w.held) { ctx.save(); ctx.translate(px + 30, py + 36 - (calm ? 0 : stab * 14)); ctx.rotate(-.5); ctx.drawImage(picture("fork", 74, GEAR.fork[2]), -37, 0, 74, 74); ctx.restore(); }
     if (keyed && !w.at) { ctx.beginPath(); ctx.arc(px, py, 22, 0, 7); ctx.moveTo(px - 32, py); ctx.lineTo(px + 32, py); ctx.moveTo(px, py - 32); ctx.lineTo(px, py + 32); ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.stroke(); ctx.strokeStyle = CREAM; ctx.lineWidth = 3; ctx.stroke(); }

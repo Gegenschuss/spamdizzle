@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 globalThis.document = { documentElement: { lang: "de", dataset: {}, classList: { contains: () => false } } };   // belt-view.js braucht beim Laden nur die Sprache
-const { BOOKS, CHARGE, EAT, GOLD, HOLD, HOUSE, LAST, NEWS, NOTES, NUGGETS, PASS, SEATS, SICK, SPAM, STEPS, Shift, bars, grade, judge, plan, read } = await import("../spamdizzle/static/belt.js");
+const { BOOKS, CHARGE, EAT, GOLD, HOLD, HOUSE, LAST, NEWS, NOTES, NUGGETS, PASS, SEATS, SICK, SPAM, STEPS, Shift, bars, grade, judge, plan, read, roster } = await import("../spamdizzle/static/belt.js");
 const { FACE, MOTIF, SPOT, TAIL, WEAR, because, describe, dress, note, target } = await import("../spamdizzle/static/belt-mails.js");
 const { brief, paper } = await import("../spamdizzle/static/belt-view.js");
 const { dice } = await import("../spamdizzle/static/match.js");
@@ -30,11 +30,11 @@ function game(k, bot, seed, more) {
     if (shift.waiting) { const strength = Math.floor(random() * 3); if (shift.waiting === "spell") shift.release(strength); else shift.finish(strength); continue; }
     const mail = shift.front, rules = shift.notes.length;
     if (mail && mail.id !== id) {
-      id = mail.id; at = (slow + .1 * rules) * form * (.75 + random() * .5) * (mail.rush ? .7 : 1) * (shift.beam ? .85 : 1) + (look === "lamp" ? .3 : 0) + (shift.flipped ? .08 : 0);
+      id = mail.id; at = (slow + .1 * rules) * form * (.75 + random() * .5) * (mail.rush ? .7 : 1) * (shift.beam ? .85 : 1) + (look === "lamp" ? .3 : look === "flicker" ? .25 : 0) + (shift.flipped ? .08 : 0);
       if (load) at = Math.max(at * .8, (mail.scan > 0 ? row[mail.field] : 1.15 - row[mail.field]) * load + at * .3);
     }
     if (mail && shift.wait <= 0 && shift.age >= at) {
-      const wrong = random() < (slip + .01 * rules + (look === "fade" && at > 1.7 ? .03 : 0) + (shift.flipped ? .015 : 0)) * Math.sqrt(form) * (shift.beam ? .4 : 1), motif = SPAM.includes(mail.motif) ? EAT : PASS, gut = shift.feel(mail);
+      const wrong = random() < (slip + .01 * rules + (look === "fade" && at > 2.2 ? .4 : 0) + (shift.flipped ? .015 : 0)) * Math.sqrt(form) * (shift.beam ? .4 : 1), motif = SPAM.includes(mail.motif) ? EAT : PASS, gut = shift.feel(mail);
       if (BOTS[bot] && shift.ready && random() < .5) { shift.cast(); continue; }
       if (BOTS[bot] && wrong && shift.seats && random() < .4) shift.decide(HOLD);
       else shift.decide({ left: EAT, right: PASS, turns: [EAT, PASS][turn++ % 2], gut: gut === 2 ? EAT : gut === 0 ? PASS : motif, motif }[bot] || (wrong ? mail.way === HOLD ? EAT : other(mail.way) : mail.way));
@@ -63,7 +63,7 @@ const tests = {
   every_level() {
     for (const k of [...ALL, ...ENDLESS]) {
       const { notes, news, plain, lure, held, spam, many, goal, boss, time, seats, holds, letters } = plan(k), name = named(k), [two, three] = bars(k);
-      assert.equal(boss, BOSSES.includes(k), name);
+      assert.equal(boss, k > LAST ? (k - LAST) % 5 === 0 : BOSSES.includes(k), name);
       assert.ok(notes.length < 4 && time > 20 && two > 0 && three > two && letters > 1, name);
       for (const one of [...notes, ...news.filter(([, slot, text]) => slot >= 0 && text).map(one => one[2])]) assert.ok(NOTES[one] && note(one).text, `${name}: ${one}`);
       for (const text of [...plain, ...lure, ...held]) { const { motif, from, mark, tail, link } = read(text); assert.ok(MOTIF[motif] && FACE[from] && (!mark || FACE[mark]) && (!tail || TAIL[tail]) && MOTIF[link], `${name}: ${text}`); }
@@ -72,6 +72,20 @@ const tests = {
       assert.ok(many - spam >= 5 && (many - spam) / many >= .25, `${name}: genug echte Post`);
       assert.ok(!holds || seats === SEATS, `${name}: Ablage`);
     }
+  },
+  /** Endlos: ruhiger Anfang, jede fünfte Runde ein Endgegner, sonst alles einmal, bevor sich etwas wiederholt, und morgen anders */
+  endless_roster() {
+    const days = [20813, 20814, 20815].map(day => Array.from({ length: 48 }, (_, i) => roster(i + 1, day)));
+    for (const list of days) {
+      assert.ok(list.slice(0, 3).every(k => k > 6 && k < 19 && k !== 12), list.slice(0, 3).join());
+      assert.deepEqual(list.filter((_, i) => i % 5 === 4), [12, 24, 36, 12, 24, 36, 12, 24, 36]);
+      const small = list.filter((_, i) => i % 5 !== 4).slice(0, 27); assert.equal(new Set(small).size, 27);
+    }
+    assert.notDeepEqual(days[0], days[1]); assert.notDeepEqual(days[1].slice(0, 3), days[2].slice(0, 3)); assert.deepEqual(plan(LAST + 5), plan(LAST + 5)); assert.ok(plan(LAST + 5).boss && !plan(LAST + 1).boss);
+  },
+  /** Ein Motiv sagt nicht zweimal hintereinander dasselbe */
+  subjects_take_turns() {
+    for (const k of [6, 10, 13, 22]) { const seen = {}; for (const mail of deck(new Shift(k, { seed: k }))) { const { subject } = dress(mail); if (mail.from === "oma" || mail.wear || mail.copy || mail.tail === "clock") continue; assert.notEqual(subject, seen[mail.motif], named(k)); seen[mail.motif] = subject; } }
   },
   every_deck() {
     for (const k of [...ALL, ...ENDLESS]) for (let seed = 1; seed < 9 && !plan(k).boss; seed++) {
@@ -156,19 +170,20 @@ const tests = {
     const search = load(7, { spell: "SEARCH" }); search.release(2); assert.equal(search.beam, 8); put(search, search.front.way); assert.equal(search.beam, 7);
     const purge = load(17, { spell: "EXPUNGE" }), { right } = purge; purge.release(1); assert.equal(purge.right, right + 4); assert.equal(told(purge.step(0), "cast")[0].swept.length, 4); assert.equal(purge.complaints + purge.missed, 0);
     const idle = load(22, { spell: "IDLE" }); idle.release(0); wait(idle); const { time } = idle; for (let i = 0; i < 100; i++) idle.step(.02); assert.equal(idle.time, time); for (let i = 0; i < 300; i++) idle.step(.02); assert.ok(idle.time < time);
-    const news = stack(17, Array(9).fill("pill"), { spell: "EXPUNGE", news: [[2, 0, "pills"]] }); news.charge = CHARGE; news.cast(); news.release(2); assert.equal(news.right, 2, "vor einer Eilmeldung ist Schluss");
+    const news = stack(17, Array(9).fill("pill"), { spell: "EXPUNGE", news: [[2, 0, "pills"]] }); news.charge = CHARGE; news.cast(); news.release(2); assert.equal(news.right, 2, "erst kommt die Eilmeldung"); for (let i = 0; i < 100 && news.right < 5; i++) news.step(.02); assert.deepEqual([news.right, news.complaints + news.missed, news.sweep], [5, 0, 0], "danach geht es weiter");
+    const early = stack(17, Array(9).fill("pill"), { spell: "EXPUNGE" }); early.charge = CHARGE; early.decide(EAT); assert.ok(early.wait > 0 && early.decide(EAT) && early.cast()); early.release(0); wait(early); early.step(.02); assert.equal(early.right, 4, "eine vorgemerkte Entscheidung verfällt");
   },
   nuggets() {
-    const shift = new Shift(4, { seed: 3 }), { time } = shift, many = shift.open; assert.equal(shift.feed(2), 2); assert.equal(shift.feed(5), NUGGETS - 2); assert.equal(shift.feed(1), 0); assert.equal(shift.open, many + NUGGETS);
+    const shift = new Shift(4, { seed: 3 }), { time } = shift, many = shift.open; assert.equal(shift.feed(2), 2); assert.equal(shift.feed(5), NUGGETS - 2); assert.equal(shift.time, time + NUGGETS * GOLD, "die Sekunden gibt es sofort"); assert.equal(shift.feed(1), 0); assert.equal(shift.open, many + NUGGETS);
     shift.begin(); wait(shift); while (!shift.front.gold) put(shift, shift.front.way);
-    assert.equal(shift.feel(shift.front), 2); const before = shift.time; put(shift, EAT); assert.ok(shift.time > before + GOLD - 1 && time > 0);
+    assert.equal(shift.feel(shift.front), 2); const { eaten } = shift; put(shift, EAT); assert.equal(shift.eaten, eaten + 2, "echter Spam zählt doppelt");
     const boss = new Shift(24, { seed: 3 }), { ids } = boss; boss.feed(1); assert.equal(boss.ids, ids, "goldene Mails verschieben keine Eilmeldung");
   },
   bosses() {
     for (const k of BOSSES) {
       const shift = new Shift(k, { seed: 2 }); shift.begin(); wait(shift); shift.age = 1; const { hp } = shift; put(shift, shift.front.way); assert.equal(shift.hp, hp - 1, named(k));
       shift.age = 1; put(shift, shift.front.way === HOLD ? EAT : other(shift.front.way)); assert.ok(shift.hp > hp - 2 && shift.complaints === 1 && shift.missed === 0, named(k));
-      shift.hp = 1; shift.age = 1; put(shift, shift.front.way); shift.step(.02); assert.equal(shift.waiting, "finale"); shift.finish(0); assert.equal(shift.hp, 2); assert.equal(shift.state, "play");
+      shift.hp = 1; shift.age = 1; put(shift, shift.front.way); shift.step(.02); assert.equal(shift.waiting, "finale"); shift.time = .2; shift.finish(0); assert.equal(shift.hp, 2); assert.equal(shift.state, "play"); assert.ok(shift.time >= 5, "es bleibt Zeit für den zweiten Versuch");
       shift.hp = 0; shift.step(.02); shift.finish(0); assert.equal(shift.state, "won", "beim zweiten Mal bleibt er liegen");
     }
     const modem = new Shift(12, { seed: 2 }); modem.begin(); wait(modem); const { hp } = modem; put(modem, modem.front.way); assert.equal(modem.hp, hp - 2, "früh trifft doppelt");

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { $, clock, errors, fireWindow, load, run, waitingFrames, windowListeners } from "./stage.mjs";
 
-const { EXTRA, FIRMS, FLOORS, HARD, HOME, LAST, SHAPE, SINCE, SPELLS, STAFF, TIERS, Works, sane } = await import("../spamdizzle/static/clicker.js");
+const { EXTRA, FIRMS, FLOORS, HARD, HOME, LAST, SHAPE, SHOWS, SINCE, SPELLS, STAFF, TIERS, Works, sane } = await import("../spamdizzle/static/clicker.js");
 const HOUR = 3600, near = (a, b, why) => assert.ok(Math.abs(a - b) <= Math.abs(b) * 1e-9 + 1e-6, `${why}: ${a} statt ${b}`);
 const minimal = n => () => (n = (n * 16807) % 2147483647) / 2147483647;
 /** Spielt, bis firms Firmen pleite sind. own: Klickt der Bot auch selbst? greedy: kauft immer das Teuerste, was gerade geht */
@@ -171,6 +171,26 @@ const TESTS = {
       for (let i = 0; i < 400; i++) w.step(.1);
       assert.ok(!w.dull || w.dull.until > w.clock); assert.ok(!w.block || w.block.until > w.clock, trick);
     }
+  },
+  big_events() {   // zweimal je Firma, nie neben einer Schikane, und wer nur zusieht, verliert nichts
+    const seen = {}, idle = works({ firms: 11, watch: (w, events) => {
+      assert.ok(!w.show || !w.block && !w.memo);
+      for (const { kind, name, won, much } of events) { if (kind === "show") (seen[w.firm] ??= []).push(name); if (kind === "shown") assert.ok(!won && much === 0); }
+    } });
+    assert.deepEqual(Object.keys(seen).map(Number), Object.keys(SHOWS).map(name => FIRMS.findIndex(([one]) => one === name) + 1)); assert.ok(Object.values(seen).every(names => names.length <= 2 && names.every(name => name === names[0])), JSON.stringify(seen));
+    assert.ok(Object.values(seen).filter(names => names.length === 2).length >= 5, JSON.stringify(seen)); assert.ok(!("show" in idle.w.save(1)) && !("due" in idle.w.save(1)));
+    for (const name of Object.keys(SHOWS)) for (const eager of [true, false]) {
+      const firm = FIRMS.findIndex(([one]) => one === name) + 1, w = middle({ firm, part: .3 }), all = []; w.due = true; w.nextMemo = 1e9; w.at = [...HOME];
+      for (let i = 0; i < 400; i++) {
+        w.eaten = w.whole * .3; if (i) w.due = false; all.push(...w.step(.05));
+        if (eager && w.show?.way === "rush") w.press(true);
+        if (eager) for (const one of w.things) if (one.kind === "prop" && one.age > .5) w.grab(one);
+      }
+      const end = all.filter(({ kind }) => kind === "shown"), got = all.filter(({ kind }) => kind === "prop");
+      assert.equal(end.length, 1); assert.equal(end[0].won, eager, name); assert.equal(got.length, eager ? SHOWS[name][1] : 0); assert.ok(!w.things.some(({ kind }) => kind === "prop") && !w.show);
+      const paid = got.reduce((sum, { much }) => sum + much, end[0].much); assert.ok(paid <= w.flow * 60, `${name}: ${paid / w.flow} s`);
+    }
+    const w = middle({ firm: 6, part: .3 }); w.due = true; w.step(.1); assert.ok(w.show); w.earn(w.whole); assert.ok(!w.show && !w.due && w.firm === 7);   // pleite mitten im Ereignis
   },
   nothing_comes_too_early() {
     const w = works({ firms: 1 }).w; assert.deepEqual(Object.keys(SINCE).filter(what => w.has(what)).sort(), ["IDLE", "gold", "letter"]);

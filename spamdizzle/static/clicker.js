@@ -40,6 +40,9 @@ export const SINCE = { gold: 1, letter: 2, IDLE: 2, cookie: 3, many: 3, EXPUNGE:
 export const PERKS = { clerk: 1, twice: 2, card: 3 }, HARD = 6;   // Prokurist, zwei Hausregeln je Firma, eine neue Sorte. Ab der sechsten halten die Firmen jedes Mal mehr aus
 export const SPELLS = ["IDLE", "EXPUNGE", "SEARCH"], REST = [200, 200, 220];   // so viele Sekunden, bis sie wieder gehen
 const TRICKS = { cookie: 14, captcha: 16, decoy: 14, price: 18 }, WARN = 4, AGAIN = 60, PRIZE = 3;   // Schikanen und wie lange sie dauern. Jede geht von allein vorbei, keine hält die Klicks auf. Wer sie wegräumt, bekommt so viele Sekunden Ertrag
+/** Großereignisse zum Mitmachen, zweimal je Firma: was zu tun ist, wie oft. pop: taucht auf und verschwindet. fall: fliegt im Bogen heraus. swarm: rennt vorbei. rush: die Firma selbst, so schnell es geht */
+export const SHOWS = { support: ["pop", 10], bank: ["fall", 12], pyramid: ["swarm", 10], calendar: ["rush", 55], giant: ["pop", 12], copier: ["fall", 14], palace: ["swarm", 12] };
+const SHOWTIME = 16, SHOWN = [1, 3], EVERY = { pop: .85, fall: .75, swarm: .8 }, CATCH = .8, ALLOF = 20, DROP = 640, HALF = 46;   // so lange, auf welchen Etagen, wie dicht, so viele Sekunden Ertrag je Treffer und wenn alle erwischt sind. Wer nur zusieht, verliert nichts
 const AWAY = 8 * 3600, DOZE = .5, NEARLY = .996, MAIL = 30, MAILS = 20;   // so lange wird allein weitergearbeitet, so schnell, und bis kurz vor Schluss. Eine echte Spammail bringt so viele Sekunden Ertrag, höchstens so viele zählen auf einmal
 const HEAP = .15, WEEK = 20, ROOM = 4;   // so viel mehr bringt alles bei vollem Trümmerhaufen, so lange ist im Kalender eine Sorte dran, so viele Sorten passen in den Großrechner
 
@@ -49,7 +52,7 @@ export class Works {
     const { part, ...old } = sane(saved) || sane({ v: 1 });
     Object.assign(this, old, { random: dice(seed), stars: Math.max(0, Math.min(324, Number(stars) || 0)), calm, events: [] });
     this.eaten = this.whole * part;
-    Object.assign(this, { at: null, aim: [HOME[0], HOME[1] + 60], steered: -9, held: false, coast: 0, wait: 0, lick: 1, last: -1, clock: 0, spot: [...HOME], link: [...HOME], angle: this.random() * 6, things: [], ids: 0, nextGold: 14, nextFake: 70, nextLetter: 40, nextMemo: 40, nextBuy: 1, heap: 0, turbo: 0, idle: 0, leak: 0, block: null, memo: null, dull: null, trick: "", waiting: null, copies: 0, bought: -99, shown: {}, gift: Object.fromEntries(Object.entries(GIFTS).map(([name, every]) => [name, every * .4])) });
+    Object.assign(this, { at: null, aim: [HOME[0], HOME[1] + 60], steered: -9, held: false, coast: 0, wait: 0, lick: 1, last: -1, clock: 0, spot: [...HOME], link: [...HOME], angle: this.random() * 6, things: [], ids: 0, nextGold: 14, nextFake: 70, nextLetter: 40, nextMemo: 40, nextBuy: 1, heap: 0, turbo: 0, idle: 0, leak: 0, block: null, memo: null, dull: null, show: null, due: false, trick: "", waiting: null, copies: 0, bought: -99, shown: {}, gift: Object.fromEntries(Object.entries(GIFTS).map(([name, every]) => [name, every * .4])) });
   }
   tell(kind, more = {}) { this.events.push({ ...more, kind }); }
   /** Zum Wegspeichern */
@@ -167,13 +170,14 @@ export class Works {
     this.sum = Math.min(1e30, this.sum + much);
     const { floor } = this;
     this.eaten += much;
-    if (this.eaten < this.whole) { if (this.floor > floor) this.tell("floor", { floor: this.floor, last: this.floor === FLOORS - 1 }); return; }
+    if (this.eaten < this.whole) { if (this.floor > floor && SHOWN.includes(this.floor)) this.due = true; if (this.floor > floor) this.tell("floor", { floor: this.floor, last: this.floor === FLOORS - 1 }); return; }
     if (this.boss) { this.eaten = this.whole; this.waiting = "finale"; this.tell("finale"); } else this.fall(1);
   }
   /** Eine Firma ist pleite, die nächste rutscht nach. strength 0 bis 2 bestimmt nur, wie laut es wird. */
   fall(strength) {
     const loot = this.flow * 20, { firm } = this;
-    this.waiting = this.block = this.memo = this.dull = null;
+    this.waiting = this.block = this.memo = this.dull = this.show = null;
+    this.due = false;
     this.leak = this.heap = 0;
     this.things = [];
     this.firm = Math.min(LAST + 1, firm + 1);
@@ -273,6 +277,7 @@ export class Works {
     if (spot) this.pile(.03);
     this.tell("bite", { x, y, much, spot });
     this.earn(much);
+    if (this.show?.way === "rush") this.catch_({ x, y });
     return true;
   }
   pile(more) { this.heap = Math.max(0, Math.min(1, this.heap + more)); }
@@ -282,10 +287,11 @@ export class Works {
     if (one.kind === "gold") this.turbo = Math.max(this.turbo, this.gild);
     if (one.kind === "fake") this.leak = 8;
     if (one.kind === "letter") this.pile(-.5);
+    if (one.kind === "prop") { this.catch_(one); return; }
     this.tell(one.kind, one);
   }
   /** Mit der Taste S: die älteste echte Schlagzeile */
-  snatch() { const one = this.things.find(({ kind, gone, x }) => !gone && kind === "gold" && x > -60 && x < WIDE + 60); if (one) this.grab(one); return Boolean(one); }
+  snatch() { const one = this.things.find(({ kind, gone, x }) => !gone && (kind === "gold" || kind === "prop") && x > -60 && x < WIDE + 60); if (one) this.grab(one); return Boolean(one); }
 
   // --- Was sich bewegt ---
   move(dt) {
@@ -305,6 +311,12 @@ export class Works {
     for (const one of this.things) {
       one.age += dt;
       one.x += one.vx * dt;
+      if (one.kind === "prop") {
+        if (this.show?.way === "fall") { one.y += one.vy * dt; one.vy += DROP * dt; }
+        if (!one.gone && this.held && this.at && one.age > .15 && Math.hypot(this.at[0] - one.x, this.at[1] - one.y) < HALF) this.grab(one);   // drüberwischen gilt auch
+        if (!this.show || one.age > one.life) one.gone = true;
+        continue;
+      }
       if (one.kind === "letter" && !one.gone && this.held && Math.abs(one.x - this.point[0]) < one.wide && this.over(this.point, this.spot, BIG + 14)) this.grab(one);   // loslassen, wenn der Brief über die Firma zieht
       if (one.kind === "fake" && !one.gone && one.n % 2 && this.staff[2] && one.age > 1.5) { one.gone = true; this.tell("shred", one); }   // der Schredder frisst jeden zweiten Reinfall
       if (one.gone || !(one.vx > 0 ? one.x > WIDE + 140 : one.x < -140)) continue;
@@ -314,11 +326,48 @@ export class Works {
     this.things = this.things.filter(one => !one.gone);
   }
 
+  // --- Großereignisse ---
+  begin() {
+    const [way, want] = SHOWS[this.name];
+    this.due = false;
+    this.show = { name: this.name, way, want, got: 0, until: this.clock + SHOWTIME, next: this.clock + 1.2 };
+    this.tell("show", { name: this.name });
+  }
+  /** Einer mehr */
+  catch_({ x, y }) {
+    const { show } = this;
+    if (!show || show.got >= show.want) return;
+    const much = this.flow * CATCH * (show.way === "rush" ? 10 / show.want : 1);
+    show.got++;
+    this.tell("prop", { name: show.name, x, y, much, got: show.got });
+    this.earn(much);
+    if (this.show === show && show.got === show.want) this.close();
+  }
+  close() {
+    const { name, got, want } = this.show, won = got >= want, much = won ? this.flow * ALLOF : 0;
+    this.show = null;
+    if (won) this.pile(.5);
+    this.tell("shown", { name, got, want, won, much });
+    this.earn(much);
+  }
+  /** Bringt heraus, was es zu erwischen gibt */
+  stage(show) {
+    if (this.clock > show.until) { this.close(); return; }
+    if (show.way === "rush" || this.clock < show.next || show.until - this.clock < 1.6) return;
+    show.next = this.clock + EVERY[show.way] * (.75 + this.random() * .5);
+    const way = this.random() < .5 ? 1 : -1, [x, y] = HOME, prop = { name: show.name, wide: HALF, high: HALF, vx: 0 };
+    if (show.way === "pop") this.spawn("prop", { ...prop, x: 90 + this.random() * 420, y: 150 + this.random() * 310, life: 2.4 });
+    if (show.way === "fall") this.spawn("prop", { ...prop, x, y: y - 40, vx: way * (70 + this.random() * 130), vy: -(300 + this.random() * 130), life: 1.75 });
+    if (show.way === "swarm") this.spawn("prop", { ...prop, x: way > 0 ? -50 : WIDE + 50, y: 330 + this.random() * 130, vx: way * (170 + this.random() * 60), life: 3.8 });
+  }
+
   // --- Die Firma wehrt sich ---
   learn() {
     const { block, memo } = this;
     if (block && this.clock > block.until) { this.block = null; this.tell("over", { trick: block.kind }); }
     if (this.dull && this.clock > this.dull.until) this.dull = null;
+    if (this.show) { this.stage(this.show); this.nextMemo = Math.max(this.nextMemo, this.clock + 12); return; }
+    if (this.due && !block && !memo) { if (SHOWS[this.name]) { this.begin(); return; } this.due = false; }
     if (memo && this.clock > memo.at) { this.memo = null; this.strike(memo.trick, memo.who); return; }
     if (memo || this.block || this.clock < this.nextMemo) return;
     this.nextMemo = this.clock + AGAIN + this.random() * 25;

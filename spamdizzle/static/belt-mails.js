@@ -86,20 +86,24 @@ const SEEN = { pill: t("Pille"), crown: t("Krone"), chip: t("Spielchip"), fish: 
 const HUNG = { clip: t("Foto"), gear: t("Zahnrad"), heart: t("Herzchen"), clock: t("Wecker"), seal: t("Siegel"), crack: t("Siegel zerbrochen"), trojan: t("Foto mit Zahnrad dahinter"), few: t("zwei Empfänger"), crowd: t("viele Empfänger") };
 /** Betreffe je Motiv. Sie sind nur Spaß, entscheiden muss man danach nie. Höchstens 24 Zeichen */
 const LINES = {
-  pill: [t("minus 87 %"), t("Ärzte staunen"), t("Wirkt schon beim Lesen")], crown: [t("Erbschaft"), t("streng vertraulich"), t("Nur Porto fehlt noch")], chip: [t("Sie haben gewonnen"), t("Freispiele"), t("Ganz knapp daneben!")],
+  pill: [t("minus 87 %"), t("Ärzte staunen"), t("Wirkt schon beim Lesen"), t("Jetzt auch als Kissen"), t("Rezept? Welches Rezept?"), t("Nebenwirkung: Spam"), t("Schluck erst, frag dann"), t("Blau, rund, gut")], crown: [t("Erbschaft"), t("streng vertraulich"), t("Nur Porto fehlt noch")], chip: [t("Sie haben gewonnen"), t("Freispiele"), t("Ganz knapp daneben!")],
   fish: [t("Konto gesperrt"), t("Passwort läuft ab"), t("Bitte PIN aufsagen")], parcel: [t("Zollgebühr"), t("Zustellversuch"), t("Paket vermisst dich")], rocket: [t("Steigt. Steigt. Weg."), t("10 % am Tag"), t("Diesmal wirklich")],
   headset: [t("47 Viren gefunden"), t("Ihr Computer hustet"), t("Rufen Sie sich an")], cactus: [t("29 und stachlig"), t("Du bist so nah"), t("Gießt du mich?")], phone: [t("Hallo Oma!"), t("Neue Nummer, alter Enkel"), t("Brauche 2.000 Euro")],
-  offer: ["-97 %", t("Nur noch heute!"), t("Letzte Chance, Teil 40")], pump: [t("RIESENGROSS"), t("Nur Luft, aber viel"), t("Passt in kein Regal")],
-  cake: [t("Kuchen in der Küche"), t("Ein Stück ist noch da"), t("Wer hat angeschnitten?")], cat: [t("Foto 1 von 412"), t("ggggggggggg"), t("Napf leer. Seit Minuten")], sock: [t("Eine Socke fehlt"), t("Zwei rechts, zwei links"), t("Fast fertig, linker Fuß")], gold: [t("Echter Spam!")],
+  offer: ["-97 %", t("Nur noch heute!"), t("Letzte Chance, Teil 40"), t("Kauf 3, zahl 4"), t("Räumungsverkauf seit 1998"), t("Du sparst dich arm"), t("Preis stark verwirrt"), t("Gratis* (*nicht)")], pump: [t("RIESENGROSS"), t("Nur Luft, aber viel"), t("Passt in kein Regal")],
+  cake: [t("Kuchen in der Küche"), t("Ein Stück ist noch da"), t("Wer hat angeschnitten?"), t("Kein Kuchen. Doch Kuchen."), t("Käsekuchen, dritter Stock"), t("Bitte Teller mitbringen"), t("Es war nur ein Krümel"), t("Gabel vermisst")], cat: [t("Foto 1 von 412"), t("ggggggggggg"), t("Napf leer. Seit Minuten"), t("Bin auf der Tastatur"), t("Karton: sehr gut"), t("Vase war schon kaputt"), t("Miau (dringend)"), t("Sie sitzt wieder im Drucker")], sock: [t("Eine Socke fehlt"), t("Zwei rechts, zwei links"), t("Fast fertig, linker Fuß"), t("Größe 43 oder Mütze"), t("Loch gehört so"), t("Dritte Socke gefunden"), t("Kratzt nur am Anfang"), t("Wolle ist alle")], gold: [t("Echter Spam!")],
   tin: [t("Tagesgericht"), t("Dose mit Dose"), t("Einmal aufwärmen")], chain: [t("Schick es zehnmal weiter"), t("Sieben Jahre Pech"), t("Bitte nicht zerreißen")],
 };
 /** Vor 1994 gab es weder Konten zum Sperren noch Passwörter */
 const OLD = { fish: [t("Fischstäbchen, günstig"), t("Frisch von vorgestern")] }, CHIEF = [t("Dringend! Eilt nicht."), t("Bin in Besprechung"), t("Kauf bitte Gutscheine")];
 const OMA = { fish: [t("FREITAG GIBT ES FISCH"), t("DER FISCH WAR FRISCH")], sock: [t("DEINE SOCKEN SIND FERTIG"), t("HAST DU KALTE FÜSSE?")], chip: [t("GEWONNEN!!! BEIM BINGO"), t("BINGO IST KEIN GLÜCKSSPIEL")], offer: [t("WOLLE WAR IM ANGEBOT"), t("ZEHN DOSEN, HALBER PREIS")], pill: [t("NIMM DEINE VITAMINE"), t("ICH HATTE NUR SCHNUPFEN")] };
 
+/** Was Auffällige schreiben: mit Wecker, falschem Bart, Doktorhut oder als blasse Kopie */
+const ODD = { clock: [t("SOFORT! Oder morgen."), t("Noch 4 Minuten. Noch 3."), t("Tick. Tack. Klick.")], beard: [t("Ich bin es wirklich"), t("Der Bart ist echt"), t("Kennen wir uns? Ja!")], hat: [t("Glaub mir, ich habe Hut"), t("Laut Studie: ja"), t("Doktor in Klicken")], copy: [t("Kopie der Kopie"), t("Original folgt nie"), t("Toner fast leer")] };
+
 /** Macht aus einer Mail der Regeln, was auf der Karte steht. old: Es ist 1978. sing: Der Chor übertönt alle Worte */
 export function dress(mail, { old = false, sing = false } = {}) {
-  const lines = mail.from === "oma" && OMA[mail.motif] || mail.from === "chief" && CHIEF || old && OLD[mail.motif] || LINES[mail.motif], line = lines[mail.n % lines.length];
+  const odd = mail.from !== "oma" && mail.from !== "chief" && mail.n % 2 && ODD[mail.wear || mail.copy && "copy" || mail.tail];   // jede zweite Auffällige hat auch etwas Auffälliges zu sagen
+  const lines = mail.from === "oma" && OMA[mail.motif] || mail.from === "chief" && CHIEF || old && OLD[mail.motif] || odd || LINES[mail.motif], line = lines[(mail.line ?? mail.n) % lines.length];
   if (sing) return { name: "SPAM", subject: "SPAM, SPAM, SPAM", hand: false };
   return { name: NAMES[mail.from], subject: mail.from === "oma" ? line.toLocaleUpperCase() : mail.from === "norbert" && mail.motif !== "cat" ? "Fwd: " + line : line, hand: mail.from === "oma" };
 }

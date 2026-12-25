@@ -667,6 +667,26 @@ const tests = {
     await posters();   // und danach nie wieder
     assert.equal(stage(), null);
   },
+  /** Räumen Ketten die markierte Sorte öfter ab, als Dieter Lektionen braucht, wird trotzdem weitergemalt */
+  async more_lessons_than_dots() {
+    const { game, peek } = await load(stand({ ways: [36, 0, 0, 0], level: 37, stars: "3".repeat(36), wins: 3 }));
+    await game.enter();
+    await chooser();
+    byText("Endlosmodus").click();
+    await run(200);
+    await start(peek);
+    await settle(peek);
+    peek().run.taught.fill(9);
+    for (let i = 0; i < 20; i++) await run(33);
+    assert.ok(card().hidden, card().textContent);
+    peek().match.moves = 1;
+    peek().match.goal.eat = peek().match.goal.eat.map(([kind]) => [kind, 900]);
+    while (card().hidden) { if (!peek().run.busy) swap(...peek().match.possible()[0]); await run(33); }
+    assert.match(card().textContent, /^EndstationGleich in Runde 1/);
+    byText("Andere Spiele").click();
+    await run(200);
+    assert.equal(peek().saved.wins, 3, "Endlos kostet keine Siegesserie");
+  },
   /** Endlos heißt ohne Pause: Kein Umweg führt nach der Endstation in dieselbe Runde zurück */
   async endless_starts_over() {
     const { game, peek } = await load(stand({ ways: [36, 0, 0, 0], level: 37, stars: "3".repeat(36), endless: [2, 0, 0, 0] }));
