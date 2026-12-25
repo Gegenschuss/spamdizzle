@@ -2,14 +2,19 @@
 // Geladen wird es erst, wenn jemand spielt. Mit dem Filter hat es nichts zu tun: Die Befehle im Terminal sind Theater, es
 // geht keiner davon hinaus, und die Spammails sind erfunden. Gemerkt wird nur der Spielstand.
 
-import { $, api, complain, el, graft, locale, number, state, svg, t } from "./core.js";
+import { $, api, complain, el, graft, locale, number, shortDay, state, svg, t } from "./core.js";
 import { calm, chomp, hop, placeDieter, spit } from "./dieter.js";
 import { CELLS, Match, SIZE, SPELLS, level, near } from "./match.js";
 import * as noise from "./noise.js";
 
 const INK = "#3b0a18", CREAM = "#fff6f2";
-const COLORS = ["#ff8fa8", "#4b86f5", "#ffd21f", "#2fb36a", "#9a63f0", "#f0913a"];
-const NAMES = [t("Frühstücksfleisch"), t("Blaue Pille"), t("Krone"), t("Casinochip"), t("Phishing-Fisch"), t("Paket")];
+const COLORS = ["#ff8fa8", "#4b86f5", "#ffd21f", "#2fb36a", "#9a63f0", "#f0913a", "#23c4c0"];
+const NAMES = [t("Frühstücksfleisch"), t("Blaue Pille"), t("Krone vom Prinzen"), t("Casinochip"), t("Phishing-Fisch"), t("Paket am Zoll"), t("Wunderpumpe")];
+/** Die Speisekarte: warum gerade diese Teile. Jedes steht für eine Masche, die fast jeder schon im Postfach hatte. */
+const MENU = [t("Der Namensgeber: In einem alten Sketch gibt es zu jedem Gericht Dosenfleisch, ob man will oder nicht."), t("Potenzmittel ohne Rezept, seit Jahrzehnten der Dauerbrenner."),
+  t("Ein Prinz will Millionen mit dir teilen. Vorher kostet es nur eine kleine Gebühr."), t("Freispiele und Bonusgeld von Casinos, die es nächste Woche nicht mehr gibt."),
+  t("Angelt nach Passwörtern: Die Mail tut so, als käme sie von deiner Bank."), t("Angeblich hängt deine Sendung fest, und zwei Euro lösen sie aus. Danach ist die Kartennummer weg."),
+  t("Verspricht Wachstum, mal bei Aktien, mal ein Stück tiefer. Größer wird nur das Konto der Absender."), t("Leitet sich selbst weiter, solange du keine frisst.")];
 const POWERS = { row: t("räumt die Zeile ab"), col: t("räumt die Spalte ab"), bomb: t("explodiert"), all: t("Allesfresser") };
 
 /** Die Spammails: [Absender, Betreff]. Level n trägt den Betreff der n-ten, deshalb passen die 4., 10., 16. und 22. zu Ketten. */
@@ -17,10 +22,10 @@ const MAILS = [
   [t("Glücksfee (echt)"), t("Sie haben gewonnen!!!")], [t("Zoll, Abteilung Luft"), t("Ihr Paket hängt am Zoll")], [t("Prinz a. D."), t("Brauche kurz Kleingeld")],
   [t("Tante Trude"), t("Dieser Kettenbrief bringt Glück")], [t("Cousin von irgendwem"), t("AW: AW: Fwd: Re: AW:")], [t("Inkasso Müller-Möller"), t("Letzte Mahnung, diesmal wirklich")],
   [t("Dr. Wunder"), t("Abnehmen im Schlaf, nur heute")], [t("Heiße Dose, 0,3 l"), t("Einsame Dosen in deiner Nähe")], [t("Krypto-Kevin"), t("In drei Tagen Millionär")],
-  [t("Dein Schutzengel"), t("Leite das an zehn Dosen weiter")], [t("Sicherheitsabteilung"), t("Ihr Passwort lautet Passwort")], [t("Buchhaltung"), "Rechnung.pdf.exe.zip.bat"],
+  [t("Dein Schutzengel"), t("Leite das an zehn Dosen weiter")], [t("Sicherheitsabteilung"), t("Ihr Passwort lautet Passwort")], [t("Buchhaltung"), t("Rechnung.pdf.exe.zip.bat")],
   [t("Apotheke im Keller"), t("Diese Pille hassen alle Ärzte")], [t("Ihr Postfach"), t("Ich bin fast voll")], [t("Casino Royal mit Käse"), t("500 Freispiele, 0 Gewinne")],
   [t("Schicksal"), t("Löschen bringt sieben Jahre Pech")], [t("Umfrage-Institut"), t("Wie gefällt Ihnen diese Umfrage?")], [t("Schlussverkauf"), t("Nur noch heute (seit 2009)")],
-  [t("Notar aus dem Internet"), t("Sie haben eine Ölquelle geerbt")], [t("Betreff"), t("Absender")], [t("Reich im Liegen"), t("Dieser Trick macht Banken nervös")],
+  [t("Notar aus dem Internet"), t("Sie haben eine Ölquelle geerbt")], [t("Suchmaschinen-Flüsterer"), t("Ihre Webseite steht auf Seite 47")], [t("Reich im Liegen"), t("Dieser Trick macht Banken nervös")],
   [t("Kettenreaktion"), t("Wer das liest, muss weiterleiten")], [t("Hallo Vorname"), t("Lieber Nachname, wie geht es Ort?")], [t("Wichtig"), t("Wichtiger! Am wichtigsten!")],
 ];
 
@@ -34,6 +39,9 @@ const SAYINGS = {
   locked: [t("Das hängt an der Kette. Räum daneben ab."), t("Spammails schiebt man nicht, man frisst sie. Räum daneben ab.")],
   forward: [t("Sie hat sich selbst weitergeleitet!"), t("Da kommt noch eine. Friss schneller!"), t("Spam macht Kinder. Tu was!")],
   mail: [t("Schmeckt nach Rabatt."), t("Außen Betreff, innen nichts."), t("Den Absender spucke ich aus.")],
+  attack: [t("Autsch. Das war ein Newsletter ins Gesicht."), t("Der Gegner wirft mit Spam. Wie originell."), t("Volle Deckung, Werbung von oben!")],
+  chains: [t("Jetzt verteilt der Gegner Kettenbriefe. Charmant."), t("Angekettet! Das zahlen wir mit Kalorien zurück.")],
+  weak: [t("Der Umschlag reißt schon ein. Nicht nachlassen!")],
   few: [t("Nur noch fünf Züge. Kein Druck. Doch, Druck.")],
   hint: [t("Psst. Da wackelt was."), t("Ich sage ja nichts. Aber schau mal da.")],
   shuffle: [t("Nichts ging mehr. Ich habe kurz geschüttelt.")],
@@ -41,15 +49,16 @@ const SAYINGS = {
   easier: [t("Ich schiebe dir jetzt bessere Teile zu. Verrat mich nicht."), t("Du tust mir leid. Ab jetzt wird geschummelt, für dich.")],
   harder: [t("Du bist zu gut. Ab jetzt fällt nur noch Beilage."), t("Läuft bei dir. Das ändere ich gerade.")],
   gift: [t("Ein Zauberbefehl! Heb ihn dir für später auf.")],
+  record: [t("Rekord geknackt! Der Deckel ist ab."), t("So viel habe ich noch nie gegessen. Weiter!")],
   won: [t("Restlos verputzt! Nicht mal der Strichcode ist übrig."), t("Satt? Ich? Das war die Vorspeise."), t("Den Teller bitte noch mal zum Ablecken.")],
   lost: [t("Daneben. Das lag am Besteck."), t("Nicht traurig sein. Blech verzeiht."), t("So knapp! Ich konnte es schon riechen.")],
 };
 const WORDS = [t("Lecker!"), t("Nachschlag!"), t("Fressflash!"), t("Dosentastisch!"), t("Dosenrausch!")];
 
 /** Die Zauberbefehle. aim: Man zielt damit auf ein Feld. type: was im Terminal erscheint, answer: was der Server dazu meint */
-const word = ["spam", "pills", "prince", "casino", "phishing", "parcel"], some = list => list[Math.floor(Math.random() * list.length)], rows = at => Math.floor(at / SIZE);
+const word = ["spam", "pills", "prince", "casino", "phishing", "parcel", "pump"], some = list => list[Math.floor(Math.random() * list.length)], rows = at => Math.floor(at / SIZE);
 const MAGIC = {
-  search: { aim: true, does: t("Frisst alle Teile einer Sorte"), type: (at, cell) => `UID SEARCH SUBJECT "${word[cell.kind] || "?"}"`, echo: hit => [`SEARCH ${hit.slice(0, 7).join(" ")}`], answer: [t("Gefunden, gekaut, geschluckt."), t("Alle Treffer ungenießbar. Trotzdem gegessen.")],
+  search: { aim: true, does: t("Frisst alle Teile einer Sorte"), type: (at, cell) => `UID SEARCH SUBJECT "${word[dishes[cell.kind]] || "?"}"`, echo: hit => [`SEARCH ${hit.slice(0, 7).join(" ")}`], answer: [t("Gefunden, gekaut, geschluckt."), t("Alle Treffer ungenießbar. Trotzdem gegessen.")],
     icon: '<circle cx="42" cy="42" r="24" fill="#8ccbf5"/><path d="M60 60L84 84" stroke-width="12"/><path d="M30 40q2-10 12-11" stroke="#fff"/>' },
   move: { aim: true, does: t("Schiebt eine ganze Zeile in den Spamordner"), type: at => `UID MOVE ${rows(at) * SIZE + 1}:${rows(at) * SIZE + SIZE} "Junk"`, echo: () => ["OK [COPYUID 1 1:8 1:8]"], answer: [t("Umzug fertig. Die Kartons wurden mitgegessen."), t("Zugestellt an: Magen.")],
     icon: '<path d="M10 34H54V18L90 50L54 82V66H10Z" fill="#ffd21f"/>' },
@@ -70,7 +79,7 @@ const CHECKOUT = [t("Karte wird gesucht …"), t("Unterm Sofa nachgesehen …"),
 const FULL = 99, SOLD_OUT = 3;   // mehr Züge passen nicht in den Vorrat, öfter verkauft der Laden in einem Level nichts
 
 let saved = null, match = null, run = null, generous = true, bored = 0;   // run: alles, was gerade zu sehen ist
-const spare = { level: 1, stars: "", mails: [], spells: { search: 2, move: 2, expunge: 2, store: 1, idle: 1, sort: 1 }, sound: true, music: true, fails: 0, moves: 0, counted: 0, spent: 0 };
+const spare = { level: 1, stars: "", mails: [], spells: { search: 2, move: 2, expunge: 2, store: 1, idle: 1, sort: 1 }, sound: true, music: true, fails: 0, moves: 0, counted: 0, spent: 0, day: 0, streak: 0, best: [], open: false };
 
 // --- Bilder ---
 //
@@ -79,12 +88,18 @@ const spare = { level: 1, stars: "", mails: [], spells: { search: 2, move: 2, ex
 const ART = [
   [["M14 42Q14 25 30 25H70Q86 25 86 42V60Q86 77 70 77H30Q14 77 14 60Z", "#f2708d"], ["M14 42Q14 25 30 25H70Q86 25 86 42Q86 56 70 56H30Q14 56 14 42Z", "#ffb0c0"], ["M32 38h.1M52 45h.1M66 35h.1M44 33h.1M60 68h.1M30 67h.1", "", "#d8405f", 7]],
   [["M31 85A17 17 0 0 1 15 61L61 15A17 17 0 0 1 85 39L39 85Q35 87 31 85Z", "#4b86f5"], ["M38 38L62 62L85 39A17 17 0 0 0 61 15Z", "#fff"], ["M27 63L34 56", "", "#fff", 7]],
-  [["M17 78L11 32L32 50L50 19L68 50L89 32L83 78Z", "#ffd21f"], ["M17 78L15 65H85L83 78Z", "#f0a800"], ["M50 45h.1", "", "#e0304f", 13], ["M31 71h.1M69 71h.1", "", "#4b86f5", 7]],
+  [["M15 84L9 30L31 45L50 14L69 45L91 30L85 84Z", "#ffd21f"], ["M62 49Q52 40 43 48Q37 55 37 61Q37 67 43 74Q52 82 62 73", "", INK, 8], ["M30 57H53M30 66H51", "", INK, 6]],
   [["M50 13A37 37 0 1 1 49.900 13Z", "#2fb36a"], ["M50 14V28M50 72V86M14 50H28M72 50H86M24.500 24.500L34.500 34.500M65.500 65.500L75.500 75.500M75.500 24.500L65.500 34.500M34.500 65.500L24.500 75.500", "", "#fff", 9], ["M50 31A19 19 0 1 1 49.900 31Z", "#fff"], ["M50 39L53.500 46.500L61.500 47.500L55.500 53L57 61L50 57L43 61L44.500 53L38.500 47.500L46.500 46.500Z", "#2fb36a", INK, 3]],
-  [["M8 52Q26 22 56 34Q68 39 90 24Q82 50 90 78Q68 64 56 70Q26 82 8 52Z", "#9a63f0"], ["M44 37Q54 52 44 67", "", INK, 5], ["M60 45L70 52L60 59", "", "#cdb0ff", 6], ["M27 47h.1", "", "#fff", 15], ["M27 48h.1", "", INK, 7], ["M14 60q5 1 8-3", "", INK, 4]],
-  [["M16 38H84V84H16Z", "#f0913a"], ["M16 38L28 19H72L84 38Z", "#ffbe7a"], ["M43 19H57L60 38V56H40V38Z", CREAM, INK, 4], ["M62 71H74M62 77H70", "", INK, 4]],
+  [["M34 48Q46 24 65 38Q74 42 91 29Q85 53 91 79Q74 64 65 72Q46 86 32 66L46 58Z", "#9a63f0"], ["M62 43Q70 56 62 68", "", INK, 5], ["M73 50L80 56L73 62", "", "#cdb0ff", 6], ["M52 46h.1", "", "#fff", 15], ["M51 47h.1", "", INK, 7], ["M14 12V62Q14 74 23 74Q31 74 31 62", "", INK, 14], ["M14 12V62Q14 74 23 74Q31 74 31 62", "", "#ffd21f", 6]],
+  [["M16 38H84V84H16Z", "#f0913a"], ["M16 38L28 19H72L84 38Z", "#ffbe7a"], ["M43 19H57L60 38H40Z", CREAM, INK, 4], ["M50 40A19 19 0 1 1 49.900 40Z", "#e0304f"], ["M50 49V60M50 69h.1", "", "#fff", 8]],
+  [["M39 25H51V46H39Z", "#dfe8ec"], ["M21 10H69V27H21Z", "#e0304f"], ["M25 40H65V80H25Z", "#23c4c0"], ["M11 74H79V91H11Z", "#e0304f"], ["M36 50V65", "", "#fff", 7], ["M65 66Q78 66 78 54", "", INK, 7], ["M78 26A14 14 0 1 1 77.900 26Z", "#fff"], ["M78 40L84 34", "", INK, 5]],
 ];
+/** Sieben Teile stehen auf der Karte, höchstens sechs liegen auf dem Tisch: Für die Pumpe setzt reihum ein anderes aus. */
+let dishes = [0, 1, 2, 3, 4, 5];
+const serve = n => dishes.map((_, i) => i === [3, 4, 5, 1, 2][(n - 1) % 5] ? 6 : i);
 const MAIL = [["M9 26H91V80H9Z", "#fff"], ["M9 26L50 60L91 26Z", "#ffd9df"], ["M27 57L42 62M73 57L58 62", "", INK, 6], ["M36 68h.1M64 68h.1", "", INK, 8]];
+const BOSS = [["M20 34L6 8L38 26Z", "#e0304f"], ["M80 34L94 8L62 26Z", "#e0304f"], ["M7 28H93V90H7Z", "#fff"], ["M7 28L50 52L93 28Z", "#ffd9df"], ["M22 47L43 56M78 47L57 56", "", INK, 7], ["M35 62h.1M65 62h.1", "", "#e0304f", 9],
+  ["M28 71H72Q70 86 50 86Q30 86 28 71Z", INK], ["M36 72L41 79L46 72ZM54 72L59 79L64 72Z", "#fff", "#fff", 2]];
 const LID = [["M50 8A42 42 0 1 1 49.900 8Z", "#fff"]];
 
 function paint(ctx, shapes, sticker = true) {
@@ -134,6 +149,7 @@ function measure() {
   });
   run.art = ART.map(shapes => sheet(size, ctx => paint(ctx, shapes)));
   run.mail = sheet(size, ctx => paint(ctx, MAIL));
+  run.foe = sheet(size, ctx => paint(ctx, BOSS));
   run.lock = sheet(size, ctx => { ctx.translate(26, 26); ctx.scale(.48, .48); paint(ctx, CHAIN); });
   run.wake = true;
 }
@@ -147,9 +163,20 @@ function glide(long, step, wait = 0) {
 }
 const rest = long => glide(long, () => {});
 
+/** Ein Fehler im Spiel beendet nur das Spiel */
+function crash(error) {
+  console.error(error);
+  if (!run) return;
+  leave();
+  if (location.hash === "#spiel") location.hash = "uebersicht";
+  complain(new Error(t("Das Spiel klemmt. Dem Filter ist das egal, der arbeitet weiter.")));
+}
 function frame(now) {
   if (!run) return;
   run.next = requestAnimationFrame(frame);
+  try { advance(now); } catch (error) { crash(error); }
+}
+function advance(now) {
   const past = Math.min(50, now - run.now) * run.speed;
   run.now = now;
   if (run.stop > 0) { run.stop -= past; if (!run.wake) return; }   // ein großer Knall hält die Zeit kurz an
@@ -221,7 +248,7 @@ function drawField() {
     if (power === "all") drawWild(ctx, size, clock);
     else {
       if (power) glow(ctx, size, power, clock);
-      ctx.drawImage(spam ? run.mail : run.art[kind], -size / 2, -size / 2, size, size);
+      ctx.drawImage(spam ? run.mail : run.art[dishes[kind]], -size / 2, -size / 2, size, size);
       if (power) mark(ctx, size, power, clock);
       if (locked) { chains(ctx, size); ctx.drawImage(run.lock, -size / 2, -size / 2, size, size); }
     }
@@ -514,7 +541,7 @@ const SHOW = {
       if (!locked) { two.x = x2 - (x2 - x) * far; two.y = y2 - (y2 - y) * far; }
     });
   },
-  async clear({ chain, gone, opened, aspic, shots, made, points, groups }) {
+  async clear({ chain, gone, opened, aspic, shots, made, points, groups, hurt }) {
     const { board, pieces } = run, beatTime = 42, wants = new Map(match.goal.eat.map(([kind], i) => [kind, i]));
     let last = 0;
     if (groups.length) noise.crunch(chain, Math.max(...groups.map(({ length }) => length)));
@@ -525,13 +552,14 @@ const SHOW = {
       board[at] = null;
       if (into && into.at !== at) move(piece, into.at, 130, late);   // fließt in das neue Zauberteil hinein
       glide(into ? 130 : 190, z => { piece.scale = into ? 1 - z * .5 : z < .3 ? 1 + z : 1.3 * (1 - (z - .3) / .7); piece.turn = into ? 0 : z * (id % 2 ? .8 : -.8); }, late).then(() => pieces.delete(id));
-      crumbs(x, y, spam ? "#fff" : COLORS[kind] || some(COLORS), power ? 14 : 6, power ? 1.5 : 1, late + 50);
+      crumbs(x, y, spam ? "#fff" : COLORS[dishes[kind]] || some(COLORS), power ? 14 : 6, power ? 1.5 : 1, late + 50);
       if (spam) eatMail(at, late);
-      else if (wants.has(kind)) fly(run.art[kind], [x, y], run.aims.children[wants.get(kind)], late + 60 + Math.random() * 90, () => count(wants.get(kind)));
+      else if (wants.has(kind)) fly(run.art[dishes[kind]], [x, y], run.aims.children[wants.get(kind)], late + 60 + Math.random() * 90, () => count(wants.get(kind)));
     }
     for (const at of aspic) { run.aspic[at]--; const [x, y] = spot(at); crumbs(x, y, "#ffb52e", 7, .8); ring(x, y, run.cell * .6, "#ffe3a6", 300, .12); }
     for (const at of opened) { const piece = pieces.get(board[at]); piece.locked = false; noise.rattle(); const [x, y] = spot(at); crumbs(x, y, "#c9d4da", 12, 1.3); glide(240, z => { piece.turn = Math.sin(z * 18) * .25 * (1 - z); }); }
     if (aspic.length || opened.length) count();
+    if (hurt) wound(hurt);
     const middle = gone.length ? gone.map(({ at }) => spot(at)).reduce(([a, b], [x, y]) => [a + x / gone.length, b + y / gone.length], [0, 0]) : null;
     if (middle) floating(number.format(points), middle[0], middle[1], run.cell * Math.min(.95, .42 + points / 3000), chain > 1 ? "#ffd21f" : "#fff", 850, 80);
     gain(points);
@@ -604,6 +632,31 @@ const SHOW = {
     crumbs(x, y, "#fff", 8);
     ring(x, y, run.cell * .8, "#e0304f", 350);
   },
+  async attack({ chains, hit }) {
+    const { board, pieces } = run, box = run.aims.firstChild.getBoundingClientRect(), x = (box.left + box.width / 2 - run.left) / run.cell, y = (box.top + box.height / 2 - run.top) / run.cell;
+    say(some(chains ? SAYINGS.chains : SAYINGS.attack));
+    print(`* BYE ${t("Der Gegner schlägt zurück.")}`);
+    noise.growl();
+    shout("GRRR!", "#ff5d73");
+    if (!calm.matches) run.aims.firstChild.animate([{ transform: "none" }, { transform: "scale(1.5) rotate(-12deg)" }, { transform: "scale(1.5) rotate(12deg)" }, { transform: "none" }], { duration: 520 });
+    await rest(380);
+    await Promise.all(hit.map(async ({ at, id }, i) => {
+      const old = pieces.get(board[at]), [left, top] = spot(at), thrown = make(id, at, { kind: chains ? old.kind : -1, spam: !chains });
+      if (!chains) {
+        const [x2, y2] = place(at);
+        Object.assign(thrown, { x, y });
+        await glide(420, z => { thrown.x = x + (x2 - x) * z; thrown.y = y + (y2 - y) * z - Math.sin(z * Math.PI) * 1.6; thrown.turn = z * Math.PI * 4; if (z > .05 && !pieces.has(id)) pieces.set(id, thrown); }, i * 130);
+        pieces.delete(old.id);
+        board[at] = id;
+        thrown.turn = 0;
+      } else { await rest(i * 130); old.locked = true; noise.rattle(); pop(old, 260); }
+      ring(left, top, run.cell * .9, "#e0304f", 380);
+      crumbs(left, top, chains ? "#c9d4da" : "#fff", 9);
+      noise.land();
+      shock(9, 30);
+    }));
+    await rest(120);
+  },
   async shuffle({ places }) {
     const { pieces } = run;
     noise.shuffle();
@@ -668,12 +721,25 @@ function gain(points) {
     run.figure.textContent = number.format(now);
     run.bar.style.width = Math.min(100, now / full * 100) + "%";
   });
+  const record = saved.best[0]?.[0];
+  if (record && !run.bought && from <= record && to > record) { shout(t("Rekord!"), "#f7c232"); say(some(SAYINGS.record)); noise.star(3); run.trophy.classList.add("lit"); bump(run.trophy); }
   stars.forEach((least, i) => { if (from < least && to >= least) { run.marks[i].classList.add("lit"); noise.star(i); } });
 }
 function drawMoves(n) {
   run.tally.textContent = number.format(n);
   run.lid.classList.toggle("few", n <= 5 && !match.won);
   bump(run.lid);
+}
+/** Der Endgegner verliert Kalorien */
+function wound(points) {
+  const chip = run.aims.firstChild, before = Number(chip.dataset.left), now = Math.max(0, before - points), least = match.goal.boss * .3;
+  if (!before) return;
+  chip.dataset.left = now;
+  chip.lastChild.textContent = now ? number.format(now) : "✓";
+  chip.classList.toggle("done", !now);
+  chip.style.setProperty("--life", now / match.goal.boss);
+  if (!calm.matches) chip.animate([{ transform: "none" }, { transform: "translateX(-5px) rotate(-3deg)" }, { transform: "translateX(5px) rotate(3deg)" }, { transform: "none" }], { duration: 200 });
+  if (now && now < least && before >= least) { say(SAYINGS.weak[0]); noise.growl(); }
 }
 const bump = node => { if (!calm.matches) node?.animate([{ transform: "scale(1)" }, { transform: "scale(1.22)" }, { transform: "scale(1)" }], { duration: 220 }); };
 
@@ -687,15 +753,17 @@ function count(only) {
     chip.dataset.left = now;
     chip.lastChild.textContent = now ? number.format(now) : "✓";
     chip.classList.toggle("done", !now);
+    if (match.goal.boss) chip.style.setProperty("--life", now / match.goal.boss);
     bump(chip);
   });
 }
 function goals(of = match) {
-  const { eat, aspic, locks, spam } = of.left(), { goal } = of;
-  return [...eat.map(([kind, left]) => ({ left, name: NAMES[kind], shapes: ART[kind] })), ...goal.spam ? [{ left: spam, name: t("Spammails"), shapes: MAIL }] : [],
+  const { eat, aspic, locks, spam, boss } = of.left(), { goal } = of;
+  if (goal.boss) return [{ left: boss, name: t("Endgegner {0}", MAILS[(goal.number - 1) % MAILS.length][0]), shapes: BOSS, boss: true }];
+  return [...eat.map(([kind, left]) => ({ left, name: NAMES[dishes[kind]], shapes: ART[dishes[kind]] })), ...goal.spam ? [{ left: spam, name: t("Spammails"), shapes: MAIL }] : [],
     ...goal.aspic ? [{ left: aspic, name: t("Sülze"), shapes: ASPIC }] : [], ...goal.locks ? [{ left: locks, name: t("Kettenbriefe"), shapes: CHAIN }] : []];
 }
-const chips = list => list.map(({ left, name, shapes }) => el("li", { title: name, "data-left": left }, picture(shapes), el("span", { className: "unseen", textContent: name + ": " }), el("b", { textContent: number.format(left) })));
+const chips = list => list.map(({ left, name, shapes, boss }) => el("li", { title: name, "data-left": left, className: boss ? "boss" : "" }, picture(shapes), el("span", { className: "unseen", textContent: name + ": " }), el("b", { textContent: number.format(left) })));
 
 // Das Terminal: Was hier läuft, läuft nur hier.
 function print(text, kind = "") {
@@ -763,7 +831,7 @@ async function act(steps) {
   run.busy = true;
   run.picked = 0;
   bored = 0;
-  await play(steps);
+  try { await play(steps); } catch (error) { return crash(error); }
   if (!run) return;
   count();
   confess();
@@ -887,7 +955,7 @@ function keys(event) {
     if (picked) { run.picked = 0; draw(cursor, to); return; }
     if (run.aim) run.over = to;
     const { kind, power, locked, spam } = match.cells[to];
-    run.spoken.textContent = [spam ? t("Spammail") : NAMES[kind], power && POWERS[power], locked && t("Kettenbrief"), run.aspic[to] && t("Sülze"), t("Zeile {0}, Spalte {1}", rows(to) + 1, to % SIZE + 1)].filter(Boolean).join(", ");
+    run.spoken.textContent = [spam ? t("Spammail") : NAMES[dishes[kind]], power && POWERS[power], locked && t("Kettenbrief"), run.aspic[to] && t("Sülze"), t("Zeile {0}, Spalte {1}", rows(to) + 1, to % SIZE + 1)].filter(Boolean).join(", ");
   } else if (event.key === " " || event.key === "Enter") {
     event.preventDefault();
     if (run.aim) { if (!run.busy) cast(run.aim, cursor); return; }
@@ -998,6 +1066,7 @@ async function buy(moves, price) {
 // --- Level ---
 
 function begin(n) {
+  dishes = serve(n);
   match = new Match(level(n), Math.random, n === saved.level ? saved.fails : 0);
   run.pieces = new Map(match.cells.map((cell, at) => [cell.id, make(cell.id, at, cell)]));
   run.board = match.cells.map(({ id }) => id);
@@ -1007,12 +1076,30 @@ function begin(n) {
   run.needle.style.left = "50%";
   run.aims.replaceChildren(...chips(goals()));
   run.figure.textContent = "0";
+  run.trophy.lastChild.textContent = saved.best.length ? number.format(saved.best[0][0]) : "–";
+  run.trophy.classList.remove("lit");
   run.bar.style.width = "0";
   run.marks.forEach((mark, i) => { mark.classList.remove("lit"); mark.style.left = match.goal.stars[i] / (match.goal.stars[1] * 1.08) * 100 + "%"; });
   run.title.textContent = t("Level {0}", number.format(n));
   drawMoves(match.moves);
   drawSpells();
   noise.rushed(false);
+  run.wake = true;
+}
+/** Die Tagesration: beim ersten Besuch am Tag ein Zauberbefehl, am siebten Tag in Folge von jedem einer */
+function ration() {
+  const now = new Date(), today = Math.floor((now - now.getTimezoneOffset() * 6e4) / 864e5), { day, streak, level: reached } = saved;
+  if (day === today) return false;
+  Object.assign(saved, { day: today, streak: day === today - 1 ? Math.min(9999, streak + 1) : 1 });
+  run.dirty = true;
+  if (!day && reached === 1) return false;   // wer noch nie gespielt hat, will erst einmal spielen
+  const all = saved.streak % 7 === 0, gifts = all ? SPELLS : [some(SPELLS)];
+  for (const name of gifts) saved.spells[name] = Math.min(99, (saved.spells[name] || 0) + 1);
+  drawSpells();
+  card(el("h2", { textContent: t("Tagesration") }), el("p", {}, el("strong", { textContent: t("Tag {0} in Folge", number.format(saved.streak)) })), el("p", { className: "gifts" }, ...gifts.map(name => el("code", { textContent: name.toUpperCase() }))),
+    el("p", { textContent: all ? t("Sieben Tage am Stück! Dafür gibt es von allem eins. Bitte auch mal lüften.") : saved.streak === 1 && day ? t("Gestern warst du nicht da. Ich habe trotzdem für zwei gedeckt.") : t("Wer jeden Tag kommt, bekommt jeden Tag etwas. Wer nicht kommt, hat vermutlich ein Leben.") }),
+    button(t("Einpacken"), () => { noise.open(); noise.magic(); invite(saved.level); }));
+  return true;
 }
 const stars = n => Number(saved.stars[n - 1] || 0);
 const rating = n => el("span", { className: "rating", role: "img", "aria-label": t("{0} von {1} Sternen", n, 3) }, ...[1, 2, 3].map(i => el("i", { className: i <= n ? "lit" : "" })));
@@ -1029,6 +1116,7 @@ function invite(n) {
   begin(n);
   const { goal } = match, [from, subject] = MAILS[(n - 1) % MAILS.length], turn = (by, label) => { const to = n + by, b = el("button", { type: "button", className: "turn", "aria-label": label, title: label, disabled: to < 1 || to > saved.level, textContent: by < 0 ? "‹" : "›", on: { click: () => { noise.open(); noise.pick(); invite(to); } } }); return b; };
   const how = n === 1 ? t("Zieh ein Teil neben zwei gleiche. Vier in einer Reihe räumen später eine ganze Zeile ab, eine Ecke explodiert, und fünf fressen alles von einer Sorte.") :
+    goal.boss ? t("Endgegner! Jede Kalorie tut ihm weh, gefressene Spammails am meisten. Alle drei Züge schlägt er zurück.") :
     n === 2 ? t("Spammails lassen sich nicht schieben. Räum daneben ab, dann werden sie gefressen. Frisst du in einem Zug keine, leitet sich eine weiter.") :
     goal.locks && goal.aspic ? t("Alles auf einmal: Sülze, Ketten und Spam. Der Koch hatte schlechte Laune.") : goal.aspic ? t("Unter den Teilen klebt Sülze. Räum darüber ab, dann ist sie weg.") : goal.locks ? t("Kettenbriefe hängen fest. Räum daneben ab, dann springt das Schloss auf.") : t("Friss, was oben steht, bevor dir die Züge ausgehen.");
   card(el("div", { className: "pager" }, turn(-1, t("Voriges Level")), el("h2", { textContent: t("Level {0}", number.format(n)) }), turn(1, t("Nächstes Level"))), stars(n) ? rating(stars(n)) : null,
@@ -1067,8 +1155,11 @@ async function finish() {
   const n = run.number, now = run.bought ? 1 : match.stars, first = n === saved.level;
   if (now > stars(n)) saved.stars = saved.stars.padEnd(n, "0").slice(0, n - 1) + now + saved.stars.slice(n);
   if (first) { saved.level = Math.min(999, n + 1); saved.fails = 0; }
-  const gifts = Array.from({ length: first ? now === 3 ? 2 : 1 : 0 }, () => some(SPELLS));
+  const { boss } = match.goal, gifts = Array.from({ length: first ? (now === 3 ? 2 : 1) + (boss ? 2 : 0) : 0 }, () => some(SPELLS));
   for (const name of gifts) saved.spells[name] = Math.min(99, (saved.spells[name] || 0) + 1);
+  const mine = [match.score, n, saved.day], old = saved.best[0]?.[0] || 0;
+  if (!run.bought) saved.best = [...saved.best, mine].sort((a, b) => b[0] - a[0]).slice(0, 10);
+  const rank = run.bought ? 0 : saved.best.indexOf(mine) + 1;
   run.dirty = true;
   keep();
   drawSpells();
@@ -1080,8 +1171,9 @@ async function finish() {
   const lights = rating(now);
   lights.classList.add("big");
   [...lights.children].forEach((star, i) => { star.classList.remove("lit"); if (i < now) setTimeout(() => { if (!run) return; star.classList.add("lit"); noise.star(i + 1); bump(star); }, 500 + i * 420); });
-  card(el("h2", { textContent: t("Restlos verputzt!") }), lights, el("p", { className: "score" }, el("strong", { textContent: t("{0} Kalorien", number.format(match.score)) })),
-    run.bought ? el("p", { className: "help", textContent: t("Gekauft ist gekauft: ein Stern, null Euro, kaum Würde.") }) : null,
+  card(el("h2", { textContent: boss ? t("Endgegner verputzt!") : t("Restlos verputzt!") }), lights, el("p", { className: "score" }, el("strong", { textContent: t("{0} Kalorien", number.format(match.score)) })),
+    run.bought ? el("p", { className: "help", textContent: t("Gekauft ist gekauft: ein Stern, kein Highscore, kaum Würde.") }) : null,
+    rank ? el("p", { className: rank === 1 && old ? "best-ever" : "", textContent: rank === 1 && old ? t("Neuer Highscore! Bisher: {0}", number.format(old)) : t("Platz {0} in deiner Bestenliste", number.format(rank)) }) : null,
     gifts.length ? el("p", { className: "gifts" }, el("span", { textContent: t("Dazu gibt es:") }), ...gifts.map(name => el("code", { textContent: name.toUpperCase() }))) : null,
     el("div", { className: "actions" }, button(t("Nächstes Level"), () => invite(Math.min(n + 1, saved.level))), button(t("Noch mal"), () => invite(n), "plain")));
   run.spoken.textContent = t("{0} von {1} Sternen", now, 3);
@@ -1103,11 +1195,31 @@ function lose(again = false) {
   keep();
 }
 
+/** Die zehn besten Spiele. Wer mag, vergleicht sich mit den anderen Zugängen hier. Gekaufte Siege zählen nicht. */
+function highscore() {
+  const row = (place, cells, mine) => el("tr", { className: mine ? "mine" : "" }, el("th", { scope: "row", textContent: number.format(place) }), ...cells.map(textContent => el("td", { textContent })));
+  const others = el("div", { className: "others" }), box = el("dialog", { className: "confirm highscore", "aria-labelledby": "highscore-title" }, el("h2", { id: "highscore-title", textContent: t("Highscore") }),
+    saved.best.length ? el("table", {}, el("tbody", {}, ...saved.best.map(([score, n, day], i) => row(i + 1, [t("{0} Kalorien", number.format(score)), t("Level {0}", number.format(n)), shortDay.format(new Date((day + .5) * 864e5))])))) : el("p", { textContent: t("Noch leer. Ein gewonnenes Level reicht für Platz eins.") }),
+    el("label", { className: "join" }, el("input", { type: "checkbox", checked: saved.open, on: { change: async event => { saved.open = event.target.checked; await api("game", saved).catch(complain); compare(); } } }), el("span", {}, t("Mit den anderen Zugängen auf dieser Maschine vergleichen"),
+      el("small", { textContent: t("Sie sehen dann Name, Rekord, Level und Sterne deines Maskottchens, und du ihre. Sonst nichts.") }))), others,
+    el("div", { className: "actions" }, el("button", { type: "button", className: "solid", textContent: t("Zuklappen"), on: { click: () => box.close() } })));
+  const compare = async () => {
+    const table = saved.open ? (await api("game").catch(complain))?.table || [] : [];
+    others.replaceChildren(...table.length > 1 ? [el("table", {}, el("tbody", {}, ...table.map(([name, score, n, sum, mine], i) => row(i + 1, [name, t("{0} Kalorien", number.format(score)), t("Level {0}", number.format(n)), number.format(sum) + " ★"], mine))))] :
+      table.length ? [el("p", { textContent: t("Bisher macht sonst niemand mit. Damit bist du ganz vorn und ganz hinten zugleich.") })] : []);
+  };
+  box.addEventListener("close", () => box.remove());
+  document.body.append(box);
+  box.showModal();
+  compare();
+}
+
 /** Das Sammelalbum: jede Spammail, die schon einmal gefressen wurde */
 function album() {
-  const box = el("dialog", { className: "confirm album", "aria-labelledby": "album-title" }, el("h2", { id: "album-title", textContent: t("Sammelalbum") }),
-    el("p", { textContent: t("{0} von {1} Spammails gekostet.", number.format(saved.mails.length), number.format(MAILS.length)) }),
-    el("ol", { tabIndex: 0, "aria-labelledby": "album-title" }, ...MAILS.map(([from, subject], i) => saved.mails.includes(i) ? el("li", {}, el("span", { textContent: from }), el("strong", { textContent: subject })) : el("li", { className: "missing" }, el("span", { textContent: "???" }), el("strong", { textContent: t("Noch nicht gefressen") })))),
+  const box = el("dialog", { className: "confirm album", "aria-labelledby": "album-title" }, el("h2", { id: "album-title", textContent: t("Speisekarte und Sammelalbum") }),
+    el("div", { className: "pages", tabIndex: 0, role: "region", "aria-labelledby": "album-title" },
+      el("ul", { className: "menu", "aria-label": t("Speisekarte") }, ...MENU.map((why, i) => el("li", {}, picture(ART[i] || MAIL), el("div", {}, el("strong", { textContent: NAMES[i] || t("Spammail") }), el("span", { textContent: why }))))),
+      el("p", { textContent: t("{0} von {1} Spammails gekostet.", number.format(saved.mails.length), number.format(MAILS.length)) }), el("ol", {}, ...MAILS.map(([from, subject], i) => saved.mails.includes(i) ? el("li", {}, el("span", { textContent: from }), el("strong", { textContent: subject })) : el("li", { className: "missing" }, el("span", { textContent: "???" }), el("strong", { textContent: t("Noch nicht gefressen") }))))),
     el("div", { className: "actions" }, el("button", { type: "button", className: "solid", textContent: t("Zuklappen"), on: { click: () => box.close() } })));
   box.addEventListener("close", () => box.remove());
   document.body.append(box);
@@ -1152,21 +1264,23 @@ export async function enter() {
   const [stand] = await Promise.all([api("game"), styled()]);
   if (location.hash !== "#spiel" || run) return;
   saved = { ...spare, ...stand, spells: { ...spare.spells, ...stand.spells }, mails: [...stand.mails || []] };
+  delete saved.table;   // die Rekorde der anderen gehören nicht in den eigenen Spielstand
   const spell = (name, does, icon) => el("button", { type: "button", className: "spell", title: does, on: { click: () => choose(name) } },
     graft(svg("svg", { viewBox: "0 0 100 100", "aria-hidden": "true" }), `<g stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" fill="none">${icon}</g>`), el("code", { textContent: name.toUpperCase() }), el("small", { textContent: does }), name === "noop" ? null : el("b"));
   const spells = Object.fromEntries(SPELLS.map(name => [name, spell(name, MAGIC[name].does, MAGIC[name].icon)]));
   const field = el("canvas", { id: "field", tabIndex: 0, role: "application", "aria-label": t("Spielfeld. Mit den Pfeiltasten wählen, mit der Leertaste greifen, dann mit einer Pfeiltaste tauschen."), on: { pointerdown: press, pointermove: drag, pointerup: () => { if (run) run.from = -1; }, pointerleave: () => { if (run) run.over = -1; }, keydown: keys } });
   const part = (tagName, className, more = {}) => el(tagName, { className, ...more });
   const title = part("span", "level"), banter = part("p", "banter", { role: "status" }), aims = part("ul", "aims"), left = el("b"), lid = el("button", { type: "button", className: "lid", title: t("Züge nachlegen"), on: { click: reload } }, left, el("span", { textContent: t("Züge") }), el("em", { textContent: "+", "aria-hidden": "true" })), needle = el("i"), figure = el("strong", { textContent: "0" }), bar = el("i"),
+    trophy = el("button", { type: "button", className: "trophy", title: t("Highscore"), on: { click: highscore } }, graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.500q0 5 4 5M17 6h3.500q0 5-4 5M12 15v4M8 20h8"/>'), el("span", { className: "unseen", textContent: t("Highscore") + ": " }), el("b", { textContent: "–" })),
     marks = [part("em", "mark"), part("em", "mark")], panel = part("div", "card", { hidden: true }), tray = el("div", { className: "tray" }, field, panel), terminal = part("div", "terminal", { role: "log", "aria-live": "off", "aria-label": t("Terminal"), tabIndex: 0 }), sky = el("canvas", { id: "sky", "aria-hidden": "true" }), spoken = part("p", "unseen", { role: "status" });
   $("view-spiel").replaceChildren(
     el("header", { className: "top" }, el("a", { className: "round", href: "#uebersicht", "aria-label": t("Zurück zur Übersicht"), title: t("Zurück zur Übersicht") }, graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M15 5l-7 7 7 7"/>')),
       el("div", { className: "name" }, el("h1", { textContent: t("Dosenrausch") }), title),
-      el("button", { type: "button", className: "round", "aria-label": t("Sammelalbum"), title: t("Sammelalbum"), on: { click: album } }, graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M4 6h16v12H4zM4 7l8 6 8-6"/>')),
+      el("button", { type: "button", className: "round", "aria-label": t("Speisekarte und Sammelalbum"), title: t("Speisekarte und Sammelalbum"), on: { click: album } }, graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M4 6h16v12H4zM4 7l8 6 8-6"/>')),
       toggle("sound", t("Ton"), '<path d="M4 9.500v5h4l5 4v-13l-5 4zM16 9q2 3 0 6M18.500 6.500q4 5.500 0 11"/>'), toggle("music", t("Musik"), '<path d="M9 18V6l10-2v12M9 18a2.500 2.500 0 1 1-2-2.400M19 16a2.500 2.500 0 1 1-2-2.400"/>')),
     el("div", { className: "table" },
       el("div", { className: "guest-box" }, el("button", { id: "stand", type: "button", "aria-label": t("Dieter anstupsen"), on: { click: () => { hop(); noise.open(); noise.burp(); say(some(SAYINGS.start)); } } }), banter),
-      el("div", { className: "meters" }, lid, el("div", { className: "goal" }, aims, el("div", { className: "score" }, el("p", {}, figure, " ", t("Kalorien")), el("div", { className: "stars", "aria-hidden": "true" }, bar, ...marks)),
+      el("div", { className: "meters" }, lid, el("div", { className: "goal" }, aims, el("div", { className: "score" }, el("p", {}, el("span", {}, figure, " ", t("Kalorien")), trophy), el("div", { className: "stars", "aria-hidden": "true" }, bar, ...marks)),
         el("div", { className: "cheat", "aria-hidden": "true" }, el("span", { textContent: t("gegen dich") }), el("div", {}, needle), el("span", { textContent: t("für dich") })))),
       tray,
       el("div", { className: "spells", role: "group", "aria-label": t("Zauberbefehle") }, ...Object.values(spells), spell("noop", t("Tut nichts. Kostet auch nichts."), '<circle cx="50" cy="50" r="32" stroke-dasharray="10 14"/>')),
@@ -1174,13 +1288,15 @@ export async function enter() {
         el("p", { className: "help", textContent: t("Und ja, das Spiel schummelt: Wer vorn liegt, bekommt schlechteren Nachschub, wer zurückliegt, besseren.") }))),
     sky, spoken);
   document.documentElement.classList.add("playing");
-  run = { field, sky, tray, title, banter, aims, tally: left, lid, figure, bar, marks, needle, card: panel, terminal, spells, spoken, tag: 0, pieces: new Map(), board: [], aspic: [], glides: [], sparks: [], shake: 0, stop: 0, speed: 1, clock: 0, now: performance.now(), dirty: false, left: 0, top: 0, cursor: 27, over: -1, aim: "" };
+  run = { field, sky, tray, title, banter, aims, tally: left, lid, figure, trophy, bar, marks, needle, card: panel, terminal, spells, spoken, tag: 0, pieces: new Map(), board: [], aspic: [], glides: [], sparks: [], shake: 0, stop: 0, speed: 1, clock: 0, now: performance.now(), dirty: false, left: 0, top: 0, cursor: 27, over: -1, aim: "" };
   noise.mute(!saved.sound);
   placeDieter("stand");
   print("* OK [CAPABILITY IMAP4rev1 IDLE MOVE RUELPS] " + t("Dosenserver bereit"));
   fit();
   const more = harvest();
   invite(saved.level);
+  ration();
+  keep();
   say(more ? t("Echter Spam, frisch gefressen! Der Vorrat wächst um {0}.", number.format(more)) : t("Hunger? Ich ja."));
   run.next = requestAnimationFrame(frame);
   run.nudge = setInterval(nudge, 1000);
@@ -1190,6 +1306,7 @@ export async function enter() {
 }
 
 export function leave() {
+  document.documentElement.classList.remove("playing");   // auch wenn beim Aufbauen etwas schiefging: Die Menüs müssen zurückkommen
   if (!run) return;
   keep();
   cancelAnimationFrame(run.next);
@@ -1198,8 +1315,7 @@ export function leave() {
   removeEventListener("scroll", locate);
   document.removeEventListener("visibilitychange", hidden);
   noise.close();
-  document.querySelector("dialog.album")?.close();
-  document.documentElement.classList.remove("playing");
+  document.querySelector("dialog.album, dialog.highscore")?.close();
   placeDieter("poke");
   run = match = null;
   $("view-spiel").replaceChildren();

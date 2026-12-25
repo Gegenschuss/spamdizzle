@@ -105,6 +105,15 @@ class ImapCase(unittest.TestCase):
         self.assertEqual(len(data[0].split()), 1)
         self.assertEqual(self.me.uid("MOVE", data[0], '"%s"' % target)[0], "OK")
 
+    def wait(self, condition, seconds=45):
+        """So lange, wie Dovecot auf einem ausgelasteten Mac direkt nach dem Start Verbindungen verlieren kann (siehe server.retry)."""
+        end = time.time() + seconds
+        while not condition():
+            if time.time() > end:
+                faulthandler.dump_traceback()   # zeigt, worauf der andere Thread gerade wartet
+                self.fail("Zeit abgelaufen")
+            time.sleep(0.05)
+
     # --- Der Filter ---
 
     def account(self, **options):
@@ -2428,12 +2437,6 @@ class DaemonTest(ImapCase):
         self.wait(lambda: thread.healthy)
         return thread, stop
 
-    def wait(self, condition, seconds=10):
-        end = time.time() + seconds
-        while not condition():
-            self.assertLess(time.time(), end, "Zeit abgelaufen")
-            time.sleep(0.05)
-
     def test_idle_reacts_at_once_and_stops_at_once(self):
         self.train()
         thread, stop = self.start()
@@ -2535,14 +2538,6 @@ class ServiceTest(ImapCase):
             return body
         finally:
             connection.close()
-
-    def wait(self, condition, seconds=15):
-        end = time.time() + seconds
-        while not condition():
-            if time.time() > end:
-                faulthandler.dump_traceback()   # zeigt, worauf der andere Thread gerade wartet
-                self.fail("Zeit abgelaufen")
-            time.sleep(0.05)
 
     def one(self, extra="", active="no"):
         path = os.path.join(self._dir.name, "eins.ini")
@@ -2654,7 +2649,7 @@ class ServiceTest(ImapCase):
         with socket.socket() as again:
             self.assertNotEqual(again.connect_ex(("127.0.0.1", port)), 0)
 
-    @mock.patch.object(engine.Worker, "RETRY", 60)
+    @mock.patch.object(engine.Worker, "RETRY", 90)
     def test_after_sleeping_it_reconnects_at_once(self):
         one = self.one()
         one.adapt(0)

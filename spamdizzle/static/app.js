@@ -87,7 +87,9 @@ async function visitGame(open) {
     game ??= await import("./game.js");
     await game.enter();
   } catch (error) {
-    complain(error.status ? error : new Error(t("Der Filter antwortet nicht.")));
+    game?.leave();
+    if (location.hash === "#spiel") location.hash = "uebersicht";
+    complain(error.status ? error : new Error(t("Das Spiel klemmt. Dem Filter ist das egal, der arbeitet weiter.")));
   }
 }
 

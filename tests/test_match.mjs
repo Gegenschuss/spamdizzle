@@ -15,7 +15,7 @@ const tests = {
   levels() {
     for (let n = 1; n <= 500; n++) {
       const goal = level(n), match = new Match(goal, dice(n));
-      assert.ok(goal.moves >= 20 && (goal.eat.length || goal.spam || goal.aspic || goal.locks), `Level ${n}`);
+      assert.ok(goal.moves >= 20 && (goal.eat.length || goal.spam || goal.aspic || goal.locks || goal.boss), `Level ${n}`);
       assert.equal(new Set(goal.eat.map(([kind]) => kind)).size, goal.eat.length);
       assert.ok(goal.eat.every(([kind, many]) => kind < goal.kinds && many > 0 && Number.isInteger(many)));
       assert.ok(match.possible().length && !match.groups().length && !match.won, `Level ${n}`);
@@ -132,6 +132,27 @@ const tests = {
     assert.notDeepEqual(match.cells.map(({ id }) => id), ids);
     assert.deepEqual(match.cells.map(({ id }) => id).sort((a, b) => a - b), ids.sort((a, b) => a - b));
   },
+  the_boss_strikes_back() {
+    const match = new Match(level(12), dice(4)), told = [];
+    assert.ok(level(12).boss && level(24).boss > level(12).boss && !level(6).boss && !level(13).boss);
+    for (let turn = 1; turn < 7 && !match.won; turn++) {
+      const before = match.left().boss, steps = match.swap(...match.possible().at(-1)), hurt = cleared(steps).reduce((sum, step) => sum + step.hurt, 0), eaten = cleared(steps).flatMap(({ gone }) => gone).filter(({ spam }) => spam).length;
+      assert.equal(match.left().boss, Math.max(0, before - hurt));
+      assert.equal(hurt, cleared(steps).reduce((sum, { points }) => sum + points, 0) + eaten * 150);
+      const attack = steps.find(({ what }) => what === "attack");
+      assert.equal(Boolean(attack), turn % 3 === 0);
+      if (attack) { told.push(attack.chains); assert.ok(attack.hit.every(({ at, id }) => match.cells[at].id === id && match.cells[at][attack.chains ? "locked" : "spam"])); }
+    }
+    assert.deepEqual(told, [false, true]);
+    match.hurt = 1e6;
+    assert.ok(match.won);
+  },
+  spam_never_fills_the_board() {
+    for (const n of [2, 5, 6, 12, 24, 36]) {
+      const goal = { ...level(n), moves: 300 }, endless = goal.boss ? { boss: 1e9 } : { spam: 1e6 }, match = new Match({ ...goal, ...endless }, dice(n));
+      while (match.moves > 0) { match.swap(...match.possible().at(-1)); assert.ok(match.count("spam") + match.count("locked") < 30, `Level ${n}`); }   // der schlechteste Zug, jedes Mal
+    }
+  },
   any_game_stays_sound() {
     for (let game = 0; game < 240; game++) {
       const random = dice(game), n = 1 + game % 60, match = new Match(level(n), random), any = list => list[Math.floor(random() * list.length)];
@@ -157,6 +178,7 @@ const tests = {
             for (const { id, to } of step.fresh) { assert.equal(shown[to], null); shown[to] = id; }
           }
           if (step.what === "forward") shown[step.at] = step.id;
+          if (step.what === "attack") for (const { at, id } of step.hit) shown[at] = id;
           if (step.what === "shuffle") step.places.forEach(({ id }, at) => { shown[at] = id; });
         }
         assert.deepEqual(shown, match.cells.map(({ id }) => id));

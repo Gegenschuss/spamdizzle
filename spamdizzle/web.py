@@ -605,17 +605,27 @@ class Site:
     def medals(self, who=""):
         return mascot.medals(self.store, who, self.cfg.min_trained)
 
+    def game(self, who=""):
+        """Der eigene Spielstand. Wer seinen Rekord zeigt, sieht auch die der anderen, die das tun: [[Name, Kalorien, Level, Sterne, ist es der eigene?]]"""
+        stand = mascot.game(self.store, who)
+        if not stand.get("open"):
+            return stand
+        others = {one: mascot.game(self.store, one) for _, one in self._keys()}
+        rows = [[mascot.load(self.store, one)["name"], max([row[0] for row in game["best"]] or [0]), game["level"], sum(map(int, game["stars"])), one == who] for one, game in others.items() if game.get("open")]
+        return dict(stand, table=sorted(rows, key=lambda row: -row[1]))
+
     def play(self, data, who=""):
         """Merkt sich, wie weit jemand im Spiel ist. Geprüft wird die Form, nicht ob es stimmt: Zu gewinnen gibt es nichts."""
-        level, stars, mails, spells = (data.get(key) for key in ("level", "stars", "mails", "spells"))
+        level, stars, mails, spells, best = (data.get(key) for key in ("level", "stars", "mails", "spells", "best"))
         whole = lambda n, most: isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= most
         if not (whole(level, 999) and level and isinstance(stars, str) and re.fullmatch(r"[0-3]{0,999}", stars)
                 and isinstance(mails, list) and len(mails) < 100 and all(whole(n, 99) for n in mails)
                 and isinstance(spells, dict) and len(spells) < 20 and all(re.fullmatch(r"[a-z]{1,10}", name) and whole(n, 99) for name, n in spells.items())
-                and all(whole(data.get(key), most) for key, most in (("fails", 99), ("moves", 99), ("counted", 10 ** 9), ("spent", 10 ** 15)))
-                and all(isinstance(data.get(key), bool) for key in ("sound", "music"))):
+                and all(whole(data.get(key), most) for key, most in (("fails", 99), ("moves", 99), ("counted", 10 ** 9), ("spent", 10 ** 15), ("day", 10 ** 6), ("streak", 9999)))
+                and isinstance(best, list) and len(best) <= 10 and all(isinstance(row, list) and len(row) == 3 and all(map(whole, row, (10 ** 7, 999, 10 ** 6))) for row in best)
+                and all(isinstance(data.get(key), bool) for key in ("sound", "music", "open"))):
             raise Problem(400, "Das ist kein Spielstand.")
-        self.store.set("game:" + who, json.dumps(dict({key: data[key] for key in ("sound", "music", "fails", "moves", "counted", "spent")}, level=level, stars=stars, mails=sorted(set(mails)), spells=spells)))
+        self.store.set("game:" + who, json.dumps(dict({key: data[key] for key in ("sound", "music", "fails", "moves", "counted", "spent", "day", "streak", "best", "open")}, level=level, stars=stars, mails=sorted(set(mails)), spells=spells)))
         return {}
 
     def dress(self, data, who=""):
@@ -947,7 +957,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.export()
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
         one = re.fullmatch(r"/api/mails/([0-9]{1,15})", url.path)
-        work = {"/api/overview": lambda: site.overview(who), "/api/dots": lambda: site.dots(who), "/api/settings": lambda: site.settings(who), "/api/game": lambda: mascot.game(site.store, who),
+        work = {"/api/overview": lambda: site.overview(who), "/api/dots": lambda: site.dots(who), "/api/settings": lambda: site.settings(who), "/api/game": lambda: site.game(who),
                 "/api/mails": lambda: site.mails(query, who), "/api/doubts": lambda: [] if who else site.doubts()}.get(url.path) or (one and (lambda: site.mail(int(one.group(1)), who, site.words[self.spoken])))
         return self.answer(work, url.path == "/api/dots") if work else self.reply(404, {"error": "Diese Seite gibt es nicht."})
 

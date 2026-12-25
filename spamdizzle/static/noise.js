@@ -116,6 +116,8 @@ export function burp(long = .5, wait = 0) {
   voice.connect(throat).connect(volume).connect(sounds);
   for (const one of [voice, wobble]) { one.start(start); one.stop(start + long + .02); }
 }
+/** Ein Knurren aus dem Umschlag */
+export const growl = () => { burp(.7); note(70, { to: 48, long: .6, wave: "sawtooth", loud: .16 }); hiss(260, 120, { long: .6, loud: .4, kind: "lowpass" }); };
 /** Tusch mit Blech */
 export const win = () => [[523, 0], [523, .13], [523, .26], [698, .39], [880, .56], [784, .73], [1047, .9]].forEach(([one, wait], i, all) => {
   for (const [times, loud] of [[1, .11], [1.5, .06], [.5, .09]]) note(one * times, { wait, long: i === all.length - 1 ? 1.1 : .2, wave: "sawtooth", loud, attack: .02 });
