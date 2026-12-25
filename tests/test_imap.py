@@ -627,6 +627,19 @@ class FlowTest(ImapCase):
         self.assertEqual([r[8] for r in worker.store.verdicts(20)], ["verschoben"] * 13)
         self.assertEqual(worker.learn(box), {"spam": 0, "ham": 0})   # er weiß, dass er sie selbst hingelegt hat
 
+    def test_log_keeps_private_mailboxes_private(self):
+        self.train()
+        worker, box = self.machine()
+        worker.learn(box)
+        for private in (False, True):
+            worker.account.private = private
+            self.new("spam"), self.new("ham")
+            with self.assertLogs("spamdizzle", "DEBUG") as log:
+                self.assertEqual(worker.check(box), 2)
+            told = "\n".join(log.output)
+            self.assertEqual(told.count("diskret"), 2 * private, told)
+            self.assertEqual("@" in told, not private, told)
+
     def test_one_of_them_is_already_gone(self):
         self.train()
         worker, box = self.machine()

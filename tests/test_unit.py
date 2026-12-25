@@ -1143,7 +1143,8 @@ class ImapHelperTest(unittest.TestCase):
         def moved(*copied, expunged=(b"1",)):
             def uid(*command):
                 self.assertEqual(command, ("MOVE", "3:5,9", '"Junk"'))
-                answers.update(COPYUID=list(copied), EXPUNGE=list(expunged))
+                for code, told in (("COPYUID", copied), ("EXPUNGE", expunged)):   # imaplib hängt Neues hinten an
+                    answers[code] = answers.get(code, []) + list(told)
                 return "OK", [b""]
             answers.update(COPYUID=[b"1 3 99"], EXPUNGE=[b"7"])   # Reste von vorher zählen nicht
             box.imap.uid = uid
@@ -1156,6 +1157,13 @@ class ImapHelperTest(unittest.TestCase):
         self.assertEqual(moved(expunged=()), dict.fromkeys((3, 4, 5, 9)))   # keine war mehr da
         for nonsense in (b"8 3:5,9 20:21", b"8 3:5, 20:23", b"8 1:4294967295 1:4294967295", b"quatsch", b"8 3::5 20:22"):
             self.assertEqual(moved(nonsense), unknown, nonsense)
+        def one(command, uid, target):
+            answers["COPYUID"] = answers.get("COPYUID", []) + left
+            return "OK", [b""]
+        for left, place in (([b"8 3 20"], (8, 20)), ([], None)):
+            answers.update(COPYUID=[b"1 3 99"], EXPUNGE=[b"7"])
+            box.imap.uid = one
+            self.assertEqual(box.move(3, "Junk"), place)
         for caps in ({"MOVE"}, {"UIDPLUS"}, set()):   # dann lieber einzeln
             box.caps = caps
             self.assertEqual(moved(b"8 3 20"), {})
