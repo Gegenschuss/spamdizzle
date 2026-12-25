@@ -18,7 +18,7 @@ from spamdizzle import engine, language, web  # noqa: E402
 
 STATIC = os.path.join(ROOT, "spamdizzle", "static")
 TEXT = r'"(?:[^"\\]|\\.)*"'
-RAISED = ("Problem", "ConfigError", "TransferError", "BookError", "MailboxError", "LoginError", "CorpusError")
+RAISED = ("Problem", "ConfigError", "TransferError", "BookError", "MailboxError", "LoginError", "CorpusError", "refuse")
 # Was der Filter einträgt und das Terminal zeigt: Gründe, Folgen, Ergebnisse eines Imports
 NOTED = {"gelernt", "Sperrliste", "Freigabeliste", "bekannter Kontakt", "bekannter Absender", "bekannter Spam-Absender", "zurückgeholt", "nachträglich",
          "verschoben", "behalten", "beiseitegelegt", "zurückgelegt", "andere Maschine", "war schon weg", "nicht verschiebbar", "Probelauf", "diskret",

@@ -1653,7 +1653,7 @@ class WebTest(TempCase):
             self.assertEqual(self.ask(path, body, kind)[0].status, 400)
         self.assertEqual(self.ask("/api/sniff?account=gibtsnicht", raw, kind)[0].status, 404)
         self.assertEqual(self.ask(path, raw + b"x" * 150_000, kind)[0].status, 200)
-        self.assertEqual(self.ask(path, raw + b"x" * 200_000, kind)[0].status, 413)
+        self.assertEqual(self.ask(path, raw + b"x" * 3_000_000, kind)[0].status, 413)
         self.assertEqual(self.ask(path, raw, "text/plain")[0].status, 415)   # das könnte eine fremde Seite schicken
         self.assertEqual(self.ask("/api/mails/1", raw, kind)[0].status, 415)
 
@@ -1717,6 +1717,8 @@ class WebTest(TempCase):
         for bad in (b"[1]", b"{", b"\xff", b'{"active": 1}', b'{"active": "true"}'):
             self.assertEqual(self.ask("/api/settings", bad)[0].status, 400)
         self.assertEqual(self.ask("/api/settings", b" " * 20000)[0].status, 413)
+        for body in (b"", b"[]", b"{", b"\xff", b"[" * 9000):
+            self.assertEqual(self.ask("/api/settings", body)[0].status, 400, body[:9])
         self.assertFalse(config.load(self.config).active)
 
     def test_static_files(self):

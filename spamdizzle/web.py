@@ -768,6 +768,17 @@ class Handler(BaseHTTPRequestHandler):
         else:
             shutil.copyfileobj(body, self.wfile, 2**20)
 
+    def refuse(self, status, text):
+        """Lehnt ab, ohne auf den Inhalt zu warten. Etwas davon wird danach noch gelesen und verworfen, sonst reißt die
+        Verbindung ab, bevor der Browser die Antwort gesehen hat."""
+        self.close_connection = True
+        self.reply(status, {"error": text})
+        length = self.headers.get("Content-Length", "")
+        left = min(int(length), 2**22) if re.fullmatch(r"[0-9]{1,15}", length) else 0
+        while left > 0:
+            part = self.rfile.read(min(left, 2**16))
+            left -= len(part) or left
+
     def session(self):
         m = re.search(r"(?:^|;\s*)spamdizzle=([0-9a-f.]{1,100})(?:;|$)", self.headers.get("Cookie", ""))
         return m.group(1) if m else ""
@@ -845,16 +856,13 @@ class Handler(BaseHTTPRequestHandler):
             # Auch diesen Inhaltstyp schickt der Browser für fremde Seiten nicht ungefragt
             if self.headers.get("Content-Type") == "application/zip" and site.known(self.session()) == "":
                 return self.restore(int(length))
-            self.close_connection = True
-            return self.reply(401, {"error": "Bitte anmelden."})
+            return self.refuse(401, "Bitte anmelden.")
         url = urlsplit(self.path)
         mail = url.path == "/api/sniff" and self.headers.get("Content-Type") == "message/rfc822"
         if mail and site.known(self.session()) != "":
-            self.close_connection = True
-            return self.reply(401, {"error": "Bitte anmelden."})
+            return self.refuse(401, "Bitte anmelden.")
         if not re.fullmatch(r"[0-9]{1,6}", length) or int(length) > (tokenizer.MAX_BYTES if mail else MAX_BODY):
-            self.close_connection = True
-            return self.reply(413, {"error": "Die Anfrage ist zu groß."})
+            return self.refuse(413, "Die Anfrage ist zu groß.")
         body = self.rfile.read(int(length))
         if mail:
             account = parse_qs(url.query).get("account", [""])[0]
@@ -864,7 +872,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(415, {"error": "Nur JSON."})
         try:
             data = json.loads(body.decode("utf-8"))
-        except ValueError:
+        except (ValueError, RecursionError):   # auch zehntausend Klammern auf sind kein JSON von hier
             data = None
         if not isinstance(data, dict):
             return self.reply(400, {"error": "Kein gültiges JSON."})
