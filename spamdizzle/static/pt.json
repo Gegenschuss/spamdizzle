@@ -84,7 +84,7 @@
 "Der Filter beurteilt eine Mail und nennt seine Gründe. Sie wird weder gespeichert noch gelernt.": "O filtro avalia um e-mail e explica os motivos. Ele não é salvo nem usado para aprender.",
 "Der Filter kennt jetzt {0} Spam-Mails und {1} erwünschte.": "Agora o filtro conhece {0} e-mails de spam e {1} desejados.",
 "Der Filter kennt {0} und {1} erwünschte, nötig sind je {2}.": "O filtro conhece {0} e {1} desejados; precisa de {2} de cada tipo.",
-"Der Filter legt Spam ab jetzt in den Spamordner. Gelöscht wird nie etwas, und du kannst jederzeit zurück auf „{0}“.": "A partir de agora, o filtro põe o spam na pasta de spam. Nada é apagado, e você pode voltar para “{0}” quando quiser.",
+"Der Filter legt Spam ab jetzt in den Spamordner, auch den ungelesenen der letzten Tage. Gelöscht wird nie etwas, und du kannst jederzeit zurück auf „{0}“.": "A partir de agora, o filtro põe o spam na pasta de spam, inclusive o não lido dos últimos dias. Nada é apagado, e você pode voltar para “{0}” quando quiser.",
 "Der Filter lernt noch.": "O filtro ainda está aprendendo.",
 "Der Filter lässt das Postfach dann in Ruhe. Mails und Gelerntes bleiben, das gespeicherte Passwort wird gelöscht.": "O filtro deixa a conta em paz. Os e-mails e o que foi aprendido ficam, a senha salva é apagada.",
 "Der Filter vergisst die Adressen aus {0}. Am Adressbuch selbst ändert sich nichts.": "O filtro esquece os endereços de {0}. A agenda de contatos em si não muda.",

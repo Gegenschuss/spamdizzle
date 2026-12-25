@@ -76,7 +76,7 @@ Auf jeder Maschine, als normaler Nutzer:
 3. In der Weboberfläche die Postfächer hinzufügen. Sie prüft die Verbindung und zeigt, woraus der Filter lernt.
 4. Ein paar Tage im Probelauf zusehen. Dabei ändert er am Postfach nichts, und die Übersicht zeigt, was er aussortiert
    hätte. Passt das, oben rechts von „Nur schnuppern" auf „Fressen" stellen (im Serious Mode von „Probelauf" auf
-   „Aktiv").
+   „Aktiv"). Was er bis dahin an Spam gefunden hat und noch ungelesen ist, räumt er dabei gleich mit weg.
 
 Ohne Browser geht es genauso: `~/.config/spamdizzle/config.ini` bearbeiten, dann `check`, `learn` und `evaluate`
 aufrufen, die am Postfach nichts ändern. Nach dem Probelauf `active = yes` setzen.

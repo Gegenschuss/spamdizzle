@@ -606,6 +606,9 @@ class Store:
     def add_verdicts(self, account, mails, action, hush=()):
         """mails: [engine.Judged]. hush: bei diesen Urteilen Absender, Betreff und Gründe nicht aufschreiben"""
         with self.transaction() as db:
+            if action != "Probelauf":   # jetzt gilt es: Dasselbe Urteil stünde sonst zweimal da
+                db.executemany("DELETE FROM verdicts WHERE account=? AND key=? AND received=? AND action='Probelauf'",
+                               [(account, m.key, m.received) for m in mails])
             db.executemany("INSERT INTO verdicts(ts,account,sender,subject,label,score,reason,action,clues,key,received) "
                            "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                            [(time.time(), account) + (("", "") if m.verdict.label in hush else (m.address, m.title[:300]))

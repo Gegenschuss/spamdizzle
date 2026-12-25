@@ -78,7 +78,7 @@ On each machine, as a normal user:
 3. Add your mailboxes in the web interface. It checks the connection and shows what the filter will learn from.
 4. Leave it in trial mode for a few days. The mailbox is not changed during that time, and the overview shows what the filter
    would have filtered out. If you are happy with it, switch from “Just sniff” to “Eat” at the top right (in Serious Mode
-   from “Trial mode” to “Active”).
+   from “Trial mode” to “Active”). Spam it has found so far that is still unread is moved right away.
 
 It works without a browser too: edit `~/.config/spamdizzle/config.ini`, then run `check`, `learn` and `evaluate`, none of
 which change anything in the mailbox. After trial mode, set `active = yes`.

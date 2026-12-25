@@ -603,7 +603,11 @@ class Filter:
             for keyword in MARKS:
                 criteria += ["UNKEYWORD", keyword]
         known = self.store.handled("check", name, inbox, box.validity)
-        uids = [u for u in box.search(*criteria) if u not in known]
+        # Eben erst eingeschaltet: Was er im Probelauf beurteilt hat, kommt noch einmal dran, solange es ungelesen ist
+        trial = self.store.handled("trial", name, inbox, box.validity) if self.cfg.active else {}
+        uids = [u for u in box.search(*criteria) if u not in known or u in trial]
+        if set(trial).difference(uids):
+            self.store.unmark_handled("trial", name, inbox, box.validity, set(trial).difference(uids))
         if uids and self.cfg.active and not (self.marks and "CONDSTORE" in box.caps):
             # Beide Maschinen werden im selben Moment geweckt. Ohne unteilbares Reservieren hilft nur Versatz.
             pause(random.uniform(0, 3), self.stop.fd)
@@ -611,6 +615,8 @@ class Filter:
         item = "FLAGS MODSEQ " + WHOLE if self.cfg.active and self.marks and "CONDSTORE" in box.caps else WHOLE
         for batch, messages in self.load(box, uids, item, "check", tokenizer.MAX_BYTES, step=10):
             judged = [j for j in (self.judge(box, message) for message in messages) if j]
+            if trial:   # was der Nutzer inzwischen selbst entschieden hat, bleibt, wo es ist
+                judged = [j for j in judged if j.uid not in trial or not self.store.learned_as(j.key)]
             aside = [j for j in judged if self.wants_aside(j)]
             unsure += aside
             # Erst alles, was bleibt, mit einem Befehl markieren: das gilt sofort auch für die andere Maschine.
@@ -620,6 +626,8 @@ class Filter:
                     break
                 if mail.verdict.label == "spam" and self.cfg.active:
                     moved.append(self.remove(box, mail, self.spam_folder))
+            if trial and not self.stop.is_set():
+                self.store.unmark_handled("trial", name, inbox, box.validity, trial.keys() & set(batch))
         moved += self.reconsider(box)
         if unsure and not self.stop.is_set():
             self.set_aside(box, unsure)
@@ -750,7 +758,8 @@ class Filter:
         if again:
             self.store.forget_verdicts(self.account.name, [(m.key, m.received) for m in mails])
         self.store.add_verdicts(self.account.name, mails, action, self.hush)
-        self.store.mark_handled("check", self.account.name, box.folder, box.validity, [m.uid for m in mails])
+        for purpose in ("check", "trial") if action == "Probelauf" else ("check",):
+            self.store.mark_handled(purpose, self.account.name, box.folder, box.validity, [m.uid for m in mails])
         self.store.mark_handled("again", self.account.name, box.folder, box.validity, [
             m.uid for m in mails if m.verdict.label != "spam" and m.verdict.reason == "gelernt" and m.verdict.score >= WAVERED])
         for m in mails:

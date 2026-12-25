@@ -170,7 +170,7 @@ async function poll() {
 async function activate(active) {
   if (state.overview.active === active) return;
   if (active && !await ask(tone("Dieter von der Leine lassen?", "Filter aktivieren?"),
-    t("Der Filter legt Spam ab jetzt in den Spamordner. Gelöscht wird nie etwas, und du kannst jederzeit zurück auf „{0}“.", tone("Nur schnuppern", "Probelauf")),
+    t("Der Filter legt Spam ab jetzt in den Spamordner, auch den ungelesenen der letzten Tage. Gelöscht wird nie etwas, und du kannst jederzeit zurück auf „{0}“.", tone("Nur schnuppern", "Probelauf")),
     tone("Fressen lassen", "Aktivieren"))) return;
   try {
     state.settings = await api("settings", { active });

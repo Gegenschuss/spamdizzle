@@ -145,6 +145,31 @@ class FlowTest(ImapCase):
         self.assertEqual(before, {f: self.content(f) for f in before})
         self.assertEqual({v[8] for v in worker.store.verdicts()}, {"Probelauf"})
 
+    def test_activating_clears_what_the_trial_found(self):
+        self.train()
+        worker, box = self.machine(active=False)
+        worker.learn(box)
+        found, read, right, ham = self.new("spam"), self.new("spam"), self.new("spam"), self.new("ham")
+        self.assertEqual(worker.check(box), 4)
+        self.me.select("INBOX")
+        self.me.uid("STORE", self.me.uid("SEARCH", "HEADER", "MESSAGE-ID", read)[1][0], "+FLAGS", r"(\Seen)")
+        mine = next(r for r in worker.store.mails(limit=9) if r["subject"] and worker.store.mail(r["id"])["key"] == tokenizer.message_key(
+            tokenizer.parse(mail("spam", int(right[5:-1])))))
+        worker.store.learn(worker.store.mail(mine["id"])["key"], {"x"}, "ham")   # „Erwünscht“ auf einem Server ohne Markierungen
+        worker.cfg.active = True
+        with self.assertRaises(imaplib.IMAP4.abort), mock.patch.object(box, "move", side_effect=imaplib.IMAP4.abort("abgerissen")):
+            worker.check(box)
+        with mock.patch.object(engine, "STUCK_SECONDS", -1):
+            for _ in range(3):
+                worker.learn(box)
+                worker.check(box)
+        self.assertEqual({m for m in self.content("Junk") if int(m[5:-1]) >= int(found[5:-1])}, {found})
+        self.assertLessEqual({read, right, ham}, set(self.content("INBOX")))
+        self.assertEqual(sorted((r["label"], r["action"]) for r in worker.store.mails(limit=99)),
+                         [("ham", "behalten"), ("spam", "Probelauf"), ("spam", "Probelauf"), ("spam", "verschoben")])
+        self.assertEqual(worker.store.handled("trial", "t", "INBOX", box.validity), {})
+        self.assertEqual(worker.check(box), 0)
+
     def test_looking_never_writes(self):
         """Auch dann nicht, wenn Reservierungen, Treffer und Zurückgeholtes herumliegen."""
         self.train()
@@ -1984,8 +2009,7 @@ class ServiceTest(ImapCase):
                 self.ask("settings", {"active": True})
                 self.wait(lambda: running.worker("studio") not in (None, first) and state()["healthy"])
                 early, spam = spam, self.new("spam")
-                self.wait(lambda: spam in self.content("Junk"))
-                self.assertIn(early, self.content("INBOX"))   # was im Probelauf blieb, bleibt
+                self.wait(lambda: {early, spam} <= set(self.content("Junk")))   # auch, was im Probelauf noch liegen blieb
 
                 second = running.worker("studio")   # ein zweites, gestörtes Postfach stört das erste nicht
                 config.edit(path, {"account:kaputt": {"host": "localhost", "port": str(self.server.port), "user": "x", "password": "falsch"}})

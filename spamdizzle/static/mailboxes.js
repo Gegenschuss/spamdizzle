@@ -103,6 +103,15 @@ function serverOf(address) {
   return PROVIDERS.find(p => p[3].test(domain))?.[1] || "imap." + domain;   // stimmt bei vielen Anbietern
 }
 
+/** Ein Vorschlag für die Bezeichnung: anna@studio.de wird "anna", info@studio.de wird "studio" */
+function nameFor(address) {
+  const [local, domain = ""] = address.trim().toLowerCase().split("@").map(part => part.replace(/[^\p{L}\p{N}._+-]/gu, "").replace(/^[^\p{L}\p{N}]+/u, ""));
+  const host = domain.includes(".") ? domain.split(".").slice(0, -1).sort((a, b) => b.length - a.length)[0] : "";
+  const general = /^(info|mail|e?-?mail|post|office|admin|team|kontakt|contact|contacto|contato|hallo|hello|hola|bonjour|ola|ich|me)$/.test(local);
+  const free = [general && host, local, host, local && host && `${local} ${host}`].find(name => name && !byName(name) && !packed(name)) || "";
+  return free.slice(0, 40);
+}
+
 /** Was es bei diesem Server mit dem Passwort auf sich hat -> [Hinweis, geht es gar nicht?] */
 function passwordHint(host) {
   const server = host.trim().toLowerCase(), closed = /(^|\.)(office365|outlook|office)\.com$/.test(server);
@@ -136,11 +145,11 @@ function drawEditor() {
   const form = el("form", { id: "account-form", on: { submit: submit, input: changed } },
     el("button", { className: "plain close", type: "button", textContent: t("Schließen"), on: { click: close } }),
     el("h2", { textContent: a.name || t("Neues Postfach") }),
-    a.name ? null : field(t("Bezeichnung"), text("name", "", { required: true, maxLength: 40 }), t("Kurz, etwa „studio“. Sie lässt sich später nicht ändern.")),
     field(t("Benutzer"), text("user", a.user, { required: true, autocomplete: "off" }), t("Meist die Mailadresse")),
     field(t("Passwort"), el("input", { name: "password", type: "password", autocomplete: "new-password", required: !old,
       placeholder: old ? (old.command ? t("kommt aus einem Befehl") : t("gespeichert")) : "" }), old ? t("Leer lassen, um es zu behalten") : null),
     old ? null : el("small", { id: "password-hint", role: "status" }),
+    a.name ? null : field(t("Bezeichnung"), text("name", "", { required: true, maxLength: 40 }), t("Kurz, etwa „studio“. Sie lässt sich später nicht ändern.")),
     field(t("Server"), text("host", a.host, { required: true, placeholder: "imap.example.de" })),
     el("div", { className: "pair" },
       field(t("Verschlüsselung"), options("security", a.security, [["ssl", "SSL/TLS"], ["starttls", "STARTTLS"]])),
@@ -171,7 +180,7 @@ function drawEditor() {
   drawAuth(a);
   drawAccess();
   drawPasswordHint(form);
-  if (!old) form.elements[moved ? "password" : "name"].focus({ preventScroll: true });
+  if (!old) form.elements[moved ? "password" : "user"].focus({ preventScroll: true });
 }
 
 function changed(event) {
@@ -180,6 +189,8 @@ function changed(event) {
   if (event.target === at.user && !byName(editing) && !at.host.dataset.touched) {
     at.host.value = serverOf(at.user.value);
   }
+  if (event.target === at.user && at.name && !at.name.dataset.touched) at.name.value = nameFor(at.user.value);
+  if (event.target === at.name) at.name.dataset.touched = "1";
   if (event.target === at.host) at.host.dataset.touched = "1";
   if (event.target === at.host || event.target === at.user) drawPasswordHint(form);
 }
