@@ -1265,7 +1265,7 @@ class AsideTest(ImapCase):
 
 class ChaosTest(AsideTest):
     """Zwei Maschinen und ein Nutzer in zufälliger Reihenfolge, dazu Verbindungen, die mitten in der Arbeit abreißen,
-    und eine volle Platte.
+    eine volle Platte und Maschinen, die in den Probelauf wechseln und wieder zurück.
     CHAOS=100 python3 -m unittest tests.test_imap.ChaosTest  läuft entsprechend länger."""
     ROUNDS = 80
 
@@ -1323,6 +1323,11 @@ class ChaosTest(AsideTest):
             box.imap.__dict__.pop("uid", None)
             worker.store.__dict__.pop("transaction", None)
 
+    def switch(self, name, active=None):
+        worker = getattr(self, name)
+        worker.cfg.active = not worker.cfg.active if active is None else active
+        worker.prepare(getattr(self, "box_" + name))
+
     def play(self, dice):
         keys, wishes, unseen = {}, {}, set()
         for _ in range(self.ROUNDS):
@@ -1343,9 +1348,16 @@ class ChaosTest(AsideTest):
                     wishes[id_] = target
                     # Hin und zurück, bevor eine Maschine nachsah: Davon kann sie nichts wissen.
                     (unseen.add if target == "INBOX" and not flags & {"sf-spam", "sf-maybe"} else unseen.discard)(id_)
+            elif now < .55:   # eine Maschine geht in den Probelauf oder kommt wieder heraus
+                self.switch(dice.choice("ab"))
             else:
-                self.work(dice.choice("ab"), dice.choice(["check", "check", "learn"]),
+                name = dice.choice("ab")
+                before = not getattr(self, name).cfg.active and self.places()
+                self.work(name, dice.choice(["check", "check", "learn"]),
                           dice.choice([None] * 6 + [(dice.randrange(1, 40), True), (dice.randrange(1, 40), False), (dice.randrange(1, 12), None)]))
+                self.assertEqual(before, before and self.places())   # im Probelauf ändert sie nichts
+        for name in "ab":
+            self.switch(name, True)
         with mock.patch.object(engine, "STUCK_SECONDS", -1):
             for name, job in itertools.product("aabb" * 2, ("learn", "check")):
                 self.work(name, job)
