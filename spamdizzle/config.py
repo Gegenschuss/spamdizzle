@@ -2,6 +2,7 @@
 
 import configparser
 import errno
+import ipaddress
 import logging
 import os
 import re
@@ -123,6 +124,7 @@ class Config:
     learn_interval: int = 900
     allow: list = field(default_factory=list)
     block: list = field(default_factory=list)
+    alert: str = ""   # wohin die Nachricht geht, wenn ein Postfach seit Stunden gestört ist: Name eines Postfachs oder Adresse
     accounts: list = field(default_factory=list)
     books: list = field(default_factory=list)
     web: Web = field(default_factory=Web)
@@ -253,6 +255,24 @@ def unpack(section, values):
     return Book(**dict({"name": name, "url": "", "user": ""}, **_fill(parser[section], Book, skip=("name",))))
 
 
+def _nearby(host):
+    """Im eigenen Netz, dort darf es auch ohne Verschlüsselung gehen"""
+    try:
+        return not ipaddress.ip_address(host).is_global
+    except ValueError:
+        return "." not in host or host.endswith((".local", ".lan", ".internal", ".home.arpa", ".fritz.box"))
+
+
+def check_alert(value):
+    if "://" not in value:   # der Name eines Postfachs. Gibt es das nicht mehr, ist das kein Grund, nicht zu filtern.
+        return
+    m = re.match(r"(https?)://([^/\s@:\[\]]+|\[[0-9a-fA-F:.]+\])(:[0-9]{1,5})?/[^\s/]\S*$", value)
+    if not m or re.search(r"[^\x21-\x7e]", value):
+        raise ConfigError("[filter] alert muss der Name eines Postfachs sein oder eine Adresse wie https://ntfy.example/thema")
+    if m.group(1) == "http" and not _nearby(m.group(2).strip("[]")):
+        raise ConfigError("[filter] alert muss mit https:// beginnen, unverschlüsselt geht es nur im eigenen Netz")
+
+
 def check_book(book):
     name = "addressbook:" + book.name
     if not book.password and not book.password_command:
@@ -287,6 +307,7 @@ def load(path):
         raise ConfigError("Konfiguration nicht lesbar: %s" % _trouble(e)) from None
 
     cfg = Config(**_fill(parser["filter"], Config, skip=("accounts", "books", "web"))) if parser.has_section("filter") else Config()
+    check_alert(cfg.alert)
     if parser.has_section("web"):
         cfg.web = Web(**_fill(parser["web"], Web))
         if cfg.web.password and len(cfg.web.password) < 8:

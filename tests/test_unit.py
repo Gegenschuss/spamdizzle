@@ -33,7 +33,7 @@ import zlib
 from unittest import mock
 from xml.etree import ElementTree
 
-from spamdizzle import (addressbook, bayes, cli, config, corpus, engine, evaluate, imapbox, language, mascot, model, palette,
+from spamdizzle import (addressbook, alarm, bayes, cli, config, corpus, engine, evaluate, imapbox, language, mascot, model, palette,
                         report, service, store, tokenizer, transfer, web)
 from spamdizzle.store import CORPUS, FORMER, LIVE, Store
 from tests import merkmale
@@ -2111,6 +2111,171 @@ class FakeDav(http.server.BaseHTTPRequestHandler):
     do_PROPFIND = do_REPORT = handle_dav
 
 
+class FakeWorker:
+    def __init__(self, name, problem="", healthy=None, **options):
+        self.account = config.Account(name=name, host="imap.example.de", user=name + "@example.de", **options)
+        self.problem, self.healthy = problem, not problem if healthy is None else healthy
+
+
+class FakeTopic(http.server.BaseHTTPRequestHandler):
+    status, seen, raw = 200, [], None
+
+    def do_POST(self):
+        self.seen.append((self.path, self.headers, self.rfile.read(int(self.headers["Content-Length"])).decode("utf-8")))
+        if self.raw is not None:
+            self.wfile.write(self.raw)
+            return
+        self.send_response(self.status)
+        self.send_header("Location", "/anderswo")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+class AlarmTest(TempCase):
+    """Bescheid sagen, wenn ein Postfach seit Stunden nicht geht"""
+
+    def setUp(self):
+        super().setUp()
+        self.db, self.now, self.sent = self.store(), 1000.0, []
+        mascot.save(self.db, {"name": "Helga", "on": {}, "looks": []})
+        patch = mock.patch.object(alarm.time, "monotonic", lambda: self.now)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def config(self, alert="b", **web_options):
+        return config.Config(alert=alert, web=config.Web(**web_options), accounts=[])
+
+    def round(self, watch, workers, hours=0.0, fails=None):
+        """Einmal nachsehen und melden. -> [(Namen, wieder in Ordnung)]"""
+        self.now += hours * 3600
+        sent = []
+
+        def send(cfg, workers, title, text, key):
+            sent.append(title)
+            if fails:
+                raise fails
+        down, up = watch.look(workers)
+        if down or up:
+            with mock.patch.object(alarm, "send", send), self.assertLogs("spamdizzle"):
+                watch.tell(self.config(serious=True, language="de"), workers, down, up)
+        return sent
+
+    def test_once_per_outage(self):
+        a, b = FakeWorker("a", "Der Server antwortet nicht."), FakeWorker("b")
+        watch = alarm.Watch(self.db)
+        self.assertEqual([self.round(watch, [a, b], h) for h in (0, 1, 1.9)], [[], [], []])
+        self.assertEqual(self.round(watch, [a, b], .2), ["Postfach „a“ ist nicht erreichbar"])
+        self.assertEqual(self.round(watch, [a, b], 9), [])
+        watch = alarm.Watch(self.db)   # neu gestartet, dieselbe Störung
+        self.assertEqual([self.round(watch, [a, b], h) for h in (0, 9)], [[], []])
+        a.healthy, a.problem = True, ""
+        self.assertEqual(self.round(watch, [a, b]), ["Wieder erreichbar: a"])
+        self.assertEqual([self.round(watch, [a, b], h) for h in (0, 9)], [[], []])
+        a.healthy, a.problem = False, "Noch einmal"
+        self.assertEqual([len(self.round(watch, [a, b], h)) for h in (0, 2, 1.1, 5)], [0, 0, 1, 0])
+
+    def test_short_outages_and_restarts_are_nothing(self):
+        a, watch = FakeWorker("a", "Weg"), alarm.Watch(self.db)
+        self.round(watch, [a])
+        a.healthy = True
+        self.assertEqual(self.round(watch, [a], 2), [])
+        a.healthy = False
+        self.assertEqual([self.round(watch, [a], h) for h in (0, 2)], [[], []])
+        a.problem = ""   # gerade neu eingerichtet, noch nicht verbunden
+        self.assertEqual(self.round(watch, [a], 9), [])
+
+    def test_two_at_once_and_one_taken_away(self):
+        a, b, watch = FakeWorker("a", "Weg"), FakeWorker("b", "Weg"), alarm.Watch(self.db)
+        self.round(watch, [a, b])
+        self.assertEqual(self.round(watch, [a, b], 4), ["2 Postfächer sind nicht erreichbar"])
+        self.assertEqual(self.round(watch, [a]), [])   # b ist ausgezogen
+        b = FakeWorker("b")
+        self.assertEqual(self.round(watch, [a, b]), [])   # und kommt wieder: keine Entwarnung für etwas Neues
+
+    def test_a_message_that_does_not_arrive(self):
+        a, watch = FakeWorker("a", "Weg"), alarm.Watch(self.db)
+        self.round(watch, [a])
+        for error in (OSError("kein Netz"), alarm.AlarmError("Nein."), imapbox.MailboxError("voll"), imaplib.IMAP4.abort("weg")):
+            self.assertEqual(len(self.round(watch, [a], 4, error)), 1)
+            self.assertEqual([self.round(watch, [a], h) for h in (0, 2)], [[], []])   # nicht alle fünf Sekunden wieder
+        self.assertEqual(len(self.round(watch, [a], 2)), 1)
+        a.healthy = True
+        self.assertEqual(len(self.round(watch, [a], 0, OSError("kein Netz"))), 1)
+        self.assertEqual(self.round(watch, [a], 0), [])   # eine Entwarnung wird nicht nachgereicht
+
+    def test_a_broken_store_is_no_obstacle(self):
+        with mock.patch.object(Store, "get", side_effect=sqlite3.DatabaseError("malformed")), mock.patch.object(Store, "set", side_effect=sqlite3.OperationalError("full")):
+            a, watch = FakeWorker("a", "Weg"), alarm.Watch(self.db)
+            self.round(watch, [a])
+            self.assertEqual([len(self.round(watch, [a], h)) for h in (4, 4)], [1, 0])
+
+    def test_words(self):
+        workers = [FakeWorker("Büro", 'Anmeldung abgelehnt: [AUTHENTICATIONFAILED] chef@example.de unbekannt'), FakeWorker("%s", "Der Server antwortet nicht. Stimmen Port und Verschlüsselung?")]
+        for code in language.LANGUAGES:
+            for serious in (False, True):
+                cfg, keys = self.config(serious=serious, language=code), set()
+                for some, back in (([], False), (workers[:1], False), (workers, False), (workers[:1], True)):
+                    title, text, key = alarm.message(cfg, self.db, some, back)
+                    keys.add(key)
+                    self.assertRegex(key, report._ID)
+                    self.assertEqual("Helga" in title, not serious, title)
+                    self.assertNotRegex(title + text, "Dieter|chef@|AUTHENTICATION|%d|\ue000")
+                    self.assertNotIn("\n", title)
+                    self.assertEqual("Anmeldung abgelehnt" in text, code == "de" and bool(some) and not back)
+                    self.assertEqual("Büro" in title + text, bool(some))
+                    self.assertIn(alarm.socket.gethostname(), text)
+                self.assertEqual(len(keys), 4)
+        cfg = self.config(language="auto")
+        cfg.accounts = [FakeWorker("x", report="fr").account]
+        self.assertIn("Signalé par", alarm.message(cfg, self.db, workers)[1])
+        # An derselben Störung erkennen sich zwei Maschinen, auch wenn sie das Postfach verschieden nennen
+        self.assertEqual(alarm.message(cfg, self.db, workers)[2], alarm.message(cfg, self.db, workers[::-1])[2])
+        self.assertNotEqual(alarm.message(cfg, self.db, [])[2], alarm.message(cfg, self.db, [])[2])
+
+    def test_which_mailbox(self):
+        put = []
+        with mock.patch.object(alarm, "put", lambda account, *_: put.append(account.name)):
+            for alert, workers, to in (("b", [FakeWorker("a"), FakeWorker("b")], "b"), ("b", [FakeWorker("a"), FakeWorker("b", "Weg")], "a"),
+                                       ("b", [FakeWorker("a", private=True), FakeWorker("b", private=True)], "b"),
+                                       ("b", [FakeWorker("a", private=True), FakeWorker("b", "Weg")], None), ("weg", [FakeWorker("a")], None)):
+                if to:
+                    self.assertEqual(alarm.send(self.config(alert), workers, "t", "x", "k"), to)
+                else:
+                    self.assertRaises(alarm.AlarmError, alarm.send, self.config(alert), workers, "t", "x", "k")
+        self.assertEqual(put, ["b", "a", "b"])
+
+    def test_which_address(self):
+        for good in ("", "büro", "https://ntfy.sh/spamdizzle-x1", "https://ntfy.example:8443/a?auth=QmFz", "http://nas/thema", "http://192.168.1.5:80/x", "http://nas.local/x",
+                     "http://[fd00::1]/x", "http://127.0.0.1:8080/x", "http://100.64.0.7/x"):
+            config.check_alert(good)
+        for bad in ("http://ntfy.sh/x", "https://ntfy.sh", "https://ntfy.sh/", "ftp://ntfy.sh/x", "https://a:b@ntfy.sh/x", "https://ntfy.sh/ä", "https://ntfy.sh/x y", "http://8.8.8.8/x", "://x", "file:///etc/passwd"):
+            self.assertRaises(config.ConfigError, config.check_alert, bad)
+
+    def test_to_the_phone(self):
+        server = http.server.HTTPServer(("127.0.0.1", 0), FakeTopic)
+        threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        url = "http://127.0.0.1:%d/ein/thema-1?auth=Qm%%3D&x=a+b" % server.server_port
+        title, text, _ = alarm.message(self.config(language="fr"), self.db, [FakeWorker("Büro 🙂", "Weg")])
+        with mock.patch.multiple(FakeTopic, seen=[], status=200, raw=None):
+            self.assertEqual(alarm.send(self.config(url), [], title * 5, text, "k"), "127.0.0.1")
+            (path, headers, body), = FakeTopic.seen
+            self.assertEqual((path, body), ("/ein/thema-1?auth=Qm%3D&x=a+b", text))
+            self.assertEqual(str(email.header.make_header(email.header.decode_header(headers["Title"]))), title * 5)
+            self.assertEqual(headers["User-Agent"], "spamdizzle")
+            for FakeTopic.status in (302, 403, 429, 500):   # Umleitungen führen anderswohin, dorthin geht nichts
+                self.assertRaises(alarm.AlarmError, alarm.send, self.config(url), [], title, text, "k")
+            self.assertEqual(len(FakeTopic.seen), 5)
+            for FakeTopic.raw, error in ((b"220 smtp bereit\r\n", alarm.AlarmError), (b"", (alarm.AlarmError, OSError)), (b"HTTP/1.1 200 " + b"x" * 70_000, alarm.AlarmError)):
+                self.assertRaises(error, alarm.send, self.config(url), [], title, text, "k")
+        for strange in ("http://127.0.0.1:99999/x", "http://a..b/x"):
+            self.assertRaises((alarm.AlarmError, OSError), alarm.push, strange, "t", "x")
+
+
 class AddressbookTest(TempCase):
     def setUp(self):
         super().setUp()
@@ -2322,6 +2487,27 @@ class WebTest(TempCase):
         self.assertEqual(self.ask(path, raw, "text/plain")[0].status, 415)   # das könnte eine fremde Seite schicken
         self.assertEqual(self.ask("/api/mails/1", raw, kind)[0].status, 415)
 
+    def test_alarm(self):
+        self.assertEqual(self.ask("/api/alert", {"alert": "t"})[0].status, 401)
+        self.login()
+        sent = []
+        self.service.workers = [FakeWorker("t")]
+        with mock.patch.object(alarm, "put", lambda account, title, *_: sent.append((account.name, title))):
+            answer, found = self.ask("/api/alert", {"alert": "t"})
+            self.assertEqual((answer.status, found["to"], sent), (200, "t", [("t", "Dieter übt Alarm")]))
+            for wrong in ("", "gibt es nicht", "http://fremd.example/x", 5, None):
+                self.assertEqual(self.ask("/api/alert", {"alert": wrong})[0].status, 400, wrong)
+        with mock.patch.object(alarm, "put", side_effect=ConnectionRefusedError(61, "x")):
+            answer, found = self.ask("/api/alert", {"alert": "t"})
+            self.assertEqual((answer.status, "nimmt auf diesem Port" in found["error"]), (502, True))
+        self.assertEqual(config.load(self.config).alert, "")   # eine Probe speichert nichts
+        self.assertEqual(self.ask("/api/settings", {"alert": "http://fremd.example/x"})[0].status, 400)
+        self.assertEqual(self.ask("/api/settings", {"alert": "t"})[1]["general"]["alert"], "t")
+        self.assertEqual(self.ask("/api/settings", {"alert": "t"})[0].status, 200)
+        self.reload()
+        answer, _ = self.ask("/api/accounts/delete", {"name": "t"})
+        self.assertEqual((answer.status, config.load(self.config).alert), (200, ""))
+
     def test_logout_clears_the_cookie(self):
         self.login()
         self.assertRegex(self.ask("/api/password", {"old": self.PASSWORD, "new": self.PASSWORD})[0].getheader("Set-Cookie"), r"Max-Age=[1-9]")
@@ -2403,7 +2589,9 @@ class WebTest(TempCase):
         text = "".join(body.decode() for kind, body, _ in list(self.site.files.values()) if not kind.startswith(("font", "image/png")))
         text += "".join(self.site.page(name, code, serious).decode() for name in web.PAGES for code in language.LANGUAGES for serious in (False, True))
         self.assertNotRegex(text, r"innerHTML *=[^=]|outerHTML|insertAdjacentHTML|document\.write|\beval\b")   # fremde Betreffzeilen
-        self.assertNotRegex(text.replace("http://www.w3.org/2000/svg", ""), r"https?://\w")   # nichts aus dem Netz
+        for harmless in ("http://www.w3.org/2000/svg", "https://ntfy.sh/spamdizzle-", "https://ntfy.example/"):   # ein Name, ein Vorschlag im Eingabefeld, ein Beispiel
+            text = text.replace(harmless, "")
+        self.assertNotRegex(text, r"https?://\w")   # nichts aus dem Netz
 
     def test_pages_for_everyone(self):
         """Hilfe, Datenschutz und Impressum gibt es ohne Anmeldung, in beiden Fassungen, und kein Verweis führt ins Leere"""

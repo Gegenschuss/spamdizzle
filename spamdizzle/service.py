@@ -14,7 +14,7 @@ import sqlite3
 import threading
 import time
 
-from . import addressbook, config, engine, web
+from . import addressbook, alarm, config, engine, web
 from .store import damaged
 
 LOG = logging.getLogger("spamdizzle")
@@ -34,6 +34,8 @@ class Service:
         self.trouble = ""       # warum die Weboberfläche nicht startet
         self.syncing = None     # gleicht gerade Adressbücher ab
         self.keeping = None     # legt gerade die Sicherung an
+        self.alarm = alarm.Watch(store)
+        self.telling = None     # verschickt gerade eine Nachricht über eine Störung
         self.saved = False      # die Weboberfläche hat gerade gespeichert
         self.clock = time.time() - time.monotonic()   # im Ruhezustand läuft nur die Uhrzeit weiter
         self.again = False      # alle Postfächer neu verbinden, weil sich die Lerndaten geändert haben
@@ -72,7 +74,7 @@ class Service:
         healthy = all(w.healthy or (w.patience > time.monotonic() and not w.problem) for w in self.workers)
         self.finish(self.workers)
         self.close_web()
-        for thread in (self.syncing, self.keeping):
+        for thread in (self.syncing, self.keeping, self.telling):
             if thread:
                 thread.join(STOP_SECONDS)
         LOG.info("beendet")
@@ -84,7 +86,7 @@ class Service:
         cfg = self.cfg
 
         def shared(c):   # die eigenen Adressen aller Postfächer kennt jeder Worker
-            return dataclasses.replace(c, web=None, accounts=[], books=[]), {a for one in c.accounts for a in one.own_addresses()}
+            return dataclasses.replace(c, web=None, accounts=[], books=[], alert=""), {a for one in c.accounts for a in one.own_addresses()}
         keep = [w for w in self.workers if w.account in cfg.accounts and shared(w.basis) == shared(cfg) and not self.again]
         self.again = False
         while not self.finish([w for w in self.workers if w not in keep]):
@@ -111,6 +113,7 @@ class Service:
             self.open_web()
             self.sync_books()
             self.back_up()
+            self.sound()
             engine.pause(max(0.0, min(WATCH_SECONDS, end - time.monotonic())), self.signal.fd)
             self.signal.drain()
             if self.signal.is_set():
@@ -161,6 +164,15 @@ class Service:
                 addressbook.sync(self.store, book, engine.trouble)
             except Exception:
                 LOG.exception("Adressbuch %s: unerwarteter Fehler", book.name)
+
+    def sound(self):
+        """Ein Postfach geht seit Stunden nicht mehr, oder jetzt wieder: Bescheid sagen, wenn das gewünscht ist"""
+        if not self.cfg.alert or self.telling and self.telling.is_alive():
+            return
+        down, up = self.alarm.look(self.workers)
+        if down or up:
+            self.telling = threading.Thread(target=self.alarm.tell, args=(self.cfg, list(self.workers), down, up), name="Nachricht", daemon=True)
+            self.telling.start()
 
     def back_up(self):
         """Einmal am Tag, nebenher"""

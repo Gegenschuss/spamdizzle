@@ -57,6 +57,7 @@ function drawSettings() {
       el("div", { className: "pair" }, list("block", t("Immer aussortieren"), t("Eine Adresse oder Domain je Zeile. firma.example gilt auch für mail.firma.example.")),
         list("allow", t("Nie aussortieren"), t("Gilt nur, solange der Absender nicht nachweislich gefälscht ist.")))),
     el("section", { className: "group" }, el("h2", { tabIndex: -1, textContent: tone("Haltbarkeit", "Fristen") }), ...NUMBERS.times.map(count)),
+    drawAlert(g),
     el("section", { className: "group" }, el("h2", { tabIndex: -1, textContent: t("Aussehen") }),
       el("label", { className: "line" }, el("input", { type: "checkbox", name: "serious", checked: g.serious }), el("span", { textContent: t("Serious Mode") }),
         el("small", { textContent: tone("Ohne Dieter, ohne Witze, ohne Schinken. Für Vorgesetzte und Bildschirmfotos.", "Schlichte Oberfläche. Ausgeschaltet kommen das Maskottchen und die Witze zurück.") })),
@@ -91,6 +92,40 @@ function drawSecret() {
     el("input", { type: "text", autocomplete: "username", value: "spamdizzle", hidden: true }),   // für Passwortverwalter
     el("div", { className: "pair" }, password("secret-old", t("Bisheriges"), "current-password"), password("secret-new", t("Neues, mindestens 8 Zeichen"), "new-password")),
     el("button", { className: "verdict", textContent: t("Passwort ändern") }));
+}
+
+/** Wohin die Nachricht geht, wenn ein Postfach streikt. Gespeichert wird beides in einem Feld: Name eines Postfachs oder Adresse. */
+function drawAlert(g) {
+  const pushed = g.alert.includes("://"), result = el("input", { type: "hidden", name: "alert", value: g.alert }), all = state.settings.accounts;
+  const names = all.filter(a => a.name === g.alert || all.length > 1 && !a.private).map(a => a.name);   // ein einziges kann seinen eigenen Ausfall nicht melden
+  const where = el("select", {}, ...[["", tone("niemand, ich merke das schon", "keine Nachricht")], ...names.map(name => [name, t("Mail ins Postfach {0}", name)]), ["://", t("aufs Handy, über ntfy")]].map(([value, label]) =>
+    el("option", { value, textContent: label, selected: pushed ? value === "://" : value === g.alert })));
+  const address = el("input", { type: "text", inputMode: "url", spellcheck: false, autocomplete: "off", value: pushed ? g.alert : "", pattern: "https?://.+/.+", title: t("Eine Adresse mit https:// und dem Thema am Ende"), "aria-label": t("Adresse des Themas") });
+  const field = el("label", { className: "field" }, el("span", { textContent: t("Adresse des Themas") }), address,
+    el("small", { textContent: t("Installier die App ntfy und abonnier darin dasselbe Thema, also den Teil hinter dem letzten Schrägstrich. Wer ihn kennt, kann mitlesen, deshalb ist er lang und zufällig. Ein eigener ntfy-Server geht auch.") }));
+  const proof = el("button", { type: "button", className: "plain", textContent: tone("Probealarm", "Probe schicken"), "data-busy": t("Läuft …"), on: { click: event => busy(event.target, async () => {
+    if (!address.reportValidity()) return;
+    try {
+      toast(t("Die Probe ging an {0}.", (await api("alert", { alert: result.value })).to));
+    } catch (error) {
+      complain(error);
+    }
+  }) } });
+  const update = () => {
+    const online = where.value === "://";
+    if (online && !address.value) address.value = "https://ntfy.sh/spamdizzle-" + Array.from(crypto.getRandomValues(new Uint8Array(12)), n => (n % 36).toString(36)).join("");
+    field.hidden = !online;
+    address.disabled = !online;
+    address.required = online;
+    result.value = online ? address.value.trim() : where.value;
+    proof.hidden = !where.value;
+  };
+  where.addEventListener("input", update);
+  address.addEventListener("input", update);
+  update();
+  return el("section", { className: "group" }, el("h2", { tabIndex: -1, textContent: tone("Wenn der Magen streikt", "Störungen") }),
+    el("p", { className: "help", textContent: t("Ein Passwort ist abgelaufen, ein Server antwortet nicht: Geht ein Postfach länger als drei Stunden nicht, gibt es eine kurze Nachricht mit seinem Namen und dem Grund. Und eine, wenn es wieder läuft.") }),
+    el("label", { className: "line" }, el("span", { textContent: t("Nachricht an") }), where), field, result, el("div", { className: "actions" }, proof));
 }
 
 // --- Farben: Der Server rechnet aus der gewählten einen ganzen Anstrich, hier wird nur probeweise umgeschaltet ---
@@ -197,8 +232,8 @@ function changes() {
     if (String(valueOf(input)) === input.dataset.start) continue;
     if (input.type === "radio") {
       if (input.checked) out[input.name] = input.value;
-    } else if (input.name === "imprint") {
-      out.imprint = input.value;
+    } else if (["imprint", "alert"].includes(input.name)) {
+      out[input.name] = input.value;
     } else if (input.matches("select")) {
       out[input.name] = input.value;
     } else if (input.matches("textarea")) {

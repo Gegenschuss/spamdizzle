@@ -117,6 +117,8 @@ short text, and the photo studio turns the result into a picture (PNG up to 2048
   there itself, and only once even with two machines.
 - **Settings:** strictness, with a preview of what it would have changed for your recent mail, block and allow lists,
   timing, colour (seven suggestions or your own; light, dark or like the device), language, address book, moving, legal notice.
+  If you like, you get a message when a mailbox is down for more than three hours: as an email in another mailbox, or on your
+  phone via [ntfy](https://ntfy.sh). It contains the name of the mailbox and the reason, nothing from your emails.
 - **Help, privacy, legal notice:** how everything works, what is stored and who runs this installation. These three pages are
   available without signing in.
 

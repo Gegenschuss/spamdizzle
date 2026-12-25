@@ -19,7 +19,7 @@ HOUR = 7       # montags ab sieben
 CLOSEST = 8    # so viele knappe Fälle stehen höchstens darin
 CLEAR = 0.99   # ab hier gibt es nichts mehr nachzusehen
 _DAYS = {"de": "%d.%m.", "en": "%d %b"}   # sonst Tag/Monat
-_ID = re.compile(r"<week\.[0-9]{8}\.[0-9a-f]{12}@spamdizzle\.invalid>")
+_ID = re.compile(r"<(week|alarm)\.[0-9]{8}\.[0-9a-f]{12}@spamdizzle\.invalid>")   # auch die Nachricht über eine Störung
 
 
 def week(now=None):

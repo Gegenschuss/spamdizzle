@@ -2,6 +2,7 @@
 
 import contextlib
 import datetime
+import email.policy
 import http.client
 import http.server
 import imaplib
@@ -22,7 +23,7 @@ import time
 import unittest
 from unittest import mock
 
-from spamdizzle import cli, config, engine, imapbox, mascot, model, report, service, tokenizer, web
+from spamdizzle import alarm, cli, config, engine, imapbox, language, mascot, model, report, service, tokenizer, web
 from spamdizzle.config import Account, Config
 from spamdizzle.store import Store
 from tests.mails import mail
@@ -1528,6 +1529,60 @@ for name in [n for n in dir(AsideTest) if n.startswith("test_")]:   # nur die ei
     setattr(ChaosTest, name, None)
 
 
+class AlarmTest(ImapCase):
+    """Die Nachricht über ein gestörtes Postfach liegt in einem anderen, auch bei zwei Maschinen nur einmal, und zählt nicht als Mail"""
+
+    def setUp(self):
+        super().setUp()
+        patch = mock.patch.object(alarm, "Mailbox", self.connect)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def tell(self, worker, back=False):
+        state = lambda name, healthy: mock.Mock(account=self.account(name=name), healthy=healthy, problem="" if healthy else "Der Server antwortet nicht.")
+        cfg = Config(alert="t", web=config.Web(serious=True, language="de"))
+        return alarm.send(cfg, [state("t", True), state("büro", back)], *alarm.message(cfg, worker.store, [state("büro", back)], back))
+
+    def there(self):
+        self.me.select("INBOX")
+        return self.me.uid("SEARCH", "HEADER", "Message-ID", "<alarm.")[1][0].split()
+
+    def test_one_message(self):
+        self.train()
+        (a, box_a), (b, _) = self.machine("a"), self.machine("b")
+        a.learn(box_a)
+        self.assertEqual([self.tell(a), self.tell(b)], ["t", "t"])
+        self.assertEqual(len(self.there()), 1)
+        _, data = self.me.uid("FETCH", self.there()[0], "(FLAGS BODY.PEEK[])")
+        msg = email.message_from_bytes(data[0][1], policy=email.policy.default)
+        self.assertEqual((msg["Subject"], msg["From"].addresses[0].addr_spec), ("Postfach „büro“ ist nicht erreichbar", "spamdizzle@spamdizzle.invalid"))
+        self.assertIn("büro: Der Server antwortet nicht.", msg.get_content())
+        self.assertNotIn(b"\\Seen", data[0][0])
+        self.tell(a, back=True)
+        self.assertEqual(len(self.there()), 2)
+        before = a.store.totals()
+        a.check(box_a)
+        self.assertEqual((a.store.totals(), len(self.there()), a.store.mails(limit=9)), (before, 2, []))
+
+    def test_both_at_once(self):
+        (a, _), (b, _) = self.machine("a"), self.machine("b")
+        ready, errors = threading.Barrier(2), []
+
+        def tell(worker):
+            try:
+                ready.wait(10)
+                self.tell(worker)
+            except Exception as e:
+                errors.append(e)
+        threads = [threading.Thread(target=tell, args=(w,)) for w in (a, b)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(30)
+        self.assertEqual(errors, [])
+        self.assertEqual(len(self.there()), 1)
+
+
 class ReportTest(ImapCase):
     """Der Wochenbericht: einer je Woche, auch bei zwei Maschinen, und er selbst zählt nicht als Mail"""
 
@@ -2082,6 +2137,33 @@ class ServiceTest(ImapCase):
                 mock.patch.object(engine.Filter, "check", side_effect=sqlite3.DatabaseError("database disk image is malformed")):
             self.assertEqual(one.run(30), 1)
         self.assertIn("beende mich für einen Neustart", log.output[-1])
+
+    def test_tells_when_a_mailbox_is_down_and_back(self):
+        account = "[account:büro]\nhost = localhost\nport = %d\nuser = %s2\npassword = geheim\nca_file = %s\n"
+        one = self.one(account % (1, self.user, self.server.ca))
+        mascot.save(one.store, {"name": "Dieter", "on": {}, "looks": []})
+        one.edit({"filter": {"alert": "t"}})
+
+        def titles():
+            self.me.select("INBOX")
+            uids = self.me.uid("SEARCH", "HEADER", "Message-ID", "<alarm.")[1][0].split()
+            return [str(email.message_from_bytes(self.me.uid("FETCH", uid, "(BODY.PEEK[HEADER])")[1][0][1], policy=email.policy.default)["Subject"]) for uid in uids]
+
+        def user():
+            try:
+                self.wait(titles)
+                one.edit({"account:büro": {"port": str(self.server.port)}})   # repariert
+                self.wait(lambda: len(titles()) == 2)
+            finally:
+                one.signal()
+        with mock.patch.multiple(alarm, AFTER=0, Mailbox=self.connect), mock.patch.object(service, "WATCH_SECONDS", 0.1), mock.patch("signal.signal"), \
+                mock.patch.object(language, "of_terminal", lambda: "de"):
+            thread = threading.Thread(target=user)
+            thread.start()
+            one.run(40)
+            thread.join(40)
+        self.assertEqual(titles(), ["Dieter kommt nicht mehr an „büro“", "Dieter frisst wieder: büro"])
+        self.assertEqual(one.store.get("alarm"), "[]")
 
     def test_settings_may_change_while_it_calculates(self):
         self.train()

@@ -1,7 +1,7 @@
-// Die Umkleide: Dieter anziehen, Kostüme aufheben, ein Bild von ihm mitnehmen.
+// Die Umkleide: die Dose anziehen und taufen, Kostüme aufheben, ein Bild mitnehmen.
 //
 // Alles hier entsteht beim Hineingehen und verschwindet beim Verlassen wieder. Die Regale zeichnen nur, was gerade zu sehen
-// ist, und was er trägt, sind ein paar kurze Wörter.
+// ist, und ein Aussehen sind ein paar kurze Wörter.
 
 import { $, api, ask, called, complain, el, graft, once, state, svg, t, toast } from "./core.js";
 import { dress, feed, hop, placeDieter } from "./dieter.js";

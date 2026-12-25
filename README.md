@@ -115,6 +115,8 @@ weitergeben, und im Fotostudio wird ein Bild daraus (PNG bis 2048 Pixel oder SVG
   der Filter legt die Mail selbst ab, auch bei zwei Maschinen nur einmal.
 - **Einstellungen:** Strenge mit Vorschau, was sie an der letzten Post geändert hätte, Sperr- und Freigabeliste, Fristen,
   Farbe (sieben Vorschläge oder eine eigene, hell, dunkel oder wie das Gerät), Sprache, Adressbuch, Umzug, Impressum.
+  Auf Wunsch kommt eine Nachricht, wenn ein Postfach länger als drei Stunden nicht geht: als Mail in ein anderes Postfach
+  oder über [ntfy](https://ntfy.sh) aufs Handy. Darin stehen der Name des Postfachs und der Grund, nichts aus den Mails.
 - **Hilfe, Datenschutz, Impressum:** wie alles funktioniert, was gespeichert wird und wer die Installation betreibt.
   Diese drei Seiten gibt es auch ohne Anmeldung.
 

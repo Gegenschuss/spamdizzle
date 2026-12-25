@@ -18,7 +18,7 @@ from spamdizzle import config, language, web
 
 STATIC = os.path.join(ROOT, "spamdizzle", "static")
 TEXT = r'"(?:[^"\\]|\\.)*"'
-RAISED = ("Problem", "ConfigError", "TransferError", "BookError", "MailboxError", "LoginError", "CorpusError", "refuse", "abort")
+RAISED = ("Problem", "ConfigError", "TransferError", "BookError", "MailboxError", "LoginError", "AlarmError", "CorpusError", "refuse", "abort")
 # Was der Filter einträgt und das Terminal zeigt: Gründe, Folgen, Ergebnisse eines Imports
 NOTED = {"gelernt", "Doppelgänger", "Sperrliste", "Freigabeliste", "bekannter Kontakt", "bekannter Absender", "bekannter Spam-Absender", "zurückgeholt", "nachträglich",
          "verschoben", "behalten", "beiseitegelegt", "zurückgelegt", "andere Maschine", "war schon weg", "nicht verschiebbar", "Probelauf", "diskret",
@@ -50,7 +50,7 @@ def page_texts():
 def server_texts():
     """Alles, was der Filter melden kann und der Browser anzeigt"""
     out = {web.NO_IMPRINT, config.FULL} | set(web._FIXED.values()) | {text for _, text in web._PATTERNS}
-    for name in ("web", "config", "transfer", "addressbook", "imapbox", "engine", "service", "report", "corpus"):
+    for name in ("web", "config", "transfer", "addressbook", "imapbox", "engine", "service", "report", "alarm", "corpus"):
         with open(os.path.join(ROOT, "spamdizzle", name + ".py"), encoding="utf-8") as f:
             tree = ast.parse(f.read())
         for node in ast.walk(tree):

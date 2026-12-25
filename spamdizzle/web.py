@@ -30,7 +30,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, addressbook, config, corpus, engine, language, mascot, palette, tokenizer, transfer
+from . import __version__, addressbook, alarm, config, corpus, engine, language, mascot, palette, tokenizer, transfer
 from .imapbox import Mailbox
 from .store import CORPUS, damaged
 
@@ -177,7 +177,7 @@ def describe(token, words=language.Catalog()):
 # Über den Browser nicht änderbar: listen und port (wer sich vertippt, sperrt sich aus) und password_command, denn
 # damit könnte jeder mit dem Passwort der Oberfläche beliebige Programme starten.
 GENERAL = ("active", "spam_threshold", "unsure_threshold", "min_trained", "max_age_days", "confirm_days", "ham_days",
-           "learn_max", "check_interval", "learn_interval", "allow", "block")
+           "learn_max", "check_interval", "learn_interval", "allow", "block", "alert")
 CONNECTION = ("host", "port", "security", "user")
 FOLDERS = ("spam_folder", "sent_folder", "ham_folders", "maybe_folder")
 MAILBOX = CONNECTION + FOLDERS + ("addresses", "auth_server", "active", "private", "report")
@@ -552,6 +552,20 @@ class Site:
         LOG.info("Weboberfläche: geändert: %s", ", ".join(sorted(data)))
         return self.settings()
 
+    def try_alert(self, data):
+        """Schickt eine Probe dorthin, noch bevor es gespeichert ist"""
+        cfg = dataclasses.replace(self.cfg, alert=_text(config.Config, "alert", data.get("alert")))
+        if not cfg.alert:
+            raise Problem(400, "Bitte erst auswählen, wohin die Nachricht gehen soll.")
+        try:
+            config.check_alert(cfg.alert)
+            to = alarm.send(cfg, self.service.workers, *alarm.message(cfg, self.store, []))
+        except (config.ConfigError, alarm.AlarmError) as e:
+            raise Problem(400, str(e)) from None
+        except engine.ERRORS as e:
+            raise Problem(502, engine.trouble(e)) from None
+        return {"to": to}
+
     def _merged(self, key, change):
         parts = [change.get(k, []) if isinstance(change, dict) else None for k in ("add", "remove")]
         if any(not isinstance(p, list) or not all(isinstance(v, str) for v in p) for p in parts):
@@ -700,7 +714,7 @@ class Site:
                 transfer.forget(self.store, packed)
                 return self.settings()
             account = self.account(data.get("name"))
-            self.save({account.section: None})
+            self.save(dict({account.section: None}, **{"filter": {"alert": None}} if self.cfg.alert == account.name else {}))
         LOG.info("Weboberfläche: Postfach %s aus der Konfiguration entfernt", account.name)
         return self.settings()
 
@@ -990,7 +1004,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403, {"error": "Das darf nur, wer den Filter betreibt."})
         if one and one.group(2) and data.get("list") in ("allow", "block"):
             return self.answer(lambda: site.sort_sender(int(one.group(1)), data["list"]))
-        work = {"/api/settings": site.save_general, "/api/accounts": site.save_account,
+        work = {"/api/settings": site.save_general, "/api/alert": site.try_alert, "/api/accounts": site.save_account,
                 "/api/accounts/check": site.check_account, "/api/accounts/delete": site.delete_account,
                 "/api/accounts/access": site.access, "/api/doubts": site.settle,
                 "/api/books": site.add_book, "/api/books/sync": site.sync_book, "/api/books/delete": site.delete_book}.get(self.path)
