@@ -94,6 +94,11 @@ Hausherr ist Dieter, die Dose. Er frisst den Spam, kommentiert die Lage und vert
 getan hat, steht immer in schlichten Worten daneben. Wem das zu bunt ist: Der **Serious Mode** zeigt dieselbe Oberfläche
 ohne Dieter und ohne Witze. Er steht in den Einstellungen, oder gleich beim Installieren: `deploy/install.sh --serious`.
 
+![Die Umkleide: Dieter mit Krone vor dem Spiegel, daneben die Regale mit Kostümen](docs/umkleide.png)
+
+In der **Umkleide** bekommt Dieter Farbe, Frisur, Hut und Kleidung. Eigene Kostüme lassen sich aufheben und als kurzer
+Text weitergeben, und im Fotostudio wird ein Bild daraus (PNG bis 2048 Pixel oder SVG), etwa als Avatar.
+
 - **Übersicht:** jede Mail der letzten 30 Tage zwischen erwünscht (Brief), unsicher (Ei) und Spam (Fleisch), dazu Post
   pro Tag, Zustand der Postfächer und woher der Spam kommt.
 - **Mails:** Liste und Suche, dazu in Worten, was den Ausschlag gab. „Spam" und „Erwünscht" verschieben die Mail im

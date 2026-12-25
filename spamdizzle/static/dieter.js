@@ -2,7 +2,7 @@
 // Was der Filter wirklich getan hat, steht immer auch in schlichten Worten daneben. Im Serious Mode fehlt er auf der Seite,
 // dann tut hier nichts etwas.
 
-import { $, chosen, isOpen, isWrong, kindOf, number, state, t } from "./core.js";
+import { $, chosen, graft, isOpen, isWrong, kindOf, number, state, t } from "./core.js";
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const dieter = $("dieter");
@@ -46,7 +46,7 @@ let lines = [], at = 0, before = "";
 const today = new Date();
 const start = (today.getMonth() * 31 + today.getDate()) % JOKES.length;   // jeden Tag beginnt er mit einem anderen Spruch
 
-function say(text, mood) {
+export function say(text, mood) {
   $("say").textContent = text;
   if (mood) dieter.dataset.mood = mood;
 }
@@ -55,6 +55,7 @@ function say(text, mood) {
 export function wakeDieter() {
   if (!dieter) return;
   const [mood, facts] = condition(), key = mood + facts.join();
+  treat();
   if (key === before) return;
   before = key;
   const jokes = [...JOKES.slice(start), ...JOKES.slice(0, start)];
@@ -103,20 +104,78 @@ function poke() {
   play("hop", 500);
   burp();
 }
-// --- Beim Anmelden ---
 
-/** Er steht vor der Tür oder auf der Übersicht, nie an zwei Orten zugleich */
-export function placeDieter(inside) {
+// --- Essen ---
+
+let hunger = 0, meal = null, seen = null;
+
+/** Frisst einen Happen, im Probelauf riecht er nur daran. -> sein Spruch dazu, oder "", wenn er gerade nicht kann */
+export async function feed(teased = false) {
+  if (!dieter || meal || calm.matches || !dieter.getBoundingClientRect().width) return "";
+  meal = import("./snacks.js").then(snacks => snacks.serve(dieter, teased));
+  try {
+    return await meal;
+  } catch {
+    return "";   // mittendrin verschwunden, etwa weil der Bereich gewechselt hat
+  } finally {
+    meal = null;
+  }
+}
+
+/** Ab und zu knurrt der Magen. Nur wenn jemand zusieht, und nie, solange ihm schlecht ist oder er noch lernt. */
+function starve(wait = 45000 + Math.random() * 60000) {
+  clearTimeout(hunger);
+  hunger = setTimeout(async () => {
+    const { mood } = dieter.dataset;
+    if (!document.hidden && dieter.closest("#hero:not([hidden]) #poke") && ["happy", "sniff"].includes(mood) && !document.querySelector("dialog[open]")) {
+      const line = await feed(mood === "sniff");
+      if (line && dieter.dataset.mood === mood) say(line);
+    }
+    starve();
+  }, wait);
+}
+
+/** Echter Spam ist gerade im Spamordner gelandet: Der wird sofort verputzt */
+function treat() {
+  const newest = Math.max(0, ...state.dots.filter(dot => dot.label === "spam" && !dot.dry && !dot.learned).map(dot => dot.id));
+  if (seen !== null && newest > seen) starve(600);
+  seen = newest;
+}
+
+// --- Kleidung ---
+
+let worn = "{}";
+const festive = today.getMonth() === 11 && today.getDate() >= 24 && today.getDate() <= 26;
+/** Die Weihnachtsmütze trägt er nur, wenn er nichts anderes auf dem Kopf hat und nicht gerade vor dem Spiegel steht */
+const festoon = () => dieter.classList.toggle("xmas", festive && !dieter.querySelector(".own-hat") && !dieter.closest("#mirror"));
+
+/** look: ein Aussehen aus parts.js. Das ist erst nötig, wenn er etwas anderes trägt als in dieter.html. */
+export async function dress(look) {
+  const next = JSON.stringify(look || {});
+  if (!dieter || next === worn) return;
+  worn = next;
+  const { draw } = await import("./parts.js");
+  if (next !== worn) return;   // inzwischen schon wieder umgezogen
+  await meal?.catch(() => {});
+  graft(dieter, draw(look));
+  festoon();
+}
+
+/** where: "door", "poke" oder "mirror". Es gibt ihn nur einmal, also steht er nie an zwei Orten zugleich. */
+export function placeDieter(where) {
   if (!dieter) return;
-  $(inside ? "poke" : "door").append(dieter);
-  if (!inside) dieter.dataset.mood = "happy";
+  $(where).append(dieter);
+  if (where !== "poke") dieter.dataset.mood = "happy";
+  if (where === "poke") starve(9000 + Math.random() * 6000); else clearTimeout(hunger);
   before = "";
+  festoon();
 }
 export function refuse() {
   if (!dieter) return;
   dieter.dataset.mood = "happy";
   play("spit", 700);
 }
+export const hop = () => play("hop", 500);
 
 if (dieter) {
   $("poke").addEventListener("click", poke);
@@ -124,7 +183,7 @@ if (dieter) {
 
   // Er schaut dem Zeiger nach
   addEventListener("pointermove", event => {
-    if (calm.matches || event.pointerType === "touch") return;
+    if (calm.matches || meal || event.pointerType === "touch") return;
     const box = dieter.getBoundingClientRect();
     if (!box.width) return;
     const x = event.clientX - box.left - box.width / 2, y = event.clientY - box.top - box.height * .56, far = Math.hypot(x, y) || 1;
@@ -135,8 +194,7 @@ if (dieter) {
 
   $("password").addEventListener("input", () => { dieter.dataset.mood = $("password").value ? "shy" : "happy"; });
 
-  if (today.getMonth() === 11 && today.getDate() >= 24 && today.getDate() <= 26) {
-    dieter.classList.add("xmas");
+  if (festive) {
     JOKES.splice(start, 0, t("Frohe Weihnachten! Der Gewinnspiel-Weihnachtsmann war zäh, aber lecker."));
   }
 }

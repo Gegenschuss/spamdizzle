@@ -17,8 +17,10 @@ import logging
 import os
 import random
 import re
+import shutil
 import socket
 import sqlite3
+import subprocess
 import tempfile
 import threading
 import time
@@ -27,6 +29,7 @@ import unittest
 import zipfile
 import zlib
 from unittest import mock
+from xml.etree import ElementTree
 
 from spamdizzle import (addressbook, bayes, cli, config, corpus, engine, evaluate, imapbox, language, model, palette, report,
                          service, store, tokenizer, transfer, web)
@@ -2373,9 +2376,9 @@ class WebTest(TempCase):
         self.assertNotRegex(funny + plain, r"\{\{|\}\}")
         self.assertIn("dieter.css", funny)
         self.assertNotRegex(plain, r"(?i)dieter|dose|schnupper|fressen")
-        ids = [set(re.findall(r'\bid="([^"]+)"', page)) for page in (funny, plain)]
+        ids = [set(re.findall(r'\bid="(?!d1[a-z]")([^"]+)"', page)) for page in (funny, plain)]   # d1b und so weiter gehören zur Zeichnung
         self.assertEqual((ids[0] - ids[1], ids[1] - ids[0]),
-                         ({"door", "dieter", "say", "poke", "facts-box", "facts-per", "facts", "m-ham", "m-unsure", "m-spam"}, {"learned"}))
+                         ({"door", "dieter", "say", "poke", "view-umkleide", "facts-box", "facts-per", "facts", "m-ham", "m-unsure", "m-spam"}, {"learned"}))
         self.assertEqual(self.ask("/")[1].decode(), funny)
         self.login()
         tag = self.ask("/")[0].getheader("ETag")
@@ -2387,6 +2390,50 @@ class WebTest(TempCase):
         self.assertEqual((answer.status, page.decode()), (200, plain))
         self.assertEqual(self.ask("/api/settings", {"serious": "ja"})[0].status, 400)
         self.assertFalse(self.ask("/api/settings", {"serious": False})[1]["general"]["serious"])
+
+    def test_wardrobe(self):
+        """Was Dieter trägt und welche Kostüme im Schrank hängen, hat jeder Zugang für sich"""
+        bare, king = {"on": {}, "looks": []}, {"hat": "crown#f7c232", "tin": "gold", "extras": ["bow#2f4a80", "medal#d8342f"]}
+        self.assertEqual(self.ask("/api/dieter", {"on": king})[0].status, 401)
+        self.login()
+        self.assertEqual(self.ask("/api/settings")[1]["dieter"], bare)
+        for bad in ({}, {"on": []}, {"on": None}, {"on": {"hat": 5}}, {"on": {"hat": "crown#F7C232"}}, {"on": {"hat": '"><script>'}}, {"on": {"hat": "crown#f7c232\n"}}, {"on": {"Hat": "crown"}}, {"on": {"extras": [["bow"]]}},
+                    {"on": {"extras": ["bow"] * 11}}, {"on": {chr(97 + i) + chr(97 + j): "" for i in range(6) for j in range(6)}}, {"keep": "", "look": {}}, {"keep": "a\u202eb", "look": {}},
+                    {"keep": "x" * 41, "look": {}}, {"keep": "Gala"}, {"keep": ["Gala"], "look": {}}, {"rename": "Gala", "to": "x"}, {"drop": "Gala"}, {"drop": ["Gala"]}, {"drop": None}):
+            self.assertIn(self.ask("/api/dieter", bad)[0].status, (400, 404), bad)
+        self.assertEqual(self.ask("/api/dieter", {"on": king}), (mock.ANY, dict(bare, on=king)))
+        self.ask("/api/dieter", {"keep": "  Gala \n Abend ", "look": king})
+        self.ask("/api/dieter", {"keep": "Pur", "look": {}})
+        self.assertEqual(self.ask("/api/dieter", {"rename": "Gala Abend", "to": "Pur"})[0].status, 409)
+        self.assertEqual(self.ask("/api/dieter", {"rename": "Gala Abend", "to": "Ötzi 👑"})[1], {"on": king, "looks": [["Ötzi 👑", king], ["Pur", {}]]})   # an derselben Stelle
+        self.assertEqual(self.ask("/api/dieter", {"drop": "Pur"})[1]["looks"], [["Ötzi 👑", king]])
+        self.assertEqual(self.ask("/api/settings")[1]["dieter"], {"on": king, "looks": [["Ötzi 👑", king]]})
+        self.assertEqual(self.site.wardrobe("büro"), bare)
+        self.site.dress({"on": {"can": "#e2402f"}}, "büro")
+        self.assertEqual((self.site.wardrobe()["on"], self.site.wardrobe("büro")["on"]), (king, {"can": "#e2402f"}))
+        for i in range(web.MOST_LOOKS - 1):
+            self.site.dress({"keep": str(i), "look": {}})
+        with self.assertRaises(web.Problem):
+            self.site.dress({"keep": "noch eins", "look": {}})
+        self.site.dress({"keep": "7", "look": king})   # ersetzen geht auch im vollen Schrank
+        self.assertEqual(len(self.site.wardrobe()["looks"]), web.MOST_LOOKS)
+        self.cookie = ""
+        answer, there = self.ask("/dieter.json")   # an der Tür ist er schon angezogen, mehr erfährt man dort nicht
+        self.assertEqual((answer.status, there), (200, king))
+
+    def test_drawing_of_dieter(self):
+        """dieter.html ist die Zeichnung aus parts.js. Nach Änderungen dort neu erzeugen, der Befehl steht hier."""
+        with open(os.path.join(web.STATIC, "dieter.html"), encoding="utf-8") as f:
+            drawing = f.read()
+        ElementTree.fromstring(drawing.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ', 1))
+        for part in ("limbs", "fork", "can", "lid", "label", "shade", "hair", "hat", "cheeks", "eyes", "pupils", "shut", "glasses", "mouth-happy", "mouth-flat", "mouth-sick", "mouth-hungry", "sniffs"):
+            self.assertIn('class="%s"' % part, drawing)   # davon leben dieter.css und snacks.js
+        node = shutil.which("node")
+        if node:
+            code = ("import(process.argv[1]).then(({ draw, clean, COSTUMES }) => { process.stdout.write(draw({})); for (const look of Object.values(COSTUMES)) if (JSON.stringify(clean(look)) !== JSON.stringify(clean(clean(look))) || "
+                    "Object.keys(look).some(slot => !(slot in clean(look)) && look[slot] !== '#fff0d2') || /undefined|NaN/.test(draw(look))) throw look; })")
+            run = subprocess.run([node, "-e", code, "file://" + os.path.join(web.STATIC, "parts.js")], stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+            self.assertEqual(drawing, '    <svg id="dieter" class="dieter" viewBox="0 0 240 256" data-mood="happy" aria-hidden="true">%s</svg>\n' % run.stdout, run.stderr)
 
     def test_addressbooks(self):
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeDav)

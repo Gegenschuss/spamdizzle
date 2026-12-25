@@ -55,7 +55,10 @@
         </div>
 {{        <div class="stage">
           <button id="say" class="say" type="button" title="Nächster Spruch"></button>
-          <button id="poke" class="poke" type="button" aria-label="Dieter anstupsen" title="Anstupsen auf eigene Gefahr"></button>
+          <div class="perch">
+            <button id="poke" class="poke" type="button" aria-label="Dieter anstupsen" title="Anstupsen auf eigene Gefahr"></button>
+            <a class="dress" href="#umkleide">Umkleide</a>
+          </div>
         </div>
 |}}        <figure class="sieve" id="sieve-box">
           <svg id="sieve" role="img" aria-labelledby="sieve-title"><title id="sieve-title"></title></svg>
@@ -142,7 +145,9 @@
     <aside id="editor" class="sheet" aria-label="Postfach bearbeiten"></aside>
   </main>
 
-  <main id="view-einstellungen" class="wrap view settings" hidden>
+{{  <main id="view-umkleide" class="wrap view" hidden></main>
+
+|}}  <main id="view-einstellungen" class="wrap view settings" hidden>
     <h1>Einstellungen</h1>
     <p class="help admin">Sie gelten für diese Maschine, sofort nach dem Speichern. Läuft der Filter noch auf einer anderen, dort dasselbe eintragen.</p>
     <form id="general" class="admin"></form>

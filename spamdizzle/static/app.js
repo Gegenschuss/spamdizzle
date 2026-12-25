@@ -1,13 +1,13 @@
 // Anmeldung, Bereiche und der regelmäßige Abgleich mit dem Filter
 
-import { $, api, ask, chosen, clock, complain, el, isOpen, isWrong, longDay, number, state, t, toast, tone } from "./core.js";
+import { $, api, ask, chosen, clock, complain, el, isOpen, isWrong, longDay, number, serious, state, t, toast, tone } from "./core.js";
 import { drawOverview, drawSieve } from "./overview.js";
 import { drawDoubts, drawMails, resetMails } from "./mails.js";
 import { drawMailboxes, openMailboxes, resetMailboxes } from "./mailboxes.js";
 import { openSettings, undress } from "./settings.js";
-import { chomp, placeDieter, refuse } from "./dieter.js";
+import { chomp, dress, placeDieter, refuse } from "./dieter.js";
 
-const VIEWS = ["uebersicht", "mails", "postfaecher", "einstellungen"];
+const VIEWS = ["uebersicht", "mails", "postfaecher", "einstellungen", ...serious ? [] : ["umkleide"]];
 const POLL = 10000;
 let first = true;
 let build;   // zu welcher Fassung des Filters diese Seite gehört
@@ -18,7 +18,8 @@ let changed = 0;   // zählt eigene Änderungen: Was vorher abgefragt wurde, ist
 function showLogin(text = "") {
   $("app").hidden = true;
   $("login").hidden = false;
-  placeDieter(false);
+  placeDieter("door");
+  if (!serious) fetch("/dieter.json").then(response => response.json()).then(dress).catch(() => {});
   $("login-error").textContent = text;
   $("password").focus();
 }
@@ -53,11 +54,24 @@ function show() {
   for (const id of VIEWS) $("view-" + id).hidden = id !== name;   // sonst spränge der Browser zum Ziel des Verweises
   $("hero").hidden = name !== "uebersicht";
   if (name !== "einstellungen") undress();
+  if (!serious) visitWardrobe(name === "umkleide" && Boolean(state.overview));
   for (const link of $("nav").children) {
     if (link.hash === "#" + name) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
   }
   $("account-box").hidden = !state.overview || state.overview.accounts.length < 2 || !["uebersicht", "mails"].includes(name);
   if (state.overview) draw(true);
+}
+
+/** Die Umkleide wird erst geladen, wenn jemand hineingeht, und danach wieder leer geräumt. */
+let wardrobe = null;
+async function visitWardrobe(open) {
+  if (!open) return wardrobe?.leave();
+  try {
+    wardrobe ??= await import("./wardrobe.js");
+  } catch {
+    return toast(t("Der Filter antwortet nicht."), true);
+  }
+  if (view() === "umkleide") wardrobe.enter();
 }
 
 function draw(entering) {
@@ -128,7 +142,8 @@ async function load() {
     first = false;
     resetMails(true);
     resetMailboxes();
-    placeDieter(true);
+    dress(state.settings.dieter.on);
+    placeDieter("poke");
     drawBar();
     show();
     drawSieve(true);

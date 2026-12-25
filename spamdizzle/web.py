@@ -37,7 +37,7 @@ STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 TYPES = {"html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8", "js": "text/javascript; charset=utf-8",
          "woff2": "font/woff2", "svg": "image/svg+xml", "png": "image/png", "webmanifest": "application/manifest+json", "json": "application/json; charset=utf-8"}
 HEADERS = {
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; "
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; "
                                "connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
@@ -46,6 +46,7 @@ HEADERS = {
 SESSION_SECONDS = 30 * 86400
 MAX_BODY = 10_000
 MAX_CLIENTS = 64
+MOST_LOOKS = 40
 DAYS = 30
 
 
@@ -196,12 +197,29 @@ def _text(cls, key, value):
     raise Problem(400, "Ungültiger Wert für %s." % key)
 
 
+def _look(value):
+    """Ein Aussehen von Dieter: {"hat": "crown#f7c232", "extras": ["bow#2f4a80", ...], ...}"""
+    part = lambda one: isinstance(one, str) and re.fullmatch(r"[a-z]{0,20}(#[0-9a-f]{6})?", one)
+    if not (isinstance(value, dict) and len(value) <= 30 and all(re.fullmatch(r"[a-z]{1,12}", slot) and (
+            all(map(part, one)) if isinstance(one, list) and len(one) <= 10 else part(one)) for slot, one in value.items())):
+        raise Problem(400, "Das ist kein Kostüm für Dieter.")
+    return value
+
+
+def _called(name):
+    name = " ".join(name.split()) if isinstance(name, str) else ""
+    if not 1 <= len(name) <= 40 or not name.isprintable():
+        raise Problem(400, "Bitte einen Namen mit höchstens 40 Zeichen eingeben.")
+    return name
+
+
 class Site:
     def __init__(self, service):
         self.service, self.store = service, service.store
         self.guessing = threading.Lock()   # Anmeldeversuche nacheinander, sonst hülfe die Wartezeit nichts
         self.moving = threading.Lock()
         self.saving = threading.Lock()
+        self.dressing = threading.Lock()
         self.secret = self.store.get("web-secret")
         if not self.secret:
             self.secret = secrets.token_hex(32)
@@ -256,6 +274,9 @@ class Site:
         if name in PAGES and path != "/index":
             body = self.page(name, code, self.cfg.web.serious).replace(b"<!--impressum-->", self.imprint(self.words[code]))
             return TYPES["html"], body, _tag(body)
+        if path == "/dieter.json":   # damit er schon an der Tür angezogen ist
+            body = json.dumps(self.wardrobe()["on"]).encode()
+            return TYPES["json"], body, _tag(body)
         if path == "/farbe.css":
             body = self.paint(parse_qs(query)).encode()
             return TYPES["css"], body, _tag(body)
@@ -442,13 +463,13 @@ class Site:
         cfg = self.cfg
         if who:   # nur, was zum Anzeigen nötig ist
             return {"general": {"allow": [], "block": [], "serious": cfg.web.serious, "theme": cfg.web.theme, "color": cfg.web.color}, "accounts": [], "books": [],
-                    "moving": {"accounts": [], "books": []}}
+                    "moving": {"accounts": [], "books": []}, "dieter": self.wardrobe(who)}
         return {
             "general": dict({key: getattr(cfg, key) for key in GENERAL}, serious=cfg.web.serious, theme=cfg.web.theme,
                             language=cfg.web.language, color=cfg.web.color, imprint="\n".join(line.strip() for line in cfg.web.imprint.split("|"))),
             "accounts": [dict({key: getattr(a, key) for key in ("name", "inbox") + MAILBOX},
                               command=bool(a.password_command), access=bool(a.web_password)) for a in cfg.accounts],
-            "books": self.books(), "moving": self.brought(),
+            "books": self.books(), "moving": self.brought(), "dieter": self.wardrobe(),
             "address": "%s Port %d" % (cfg.web.listen, cfg.web.port), "file": self.service.path,
         }
 
@@ -533,6 +554,40 @@ class Site:
             self.save({"filter": {key: ", ".join(entries) for key, entries in lists.items()}})
         LOG.info("Weboberfläche: Absender auf die Liste %s gesetzt", listed)
         return {"address": address}
+
+    # --- Dieters Garderobe ---
+    #
+    # Was er trägt und welche Kostüme im Schrank hängen, hat jeder Zugang für sich. Hier zählt nur, ob etwas die Form
+    # eines Aussehens hat. Welche Teile es gibt, weiß static/parts.js und lässt alles andere weg.
+
+    def wardrobe(self, who=""):
+        """-> {"on": was er trägt, "looks": [[Name, Aussehen]]}"""
+        return json.loads(self.store.get("dieter:" + who) or '{"on": {}, "looks": []}')
+
+    def dress(self, data, who=""):
+        """Anziehen: {"on": Aussehen}. Weghängen: {"keep": Name, "look": Aussehen}. Umbenennen: {"rename": Name, "to": Name}.
+        Wegwerfen: {"drop": Name}"""
+        with self.dressing:
+            kept = self.wardrobe(who)
+            looks, name = dict(kept["looks"]), next((data[key] for key in ("keep", "rename", "drop") if key in data), "")
+            if "on" in data:
+                kept["on"] = _look(data["on"])
+            elif "keep" in data:
+                looks[_called(name)] = _look(data.get("look"))
+                if len(looks) > MOST_LOOKS:
+                    raise Problem(400, "Der Schrank ist voll. Wirf erst ein altes Kostüm weg.")
+            elif not isinstance(name, str) or name not in looks:
+                raise Problem(404, "Dieses Kostüm hängt nicht mehr im Schrank.")
+            elif "drop" in data:
+                del looks[name]
+            else:
+                new = _called(data.get("to"))
+                if new != name and new in looks:
+                    raise Problem(409, "Ein Kostüm mit diesem Namen gibt es schon.")
+                looks = {new if one == name else one: look for one, look in looks.items()}
+            kept["looks"] = [list(pair) for pair in looks.items()]
+            self.store.set("dieter:" + who, json.dumps(kept, ensure_ascii=False))
+        return kept
 
     def _mailbox(self, data):
         """-> (bisheriges Konto oder None, neues Konto, was sich daran ändert)"""
@@ -901,6 +956,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.enter(lambda: "")
         if self.path == "/api/password":
             return self.enter(lambda: site.new_password(data, who))
+        if self.path == "/api/dieter":
+            return self.answer(lambda: site.dress(data, who))
         one = re.fullmatch(r"/api/mails/([0-9]{1,15})(/sender)?", self.path)
         if one and not one.group(2) and isinstance(data.get("spam"), bool):
             return self.answer(lambda: site.correct(int(one.group(1)), data["spam"], who))

@@ -97,6 +97,11 @@ the filter actually did is always stated next to it in plain words. If that is t
 the same interface without Dieter and without jokes. You find it in the settings, or right at installation:
 `deploy/install.sh --serious`.
 
+![The dressing room: Dieter wearing a crown in front of the mirror, next to the shelves of costumes](docs/wardrobe.png)
+
+In the **dressing room** Dieter gets colour, hair, a hat and clothes. You can keep your own costumes and pass them on as a
+short text, and the photo studio turns him into a picture (PNG up to 2048 pixels, or SVG), for example as an avatar.
+
 - **Overview:** every email of the last 30 days between wanted (letter), unsure (egg) and spam (meat), plus mail per day,
   the state of the mailboxes and where the spam comes from.
 - **Emails:** list and search, with the reasons in words. “Spam” and “Wanted” move the email in the mailbox, and both machines

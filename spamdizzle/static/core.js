@@ -89,6 +89,13 @@ export function svg(tag, attributes, text) {
   return node;
 }
 
+/** Setzt eine Zeichnung ein, die als Text vorliegt. Nur für eigene, aus parts.js und snacks.js: Nichts Fremdes darf je hier ankommen. */
+export function graft(node, drawing) {
+  const parsed = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${drawing}</svg>`, "image/svg+xml").documentElement;
+  node.replaceChildren(...[...parsed.childNodes].map(child => document.importNode(child, true)));
+  return node;
+}
+
 function daysAgo(date) {
   const midnight = d => new Date(d).setHours(0, 0, 0, 0);
   return Math.round((midnight(new Date()) - midnight(date)) / 864e5);
