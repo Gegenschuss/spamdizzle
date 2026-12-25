@@ -1052,6 +1052,16 @@ class ImapHelperTest(unittest.TestCase):
         self.assertEqual(imapbox._ranges([5, 1, 2, 3, 9]), "1:3,5,9")
         self.assertEqual(imapbox._ranges([4]), "4")
 
+    def test_answers_without_a_length(self):
+        """Leeres und Kurzes darf der Server als NIL oder in Anführungszeichen schicken (RFC 3501, nstring)."""
+        box = imapbox.Mailbox.__new__(imapbox.Mailbox)
+        box.caps, box.imap = set(), mock.Mock()
+        box.imap.uid.return_value = "OK", [
+            b'1 (UID 5 INTERNALDATE " 1-Jan-2026 00:00:00 +0000" BODY[]<0> NIL)', (b"2 (UID 6 BODY[]<0> {3}", b"abc"), b' INTERNALDATE "x")',
+            b"9 (FLAGS (\\Seen))", b'3 (BODY[HEADER.FIELDS (SUBJECT)] "a \\"b\\" \\\\ c" UID 7 FLAGS (sf-ham))', b'4 (UID 8 BODY[] "")']
+        self.assertEqual([(m.uid, m.received, m.raw, m.state[0]) for m in box.fetch([5, 6, 7, 8], "BODY.PEEK[]")],
+                         [(5, " 1-Jan-2026 00:00:00 +0000", b"", None), (6, "x", b"abc", None), (7, "", b'a "b" \\ c', {b"sf-ham"}), (8, "", b"", None)])
+
     def test_replies_and_unsubscribing_in_other_languages(self):
         for title, token in (("RES: Orçamento", "+re:fake-reply"), ("ENC: Fatura", "+re:fake-forward"), ("RV: Factura", "+re:fake-forward"),
                              ("TR: Devis", "+re:fake-forward"), ("Resultado: 3", None), ("Encomenda: enviada", None)):

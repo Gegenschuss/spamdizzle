@@ -547,6 +547,16 @@ class FlowTest(ImapCase):
         self.assertEqual(worker.store.totals(), (30, 32))
         self.assertEqual(worker.learn(box), {"spam": 0, "ham": 0})
 
+    def test_unreadable_mail_does_not_prevent_adding_the_mailbox(self):
+        self.new("ham")
+        for r, _, names in os.walk(os.path.join(self.server.root, "mail", self.user)):
+            for f in names:
+                if os.path.basename(r) in ("new", "cur"):
+                    os.chmod(os.path.join(r, f), 0)
+        worker, box = self.machine()
+        found = engine.inspect(worker, box)
+        self.assertEqual((found["spam"], found["auth"]), ("Junk", ""))
+
     def test_spam_opened_late_is_not_ham_at_once(self):
         self.train()
         worker, box = self.machine()

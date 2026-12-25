@@ -923,8 +923,11 @@ def inspect(worker, box):
         box.select(folder)
         material.append([len(box.search(*criteria)), label, folder])
     box.select(account.inbox)
-    names = [tokenizer.auth_server_of(tokenizer.parse(message.raw))
-             for message in box.fetch(box.search("ALL")[-SAMPLE:], "BODY.PEEK[HEADER]", 50_000)]
+    try:
+        names = [tokenizer.auth_server_of(tokenizer.parse(message.raw))
+                 for message in box.fetch(box.search("ALL")[-SAMPLE:], "BODY.PEEK[HEADER]", 50_000)]
+    except (MailboxError, OSError, imaplib.IMAP4.error):   # eine beschädigte Mail: Der Rat ist das Hinzufügen nicht wert
+        names = []
     entry, text = auth_advice(names, account.auth_server)
     return {"folders": worker.folders, "spam": worker.spam_folder, "sent": worker.sent_folder, "ham": worker.ham_folders,
             "unused": worker.unused_folders, "maybe": worker.maybe_folder or worker.maybe_name, "marks": worker.marks, "move": "MOVE" in box.caps, "idle": "IDLE" in box.caps,

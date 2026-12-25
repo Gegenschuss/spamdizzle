@@ -16,6 +16,7 @@ imaplib._MAXLINE = max(imaplib._MAXLINE, 20_000_000)
 
 TIMEOUT = 90
 _MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+_SHORT = re.compile(rb'BODY\[[^\]]*\](?:<\d+>)? (?:NIL|"((?:\\.|[^"\\])*)")', re.S)   # Leeres und Kurzes kommt auch ohne Längenangabe
 _LIST = re.compile(rb'\((?P<flags>[^)]*)\) (?:"(?:\\.|[^"])*"|NIL) (?P<name>.*)', re.S)
 
 # NAMESPACE (("" "/")) (("Other Users/" "/")) NIL: eigene, fremde und gemeinsame Ordner
@@ -278,7 +279,11 @@ class Mailbox:
             if isinstance(part, tuple):
                 current = [part[0], part[1]]
                 records.append(current)
-            elif current is not None and not re.match(rb"\d+ \(", part):
+            elif re.match(rb"\d+ \(", part):
+                short = _SHORT.search(part)
+                if short:
+                    records.append([part[:short.start()] + part[short.end():], re.sub(rb"\\(.)", rb"\1", short.group(1) or b"")])
+            elif current is not None:
                 current[0] += b" " + part   # Angaben, die der Server hinter dem Text liefert
         for meta, raw in records:
             uid = re.search(rb"\bUID (\d+)", meta)
