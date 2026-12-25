@@ -1723,6 +1723,15 @@ class CommandTest(TempCase):
             f.write(data)
         os.chmod(self.path(name), 0o600)
 
+    def test_listen(self):
+        self.write("hier.ini", b"[web]\npassword = lang-genug\n")
+        for address, code, said, kept in (("127.0.0.1", 0, "http://127.0.0.1:8377/", "127.0.0.1"), ("0.0.0.0", 0, "unverschlüsselt", "0.0.0.0"),
+                                          ("192.0.2.7", 1, "192.0.2.7 ist keine Adresse dieser Maschine", "0.0.0.0"), ("nas", 1, "bleibt alles", "0.0.0.0")):
+            out = self.run_cli("listen", address, code=code)
+            self.assertIn(said, out)
+            self.assertEqual("unverschlüsselt" in out, address == "0.0.0.0")
+            self.assertEqual(config.load(self.path("hier.ini")).web.listen, kept)
+
     def test_import_and_move(self):
         self.write("hier.ini", b"[filter]\nactive = yes\nmin_trained = 8\n[account:studio]\nhost = h\nuser = ich@x.example\npassword = geheim-1\n")
         for n in range(9):

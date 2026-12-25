@@ -1,3 +1,13 @@
 __pycache__/
+.ruff_cache/
+node_modules/
 /config.ini
 /privat
+# Umzugsdateien, Lerndaten und Mails enthalten Persönliches
+*.zip
+*.db
+*.db-*
+*.eml
+*.emlx
+*.mbox
+*.log

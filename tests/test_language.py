@@ -193,7 +193,7 @@ class LanguageTest(unittest.TestCase):
         self.assertEqual(line("en", "[a] %s %.3f (%s) %s: %s | %s", "spam", 0.98, "gelernt", "verschoben", "a@b.example", "Hallo [x] 100%"),
                          "INFO [a] spam 0.980 (learned) moved: a@b.example | Hallo [x] 100%")
         self.assertEqual(line("en", "[a] %s: %s; neuer Versuch in %d s", "MailboxError", ValueError("der Server speichert dort keine Markierungen"), 5),
-                         "INFO [a] MailboxError: the server does not store marks there; trying again in 5 s")
+                         "INFO [a] MailboxError: the server does not store flags there; trying again in 5 s")
         self.assertEqual(line("en", "etwas ganz anderes 100%"), "INFO etwas ganz anderes 100%")
 
     def test_messages(self):

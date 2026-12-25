@@ -2,7 +2,7 @@
   <div>
     <h1>Ajuda</h1>
     <p class="intro">{{Dieter é uma lata de presuntada que come spam. Parece piada, mas é um filtro que aprende|O spamdizzle é um filtro de spam que aprende}}
-      e cuida de contas de e-mail IMAP. Ele roda na sua própria máquina, aprende com os seus e-mails e põe o spam na pasta de spam. Nada é apagado, nunca.</p>
+      e cuida de contas de e-mail IMAP. Ele roda na sua própria máquina, aprende com os seus e-mails e põe o spam na pasta de spam. Nenhum dos seus e-mails é apagado.</p>
   </div>
 {{<!--dieter-->|}}</div>
 <div class="reading">
@@ -27,9 +27,9 @@
     <li><b>Adicione uma conta.</b> Em <a href="/#postfaecher">Contas</a>, preencha usuário, senha e servidor. O filtro verifica a conexão
       e mostra com quais pastas ele pode aprender.</li>
     <li><b>Deixe que ele aprenda.</b> Ele precisa de 100 e-mails de spam e 100 desejados da própria conta. O que está nas pastas de spam,
-      na caixa de entrada e nos arquivados ele lê na hora. {{Se não bastar, ele continua com fome|Se ainda faltar algo}}: siga arrastando spam para a pasta de spam ou importe um
-      acervo inicial ou o arquivo de mudança de outra máquina.</li>
-    <li><b>Observe.</b> No começo ele fica em “{{Só cheirar|Teste}}”: avalia os novos e-mails, mas deixa tudo no lugar. Em
+      na caixa de entrada e nos arquivados ele lê na hora. {{Se não bastar, ele continua com fome|Se ainda faltar algo}}: siga arrastando spam para a pasta de spam ou importe uma
+      base inicial ou o arquivo de mudança de outra máquina.</li>
+    <li><b>Observe.</b> No começo ele fica em “{{Só farejar|Teste}}”: avalia os novos e-mails, mas deixa tudo no lugar. Em
       <a href="/#mails">E-mails</a> você vê o que ele teria feito e por quê.</li>
     <li><b>Desligue outros filtros.</b> O filtro de lixo eletrônico do Apple Mail, o do Thunderbird e o que mais estiver separando e-mails. Dois filtros na mesma conta
       ficam movendo os e-mails um do outro, e este aqui pensaria que a decisão foi sua.</li>
@@ -44,7 +44,7 @@
     <li><b>Primeiro, os casos claros.</b> Se o remetente está na sua lista de bloqueados, ou se dele já veio spam várias vezes e nunca algo desejado, é spam. Se ele está na lista de permitidos ou na agenda de contatos, se você já
       escreveu para ele ou se dele só vieram e-mails desejados, o e-mail fica. Isso não vale quando o remetente é comprovadamente falso.</li>
     <li><b>Sósias chamam a atenção.</b> Se um domínio desconhecido é fácil de confundir com um conhecido ou com o seu, por exemplo <code>rnueller.example</code> em vez de <code>mueller.example</code>,
-      o e-mail conta como incerto, mesmo que todo o resto pareça certo. É assim que entram boletos e faturas falsas.</li>
+      o e-mail conta como em dúvida, mesmo que todo o resto pareça certo. É assim que entram boletos e faturas falsas.</li>
     <li><b>O resto é {{provado|avaliado}}.</b> O filtro divide o e-mail em sinais: palavras, assunto, remetente, links, estrutura, rota de entrega, verificação de autenticidade.
       Três métodos chegam juntos a uma decisão, um valor entre 0 e 1.</li>
     <li><b>O valor decide.</b> A partir de 0,9, ele vai para a pasta de spam. Entre 0,5 e 0,9, fica no lugar e espera pela sua decisão em
@@ -76,7 +76,7 @@
   </dl>
   <p>Depois os três avaliam mais uma vez{{, de olhos fechados,|}} sem ler o texto. Qualquer um pode acrescentar frases inofensivas ao seu spam, mas o jeito como ele foi montado o entrega do mesmo modo.</p>
   <p>Um exemplo da prática: em onze meses de e-mails de trabalho reais, conhecendo sempre só os dias anteriores, os três juntos acharam 84 de cada 100 e-mails de spam e moveram
-    um de 2.538 desejados. Só contar palavras achou 68 de cada 100 e errou catorze vezes.</p>
+    por engano um de 2.538 desejados. Só contar palavras achou 68 de cada 100 e errou quatorze vezes.</p>
   <p>Para saber por que um e-mail foi avaliado assim, clique nele em <a href="/#mails">E-mails</a>: você vê os sinais mais fortes, em palavras.</p>
 </section>
 
@@ -112,7 +112,7 @@
     <li><b>Olhe a pasta de spam uma vez por semana</b> e tire o que não é de lá. O seu provedor também separa e-mails, e também erra.</li>
     <li><b>Escolha pastas só com e-mails desejados.</b> Sem isso, o filtro não conhece as newsletters e os recibos que você guarda em outro lugar e pode achar que são propaganda.
       Isso fica em <a href="/#postfaecher">Contas</a>.</li>
-    <li><b>Decida sobre os e-mails em dúvida.</b> {{Dez segundos de prova ajudam mais do que cem casos claros.|Com eles o filtro aprende mais do que com os casos claros.}}</li>
+    <li><b>Decida sobre os e-mails em dúvida.</b> {{Dez segundos de degustação ajudam mais do que cem casos claros.|Com eles o filtro aprende mais do que com os casos claros.}}</li>
   </ul>
 </section>
 
@@ -123,7 +123,7 @@
       filtro achou. Um anel significa que ele errou. Abaixo ficam os e-mails por dia e tudo o que espera por você.</dd>
     <dt>E-mails</dt><dd>Cada decisão com o motivo. “Spam” e “Desejado” melhoram o filtro e já movem o e-mail. No teclado:
       <kbd>↓</kbd> e <kbd>↑</kbd> percorrem a lista, <kbd>S</kbd> marca spam, <kbd>D</kbd> marca desejado, <kbd>/</kbd> busca. Em “{{Barriga roncando|Dúvidas}}” ele pergunta sobre
-      e-mails aprendidos que não combinam com o seu tipo. Assim você encontra o que foi classificado errado no passado. A aba só aparece quando há algo a perguntar.
+      e-mails aprendidos que não combinam com o próprio tipo. Assim você encontra o que foi classificado errado no passado. A aba só aparece quando há algo a perguntar.
       “{{Teste do faro|Verificar um e-mail}}” diz o que o filtro acha de um único e-mail, sem guardá-lo.</dd>
     <dt>Contas</dt><dd>Acesso, pastas e outros endereços seus. O interruptor deixa uma única conta em teste. Se você quiser, toda segunda-feira chega à caixa de entrada um
       relatório semanal: números e as decisões mais apertadas, para conferir a pasta de spam rapidinho.</dd>
@@ -154,9 +154,9 @@
     <p>Arraste-o de volta para a caixa de entrada ou clique aqui, em E-mails, em “Desejado”. O filtro aprende e passa a deixá-lo em paz. Se o remetente nunca mais deve ir
       para o spam, escolha “Permitir remetente” no motivo.</p></details>
   <details><summary>um spam escapou?</summary>
-    <p>Arraste-o para a pasta de spam ou clique aqui em “Spam”. Com o próximo do mesmo tipo já é diferente. Se é sempre o mesmo remetente que passa, ponha-o na lista de bloqueados.</p></details>
+    <p>Arraste-o para a pasta de spam ou clique aqui em “Spam”. Com o próximo do mesmo tipo, a história já é outra. Se é sempre o mesmo remetente que passa, ponha-o na lista de bloqueados.</p></details>
   <details><summary>não acontece nada?</summary>
-    <p>Em geral o filtro ainda está em “{{Só cheirar|Teste}}”, ainda não aprendeu o suficiente ou uma conta está com problema. Os três casos aparecem no resumo.
+    <p>Em geral o filtro ainda está em “{{Só farejar|Teste}}”, ainda não aprendeu o suficiente ou uma conta está com problema. Os três casos aparecem no resumo.
       Ele não mexe em e-mails que você já leu ou que têm mais de três dias.</p></details>
   <details><summary>o acesso à conta de e-mail falha?</summary>
     <p>O Gmail, o iCloud e alguns outros exigem uma senha de app, que você cria na respectiva conta. No GMX e no WEB.DE, primeiro é preciso permitir o acesso. O formulário mostra,

@@ -2,7 +2,7 @@
   <div>
     <h1>Help</h1>
     <p class="intro">{{Dieter is a tin of luncheon meat that eats spam. It sounds like a joke, but it is a learning filter|spamdizzle is a learning spam filter}}
-      for IMAP mailboxes. It runs on your own machine, learns from your mail and puts spam in the spam folder. Nothing is ever deleted.</p>
+      for IMAP mailboxes. It runs on your own machine, learns from your mail and puts spam in the spam folder. None of your emails is ever deleted.</p>
   </div>
 {{<!--dieter-->|}}</div>
 <div class="reading">
@@ -24,7 +24,7 @@
 <section id="start">
   <h2>{{Opening the tin: up and running in five steps|Up and running in five steps}}</h2>
   <ol class="steps">
-    <li><b>Add a mailbox.</b> Under <a href="/#postfaecher">Mailboxes</a>, enter user, password and server. The filter checks the connection
+    <li><b>Add a mailbox.</b> Under <a href="/#postfaecher">Mailboxes</a>, enter your username, password and server. The filter checks the connection
       and shows which folders it can learn from.</li>
     <li><b>Let it learn.</b> It needs 100 spam emails and 100 wanted ones from the mailbox itself. It reads whatever is in the spam folder,
       inbox and archive straight away. {{If that is not enough, it is still hungry|If something is still missing}}: keep dragging spam into the spam folder, or import a
@@ -49,13 +49,13 @@
       Three methods use them to reach a verdict together, a score between 0 and 1.</li>
     <li><b>The score decides.</b> From 0.9 it goes to the spam folder. Between 0.5 and 0.9 it stays where it is and waits under “{{Smells funny|Waiting for you}}”
       for your decision. Anything below that simply stays in the inbox.</li>
-    <li><b>Set aside if you like.</b> Under <a href="/#postfaecher">Mailboxes</a> you can switch on “Set aside unsure mail”. Unsure emails from strangers then go to the folder “Maybe spam”
+    <li><b>Set aside if you like.</b> Under <a href="/#postfaecher">Mailboxes</a> you can switch on “Set aside unsure mail”. Unsure emails from strangers then go to the “Maybe spam” folder
       instead of the inbox. Drag them from there to the inbox or to the spam folder, and it learns from that right away.
       If one of them no longer looks suspicious later on, it goes to the inbox by itself.</li>
-    <li><b>Newsletters in one pile.</b> You switch this on under <a href="/#postfaecher">Mailboxes</a> as well. Wanted emails that you can unsubscribe from will then go to the folder “Newsletter”, unread.
+    <li><b>Newsletters in one pile.</b> You switch this on under <a href="/#postfaecher">Mailboxes</a> as well. Wanted emails that you can unsubscribe from will then go to the “Newsletter” folder, unread.
       Invoices, appointments, codes, replies and mail from your contacts stay in the inbox. If you drag an email into that folder, or from there to the inbox, the filter remembers it for that sender.</li>
     <li><b>Mail bombs.</b> Fraudsters sometimes sign you up for hundreds of mailing lists so that a single email gets lost, such as the confirmation of an order you never placed. If 25 different strangers or more write
-      within an hour, the filter warns you in the overview. While it lasts, mail from strangers counts as unsure, unless the subject is about money, orders or passwords. If “Set aside unsure mail” is switched on, your inbox stays clear.</li>
+      within an hour, the filter warns you in the overview. While it lasts, mail from strangers counts as unsure, unless the subject is about money, orders or passwords. If “Set aside unsure mail” is switched on, your inbox stays tidy that way.</li>
     <li><b>A second look.</b> If it wasn’t quite sure and later learns something similar as spam, it looks at the email again. This only happens while the email is unread, and the bar
       is higher then.</li>
   </ol>
@@ -71,12 +71,12 @@
     <div><dt>{{The nose: weighing patterns|Weighing patterns}}</dt>
       <dd>A support vector machine looks for the line that best separates the two kinds. It also takes in what you don’t read: how the email is built, which route it took,
         whether a link leads somewhere other than shown, whether a “reply” isn’t one at all, or whether someone is using your name.</dd></div>
-    <div><dt>{{The memory: comparing look-alikes|Comparing look-alikes}}</dt>
+    <div><dt>{{The memory: comparing similar emails|Comparing similar emails}}</dt>
       <dd>Which learned emails does this one resemble most? That is how it recognises cold sales emails built from a kit, even if sender and wording are different every time.</dd></div>
   </dl>
   <p>Then all three judge once more{{, eyes closed,|}} without reading the text. Anyone can add harmless sentences to their spam, but the way it is built still gives it away.</p>
-  <p>An example from practice: on eleven months of real business mail, where it only ever knew the days before, the combination found 84 out of 100 spam emails and moved
-    one of 2,538 wanted ones. Counting words alone managed 68 out of 100 and was wrong fourteen times.</p>
+  <p>A real-world example: tested on eleven months of genuine business mail, knowing only the days before each email, the three together caught 84 out of 100 spam emails
+    and wrongly moved one of 2,538 wanted ones. Counting words alone managed 68 out of 100 and was wrong fourteen times.</p>
   <p>To see why a particular email was judged the way it was, click it under <a href="/#mails">Emails</a>: you get the strongest clues, in plain words.</p>
 </section>
 
@@ -86,8 +86,8 @@
     <span class="ham">stays</span><span class="unsure">unsure</span><span class="spam">spam</span>
     <i>0</i><i>0.5</i><i>0.9</i><i>1</i>
   </div>
-  <p>You can move the limits under <a href="/#einstellungen">Settings</a>. There you see at once what that would have changed for the mail of the last 30 days.
-    It is set to be careful, because a missed invoice is worse than {{a prince with money troubles|some spam}} in the inbox.</p>
+  <p>You can move the limits under <a href="/#einstellungen">Settings</a>. You will see straight away what that would have changed for the last 30 days of mail.
+    The default errs on the side of caution, because a missed invoice is worse than {{a prince with money troubles|some spam}} in the inbox.</p>
 </section>
 
 <section id="lernen">
@@ -98,7 +98,7 @@
       <tr><td>You or your provider put an email in the spam folder</td><td>spam, right away</td></tr>
       <tr><td>It put the email there itself, and nobody takes it back</td><td>spam, after one day</td></tr>
       <tr><td>You take an email back out of the spam folder or out of “Maybe spam”</td><td>wanted, right away</td></tr>
-      <tr><td>It has been in the inbox or in the folder “Newsletter” for three days and has been read</td><td>wanted</td></tr>
+      <tr><td>It has been in the inbox or in the “Newsletter” folder for three days and has been read</td><td>wanted</td></tr>
       <tr><td>It is in the archive or in a folder you have chosen for this</td><td>wanted</td></tr>
       <tr><td>You press “Spam” or “Wanted” here</td><td>exactly that, right away</td></tr>
     </tbody>
@@ -128,9 +128,9 @@
     <dt>Mailboxes</dt><dd>Connection, folders and your other addresses. The switch keeps a single mailbox in trial mode. If you like, a weekly report arrives in that inbox every Monday:
       figures and the closest calls, so that checking the spam folder is quick.</dd>
     <dt>Settings</dt><dd>Strictness, block and allow lists, timing, colours, language, address book, moving to another machine and the password for this interface. If you like, you get a message when a mailbox is down for more than three hours: as an email in another mailbox, or on your phone via ntfy. If the filter itself is not running, say because the computer is switched off, it cannot report anything either.</dd>
-{{    <dt>Dressing room</dt><dd>On the first start, the name is drawn by lot. After that it’s up to you: the way into the dressing room is right below Dieter. Everyone who signs in with a password of their own has a can of their own. Change the name on the plate under the mirror, hang your own costumes in the closet, and take a picture in the photo studio, for example as an avatar. Every now and then it’s snack time, so please do not disturb.</dd>
-    <dt>Medals</dt><dd>There are twenty, and each one comes with a ready-made costume. You get them for spam eaten, good emails let through, working days, doubtful cases settled together and special catches. Only what the filter really did counts, on each machine separately, so there’s no point in ordering extra spam. Every medal also brings new pieces to the dressing room, from the moustache to the crown. A small basic set and all the colours are there from the start. One medal is really hard to get: it takes all the others plus a thousand working days. Serious mode has no medals, only the figures in the overview.</dd>
-    <dt>Tin Frenzy</dt><dd>The game inside Dieter’s belly, for a break. To get in, ignore the warning sign and touch the mouth. Three of a kind in a row, and they’re eaten. Four or five leave something behind that goes bang. Spells, booths and new obstacles join along the way, the first spell at level 5. Moves are limited, but every real spam email the filter eats adds one. Any hat Dieter wears gives you one free spell per level. The game also has ten medals of its own, which only count there. The magic commands are named after those of a mail server, but they don’t actually run anywhere: no mailbox is touched, and the spam emails in the game are made up. Only now and then a sender turns up whose spam the filter really found in your mail. Before every spell comes one of fifty mini-games, three seconds long, played with mouse, finger or keyboard: the better you do, the stronger the spell. Every boss gets one of its own at the end, too. If you don’t like that, switch it off in the game’s menu. The terminal next to them also understands typing; start with HELP. A story unfolds between the levels, and after level 108 it carries on as New Game+. The journey runs across three world maps: the Spam Sea, Cliché Springs and the tin itself. Drag to move the map, use the mouse wheel or two fingers to zoom. It’s also where you’ll find the lucky wheel, the piggy bank and the Meat Pass. Win several times in a row and you start with explosives on the board. The shop, the adverts and the waiting time are jokes about mobile games: nothing is ever paid, and nobody has to wait. Your high score sits next to the calories. Under “Saved games”, three tins sit on a shelf, each one its own game, the same ones on every device. It is compared with the other logins here only if you switch that on. And the game cheats: after each move it checks how far you’ve got and makes the new pieces worse or better. Unlike most, it shows you. Only your progress is saved, on this machine. You can turn it off in the settings; serious mode has no game anyway.</dd>
+{{    <dt>Dressing room</dt><dd>The first time it starts, the name is drawn at random. After that it’s up to you: the way into the dressing room is right below Dieter. Everyone who signs in with a password of their own has a tin of their own. Change the name on the plate under the mirror, hang your own costumes in the wardrobe, and take a picture in the photo studio, for example as an avatar. Every now and then it’s snack time, so please do not disturb.</dd>
+    <dt>Medals</dt><dd>There are twenty, and each one comes with a ready-made costume. You get them for spam eaten, good emails let through, working days, borderline cases settled together and special catches. Only what the filter really did counts, on each machine separately, so there’s no point in ordering extra spam. Every medal also brings new pieces to the dressing room, from the moustache to the crown. A small basic set and all the colours are there from the start. One medal is really hard to get: it takes all the others plus a thousand working days. Serious mode has no medals, only the figures in the overview.</dd>
+    <dt>Tin Frenzy</dt><dd>The game inside Dieter’s belly, for a break. To get in, ignore the warning sign and touch the mouth. Three of a kind in a row, and they’re eaten. Four or five leave something behind that goes bang. Spells, booths and new obstacles join along the way, the first spell at level 5. Moves are limited, but every real spam email the filter eats adds one. Any hat Dieter wears gives you one free spell per level. The game also has ten medals of its own, which only count there. The magic commands are named after those of a mail server, but they don’t actually run anywhere: no mailbox is touched, and the spam emails in the game are made up. Only now and then a sender turns up whose spam the filter really found in your mail. Before every spell comes one of fifty mini-games, three seconds long, played with mouse, finger or keyboard: the better you do, the stronger the spell. Every boss gets one of its own at the end, too. If you don’t like that, switch it off in the game’s menu. The terminal next to them also understands typing; start with HELP. A story unfolds between the levels, and after level 108 it carries on as New Game+. The journey runs across three world maps: the Spam Sea, Cliché Springs and the tin itself. Drag to move the map, use the mouse wheel or two fingers to zoom. It’s also where you’ll find the prize wheel, the piggy bank and the Meat Pass. Win several times in a row and you start with explosives on the board. The shop, the adverts and the waiting time are jokes about mobile games: nothing is ever paid, and nobody has to wait. Your high score sits next to the calories. Under “Saved games”, three tins sit on a shelf, each one its own game, the same ones on every device. Your score is only compared with the other logins here if you switch that on. And the game cheats: after each move it checks how far you’ve got and makes the new pieces worse or better. Unlike most, it shows you. Only your progress is saved, on this machine. You can turn it off in the settings; serious mode has no game anyway.</dd>
 |}}    <dt>On your phone</dt><dd>Tap Share, then “Add to Home Screen” (iPhone, iPad), or “Add to Home screen” in the menu (Android). {{Dieter|The filter}} then has an icon of its own there and opens like an app. The first time, it asks for the password once more.</dd>
   </dl>
 </section>
@@ -140,7 +140,7 @@
   <p>You can filter the mailboxes of family and colleagues as well. Everyone benefits, because the filter learns from all of them together. So that you don’t see other people’s mail, each
     mailbox offers two things:</p>
   <dl class="terms">
-    <dt>Belongs to someone else</dt><dd>{{Dieter looks away, and you|You}} only see numbers for this mailbox. Senders and subjects of wanted emails go into no log. The filter still learns from them; see <a href="/datenschutz#andere">Privacy</a>.</dd>
+    <dt>Belongs to someone else</dt><dd>{{Dieter looks away, and you|You}} only see numbers for this mailbox. Senders and subjects of wanted emails are not logged. The filter still learns from them; see <a href="/datenschutz#andere">Privacy</a>.</dd>
     <dt>Separate login</dt><dd>A separate password for the same address of this interface. Anyone who signs in with it sees only their own mailbox, can mark emails as spam or wanted and can
       change the password. Settings, block lists and other mailboxes stay hidden.</dd>
   </dl>
@@ -160,11 +160,11 @@
       It does not touch emails you have already read or that are more than three days old.</p></details>
   <details><summary>signing in to the mailbox fails?</summary>
     <p>Gmail, iCloud and some others require an app password, which you create in the account itself. With GMX and WEB.DE you first have to allow access. The form shows what applies to your
-      provider, right below the password. Outlook.com and Microsoft 365 no longer accept a user name and password, so the filter does not work there.</p></details>
+      provider, right below the password. Outlook.com and Microsoft 365 no longer accept a username and password, so the filter does not work there.</p></details>
   <details><summary>the same newsletter keeps getting filtered out?</summary>
     <p>Put the sender on the allow list. If you subscribe to many, keep them in a folder of their own and select it in the mailbox as one that only holds wanted mail.</p></details>
   <details><summary>I have two machines?</summary>
-    <p>Then both filter the same mailbox and coordinate through marks on the emails. If one fails, the other carries on. Settings apply per machine.</p></details>
+    <p>Then both filter the same mailbox and coordinate through flags on the emails. If one fails, the other carries on. Settings apply per machine.</p></details>
   <details><summary>I move to a new machine?</summary>
     <p>Under Settings choose “{{Pack the box|Export}}”, on the new machine “{{Unpack the box|Import}}”, then enter the mailbox passwords. Done.</p></details>
   <details><summary>I have forgotten the password for this interface?</summary>
@@ -176,7 +176,7 @@
 
 <section id="vergleich">
   <h2>How it differs from others</h2>
-  <p>spamdizzle is built for one particular case: ordinary IMAP mailboxes at a provider and a small machine of your own that is always on. There is little else for that.</p>
+  <p>spamdizzle is built for one particular case: ordinary IMAP mailboxes at a provider and a small machine of your own that is always on. There isn’t much else that does that.</p>
   <div class="wide" tabindex="0"><table class="versus">
     <thead><tr><td></td><th>spamdizzle</th><th>Filter in the mail app</th><th>SpamSieve</th><th>Rspamd, SpamAssassin</th></tr></thead>
     <tbody>

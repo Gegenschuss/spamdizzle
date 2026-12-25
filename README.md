@@ -17,7 +17,7 @@ Das eingebaute Spiel gibt es auch [ohne Installation im Browser](https://gegensc
 - **Korrigieren heißt verschieben:** Mail in den Spamordner ziehen oder von dort zurück in den Posteingang.
 - **Weboberfläche** mit Übersicht, Begründung jeder Entscheidung, Postfächern und Einstellungen, auch fürs Telefon.
   Auf Deutsch, Englisch, Spanisch, Französisch und Portugiesisch.
-- **Löscht nie.** Spam wandert in den Spamordner, und das erst, wenn du den Probelauf beendest.
+- **Löscht keine deiner Mails.** Spam wandert in den Spamordner, und das erst, wenn du den Probelauf beendest.
 - **Reagiert sofort:** Neue Post meldet der Server per IDLE.
 - **Mehrere Maschinen** dürfen dasselbe Postfach gleichzeitig filtern.
 - **Schützt Kontakte:** Wem du selbst geschrieben hast oder wer in deinem [Adressbuch](#adressbuch) steht, der landet
@@ -29,10 +29,11 @@ Das eingebaute Spiel gibt es auch [ohne Installation im Browser](https://gegensc
 - **Merkt sich Absender:** Von wem schon Erwünschtes und noch nie Spam kam, der bleibt im Posteingang, sofern
   der Server die Echtheit bestätigt. Ist der Inhalt fast sicher Spam (ab 0,99), müssen es zwei erwünschte Mails
   gewesen sein. Eine Mail dieses Absenders in den Spamordner ziehen beendet das, bloßes Löschen nicht.
-- **Bleibt privat:** Es verlassen keine Daten die Maschine, außer zum eigenen IMAP-Server. Ein abonniertes
-  Adressbuch wird nur gelesen.
+- **Bleibt privat:** Der Filter spricht nur mit deinem Mailserver. Ein Adressbuch und Störungsmeldungen über ntfy kommen
+  nur dazu, wenn du sie einschaltest. Keine Cloud, keine Statistik, keine Suche nach Updates. Mehr unter
+  [Sicherheit](#sicherheit-in-kürze).
 
-Inhalt: [Einrichten](#einrichten) · [Weboberfläche](#weboberfläche) · [Adressbuch](#adressbuch) ·
+Inhalt: [Einrichten](#einrichten) · [Sicherheit](#sicherheit-in-kürze) · [Weboberfläche](#weboberfläche) · [Adressbuch](#adressbuch) ·
 [Befehle](#befehle) · [Woraus gelernt wird](#woraus-gelernt-wird) ·
 [Startbestand](#startbestand-importieren) · [Mehrere Postfächer](#mehrere-postfächer-ein-filter) ·
 [Mehrere Maschinen](#mehrere-maschinen-ein-postfach) · [Umzug](#umzug-auf-eine-andere-maschine) ·
@@ -79,7 +80,15 @@ Ein später hinzugefügtes wartet also, bis der Filter es kennt.
 
 ## Einrichten
 
-Auf jeder Maschine, als normaler Nutzer:
+Gebraucht werden Linux, macOS oder Synology DSM 7, dazu Python ab 3.8 (bei DSM 7 dabei) und Git. Unter Windows läuft der
+Filter nicht.
+
+**Synology vorbereiten:** Unter Systemsteuerung > Terminal & SNMP den SSH-Dienst einschalten, unter Systemsteuerung > Benutzer
+und Gruppe > Erweitert den Benutzer-Home-Dienst, und im Paket-Zentrum „Git Server" installieren. Dann vom eigenen Rechner aus
+`ssh DEIN-NAME@NAS`. Per SSH lässt DSM nur Konten der Gruppe „administrators" herein, root braucht es nicht. Ohne Git geht es
+auch: auf GitHub „Code > Download ZIP", auf dem NAS entpacken und dort `sh deploy/install.sh` aufrufen.
+
+Auf jeder Maschine, als normaler Nutzer (nicht root):
 
 1. Holen und installieren. Am Ende stehen dort Adresse und Passwort der Weboberfläche:
    ```sh
@@ -90,12 +99,15 @@ Auf jeder Maschine, als normaler Nutzer:
 2. Den Filter starten:
    - **Workstation:** `systemctl --user enable --now spamdizzle`, dazu `loginctl enable-linger`,
      damit er auch ohne Anmeldung läuft. Protokoll: `journalctl --user -u spamdizzle`.
-   - **Synology:** Aufgabe im DSM-Aufgabenplaner anlegen, `install.sh` zeigt die Werte an. Sie startet den
-     Filter alle 15 Minuten für 895 Sekunden. So kommt er nach Neustart, Absturz oder DSM-Update von
+   - **Synology:** Aufgabe im DSM-Aufgabenplaner anlegen, `install.sh` zeigt die Werte an. Danach einmal auf „Ausführen"
+     klicken, sonst geht es erst zur nächsten Viertelstunde los. Die Aufgabe startet den Filter alle 15 Minuten für 895 Sekunden. So kommt er nach Neustart, Absturz oder DSM-Update von
      selbst wieder, und DSM meldet Störungen per E-Mail, dieselbe höchstens einmal am Tag. Beim Wechsel ist er ein paar
      Sekunden lang weg. Protokoll: `~/.local/state/spamdizzle/filter.log`, höchstens vier Dateien zu 1 MB.
    - **Ohne systemd:** `spamdizzle run`, oder alle 15 Minuten `spamdizzle run --for 895` von cron.
 3. In der Weboberfläche die Postfächer hinzufügen. Sie prüft die Verbindung und zeigt, woraus der Filter lernt.
+   Läuft der Filter auf einem NAS, antwortet die angezeigte Adresse `127.0.0.1` nur dort. Am schnellsten kommst du vom
+   eigenen Rechner aus mit `ssh -L 8377:127.0.0.1:8377 DEIN-NAME@NAS` heran, dann `http://127.0.0.1:8377/` im Browser öffnen.
+   Dauerhafte Wege stehen unter [Weboberfläche](#weboberfläche).
 4. Ein paar Tage im Probelauf zusehen. Dabei ändert er am Postfach nichts, und die Übersicht zeigt, was er aussortiert
    hätte. Passt das, oben rechts von „Nur schnuppern" auf „Fressen" stellen (im Serious Mode von „Probelauf" auf
    „Aktiv"). Was er bis dahin an Spam gefunden hat und noch ungelesen ist, räumt er dabei gleich mit weg.
@@ -111,6 +123,24 @@ neue Version Mails anders aus, steht das in `status` und im Protokoll: Sie lernt
 was dort nicht mehr liegt. Einen Import dann mit `import --replace` wiederholen.
 Zurück zu einer älteren Version geht auch. Kennt sie eine Einstellung noch nicht, nennt sie die beim Start; sie muss dann aus der
 Konfiguration heraus.
+
+## Sicherheit in Kürze
+
+- **Wo die Passwörter liegen:** im Klartext in `~/.config/spamdizzle/config.ini`. Lesen darf die Datei nur der Nutzer, unter dem
+  der Filter läuft (und root). Ist sie für andere lesbar, startet er nicht. Wer das Passwort lieber im Schlüsselbund hat, trägt
+  statt `password` einen Befehl ein, der es ausgibt: `password_command = secret-tool lookup service spamdizzle`.
+- **Was der Filter im Postfach darf:** alles, was dein Mailprogramm darf, denn IMAP kennt keine halben Rechte. Was er tut: Mails
+  lesen, markieren (`sf-…`) und zwischen Posteingang, Spamordner und den Ordnern verschieben, die du ihm nennst. Er
+  verschickt nichts. Auf Wunsch legt er einen Wochenbericht oder eine Störungsmeldung in den Posteingang und löscht von
+  diesen eigenen Mails das Doppel, falls zwei Maschinen gleichzeitig dran waren. Deine Mails löscht er nicht.
+- **Was nach draußen geht:** die Verbindung zum Mailserver, immer verschlüsselt und mit geprüftem Zertifikat. Nur wenn du es
+  einschaltest: einmal am Tag lesend das Adressbuch, und Störungsmeldungen über ntfy mit dem Namen von Postfach und Maschine.
+  Sonst nichts.
+- **Was das Installationsskript tut:** Es kopiert das Programm nach `~/.local/share/spamdizzle`, legt die Konfiguration an und
+  richtet mit systemd einen Dienst für deinen Nutzer ein. Kein root, kein sudo, kein Nachladen aus dem Netz.
+- **Die Weboberfläche** antwortet zunächst nur auf der Maschine selbst. Ihr Passwort steht ebenfalls in der Konfiguration.
+  Zugangsdaten zeigt sie nie an, und einen anderen Mailserver nimmt sie nur mit neu eingegebenem Passwort.
+- **Lücke gefunden?** Bitte vertraulich melden, siehe [SECURITY.md](SECURITY.md).
 
 ## Weboberfläche
 
@@ -146,10 +176,10 @@ Zunächst antwortet sie nur auf der Maschine selbst, unter `http://127.0.0.1:837
 - **SSH:** `ssh -L 8377:127.0.0.1:8377 NAS`, dann dieselbe Adresse öffnen.
 - **Tailscale auf der Synology:** geht ohne Einstellung, `http://NAS:8377/`. Das Paket reicht Anfragen aus dem Tailnet an
   die Maschine selbst durch, sie ist dort also für alle Geräte im Tailnet sichtbar, natürlich nur mit Passwort.
-- **Tailscale auf der Workstation:** `listen` auf ihre Tailscale-Adresse setzen (`tailscale ip -4`), der Weg ist
-  verschlüsselt. Oder `tailscale serve --bg 8377`, dann per HTTPS.
+- **Tailscale auf der Workstation:** `spamdizzle listen $(tailscale ip -4)`, der Weg ist verschlüsselt. Oder `tailscale serve --bg 8377`, dann per HTTPS.
 - **Synology:** Systemsteuerung > Anmeldeportal > Erweitert > Reverse Proxy, Quelle HTTPS, Ziel `http://localhost:8377`.
-- **Im Heimnetz:** `listen` auf die Adresse der Maschine setzen. Das Passwort geht dann unverschlüsselt durchs Netz.
+- **Im Heimnetz:** `spamdizzle listen 192.168.1.20` mit der Adresse der Maschine. Das Passwort geht dann unverschlüsselt durchs
+  Netz. `spamdizzle listen 127.0.0.1` nimmt es zurück.
 
 Auf dem Handy lässt sie sich auf den Startbildschirm legen und öffnet sich dann wie eine App.
 
@@ -224,6 +254,7 @@ Konfiguration `ca_file` im Abschnitt `[addressbook:NAME]` angeben.
 | `status` | Lernstand und letzte Entscheidungen |
 | `explain NR` | eine Entscheidung aus `status` begründen, alternativ eine `.eml`-Datei |
 | `password` | neues Passwort für die Weboberfläche setzen und anzeigen |
+| `listen ADRESSE` | festlegen, unter welcher Adresse der Maschine die [Weboberfläche](#weboberfläche) antwortet |
 | `export DATEI` | alles Gelernte und die Einstellungen für einen [Umzug](#umzug-auf-eine-andere-maschine) in eine Datei schreiben |
 | `restore DATEI` | eine solche Datei hier einspielen |
 | `import` | Rohmails als Startbestand einlernen (`--spam PFAD --ham PFAD`), dazu bekannte Absender (`--senders DATEI`) |
@@ -340,7 +371,8 @@ spamdizzle restore umzug.zip         # neue Maschine, Filter vorher anhalten
 ## Deinstallieren
 
 ```sh
-systemctl --user disable --now spamdizzle      # Synology: stattdessen die Aufgabe im Aufgabenplaner löschen
+systemctl --user disable --now spamdizzle      # Synology: stattdessen die Aufgabe löschen, cron: die Zeile mit "crontab -e"
+pkill -u "$(id -un)" -f 'spamdizzle.* run'     # Synology und cron: Der Filter läuft sonst noch bis zu 15 Minuten weiter
 rm -f ~/.config/systemd/user/spamdizzle.service ~/.local/bin/spamdizzle
 rm -r ~/.local/share/spamdizzle                # das Programm
 rm -r ~/.config/spamdizzle ~/.local/state/spamdizzle      # Einstellungen mit Passwörtern und alles Gelernte
@@ -352,6 +384,7 @@ die Erlaubnis zurück, ohne Anmeldung zu laufen, falls sonst nichts sie braucht.
 
 ## Grenzen
 
+- Läuft unter Linux, macOS und Synology DSM, nicht unter Windows.
 - Anmeldung nur mit Benutzername und Passwort oder App-Passwort. Microsoft 365 und Outlook.com
   verlangen OAuth und gehen deshalb nicht, Gmail nur mit App-Passwort.
 - Kann der Server keine eigenen Markierungen speichern (`check` zeigt es an), merkt sich jede Maschine
@@ -375,7 +408,7 @@ Stand Dezember 2026, nach den Angaben der Projekte. Wann etwas anderes besser pa
 
 | Bedarf | Passt besser | Preis dafür |
 | --- | --- | --- |
-| Outlook.com, Gmail per OAuth | [spamd](https://github.com/pulbhaba/spamd) (C), [mailguard](https://github.com/thomasbeckert-mab/mailguard) | sehr junge Projekte, mailguard braucht Docker |
+| Outlook.com, Gmail per OAuth | [spamd](https://github.com/pulbhaba/spamd) (C), [mailguard](https://github.com/thomasbeckert-mab/mailguard) | beide noch jung (wie dieses hier), mailguard braucht Docker |
 | Online-Sperrlisten, Fuzzy-Prüfsummen | Rspamd über [imap-spamfilter](https://github.com/marcelverdult/imap-spamfilter) oder [rspamd-iscan](https://github.com/fho/rspamd-iscan) | eigener Rspamd-Server, beim ersten vier Container |
 | Mehrere Nutzer mit eigener Anmeldung | mailguard | Docker, Regeln und Listen statt Wortstatistik |
 | Eigener Mailserver | Rspamd direkt auf dem Server | Zugriff auf den Server nötig |
@@ -460,6 +493,12 @@ Weboberfläche Bescheid. Der beschädigte Stand bleibt 90 Tage als `beschaedigt.
 
 Tests: `DOVECOT=/usr/sbin/dovecot tests/run.sh` (Dovecot 2.3, wird als normaler Nutzer in `/tmp` gestartet).
 Ohne `DOVECOT` laufen nur die Unit-Tests. `tests/lint.sh` prüft den Quelltext mit ruff, eslint und shellcheck, soweit sie da sind.
+
+## Entstehung
+
+spamdizzle ist im Dezember 2026 entstanden, zusammen mit einem KI-Assistenten (Claude). Das steht auch in jedem Commit. Die Zahlen
+unter [Trefferquote](#trefferquote) stammen aus Nachmessungen an archivierter Post, nicht aus monatelangem Betrieb. Deshalb beginnt
+alles mit dem Probelauf: Sieh dem Filter ein paar Tage zu, bevor er etwas verschieben darf.
 
 ## Lizenz
 

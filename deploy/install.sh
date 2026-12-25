@@ -99,14 +99,18 @@ Synology: in DSM unter Systemsteuerung > Aufgabenplaner anlegen
   Zeitplan:   täglich, alle 15 Minuten, erste Ausführung 00:00, letzte 23:45
   Einstellungen: Ausführungsdetails nur bei abnormaler Beendigung per E-Mail senden
   Skript:
-    $run --log $log run --for 895" "
+    $run --log $log run --for 895
+Danach die Aufgabe einmal ausführen, sonst beginnt sie erst zur nächsten Viertelstunde.
+Vom eigenen Rechner aus: ssh -L 8377:127.0.0.1:8377 $(id -un)@$(hostname), dann http://127.0.0.1:8377/" "
 Synology: create this in DSM under Control Panel > Task Scheduler
   Create > Scheduled Task > User-defined script
   User:       $(id -un)   (not root)
   Schedule:   daily, every 15 minutes, first run 00:00, last run 23:45
   Settings:   send run details by email only when the script terminates abnormally
   Script:
-    $run --log $log run --for 895"
+    $run --log $log run --for 895
+Then run the task once, otherwise it only begins at the next quarter of an hour.
+From your own computer: ssh -L 8377:127.0.0.1:8377 $(id -un)@$(hostname), then http://127.0.0.1:8377/"
 elif command -v systemctl >/dev/null && systemctl --user show-environment >/dev/null 2>&1; then
   mkdir -p "$HOME/.config/systemd/user"
   cp "$here/deploy/spamdizzle.service" "$HOME/.config/systemd/user/"

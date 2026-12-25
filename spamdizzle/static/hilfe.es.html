@@ -2,7 +2,7 @@
   <div>
     <h1>Ayuda</h1>
     <p class="intro">{{Dieter es una lata de carne que come spam. Suena a broma, pero es un filtro que aprende|spamdizzle es un filtro de spam que aprende}}
-      y funciona con buzones IMAP. Se ejecuta en tu propio equipo, aprende de tu correo y lleva el spam a la carpeta de spam. Nunca borra nada.</p>
+      y funciona con buzones IMAP. Se ejecuta en tu propio equipo, aprende de tu correo y lleva el spam a la carpeta de spam. No borra ninguno de tus correos.</p>
   </div>
 {{<!--dieter-->|}}</div>
 <div class="reading">
@@ -26,7 +26,7 @@
   <ol class="steps">
     <li><b>Añade un buzón.</b> En <a href="/#postfaecher">Buzones</a>, escribe el usuario, la contraseña y el servidor. El filtro comprueba la conexión
       y te muestra de qué carpetas puede aprender.</li>
-    <li><b>Déjalo aprender.</b> Necesita 100 correos spam y 100 deseados del propio buzón. Lo que hay en las carpetas de spam,
+    <li><b>Déjalo aprender.</b> Necesita 100 correos basura y 100 deseados del propio buzón. Lo que hay en las carpetas de spam,
       en la bandeja de entrada y en el archivo lo lee enseguida. {{Si no le basta, sigue con hambre|Si todavía falta algo}}: arrastra más spam a la carpeta de spam, o importa unos
       datos iniciales o el archivo de traslado de otro equipo.</li>
     <li><b>Observa.</b> Al principio está en «{{Solo olfatear|Prueba}}»: evalúa el correo nuevo, pero lo deja todo en su sitio. En
@@ -50,8 +50,8 @@
     <li><b>El valor decide.</b> A partir de 0,9 va a la carpeta de spam. Entre 0,5 y 0,9 se queda donde está y espera tu decisión en «{{Huele raro|Por decidir}}».
       Todo lo que queda por debajo sigue sin más en la bandeja de entrada.</li>
     <li><b>Aparte, si quieres.</b> En <a href="/#postfaecher">Buzones</a> puedes activar «Poner aparte los dudosos». Los correos dudosos de desconocidos van entonces a la carpeta «Quizá spam»
-      en vez de a la bandeja de entrada. Arrástralos de ahí a la bandeja de entrada o a la carpeta de spam, y aprende de ello al momento.
-      Si más tarde alguno deja de parecerle sospechoso, lo pasa él mismo a la bandeja de entrada.</li>
+      en vez de a la bandeja de entrada. Arrástralos de ahí a la bandeja de entrada o a la carpeta de spam: el filtro aprende de ello al momento.
+      Si más tarde alguno deja de parecerle sospechoso, lo pasa por su cuenta a la bandeja de entrada.</li>
     <li><b>Los boletines, juntos.</b> También se activa en <a href="/#postfaecher">Buzones</a>. Los correos deseados que permiten darse de baja van entonces, sin leer, a la carpeta «Newsletter».
       Facturas, citas, códigos, respuestas y el correo de tus contactos se quedan en la bandeja de entrada. Si arrastras un correo a esa carpeta, o de ahí a la bandeja de entrada, el filtro lo recuerda para ese remitente.</li>
     <li><b>Bombas de correo.</b> A veces los estafadores te suscriben a cientos de listas para que se pierda un único correo, por ejemplo la confirmación de un pedido que no es tuyo. Si en una hora escriben 25 desconocidos
@@ -75,7 +75,7 @@
       <dd>¿A qué correos ya aprendidos se parece más este? Así reconoce los correos de venta en frío hechos con plantilla, aunque el remitente y el texto cambien cada vez.</dd></div>
   </dl>
   <p>Después los tres juzgan otra vez{{, con los ojos cerrados,|}} sin leer el texto. Cualquiera puede añadir frases inofensivas a su spam, pero la forma en que está hecho lo delata igualmente.</p>
-  <p>Un ejemplo real: con once meses de correo profesional auténtico, y conociendo siempre solo los días anteriores, los tres juntos encontraron 84 de cada 100 correos spam y apartaron
+  <p>Un ejemplo real: con once meses de correo profesional auténtico, y conociendo siempre solo los días anteriores, los tres juntos encontraron 84 de cada 100 correos basura y apartaron
     uno de 2538 deseados. Contar palabras por sí solo llegó a 68 de cada 100 y se equivocó catorce veces.</p>
   <p>Por qué un correo concreto se evaluó así lo ves en <a href="/#mails">Correos</a> al hacer clic en él: los indicios más fuertes, explicados con palabras.</p>
 </section>
@@ -87,7 +87,7 @@
     <i>0</i><i>0,5</i><i>0,9</i><i>1</i>
   </div>
   <p>Los límites se pueden mover en <a href="/#einstellungen">Ajustes</a>. Allí ves al momento qué habría cambiado en el correo de los últimos 30 días.
-    De fábrica es prudente, porque una factura perdida es peor que un {{príncipe en apuros económicos|correo spam}} en la bandeja de entrada.</p>
+    De fábrica es prudente, porque una factura perdida es peor que un {{príncipe en apuros económicos|correo basura}} en la bandeja de entrada.</p>
 </section>
 
 <section id="lernen">
@@ -96,7 +96,7 @@
     <thead><tr><th>Lo que ve</th><th>Lo que deduce</th></tr></thead>
     <tbody>
       <tr><td>Un correo acaba en la carpeta de spam por ti o por tu proveedor</td><td>spam, al momento</td></tr>
-      <tr><td>Lo puso ahí él mismo y nadie lo recupera</td><td>spam, después de un día</td></tr>
+      <tr><td>Lo puso ahí el propio filtro y nadie lo recupera</td><td>spam, después de un día</td></tr>
       <tr><td>Recuperas un correo de la carpeta de spam o de «Quizá spam»</td><td>deseado, al momento</td></tr>
       <tr><td>Lleva tres días leído en la bandeja de entrada o en la carpeta «Newsletter»</td><td>deseado</td></tr>
       <tr><td>Está en el archivo o en una carpeta que elegiste para eso</td><td>deseado</td></tr>
@@ -176,7 +176,7 @@
 
 <section id="vergleich">
   <h2>Qué lo distingue de otros</h2>
-  <p>spamdizzle está hecho para un caso concreto: buzones IMAP normales en un proveedor y un pequeño equipo propio que está siempre encendido. Para eso hay poco más.</p>
+  <p>spamdizzle está hecho para un caso concreto: buzones IMAP normales en un proveedor y un pequeño equipo propio que está siempre encendido. Para eso apenas hay alternativas.</p>
   <div class="wide" tabindex="0"><table class="versus">
     <thead><tr><td></td><th>spamdizzle</th><th>Filtro del programa de correo</th><th>SpamSieve</th><th>Rspamd, SpamAssassin</th></tr></thead>
     <tbody>
@@ -206,7 +206,7 @@
   <ul class="points">
     <li>Trabajar con buzones de Outlook.com y Microsoft 365, porque solo admiten OAuth.</li>
     <li>Protegerte del software malicioso. No busca virus en los adjuntos.</li>
-    <li>Encontrarlo todo. Se cuela más o menos uno de cada cinco correos spam, casi siempre correos de venta en frío de remitentes que ayer aún no existían.</li>
+    <li>Encontrarlo todo. Se cuela más o menos uno de cada cinco correos basura, casi siempre correos de venta en frío de remitentes que ayer aún no existían.</li>
     <li>{{Borrar. Solo tiene un estómago, y se llama carpeta de spam.|Borrar. Eso queda en tus manos o en las de tu proveedor.}}</li>
   </ul>
 </section>

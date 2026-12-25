@@ -14,7 +14,7 @@ jobs:
     container: python:${{ matrix.python }}-slim-bookworm   # dort ist Dovecot 2.3 dabei
     steps:
       - run: apt-get update && apt-get install -y --no-install-recommends dovecot-imapd git nodejs openssl
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: useradd -m tester && chown -R tester . && su tester -c "PATH=$PATH DOVECOT=/usr/sbin/dovecot tests/run.sh python3"
 
   lint:
@@ -22,6 +22,6 @@ jobs:
     container: node:22-bookworm-slim
     steps:
       - run: apt-get update && apt-get install -y --no-install-recommends git python3-venv shellcheck
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: python3 -m venv /opt/lint && /opt/lint/bin/pip install ruff && npm install --global eslint@9
       - run: PATH=/opt/lint/bin:$PATH STRICT=1 tests/lint.sh

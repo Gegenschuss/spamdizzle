@@ -2,12 +2,14 @@
 
 import argparse
 import dataclasses
+import ipaddress
 import json
 import logging
 import logging.handlers
 import os
 import re
 import secrets
+import socket
 import sys
 import time
 
@@ -16,6 +18,7 @@ from .imapbox import Mailbox
 from .store import CORPUS, FORMER, LIVE, Store, repair
 
 LOG = logging.getLogger("spamdizzle")
+TAILNET = {4: ipaddress.ip_network("100.64.0.0/10"), 6: ipaddress.ip_network("fd7a:115c:a1e0::/48")}   # dort ist der Weg schon verschlüsselt
 HANDOVER_SECONDS = 60   # so lange wartet run --for darauf, dass der vorige Lauf endet
 
 
@@ -253,6 +256,20 @@ def cmd_password(args, cfg, store):
     return 0
 
 
+def cmd_listen(args, cfg, store):
+    try:
+        where = ipaddress.ip_address(args.address)
+        with socket.socket(socket.AF_INET6 if where.version == 6 else socket.AF_INET) as probe:
+            probe.bind((args.address, 0))
+    except (ValueError, OSError):
+        say("%s ist keine Adresse dieser Maschine, es bleibt alles beim Alten.", args.address)
+        return 1
+    say("Weboberfläche: %s", service.address(config.edit(args.config, {"web": {"listen": args.address}}).web))
+    if not where.is_loopback and not where.is_link_local and where not in TAILNET[where.version]:
+        say("Das Passwort geht dann unverschlüsselt durchs Netz, also nur im eigenen Heimnetz.")
+    return 0
+
+
 def _print_clues(clues):
     if clues:
         say("  + spricht für Spam, - für erwünscht, das stärkste Merkmal zählt 100")
@@ -347,6 +364,8 @@ def main(argv=None):
     p = command("status", cmd_status, "Lernstand und letzte Entscheidungen", account=False)
     p.add_argument("--last", type=int, default=20, metavar="N", help=word("so viele Entscheidungen zeigen (%(default)s)"))
     command("password", cmd_password, "neues Passwort für die Weboberfläche setzen und anzeigen", account=False)
+    p = command("listen", cmd_listen, "festlegen, unter welcher Adresse die Weboberfläche antwortet", account=False)
+    p.add_argument("address", metavar=word("ADRESSE"), help=word("die dieser Maschine im Heimnetz oder Tailnet, 127.0.0.1 für nur hier"))
     p = command("explain", cmd_explain, "Entscheidung begründen: Nummer aus status, .eml-Datei oder - für stdin")
     p.add_argument("what", metavar=word("NR|DATEI"))
     p = command("import", cmd_import, "Rohmails als Startbestand einlernen (.eml, .emlx, mbox, Maildir)", account=False)
