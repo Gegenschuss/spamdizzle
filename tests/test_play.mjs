@@ -13,7 +13,7 @@ globalThis.Date = class extends Real {
   static now() { return time; }
 };
 const today = () => Math.floor((time - offset * 6e4) / (24 * HOUR));
-const stand = more => ({ level: 3, stars: "33", mails: [1, 2], spells: { search: 2, move: 2, expunge: 2, store: 1, idle: 1, sort: 1 }, sound: true, music: true, fails: 0, moves: 20, counted: 0, spent: 0,
+const stand = more => ({ level: 33, stars: "3".repeat(32), mails: [1, 2], spells: { search: 2, move: 2, expunge: 2, store: 1, idle: 1, sort: 1 }, sound: true, music: true, fails: 0, moves: 20, counted: 0, spent: 0,
   day: today(), streak: 1, best: [[5000, 2, 20000]], open: false, seen: 999, rev: 4, ...more });
 const start = async peek => { byText("Los geht’s").click(); assert.equal(await settle(peek), "frei"); return peek().match; };
 const hide = async () => { document.hidden = true; document.fire("visibilitychange"); await run(50); document.hidden = false; document.fire("visibilitychange"); };
@@ -60,7 +60,7 @@ const tests = {
     game.leave();
     await run(50);
     const { level, stars, best } = server.games[""];
-    assert.deepEqual([level, stars.length, best.length, best.some(([, n, day]) => n === 3 && day === today())], [4, 3, 2, true]);
+    assert.deepEqual([level, stars.length, best.length, best.some(([, n, day]) => n === 33 && day === today())], [34, 33, 2, true]);
   },
   async all_moves_left_are_eaten() {
     const { game, peek } = await load(stand());
@@ -79,10 +79,10 @@ const tests = {
       server.fail = how;
       await win(peek);
       await meal();
-      assert.equal(server.games[""].level, 3);
+      assert.equal(server.games[""].level, 33);
       server.fail = 0;
       await run(12000);   // von selbst
-      assert.equal(server.games[""].level, 4, how);
+      assert.equal(server.games[""].level, 34, how);
       server.fail = how;
       await onto();
       peek().run.trophy.click();
@@ -112,7 +112,7 @@ const tests = {
     assert.deepEqual([server.games.bert, server.reloads], [bert, 1]);
   },
   async two_devices() {
-    const { game, peek } = await load(stand({ open: true }));
+    const { game, peek } = await load(stand({ level: 3, stars: "33", open: true }));
     await game.enter();
     await start(peek);
     server.games[""] = stand({ level: 9, stars: "32233333", best: [[88888, 8, 20000]], mails: [7], moves: 3, rev: 9 });
@@ -185,21 +185,21 @@ const tests = {
     await game.enter();
     assert.deepEqual([title(), gifts()], ["Tagesration", 1]);
     for (let i = 2; i < 7; i++) assert.deepEqual(await visit(24), ["Tagesration", i]);
-    assert.deepEqual([await visit(1), await visit(13), gifts()], [["Level 3", 6], ["Tagesration", 7], 12]);
-    assert.deepEqual([await visit(1, 300), gifts()], [["Level 3", 7], 12]);   // nach New York geflogen, dort ist noch gestern
+    assert.deepEqual([await visit(1), await visit(13), gifts()], [["Level 33", 6], ["Tagesration", 7], 12]);
+    assert.deepEqual([await visit(1, 300), gifts()], [["Level 33", 7], 12]);   // nach New York geflogen, dort ist noch gestern
     byText("Los geht’s").click();
     await settle(peek);
     time += 24 * HOUR;   // der Tab bleibt über Nacht offen
     await win(peek);
     await meal();
-    assert.equal(peek().saved.best.find(([, n]) => n === 3)[2], today());
+    assert.equal(peek().saved.best.find(([, n]) => n === 33)[2], today());
     await onto();
-    assert.equal(title(), "Level 4");   // für diesen Tag gab es sie schon in Berlin
+    assert.equal(title(), "Level 34");   // für diesen Tag gab es sie schon in Berlin
     time += 24 * HOUR;
     byText("‹").click();
     assert.deepEqual([title(), peek().saved.streak], ["Tagesration", 8]);
     byText("Einpacken").click();
-    assert.equal(title(), "Level 3");
+    assert.equal(title(), "Level 33");
     offset = -60;
   },
   /** Jeder Hut schenkt einmal im Level seinen Zauber, auch wenn davon keiner mehr da ist. Der Vorrat bleibt unberührt. */
@@ -732,7 +732,7 @@ const tests = {
     const match = await start(peek), before = spells(peek().saved);
     match.moves = 9;
     await win(peek);
-    const { saved } = peek(), now = Number(saved.stars[2]);
+    const { saved } = peek(), now = Number(saved.stars[32]);
     assert.deepEqual([saved.wins, saved.pig, saved.meat, spells(saved) - before], [5, 30, 4 + now, (now === 3 ? 2 : 1) + 1 + 2]);
     await meal();
     byText("Überraschungsdose öffnen").focus();
@@ -886,11 +886,11 @@ const tests = {
         cross.fire("click", { detail: 1 });
         assert.equal(card().querySelector("h2").textContent, "Weggeklickt!");
       } else {
-        const stars = card().querySelector(".poll").children, before = peek().saved.spells.search;
+        const stars = card().querySelector(".poll").children, before = peek().saved.spells.expunge;
         for (const star of stars.slice(0, 4)) star.click();
-        assert.equal(peek().saved.spells.search, before);
+        assert.equal(peek().saved.spells.expunge, before);
         stars[4].click();
-        assert.deepEqual([peek().saved.spells.search, stars[0].disabled], [before + 1, true]);
+        assert.deepEqual([peek().saved.spells.expunge, stars[0].disabled], [before + 1, true]);
       }
       byText("Weiter").click();
       await walked();
@@ -924,7 +924,7 @@ const tests = {
     assert.equal(clock.textContent, "23:59:56");
     byText("Brav warten").click();
     byText("Einfach weiterspielen").click();
-    assert.equal(card().querySelector("h2").textContent, "Level 3");
+    assert.equal(card().querySelector("h2").textContent, "Level 33");
   },
   async feasts() {
     const { fair, game, peek } = await load(stand({ day: today() - 40, streak: 3 })), on = (...date) => fair.feast(new Date(...date));
@@ -959,8 +959,8 @@ const tests = {
     assert.equal(await settle(peek), "frei");
     await run(3000);
     assert.deepEqual(await type("   "), []);
-    assert.deepEqual(await type("a001 Look"), ["> a001 Look", "* Speiseröhre. Es geht steil abwärts. Von oben kommt Post.", "* Geheimnis 1 von 52"]);
-    assert.deepEqual(await type("LOOK"), ["> LOOK", "* Speiseröhre. Es geht steil abwärts. Von oben kommt Post."]);   // kein zweites Mal gezählt
+    assert.deepEqual(await type("a001 Look"), ["> a001 Look", "* Du bist in einem Labyrinth aus lauter gleichen Darmschlingen.", "* Geheimnis 1 von 52"]);
+    assert.deepEqual(await type("LOOK"), ["> LOOK", "* Du bist in einem Labyrinth aus lauter gleichen Darmschlingen."]);   // kein zweites Mal gezählt
     assert.deepEqual((await type("sudo make me a sandwich")).at(-1), "* Geheimnis 2 von 52");
     assert.deepEqual(await type("<b>constructor</b>"), ["> <b>constructor</b>", "* <B>CONSTRUCTOR</B>: Befehl nicht gefunden. Vermutlich gegessen."]);
     assert.equal((await type("help")).at(-2), "* Gefunden: 2 von 52. Dein Rang: Krümel");
@@ -979,7 +979,7 @@ const tests = {
     await type("röhre");
     assert.ok(!tube());
     for (let i = 0; i < 60; i++) assert.match((await type("w20"))[1], /^\* Du würfelst eine (1?\d|20)\. /);
-    assert.match((await type("STATS"))[1], /Dose der Stufe 3\. /);
+    assert.match((await type("STATS"))[1], /Dose der Stufe 33\. /);
     for (const [line, reply] of [["café", /418/], ["thé", /418/], ["Olá", /250/], ["brew install dieter", /kuh/], ["'; DROP TABLE mails", /Tisch/], [":(){ :|:& };:", /Gabelbombe/], ["127.0.0.1", /schönsten/], ["select * from mails", /Tisch/], ["cd", /schönsten/]]) assert.match((await type(line))[1], reply);
     game.leave();
   },
@@ -998,6 +998,83 @@ const tests = {
     assert.equal(field.width, fine);
     game.leave();
   },
+  /** Am Anfang wird nur gefressen. Zauber und Buden kommen nach und nach, und wer noch nicht zaubern kann, bekommt Züge. */
+  async spells_arrive_one_by_one() {
+    const { game, peek } = await load(stand({ level: 2, stars: "3", day: today() - 1, moves: 0, wins: 1, spells: {} }));
+    const seen = () => Object.entries(peek().run.spells).filter(([, button]) => !button.hidden).map(([name, button]) => [name, button.disabled, button.querySelector("code").textContent, button.querySelector("small").textContent]), all = () => Object.values(peek().saved.spells).reduce((a, b) => a + b);
+    await game.enter();
+    assert.deepEqual([card().querySelector("h2").textContent, card().querySelector(".gifts").textContent, peek().saved.moves, all(), byText("Zum Glücksrad")], ["Tagesration", "3 Züge", 3, 0, undefined]);
+    byText("Einpacken").click();
+    assert.doesNotMatch(card().textContent, /Hut|Siegesserie/);
+    assert.deepEqual(seen(), [["expunge", true, "???", "ab Level 5"]]);
+    for (let n = 2; n < 4; n++) {
+      await start(peek);
+      const cli = $("view-spiel").querySelector(".cli");
+      cli.querySelector("input").value = "expunge";
+      cli.fire("submit");
+      await run(50);
+      assert.match(peek().run.terminal.lastChild.textContent, /versiegelt/);
+      await win(peek);
+      await meal();
+      assert.equal(all(), 0);
+      assert.doesNotMatch(card().textContent, /Dazu gibt es|Sparschwein|Fleischpass/);
+      await onto();
+    }
+    await start(peek);
+    await win(peek);
+    await meal();
+    const { expunge } = peek().saved.spells;
+    assert.ok(expunge > 3 && all() === expunge, String(expunge));   // drei zum Einstand, dazu der Lohn für den Sieg
+    assert.deepEqual(seen(), [["expunge", false, "EXPUNGE", "Sprengt ein Loch ins Postfach"], ["search", true, "???", "ab Level 10"]]);
+    byText("Nächstes Level").click();
+    assert.match(card().textContent, /^Neuer Zauber!EXPUNGE.*Minispiel/);
+    byText("Einpacken").click();
+    await walked();
+    assert.match(card().textContent, /Neu: EXPUNGE\. Sprengt ein Loch/);
+    peek().run.title.click();
+    await unrolled();
+    assert.deepEqual([...sheet().querySelectorAll(".tent")].map(tent => [tent.disabled, tent.children[2].textContent]), [[true, "ab Level 13"], [true, "ab Level 9"], [true, "ab Level 7"]]);
+    sheet().close();
+    peek().saved.level = 6;
+    peek().saved.stars = "33333";
+    await start(peek);
+    peek().run.number = 6;
+    await win(peek);
+    await meal();
+    byText("Nächstes Level").click();
+    assert.match(card().textContent, /^Neu auf der Karte!Fleischpass/);
+    byText("Weiter fressen").click();
+    await walked();
+    game.leave();
+  },
+  /** Angebote zählen herunter und kosten Züge, Unverdauliches geht unten hinaus, und zu sehen ist immer, was gilt */
+  async offers_and_solids() {
+    const { game, peek } = await load(stand({ level: 90, stars: "3".repeat(89) })), chip = name => [...peek().run.aims.children].find(one => one.title === name).lastChild.textContent;
+    await game.enter();
+    const match = await start(peek), { run: now } = peek(), shown = () => match.cells.map(({ id }) => { const { timer, solid } = now.pieces.get(id); return [timer, solid]; }), real = () => match.cells.map(({ timer, solid }) => [timer, solid]);
+    assert.deepEqual([shown(), chip("Angebote"), chip("Unverdauliches")], [real(), "3", "2"]);
+    const at = match.cells.findIndex(({ timer }) => timer), left = match.moves, [a, b] = match.possible().find(pair => !pair.slice(0, 2).includes(at)) || match.possible()[0], many = match.cells.filter(({ timer }) => timer).length;
+    for (const cell of match.cells) if (cell.timer) { cell.timer = 1; now.pieces.get(cell.id).timer = 1; }
+    swap(a, b);
+    assert.equal(now.tally.textContent, String(left - 1));   // abgebucht wird erst, wenn das Schild fällt
+    await settle(peek);
+    assert.deepEqual([shown(), now.tally.textContent], [real(), String(match.moves)]);
+    assert.equal(left - 1 - match.moves, (many - match.caught) * 2);
+    if (match.moves < left - 1) assert.match(now.terminal.textContent, /Angebot abgelaufen/);
+    // Schieben geht immer, auch wenn nichts zusammenpasst
+    for (let i = 0; match.passed < 1 && i < 30; i++) { match.moves = 20; const from = match.cells.map(({ solid }, at) => solid ? at : -1).reduce((a, b) => Math.max(a, b)); const under = match.cells[from + 8]; if (under.locked || under.spam) { under.locked = under.spam = false; under.kind = Math.max(0, under.kind); } swap(from, from + 8); assert.equal(await settle(peek), "frei"); }
+    assert.deepEqual([match.passed, chip("Unverdauliches"), shown()], [1, "1", real()]);
+    // SEARCH frisst nichts Unverdauliches
+    const { search } = peek().saved.spells, solid = match.cells.findIndex(one => one.solid);
+    spell("SEARCH").click();
+    pointer("pointerdown", solid);
+    await run(100);
+    assert.deepEqual([peek().saved.spells.search, now.casting, now.aim], [search, false, "search"]);
+    now.cursor = solid - (solid % 8 ? 1 : -1);
+    $("field").fire("keydown", { key: solid % 8 ? "ArrowRight" : "ArrowLeft" });
+    assert.match(now.spoken.textContent, /^(Gummiente|Schlüssel|Löffel|Fernbedienung), Zeile/);
+    game.leave();
+  },
   async three_tins() {
     const { game, peek } = await load(stand({ level: 5, stars: "3333", sound: false, open: true, spells: { sort: 7 } }));
     const rack = () => [...sheet().querySelector(".cupboard").children].map(tin => [...tin.children].map(part => part.textContent)), take = async n => { sheet().querySelector(".cupboard").children[n].querySelector(".grab").click(); await run(200); };
@@ -1013,7 +1090,7 @@ const tests = {
     await shelf();
     await take(2);
     // Ein neues Spiel, aber Ton und Vergleich bleiben, wie sie waren
-    assert.deepEqual([peek().saved.level, peek().saved.sound, peek().saved.open, peek().saved.spells.sort, server.tins[""], windowListeners(), intervals()], [1, false, true, 1, 2, ...before]);
+    assert.deepEqual([peek().saved.level, peek().saved.sound, peek().saved.open, peek().saved.spells.sort, server.tins[""], windowListeners(), intervals()], [1, false, true, 0, 2, ...before]);
     assert.equal(server.games[""].level, 5);
     await opened();
     onward(true);
@@ -1067,11 +1144,11 @@ const tests = {
   },
   async random_player() {
     const random = dice(Number(process.argv[3]) || 7), any = list => list[Math.floor(random() * list.length)];
-    const { game, peek } = await load(stand({ level: 11, stars: "3".repeat(10), seen: 0, spells: { search: 60, move: 60, expunge: 60, store: 60, idle: 60, sort: 60 } }));
+    const { game, peek } = await load(stand({ level: random() < .5 ? 88 : 38, stars: "3".repeat(37), seen: 0, spells: { search: 60, move: 60, expunge: 60, store: 60, idle: 60, sort: 60 } }));
     await game.enter();
     const listeners = windowListeners();
     let compared = 0;
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < 330; i++) {
       const { run: now, match } = peek();
       if (!now) { await run(33); continue; }   // gerade kommt eine andere Dose aus dem Regal
       if (sheet()) { any([...sheet().all()].filter(n => n.tag === "button" && !n.disabled && n.textContent !== "Wegwerfen"))?.click(); await run(any([33, 100, 1500])); continue; }
@@ -1088,14 +1165,14 @@ const tests = {
         await run(400);
         if (!now.busy) {
           compared++;
-          assert.deepEqual(match.cells.map((_, at) => { const { kind, power, spam, locked, x, y } = now.pieces.get(now.board[at]); return [now.board[at], kind, power, spam, locked, Math.round(x * 100), Math.round(y * 100)]; }),
-            match.cells.map(({ id, kind, power, spam, locked }, at) => [id, kind, power, spam, locked, at % 8 * 100 + 50, Math.floor(at / 8) * 100 + 50]));
+          assert.deepEqual(match.cells.map((_, at) => { const { kind, power, spam, locked, timer, solid, x, y } = now.pieces.get(now.board[at]); return [now.board[at], kind, power, spam, locked, timer, solid, Math.round(x * 100), Math.round(y * 100)]; }),
+            match.cells.map(({ id, kind, power, spam, locked, timer, solid }, at) => [id, kind, power, spam, locked, timer, solid, at % 8 * 100 + 50, Math.floor(at / 8) * 100 + 50]));
           assert.deepEqual([now.pieces.size, now.aspic, now.tally.textContent, now.score], [64, match.aspic, String(match.moves), match.score]);
         }
       }
       if (!now.card.hidden) continue;
       const what = random();
-      if (what < .6) { const list = match.possible(); if (list.length) swap(...any(list)); }
+      if (what < .6) { const list = match.hints(); if (list.length) swap(...any(list)); }
       else if (what < .75) { any(Object.values(now.spells)).click(); if (now.aim) pointer("pointerdown", Math.floor(random() * 64)); }
       else if (what < .8) for (let k = 0; k < 6; k++) { $("field").fire("keydown", { key: any(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " ", "Enter", "Escape"]) }); await run(33); }
       else if (what < .84) server.overview.total.eaten += Math.floor(random() * 9);
@@ -1106,7 +1183,7 @@ const tests = {
       else spell("NOOP").click();
       await run(any([33, 33, 100, 400, 1200]));
     }
-    assert.ok(compared > 40, compared);
+    assert.ok(compared > 40, String(compared));
   },
 };
 const only = process.argv[2];

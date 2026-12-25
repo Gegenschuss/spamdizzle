@@ -12,6 +12,16 @@ export const ART = [
   [["M39 25H51V46H39Z", "#dfe8ec"], ["M21 10H69V27H21Z", "#e0304f"], ["M25 40H65V80H25Z", "#23c4c0"], ["M11 74H79V91H11Z", "#e0304f"], ["M36 50V65", "", "#fff", 7], ["M65 66Q78 66 78 54", "", INK, 7], ["M78 26A14 14 0 1 1 77.900 26Z", "#fff"], ["M78 40L84 34", "", INK, 5]],
 ];
 export const MAIL = [["M9 26H91V80H9Z", "#fff"], ["M9 26L50 60L91 26Z", "#ffd9df"], ["M27 57L42 62M73 57L58 62", "", INK, 6], ["M36 68h.1M64 68h.1", "", INK, 8]];
+/** Unverdauliches, siehe SOLID in match.js: Gummiente, Schlüssel, Löffel, Fernbedienung */
+export const STUFF = [
+  [["M18 60Q14 88 48 88Q86 88 90 52Q76 62 62 56Q72 50 72 34A22 22 0 0 0 28 34Q28 48 36 54Q22 52 18 60Z", "#ffd21f"], ["M29 32L10 37Q12 46 30 43Z", "#f0702f"], ["M44 32h.1", "", INK, 10], ["M44 70Q56 78 68 68", "", INK, 5]],
+  [["M32 10A22 22 0 1 1 31.900 10ZM32 24A8 8 0 1 0 32.100 24Z", "#c9d4da"], ["M45 49L78 82L84 76L78 70L84 64L76 56L70 62L53 45Z", "#c9d4da"]],
+  [["M50 7Q70 8 69 32Q68 46 57 51L61 88Q61 94 53 94Q46 94 45 88L43 51Q31 46 31 30Q32 8 50 7Z", "#c9d4da"], ["M42 26Q43 18 50 17", "", "#fff", 7]],
+  [["M32 6H68Q74 6 74 12V88Q74 94 68 94H32Q26 94 26 88V12Q26 6 32 6Z", "#4a4f66"], ["M50 20h.1", "", "#e0304f", 13], ["M40 38h.1M60 38h.1M40 52h.1M60 52h.1M40 66h.1M60 66h.1", "", "#dfe8ec", 9], ["M42 81H58", "", "#ffd21f", 7]],
+];
+export const STUFF_NAMES = [t("Gummiente"), t("Schlüssel"), t("Löffel"), t("Fernbedienung")];
+/** „Nur noch heute!“: ein gezacktes Preisschild */
+export const OFFER = [["M50 6L60 17L74 12L78 26L92 30L87 44L96 54L85 63L87 78L72 80L64 93L51 85L37 93L29 80L14 77L16 63L5 53L14 43L9 29L23 26L27 12L41 17Z", "#ffd21f"], ["M36 65L64 35M37 38h.1M63 62h.1", "", INK, 9]];
 export const BOSS = [["M20 34L6 8L38 26Z", "#e0304f"], ["M80 34L94 8L62 26Z", "#e0304f"], ["M7 28H93V90H7Z", "#fff"], ["M7 28L50 52L93 28Z", "#ffd9df"], ["M22 47L43 56M78 47L57 56", "", INK, 7], ["M35 62h.1M65 62h.1", "", "#e0304f", 9],
   ["M28 71H72Q70 86 50 86Q30 86 28 71Z", INK], ["M36 72L41 79L46 72ZM54 72L59 79L64 72Z", "#fff", "#fff", 2]];
 const MODEM = [["M9 40H91V84H9Z", "#e9dfc8"], ["M16 34Q14 12 36 12H64Q86 12 84 34L68 38Q68 28 58 28H42Q32 28 32 38Z", "#4a4f66"], ["M22 45L43 53M78 45L57 53", "", INK, 6], ["M35 58h.1M65 58h.1", "", "#e0304f", 9],

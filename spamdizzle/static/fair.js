@@ -6,7 +6,7 @@ import { ART, INK, picture } from "./art.js";
 import { ROUND, unroll, world } from "./atlas.js";
 import { $, el, graft, locale, number, svg, t } from "./core.js";
 import { calm, placeDieter } from "./dieter.js";
-import { SPELLS } from "./match.js";
+import { SPELLS, known } from "./match.js";
 import * as noise from "./noise.js";
 
 const RED = "#e0304f", GOLD = "#ffd21f", some = list => list[Math.floor(Math.random() * list.length)];
@@ -55,13 +55,25 @@ function unfold(g, className, ...content) {
   return box;
 }
 
+/** Ab welchem Level welche Bude offen hat. Dazwischen kommen die Zauber dazu, siehe SINCE in match.js. */
+export const SINCE = { pass: 7, pig: 9, wheel: 13 };
+const open = (g, what) => g.saved.level >= SINCE[what];
+/** Eine Bude macht auf */
+export function opening(g, n, on) {
+  const what = Object.keys(SINCE).find(one => SINCE[one] === n), [name, shapes, text] = { pass: [t("Fleischpass"), PASS, t("Je fünf Sterne geht es eine Stufe weiter, jeden Monat von vorn. Die Goldstufe kostet nichts und bringt auch nichts.")],
+    pig: [t("Sparschwein"), PIGGY, t("Züge, die am Ende übrig sind, wandern hinein. Ist es voll, darfst du es schlachten. Es weiß Bescheid.")], wheel: [t("Glücksrad"), WHEEL, t("Einmal am Tag gratis. Der Hauptgewinn ist wirklich drauf, mehr versprechen wir nicht.")] }[what];
+  noise.win();
+  g.card(el("h2", { textContent: t("Neu auf der Karte!") }), el("p", { className: "unsealed" }, picture(shapes), el("strong", { textContent: name })), el("p", { textContent: text }), g.button(t("Weiter fressen"), on));
+}
+
 /** Die Karte mit allen Buden. n: welches Level gerade dran ist, pick(n): ein anderes ist gewünscht */
 export async function map(g, n, pick, first = "") {
   let turned = n, land = await world(n), chart = null;
   if (!g.playing()) return;
   const inner = el("div", { className: "stall" }), heading = el("h2", { id: "chart-title" }), strip = el("div", { className: "strip" }), box = unfold(g, "atlas", el("div", { className: "pager" }, heading, strip, el("button", { type: "button", className: "round", "aria-label": t("Zuklappen"), title: t("Zuklappen"), textContent: "×", on: { click: () => box.close() } })), inner);
-  const booth = (name, note, shapes, go, fresh) => el("button", { type: "button", className: fresh ? "tent fresh" : "tent", on: { click: () => { noise.open(); noise.pick(); go(); } } }, picture(shapes), el("strong", { textContent: name }), el("small", { textContent: note }));
-  const back = () => el("button", { type: "button", className: "solid pale", textContent: t("Zurück zur Karte"), on: { click: () => { plan(); strip.querySelector(".tent").focus({ preventScroll: true }); } } });
+  const booth = (what, name, note, shapes, go, fresh) => !open(g, what) ? el("button", { type: "button", className: "tent shut", disabled: true }, picture(shapes), el("strong", { textContent: name }), el("small", { textContent: t("ab Level {0}", SINCE[what]) })) :
+    el("button", { type: "button", className: fresh ? "tent fresh" : "tent", on: { click: () => { noise.open(); noise.pick(); go(); } } }, picture(shapes), el("strong", { textContent: name }), el("small", { textContent: note }));
+  const back = () => el("button", { type: "button", className: "solid pale", textContent: t("Zurück zur Karte"), on: { click: () => { plan(); strip.querySelector(".tent:not([disabled])")?.focus({ preventScroll: true }); } } });
   const enter = view => { strip.replaceChildren(); if ($("map-dieter")?.firstChild) placeDieter("stand"); inner.replaceChildren(...view); inner.querySelector("button:not([disabled])")?.focus({ preventScroll: true }); };
   const plan = () => {
     const { saved } = g, last = Math.ceil(saved.level / ROUND), round = Math.ceil(turned / ROUND), today = feast();
@@ -72,9 +84,9 @@ export async function map(g, n, pick, first = "") {
     chart = unroll(g, land, turned, at => { box.close(); pick(at); });
     heading.textContent = land.name;
     strip.replaceChildren(...[
-      el("div", { className: "tents" }, booth(t("Glücksrad"), ready(g) ? t("heute gratis") : t("morgen wieder"), WHEEL, () => enter(wheel(g, back)), ready(g)),
-        booth(t("Sparschwein"), t("{0} von {1}", number.format(saved.pig), PIG), PIGGY, () => enter(pig(g, back)), saved.pig >= PIG),
-        booth(t("Fleischpass"), t("Stufe {0} von {1}", stage(g), STAGES), PASS, () => enter(pass(g, back)))),
+      el("div", { className: "tents" }, booth("wheel", t("Glücksrad"), ready(g) ? t("heute gratis") : t("morgen wieder"), WHEEL, () => enter(wheel(g, back)), ready(g)),
+        booth("pig", t("Sparschwein"), t("{0} von {1}", number.format(saved.pig), PIG), PIGGY, () => enter(pig(g, back)), saved.pig >= PIG),
+        booth("pass", t("Fleischpass"), t("Stufe {0} von {1}", stage(g), STAGES), PASS, () => enter(pass(g, back)))),
       el("div", { className: "pager legs" }, last > 1 ? leaf(-1, t("Vorige Karte")) : null, el("p", { className: "where" }, el("strong", { textContent: t("Level {0} bis {1}", number.format((round - 1) * ROUND + 1), number.format(round * ROUND)) }),
         saved.wins ? el("span", { className: "won-row", textContent: t("Siegesserie: {0}", number.format(saved.wins)) }) : null), last > 1 ? leaf(1, t("Nächste Karte")) : null), today ? el("p", { className: "feast", textContent: FEASTS[today] }) : null].filter(Boolean));
     inner.replaceChildren(chart.view);
@@ -116,7 +128,7 @@ function wheel(g, back) {
     if (!ready(g)) return;
     go.disabled = true;
     // Erst eintragen, dann drehen: Wer mittendrin geht, hat seinen Trostpreis trotzdem
-    const prize = some(SPELLS);
+    const prize = some(known(g.saved.level));
     g.saved.wheel = g.today();
     g.give([prize]);
     let last = 0;
@@ -168,17 +180,22 @@ export const STAGES = 10, NEED = 5;
 const PASS = [["M14 22H86V78H14Z", GOLD], ["M14 36H86", "", INK, 6], ["M26 62H50", "", INK, 6], ["M70 48A9 9 0 1 1 69.900 48Z", RED]];
 const month = () => { const now = new Date(); return now.getFullYear() * 12 + now.getMonth(); };
 const stage = g => g.saved.season === month() ? Math.min(STAGES, Math.floor(g.saved.meat / NEED)) : 0;
-const reward = (season, i) => i === STAGES ? SPELLS : i === STAGES / 2 ? [0, 2, 4].map(n => SPELLS[(season + n) % 6]) : [SPELLS[(season + i) % 6]];
+/** Was es auf Stufe i gibt, aus den Zaubern, die schon bekannt sind */
+const reward = (g, season, i) => {
+  const all = known(g.saved.level), pick = n => all[(season + n) % all.length];
+  return i === STAGES ? all : i === STAGES / 2 ? [0, 2, 4].map(pick) : [pick(i)];
+};
 /** So viele Sterne kamen dazu -> was es dafür gibt. Eingetragen wird es in give(). */
 export function earn(g, stars) {
+  if (!open(g, "pass")) return [];
   const { saved } = g, season = month(), before = stage(g);
   if (saved.season !== season) Object.assign(saved, { season, meat: 0 });
   saved.meat = Math.min(9999, saved.meat + stars);
-  return Array.from({ length: stage(g) - before }, (_, i) => reward(season, before + i + 1)).flat();
+  return Array.from({ length: stage(g) - before }, (_, i) => reward(g, season, before + i + 1)).flat();
 }
 function pass(g, back) {
   const { saved } = g, now = stage(g), season = month(), left = (now + 1) * NEED - (saved.season === season ? saved.meat : 0), name = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(new Date()), home = back();
-  const rows = el("ol", { className: saved.gold ? "rungs gold" : "rungs" }, ...Array.from({ length: STAGES }, (_, i) => el("li", { className: i < now ? "done" : "" }, el("b", { textContent: number.format(i + 1) }), el("span", { className: "gifts" }, ...codes(i + 1 === STAGES ? SPELLS : reward(season, i + 1))), i < now ? el("em", { textContent: t("gegessen") }) : null)));
+  const rows = el("ol", { className: saved.gold ? "rungs gold" : "rungs" }, ...Array.from({ length: STAGES }, (_, i) => el("li", { className: i < now ? "done" : "" }, el("b", { textContent: number.format(i + 1) }), el("span", { className: "gifts" }, ...codes(reward(g, season, i + 1))), i < now ? el("em", { textContent: t("gegessen") }) : null)));
   const buy = saved.gold ? el("p", { className: "help", textContent: t("Du hast die Goldstufe. Es ist genau dasselbe drin, nur in Gold.") }) : el("button", { type: "button", className: "solid pale", textContent: t("Goldstufe: statt 99,99 € für nichts"), on: { click: () => {
     saved.gold = true;
     g.touch();
@@ -192,7 +209,7 @@ function pass(g, back) {
 }
 
 /** Was ein Sieg eingebracht hat, für die Karte danach */
-export const takings = g => el("ul", { className: "takings" }, ...[[STREAK, t("Siegesserie: {0}", number.format(g.saved.wins))], [PIGGY, t("Sparschwein: {0} von {1}", number.format(g.saved.pig), PIG)], [PASS, t("Fleischpass: Stufe {0}", stage(g))]].map(([shapes, text]) => el("li", {}, picture(shapes), text)));
+export const takings = g => el("ul", { className: "takings" }, ...[[STREAK, t("Siegesserie: {0}", number.format(g.saved.wins))], open(g, "pig") && [PIGGY, t("Sparschwein: {0} von {1}", number.format(g.saved.pig), PIG)], open(g, "pass") && [PASS, t("Fleischpass: Stufe {0}", stage(g))]].filter(Boolean).map(([shapes, text]) => el("li", {}, picture(shapes), text)));
 const STREAK = [["M50 6Q58 26 74 38Q88 52 82 70Q74 92 50 92Q26 92 18 70Q14 54 26 42Q32 52 38 50Q34 26 50 6Z", "#ff8a3c"], ["M50 52Q64 62 62 74Q58 84 50 84Q40 84 38 74Q38 64 50 52Z", GOLD]];
 
 // --- Die Überraschungsdose ---

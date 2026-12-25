@@ -74,7 +74,7 @@ export const SECRETS = LORE.length;
 export function answer(line, g) {
   const said = line.replace(/^\s*a\d+\s+/i, "").trim().replace(/\s+/g, " ").toLowerCase(), spell = SPELL.exec(said);
   if (!said) return [];
-  if (spell) return { no: [t("Erst das Level anfangen, dann zaubern.")], busy: [t("Moment, Dieter kaut noch.")] }[g.cast(spell[1])] || [];
+  if (spell) return { no: [t("Erst das Level anfangen, dann zaubern.")], busy: [t("Moment, Dieter kaut noch.")], sealed: [`NO [SEALED] ${t("Der Befehl ist noch versiegelt.")}`] }[g.cast(spell[1])] || [];
   if (HELP.test(said)) return [t("Es versteht LOOK, EAT, WHOAMI, MAN DIETER und alle Zauberbefehle. Der Rest ist geheim."), t("Gefunden: {0} von {1}. Dein Rang: {2}", number.format(g.lore.length), number.format(SECRETS), rank(g.lore.length)),
     ...g.lore.length < SECRETS ? [RUMOURS[g.lore.length % RUMOURS.length]] : []];
   const at = LORE.findIndex(([pattern]) => pattern.test(said));

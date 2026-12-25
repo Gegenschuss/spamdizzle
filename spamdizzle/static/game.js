@@ -2,12 +2,12 @@
 // Geladen wird es erst, wenn jemand spielt. Mit dem Filter hat es nichts zu tun: Die Befehle im Terminal sind Theater, es
 // geht keiner davon hinaus, und die Spammails sind erfunden, bis auf manchen Absender (siehe caught). Gemerkt wird nur der Spielstand.
 
-import { ART, CREAM, INK, MAIL, foe, foeName, paint, picture, sheet } from "./art.js";
+import { ART, CREAM, INK, MAIL, OFFER, STUFF, STUFF_NAMES, foe, foeName, paint, picture, sheet } from "./art.js";
 import { $, api, complain, el, graft, kindOf, locale, number, shortDay, state, svg, t } from "./core.js";
 import { calm, chomp, hop, placeDieter, spit, spitOut, welcome } from "./dieter.js";
 import { ROUND, world } from "./atlas.js";
 import * as fair from "./fair.js";
-import { CELLS, Match, SIZE, SPELLS, level, near } from "./match.js";
+import { CELLS, HURRY, Match, PRICE, SINCE, SIZE, SPELLS, known, level, near } from "./match.js";
 import * as noise from "./noise.js";
 
 const COLORS = ["#ff8fa8", "#4b86f5", "#ffd21f", "#2fb36a", "#9a63f0", "#f0913a", "#23c4c0"];
@@ -16,7 +16,7 @@ const NAMES = [t("Frühstücksfleisch"), t("Blaue Pille"), t("Krone vom Prinzen"
 const MENU = [t("Der Namensgeber: In einem alten Sketch gibt es zu jedem Gericht Dosenfleisch, ob man will oder nicht."), t("Potenzmittel ohne Rezept, seit Jahrzehnten der Dauerbrenner."),
   t("Ein Prinz will Millionen mit dir teilen. Vorher kostet es nur eine kleine Gebühr."), t("Freispiele und Bonusgeld von Casinos, die es nächste Woche nicht mehr gibt."),
   t("Angelt nach Passwörtern: Die Mail tut so, als käme sie von deiner Bank."), t("Angeblich hängt deine Sendung fest, und zwei Euro lösen sie aus. Danach ist die Kartennummer weg."),
-  t("Verspricht Wachstum, mal bei Aktien, mal ein Stück tiefer. Größer wird nur das Konto der Absender."), t("Leitet sich selbst weiter, solange du keine frisst.")];
+  t("Verspricht Wachstum, mal bei Aktien, mal ein Stück tiefer. Größer wird nur das Konto der Absender."), t("Leitet sich selbst weiter, solange du keine frisst."), t("„Nur noch heute“ steht da morgen auch noch. Wer es eilig hat, prüft nicht nach, darauf setzt die Masche.")];
 const POWERS = { row: t("räumt die Zeile ab"), col: t("räumt die Spalte ab"), bomb: t("explodiert"), all: t("Allesfresser") };
 
 /** Die Spammails: [Absender, Betreff]. Level n trägt den Betreff der n-ten, deshalb passen die 4., 10., 16. und 22. zu Ketten. */
@@ -46,6 +46,11 @@ const SAYINGS = {
   mail: [t("Schmeckt nach Rabatt."), t("Außen Betreff, innen nichts."), t("Den Absender spucke ich aus.")],
   attack: [t("Autsch. Das war ein Newsletter ins Gesicht."), t("Der Gegner wirft mit Spam. Wie originell."), t("Volle Deckung, Werbung von oben!")],
   chains: [t("Jetzt verteilt der Gegner Kettenbriefe. Charmant."), t("Angekettet! Das zahlen wir mit Kalorien zurück.")],
+  offers: [t("Der Gegner macht mir ein Angebot. Gleich drei."), t("Rabatte! Der kämpft mit unfairen Mitteln.")],
+  caught: [t("Angebot abgelehnt. Und gegessen."), t("Nur noch heute? Nur noch jetzt."), t("Kein Interesse, aber Hunger.")],
+  late: [t("Angebot abgelaufen. Morgen gilt es wieder, aber die Züge sind weg."), t("Zu spät. Jetzt bin ich Stammkunde.")],
+  exit: [t("Gute Reise! Und Grüße an die Kanalisation."), t("Das ging glatt durch. Ich sage nicht, wie es sich anfühlt."), t("Hinaus mit dir. Quietsch nicht so.")],
+  tough: [t("Das hatte ich schon im Mund. Unverdaulich.")],
   weak: [t("Der Umschlag reißt schon ein. Nicht nachlassen!")],
   few: [t("Nur noch fünf Züge. Kein Druck. Doch, Druck.")],
   hint: [t("Psst. Da wackelt was."), t("Ich sage ja nichts. Aber schau mal da.")],
@@ -89,7 +94,7 @@ const FULL = 99, SOLD_OUT = 3;   // mehr Züge passen nicht in den Vorrat, öfte
 
 let micro = null, story = null, shell = null, shelf = null, chosen = false;   // die Minispiele, geladen beim ersten Zauber, die Geschichte, das Terminal und das Regal. chosen: Welche Dose es sein soll, ist geklärt
 let saved = null, match = null, run = null, generous = true, bored = 0;   // run: alles, was gerade zu sehen ist
-const spare = { level: 1, stars: "", mails: [], spells: { search: 2, move: 2, expunge: 2, store: 1, idle: 1, sort: 1 }, sound: true, music: true, fails: 0, moves: 0, counted: 0, spent: 0, day: 0, streak: 0, best: [], open: false, plain: false, seen: 0,
+const spare = { level: 1, stars: "", mails: [], spells: { search: 0, move: 0, expunge: 0, store: 0, idle: 0, sort: 0 }, sound: true, music: true, fails: 0, moves: 0, counted: 0, spent: 0, day: 0, streak: 0, best: [], open: false, plain: false, seen: 0,
   wins: 0, pig: 0, wheel: 0, season: 0, meat: 0, gold: false, lore: [], who: "", rev: 0, tin: 0 };   // von wins an gehört alles zum Jahrmarkt, siehe fair.js. lore: die Geheimnisse aus shell.js
 
 // --- Bilder ---
@@ -132,6 +137,8 @@ function measure() {
     if (today === "fools") { ctx.translate(100, 100); ctx.rotate(Math.PI); }
     paint(ctx, [...MAIL, ...fair.DRESS[today] || []]);
   });
+  run.stuff = STUFF.map(shapes => sheet(size, ctx => paint(ctx, shapes)));
+  run.offers = ["#ffd21f", "#ff5d73"].map(color => sheet(size, ctx => { ctx.translate(48, 48); ctx.scale(.54, .54); paint(ctx, [[OFFER[0][0], color, INK, 8]]); }));
   run.lock = sheet(size, ctx => { ctx.translate(26, 26); ctx.scale(.48, .48); paint(ctx, CHAIN); });
   run.wake = true;
 }
@@ -176,7 +183,7 @@ function advance(now) {
   // Steht alles still, wird nicht gezeichnet, und wenn nur etwas glimmt oder wabbelt, reicht jedes zweite Bild
   const moving = run.glides.length || run.shake > .3 || run.picked || run.aim || run.keyed || run.wake || run.stirred;
   run.odd = !run.odd;
-  if (moving || run.odd && !calm.matches && (run.aspic.some(Boolean) || [...run.pieces.values()].some(({ power, spam }) => power || spam))) drawField();
+  if (moving || run.odd && !calm.matches && (run.aspic.some(Boolean) || [...run.pieces.values()].some(({ power, spam, timer }) => power || spam || timer && timer < 4))) drawField();
   run.stirred = Boolean(run.glides.length || run.picked || run.aim);   // danach noch ein Bild, auf dem alles liegt, wo es hingehört
   drawSky(past);
   run.wake = false;
@@ -214,12 +221,22 @@ function drawField() {
       ctx.restore();
     }
   }
+  if (match?.goal.solid) {   // unten ist der Ausgang
+    ctx.fillStyle = "rgba(255, 210, 31, .3)";
+    ctx.fillRect(0, (SIZE - 1) * size, SIZE * size, size);
+    ctx.strokeStyle = "#ffd21f";
+    ctx.lineWidth = size * .07;
+    ctx.lineCap = ctx.lineJoin = "round";
+    ctx.beginPath();
+    for (let x = 0; x < SIZE; x++) { ctx.moveTo((x + .36) * size, (SIZE - .16) * size); ctx.lineTo((x + .5) * size, (SIZE - .06) * size); ctx.lineTo((x + .64) * size, (SIZE - .16) * size); }
+    ctx.stroke();
+  }
   if (run.aim && run.over >= 0) {   // worauf der Zauber zielt
     ctx.fillStyle = "rgba(255, 210, 31, .38)";
     for (const at of target(run.aim, run.over)) { ctx.beginPath(); ctx.roundRect((at % SIZE) * size, Math.floor(at / SIZE) * size, size, size, size * .18); ctx.fill(); }
   }
   for (const piece of pieces.values()) {
-    const { x, y, scale, turn, squash, kind, power, spam, locked, shown } = piece;
+    const { x, y, scale, turn, squash, kind, power, spam, locked, timer, solid, shown } = piece;
     if (scale <= 0 || shown <= 0) continue;
     ctx.save();
     ctx.globalAlpha = shown;
@@ -230,9 +247,10 @@ function drawField() {
     if (power === "all") drawWild(ctx, size, clock);
     else {
       if (power) glow(ctx, size, power, clock);
-      ctx.drawImage(spam ? run.mail : run.art[dishes[kind]], -size / 2, -size / 2, size, size);
+      ctx.drawImage(spam ? run.mail : solid ? run.stuff[piece.id % STUFF.length] : run.art[dishes[kind]], -size / 2, -size / 2, size, size);
       if (power) mark(ctx, size, power, clock);
       if (locked) { chains(ctx, size); ctx.drawImage(run.lock, -size / 2, -size / 2, size, size); }
+      if (timer) tagged(ctx, size, timer, clock);
     }
     ctx.restore();
   }
@@ -245,6 +263,20 @@ function drawField() {
   }
 }
 
+/** Ein Angebot trägt ein Preisschild mit der Zahl der Züge, die noch bleiben. Zum Schluss wird es rot und zappelt. */
+function tagged(ctx, size, timer, clock) {
+  const late = timer < 4, beat = late && !calm.matches ? 1 + Math.sin(clock / 90) * .07 : 1;
+  ctx.save();
+  ctx.translate(size * .25, size * .25);
+  ctx.scale(beat, beat);
+  ctx.drawImage(run.offers[Number(late)], -size * .75, -size * .75, size, size);
+  ctx.fillStyle = late ? "#fff" : INK;
+  ctx.font = `${size * .34}px Shrikhand, serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(timer, 0, size * .02);
+  ctx.restore();
+}
 /** Der Allesfresser: ein buntes Rad mit dem Klammeraffen darauf */
 function drawWild(ctx, size, clock) {
   const r = size * .4;
@@ -496,7 +528,7 @@ function shock(strong, stop = 0) {
 
 // --- Die Schritte aus match.js zeigen ---
 
-const make = (id, at, cell) => ({ id, x: place(at)[0], y: place(at)[1], scale: 1, turn: 0, squash: 0, shown: 1, kind: cell.kind, power: cell.power || "", spam: Boolean(cell.spam), locked: Boolean(cell.locked) });
+const make = (id, at, cell) => ({ id, x: place(at)[0], y: place(at)[1], scale: 1, turn: 0, squash: 0, shown: 1, kind: cell.kind, power: cell.power || "", spam: Boolean(cell.spam), locked: Boolean(cell.locked), timer: cell.timer || 0, solid: Boolean(cell.solid) });
 const move = (piece, at, long, wait = 0, ease = smooth) => {
   const { x, y } = piece, [x2, y2] = place(at);
   return glide(long, z => { piece.x = x + (x2 - x) * ease(z); piece.y = y + (y2 - y) * ease(z); }, wait);
@@ -547,7 +579,8 @@ const SHOW = {
     }
     for (const at of aspic) { run.aspic[at]--; const [x, y] = spot(at); crumbs(x, y, "#ffb52e", 7, .8); ring(x, y, run.cell * .6, "#ffe3a6", 300, .12); }
     for (const at of opened) { const piece = pieces.get(board[at]); piece.locked = false; noise.rattle(); const [x, y] = spot(at); crumbs(x, y, "#c9d4da", 12, 1.3); glide(240, z => { piece.turn = Math.sin(z * 18) * .25 * (1 - z); }); }
-    if (aspic.length || opened.length) count();
+    if (aspic.length || opened.length || gone.some(({ timer }) => timer)) count();
+    for (const { at, timer } of gone) if (timer) { const [x, y] = spot(at); ring(x, y, run.cell * 1.1, "#ffd21f", 420, .25); noise.cash(); if (Math.random() < .5) say(some(SAYINGS.caught)); }
     if (hurt) wound(hurt);
     const middle = gone.length ? gone.map(({ at }) => spot(at)).reduce(([a, b], [x, y]) => [a + x / gone.length, b + y / gone.length], [0, 0]) : null;
     if (middle) floating(number.format(points), middle[0], middle[1], run.cell * Math.min(.95, .42 + points / 3000), chain > 1 ? "#ffd21f" : "#fff", 850, 80);
@@ -578,8 +611,8 @@ const SHOW = {
     for (const { id, from, to } of moved) { if (board[from] === id) board[from] = null; board[to] = id; all.push([pieces.get(id), to, Math.floor((to - from) / SIZE)]); }
     const deep = Array(SIZE).fill(0);
     for (const { to, high } of fresh) deep[to % SIZE] = Math.max(deep[to % SIZE], high);
-    for (const { id, kind, spam, to, high } of fresh) {
-      const piece = make(id, to, { kind, spam });
+    for (const { id, kind, spam, timer, solid, to, high } of fresh) {
+      const piece = make(id, to, { kind, spam, timer, solid });
       piece.y = .5 - high;
       pieces.set(id, piece);
       board[to] = id;
@@ -621,26 +654,64 @@ const SHOW = {
     crumbs(x, y, "#fff", 8);
     ring(x, y, run.cell * .8, "#e0304f", 350);
   },
-  async attack({ chains, hit }) {
+  /** Die Angebote zählen herunter. Was abgelaufen ist, kostet Züge. */
+  async tick({ late, lost, left }) {
+    const { board, pieces } = run;
+    for (const [id, timer] of left) { const piece = pieces.get(id); if (piece.timer === timer) continue; piece.timer = timer; if (timer < 4) pop(piece, 220); }
+    if (left.some(([, timer]) => timer < 4)) noise.tick();
+    if (!late.length) return;
+    for (const { at } of late) {
+      const piece = pieces.get(board[at]), [x, y] = spot(at);
+      piece.timer = 0;
+      pop(piece, 300);
+      crumbs(x, y, "#ff5d73", 12, 1.4);
+      floating("−" + PRICE, x, y, run.cell * .8, "#ff5d73", 1200);
+    }
+    noise.refuse();
+    noise.cash();
+    shock(10, 40);
+    drawMoves(match.moves);
+    noise.rushed(match.moves <= 5);
+    print(`* NO [EXPIRED] ${t("Angebot abgelaufen, {0} Züge abgebucht", number.format(lost))}`);
+    say(some(SAYINGS.late));
+    await rest(420);
+  },
+  /** Unverdauliches ist unten angekommen und verlässt das Feld */
+  async exit({ gone, points }) {
+    const { board, pieces } = run;
+    noise.burp(.35);
+    noise.magic();
+    if (Math.random() < .6) say(some(SAYINGS.exit));
+    gain(points);
+    count();
+    await Promise.all(gone.map(({ at, id }, i) => {
+      const piece = pieces.get(id), { y } = piece, [x, top] = spot(at);
+      board[at] = null;
+      ring(x, top, run.cell * 1.3, "#ffd21f", 480, .3);
+      floating(number.format(points / gone.length), x, top - run.cell * .6, run.cell * .6, "#ffd21f", 1100);
+      return glide(420, z => { piece.y = y + z * z * 1.6; piece.turn = z * .6; piece.shown = 1 - z ** 4; }, i * 80).then(() => pieces.delete(id));
+    }));
+  },
+  async attack({ how, hit }) {
     const { board, pieces } = run, box = run.aims.firstChild.getBoundingClientRect(), x = (box.left + box.width / 2 - run.left) / run.cell, y = (box.top + box.height / 2 - run.top) / run.cell;
-    say(some(chains ? SAYINGS.chains : SAYINGS.attack));
+    say(some(SAYINGS[how === "spam" ? "attack" : how]));
     print(`* BYE ${t("Der Gegner schlägt zurück.")}`);
     noise.growl();
     shout("GRRR!", "#ff5d73");
     if (!calm.matches) run.aims.firstChild.animate([{ transform: "none" }, { transform: "scale(1.5) rotate(-12deg)" }, { transform: "scale(1.5) rotate(12deg)" }, { transform: "none" }], { duration: 520 });
     await rest(380);
     await Promise.all(hit.map(async ({ at, id }, i) => {
-      const old = pieces.get(board[at]), [left, top] = spot(at), thrown = make(id, at, { kind: chains ? old.kind : -1, spam: !chains });
-      if (!chains) {
+      const old = pieces.get(board[at]), [left, top] = spot(at), thrown = make(id, at, { kind: -1, spam: true });
+      if (how === "spam") {
         const [x2, y2] = place(at);
         Object.assign(thrown, { x, y });
         await glide(420, z => { thrown.x = x + (x2 - x) * z; thrown.y = y + (y2 - y) * z - Math.sin(z * Math.PI) * 1.6; thrown.turn = z * Math.PI * 4; if (z > .05 && !pieces.has(id)) pieces.set(id, thrown); }, i * 130);
         pieces.delete(old.id);
         board[at] = id;
         thrown.turn = 0;
-      } else { await rest(i * 130); old.locked = true; noise.rattle(); pop(old, 260); }
+      } else { await rest(i * 130); if (how === "chains") old.locked = true; else old.timer = HURRY; noise.rattle(); pop(old, 260); }
       ring(left, top, run.cell * .9, "#e0304f", 380);
-      crumbs(left, top, chains ? "#c9d4da" : "#fff", 9);
+      crumbs(left, top, { chains: "#c9d4da", offers: "#ffd21f" }[how] || "#fff", 9);
       noise.land();
       shock(9, 30);
     }));
@@ -747,10 +818,11 @@ function count(only) {
   });
 }
 function goals(of = match) {
-  const { eat, aspic, locks, spam, boss } = of.left(), { goal } = of;
+  const { eat, aspic, locks, spam, offers, solid, boss } = of.left(), { goal } = of;
   if (goal.boss) return [{ left: boss, name: t("Endgegner {0}", foeName(goal.number) || MAILS[(goal.number - 1) % MAILS.length][0]), shapes: foe(goal.number), boss: true }];
   return [...eat.map(([kind, left]) => ({ left, name: NAMES[dishes[kind]], shapes: ART[dishes[kind]] })), ...goal.spam ? [{ left: spam, name: t("Spammails"), shapes: MAIL }] : [],
-    ...goal.aspic ? [{ left: aspic, name: t("Sülze"), shapes: ASPIC }] : [], ...goal.locks ? [{ left: locks, name: t("Kettenbriefe"), shapes: CHAIN }] : []];
+    ...goal.aspic ? [{ left: aspic, name: t("Sülze"), shapes: ASPIC }] : [], ...goal.locks ? [{ left: locks, name: t("Kettenbriefe"), shapes: CHAIN }] : [],
+    ...goal.offers ? [{ left: offers, name: t("Angebote"), shapes: OFFER }] : [], ...goal.solid ? [{ left: solid, name: t("Unverdauliches"), shapes: STUFF[0] }] : []];
 }
 const chips = list => list.map(({ left, name, shapes, boss }) => el("li", { title: name, "data-left": left, className: boss ? "boss" : "" }, picture(shapes), el("span", { className: "unseen", textContent: name + ": " }), el("b", { textContent: number.format(left) })));
 
@@ -795,7 +867,7 @@ async function command(event) {
   const before = saved.lore.length;
   const lines = shell.answer(line, {
     lore: saved.lore, moves: match.moves, place: Math.floor((run.number - 1) / 12) % 3, level: run.number, pixel: blocky, tube,
-    cast(name) { if (name !== "noop" && (!run.started || run.busy)) return run.started ? "busy" : "no"; choose(name); return "yes"; },
+    cast(name) { if (SINCE[name] > saved.level) return "sealed"; if (name !== "noop" && (!run.started || run.busy)) return run.started ? "busy" : "no"; choose(name); return "yes"; },
     eat() { chomp(); noise.crunch(3, 4); }, boom() { shock(16); noise.boom(1); }, sparkle() { rain(); noise.magic(); }, cheer() { hop(); noise.cheer(2); },
   });
   for (const one of lines) print("* " + one, one === lines[0] ? "" : "good");
@@ -829,9 +901,18 @@ function eatMail(at, wait) {
   });
 }
 
+/** Zu sehen ist, was schon da ist, und als Vorgeschmack der nächste, versiegelt */
 function drawSpells() {
+  const next = SPELLS.find(name => SINCE[name] > saved.level);
   for (const [name, button] of Object.entries(run.spells)) {
-    const free = run.free === name, left = (saved.spells[name] || 0) + free;
+    const free = run.free === name, left = (saved.spells[name] || 0) + free, sealed = SINCE[name] > saved.level;
+    if (button.classList.contains("sealed") !== sealed) {
+      button.classList.toggle("sealed", sealed);
+      button.disabled = sealed;
+      button.querySelector("code").textContent = sealed ? "???" : name.toUpperCase();
+      button.querySelector("small").textContent = button.title = sealed ? t("ab Level {0}", SINCE[name]) : MAGIC[name].does;
+    }
+    button.hidden = sealed && name !== next;
     button.classList.toggle("none", !left);
     button.classList.toggle("gratis", free);
     button.querySelector("b").textContent = number.format(left);
@@ -839,7 +920,8 @@ function drawSpells() {
   }
 }
 /** Fünf in einer Reihe bringen einen Zauberbefehl, ein gewonnenes Level auch */
-function gift(at, name = some(SPELLS)) {
+function gift(at, name = some(known(saved.level))) {
+  if (!name) return;   // ganz am Anfang gibt es noch keine
   saved.spells[name] = Math.min(99, (saved.spells[name] || 0) + 1);
   dirty = true;
   const [x, y] = at === undefined ? [innerWidth / 2, innerHeight / 2] : spot(at);
@@ -886,9 +968,10 @@ function draw(a, b) {
   const before = match.moves, steps = match.swap(a, b);
   if (!steps.length) return;
   if (match.moves !== before) {
-    drawMoves(match.moves);
-    noise.rushed(match.moves <= 5);
-    if (match.moves === 5 && !match.won) { say(SAYINGS.few[0]); noise.alarm(); }
+    const now = match.moves + (steps.find(({ what }) => what === "tick")?.lost || 0);   // was die Angebote kosten, zeigt erst tick
+    drawMoves(now);
+    noise.rushed(now <= 5);
+    if (now === 5 && !match.won) { say(SAYINGS.few[0]); noise.alarm(); }
   }
   act(steps).then(speak);
 }
@@ -978,11 +1061,19 @@ async function nothing() {
   const text = generous || run.idle < NOTHING.length - 1 ? NOTHING[Math.min(run.idle, NOTHING.length - 1)] : NOTHING[1];
   print(`${mine} OK ${text}`, "good");
   say(text);
-  if (++run.idle === NOTHING.length && generous) { generous = false; noise.win(); rain(true); for (const name of SPELLS) gift(undefined, name); }
+  if (++run.idle === NOTHING.length && generous) { generous = false; noise.win(); rain(true); for (const name of known(saved.level)) gift(undefined, name); }
   act([]);
+}
+/** Gezielt und getroffen, außer SEARCH soll etwas fressen, das sich nicht fressen lässt */
+function shoot(at) {
+  if (run.busy) return;
+  if (run.aim !== "search" || !match.cells[at].solid) { cast(run.aim, at); return; }
+  noise.refuse();
+  say(SAYINGS.tough[0]);
 }
 function choose(name) {
   if (name === "noop") return nothing();
+  if (SINCE[name] > saved.level) { noise.refuse(); say(t("Den Zauber kann ich noch nicht. Der kommt ab Level {0}.", SINCE[name])); return; }
   if (run.busy || !run.started) return;
   if (!saved.spells[name] && run.free !== name) { noise.refuse(); say(SAYINGS.empty[0]); return; }
   if (!MAGIC[name].aim) return cast(name, 0);
@@ -1010,7 +1101,7 @@ function press(event) {
   bored = 0;
   run.keyed = false;
   run.cursor = at;
-  if (run.aim) { if (!run.busy) cast(run.aim, at); return; }
+  if (run.aim) { shoot(at); return; }
   const before = run.board.indexOf(run.picked);
   if (run.picked && near(before, at)) { run.picked = 0; draw(before, at); return; }
   run.picked = run.board[at];
@@ -1048,11 +1139,11 @@ function keys(event) {
     run.cursor = to;
     if (picked) { run.picked = 0; draw(cursor, to); return; }
     if (run.aim) run.over = to;
-    const { kind, power, locked, spam } = match.cells[to];
-    run.spoken.textContent = [spam ? t("Spammail") : NAMES[dishes[kind]], power && POWERS[power], locked && t("Kettenbrief"), run.aspic[to] && t("Sülze"), t("Zeile {0}, Spalte {1}", rows(to) + 1, to % SIZE + 1)].filter(Boolean).join(", ");
+    const { id, kind, power, locked, spam, timer, solid } = match.cells[to];
+    run.spoken.textContent = [spam ? t("Spammail") : solid ? STUFF_NAMES[id % STUFF.length] : NAMES[dishes[kind]], power && POWERS[power], locked && t("Kettenbrief"), timer && t("Angebot, läuft in {0} Zügen ab", timer), run.aspic[to] && t("Sülze"), t("Zeile {0}, Spalte {1}", rows(to) + 1, to % SIZE + 1)].filter(Boolean).join(", ");
   } else if (event.key === " " || event.key === "Enter") {
     event.preventDefault();
-    if (run.aim) { if (!run.busy) cast(run.aim, cursor); return; }
+    if (run.aim) { shoot(cursor); return; }
     run.picked = run.picked ? 0 : run.board[cursor];
     noise.pick();
   }
@@ -1067,7 +1158,7 @@ function nudge() {
   if (run?.started && !run.busy) harvest();
   if (!run?.started || run.busy || run.picked || document.hidden || ++bored < 7) return;
   bored = 0;
-  const [best] = match.possible();
+  const [best] = match.hints();
   if (!best) return;
   const dice = Math.random();
   if (dice < .2) { noise.rumble(); shock(7); say(some(SAYINGS.belly)); } else if (dice < .6) say(some(SAYINGS.hint));
@@ -1182,7 +1273,7 @@ function begin(n) {
   run.board = match.cells.map(({ id }) => id);
   run.aspic = [...match.aspic];
   run.glides = [];
-  Object.assign(run, { score: 0, started: false, going: false, renew: null, busy: true, picked: 0, from: -1, cursor: 27, over: -1, aim: "", wish: null, casting: false, speed: 1, feast: false, hurry: false, idle: 0, spare: 0, number: n, bought: 0, failed: false, rigged: "", free: perk(), tied: false, watched: false });
+  Object.assign(run, { score: 0, started: false, going: false, renew: null, busy: true, picked: 0, from: -1, cursor: 27, over: -1, aim: "", wish: null, casting: false, speed: 1, feast: false, hurry: false, idle: 0, spare: 0, number: n, bought: 0, failed: false, rigged: "", free: known(saved.level).includes(perk()) ? perk() : "", tied: false, watched: false });
   run.tray.dataset.feast = fair.feast();
   run.needle.style.left = "50%";
   run.aims.replaceChildren(...chips(goals()));
@@ -1201,7 +1292,7 @@ function begin(n) {
 }
 /** Für jeden Sieg in Folge liegt zu Beginn ein Sprengsatz auf dem Feld, höchstens drei. Aufgegeben ist erst, wer nach einer
  * Niederlage von vorn anfängt oder geht: Wer Züge nachlegt und doch noch gewinnt, behält die Serie. */
-const bonus = () => Math.min(3, saved.wins);
+const bonus = () => saved.level < SINCE.expunge ? 0 : Math.min(3, saved.wins);   // ganz am Anfang noch nicht
 function giveUp() {
   if (!saved.wins) return;
   saved.wins = 0;
@@ -1224,12 +1315,13 @@ function ration(n) {
   Object.assign(saved, { day: today, streak: day === today - 1 ? Math.min(9999, streak + 1) : 1 });
   dirty = true;
   if (!day && reached === 1) return false;   // wer noch nie gespielt hat, will erst einmal spielen
-  const all = saved.streak % 7 === 0, holiday = fair.feast(), gifts = [...all ? SPELLS : [some(SPELLS)], ...!holiday ? [] : all ? SPELLS : [some(SPELLS)]];
+  const all = saved.streak % 7 === 0, holiday = fair.feast(), magic = known(reached), more = magic.length ? 0 : holiday ? 6 : 3, gifts = magic.length ? Array.from({ length: holiday ? 2 : 1 }, () => all ? magic : some(magic)).flat() : [];
+  saved.moves = Math.min(FULL, saved.moves + more);   // wer noch nicht zaubern kann, bekommt Züge
   give(gifts);
-  card(el("h2", { textContent: t("Tagesration") }), el("p", {}, el("strong", { textContent: t("Tag {0} in Folge", number.format(saved.streak)) })), el("p", { className: "gifts" }, ...gifts.map(name => el("code", { textContent: name.toUpperCase() }))),
-    el("p", { textContent: all ? t("Sieben Tage am Stück! Dafür gibt es von allem eins. Bitte auch mal lüften.") : saved.streak === 1 && day ? t("Gestern warst du nicht da. Ich habe trotzdem für zwei gedeckt.") : t("Wer jeden Tag kommt, bekommt jeden Tag etwas. Wer nicht kommt, hat vermutlich ein Leben.") }),
+  card(el("h2", { textContent: t("Tagesration") }), el("p", {}, el("strong", { textContent: t("Tag {0} in Folge", number.format(saved.streak)) })), el("p", { className: "gifts" }, ...more ? [el("code", { textContent: t("{0} Züge", more) })] : gifts.map(name => el("code", { textContent: name.toUpperCase() }))),
+    el("p", { textContent: all && !more ? t("Sieben Tage am Stück! Dafür gibt es von allem eins. Bitte auch mal lüften.") : saved.streak === 1 && day ? t("Gestern warst du nicht da. Ich habe trotzdem für zwei gedeckt.") : t("Wer jeden Tag kommt, bekommt jeden Tag etwas. Wer nicht kommt, hat vermutlich ein Leben.") }),
     holiday ? el("p", { className: "perk", textContent: fair.FEASTS[holiday] }) : null, holiday ? el("p", { className: "help", textContent: t("Feiertagszuschlag: Heute gibt es alles doppelt.") }) : null,
-    button(t("Einpacken"), () => { noise.open(); noise.magic(); invite(n); }), button(t("Zum Glücksrad"), () => chart("wheel"), "plain"));
+    button(t("Einpacken"), () => { noise.open(); noise.magic(); invite(n); }), reached < fair.SINCE.wheel ? null : button(t("Zum Glücksrad"), () => chart("wheel"), "plain"));
   keep();
   return true;
 }
@@ -1298,13 +1390,16 @@ function invite(n) {
   begin(n);
   if (ration(n) || n === saved.level && saved.seen < n && plot(n)) return;
   const { goal } = match, [from, subject] = MAILS[(n - 1) % MAILS.length], turn = (by, label) => { const to = n + by, b = el("button", { type: "button", className: "turn", "aria-label": label, title: label, disabled: to < 1 || to > saved.level, textContent: by < 0 ? "‹" : "›", on: { click: () => { noise.open(); noise.pick(); invite(to); } } }); return b; };
-  const how = n === 1 ? t("Zieh ein Teil neben zwei gleiche. Vier in einer Reihe räumen später eine ganze Zeile ab, eine Ecke explodiert, und fünf fressen alles von einer Sorte.") :
+  const fresh = n === saved.level && SPELLS.find(name => SINCE[name] === n), { offers, solid, aspic, locks } = goal, how = n === 1 ? t("Zieh ein Teil neben zwei gleiche. Vier in einer Reihe räumen später eine ganze Zeile ab, eine Ecke explodiert, und fünf fressen alles von einer Sorte.") :
     goal.boss ? t("Endgegner! Jede Kalorie tut ihm weh, gefressene Spammails am meisten. Alle drei Züge schlägt er zurück.") :
     n === 2 ? t("Spammails lassen sich nicht schieben. Räum daneben ab, dann werden sie gefressen. Frisst du in einem Zug keine, leitet sich eine weiter.") :
-    goal.locks && goal.aspic ? t("Alles auf einmal: Sülze, Ketten und Spam. Der Koch hatte schlechte Laune.") : goal.aspic ? t("Unter den Teilen klebt Sülze. Räum darüber ab, dann ist sie weg.") : goal.locks ? t("Kettenbriefe hängen fest. Räum daneben ab, dann springt das Schloss auf.") : t("Friss, was oben steht, bevor dir die Züge ausgehen.");
+    solid && offers ? t("Unverdauliches, Angebote und Sülze. Der Koch hat gekündigt.") : solid ? t("Unverdauliches muss nach unten hinaus. Räum darunter ab, oder schieb es: Das geht immer und kostet einen Zug.") :
+    offers && aspic ? t("Sülze, Spam und lauter Angebote. Der Koch hat jetzt eine Kundenkarte.") : offers ? t("Nur noch heute! Friss die Angebote, bevor ihre Zahl abläuft. Jedes verpasste kostet {0} Züge.", PRICE) :
+    locks && aspic ? t("Alles auf einmal: Sülze, Ketten und Spam. Der Koch hatte schlechte Laune.") : aspic ? t("Unter den Teilen klebt Sülze. Räum darüber ab, dann ist sie weg.") : locks ? t("Kettenbriefe hängen fest. Räum daneben ab, dann springt das Schloss auf.") : t("Friss, was oben steht, bevor dir die Züge ausgehen.");
   card(el("div", { className: "pager" }, turn(-1, t("Voriges Level")), el("h2", { textContent: t("Level {0}", number.format(n)) }), turn(1, t("Nächstes Level"))), stars(n) ? rating(stars(n)) : null,
     el("p", { className: "subject" }, el("span", { textContent: t("Von: {0}", from) }), el("strong", { textContent: subject })), el("ul", { className: "aims" }, ...chips(goals())), el("p", { textContent: how }),
-    el("p", { textContent: t("Dafür hast du {0} Züge.", number.format(goal.moves)) }), run.free ? el("p", { className: "perk", textContent: t("Der Hut hilft mit: Ein {0} ist gratis.", run.free.toUpperCase()) }) : n > 1 && !bonus() ? el("p", { className: "help" }, t("Mit Hut gäbe es hier einen Zauber gratis."), " ", el("a", { href: "#umkleide", textContent: t("Zur Umkleide") })) : null,
+    el("p", { textContent: t("Dafür hast du {0} Züge.", number.format(goal.moves)) }), run.free ? el("p", { className: "perk", textContent: t("Der Hut hilft mit: Ein {0} ist gratis.", run.free.toUpperCase()) }) : perk() || !known(saved.level).length ? null : !bonus() ? el("p", { className: "help" }, t("Mit Hut gäbe es hier einen Zauber gratis."), " ", el("a", { href: "#umkleide", textContent: t("Zur Umkleide") })) : null,
+    fresh ? el("p", { className: "perk", textContent: t("Neu: {0}", fresh.toUpperCase()) + ". " + MAGIC[fresh].does + "." }) : null,
     n === 42 ? el("p", { className: "perk", textContent: t("Die Antwort hat 42 Züge. Die Frage ist noch offen.") }) : null,
     bonus() ? el("p", { className: "perk", textContent: t("Siegesserie: {0}. Der Sprengstoff liegt schon bereit.", number.format(saved.wins)) }) : null,
     button(t("Los geht’s"), start),
@@ -1328,11 +1423,22 @@ function chart(first) {
 function onwards(n, first) {
   const next = Math.min(n + 1, saved.level), here = run, walk = () => fair.travel(g, n, next).then(() => { if (run === here) invite(next); }).catch(crash);
   if (!first) return invite(next);
+  if (SPELLS.some(name => SINCE[name] === next)) return unseal(SPELLS.find(name => SINCE[name] === next), walk);
+  if (Object.values(fair.SINCE).includes(next)) return fair.opening(g, next, walk);
   if (n % 30 === 7) return fair.rate(g, walk);
   if (n % 10 !== 5) return walk();
-  const gift = [some(SPELLS)];
+  const gift = [some(known(next))];
   g.give(gift);
   fair.advert(g, walk, el("p", { className: "gifts" }, el("span", { textContent: t("Dazu gibt es:") }), ...gift.map(name => el("code", { textContent: name.toUpperCase() })))).catch(crash);
+}
+const rune = icon => graft(svg("svg", { viewBox: "0 0 100 100", "aria-hidden": "true" }), `<g stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" fill="none">${icon}</g>`);
+/** Ein neuer Zauber: Mit ihm kommen auch die Minispiele */
+function unseal(name, on) {
+  noise.win();
+  rain(true);
+  bump(run.spells[name]);
+  card(el("h2", { textContent: t("Neuer Zauber!") }), el("p", { className: "unsealed" }, rune(MAGIC[name].icon), el("strong", { textContent: name.toUpperCase() })), el("p", { textContent: MAGIC[name].does + "." }),
+    el("p", { className: "help", textContent: name === "expunge" ? t("Vor jedem Zauber kommt ein Minispiel, drei Sekunden lang. Je besser es läuft, desto stärker wird er.") : t("Drei Stück liegen schon bereit.") }), button(t("Einpacken"), on));
 }
 async function start() {
   noise.open();
@@ -1364,14 +1470,14 @@ async function finish() {
   const steps = match.dessert(), n = run.number, now = run.bought ? 1 : match.stars, first = n === saved.level;
   if (now > stars(n)) saved.stars = saved.stars.padEnd(n, "0").slice(0, n - 1) + now + saved.stars.slice(n);
   if (first) { saved.level = Math.min(999, n + 1); saved.fails = 0; }
-  const { boss } = match.goal, gifts = Array.from({ length: first ? (now === 3 ? 2 : 1) + (boss ? 2 : 0) : 0 }, () => some(SPELLS)), hidden = boss ? gifts.splice(0) : [];
+  const { boss } = match.goal, gifts = Array.from({ length: first ? (now === 3 ? 2 : 1) + (boss ? 2 : 0) : 0 }, () => some(known(saved.level))).filter(Boolean), hidden = boss ? gifts.splice(0) : [], fresh = first && SPELLS.find(name => SINCE[name] === saved.level);
   if (!run.bought) {
     saved.wins = Math.min(999, saved.wins + 1);
     saved.pig = Math.min(fair.PIG, saved.pig + run.spare);
-    if (saved.wins % 5 === 0) hidden.push(some(SPELLS), some(SPELLS));
+    if (saved.wins % 5 === 0 && known(saved.level).length) hidden.push(some(known(saved.level)), some(known(saved.level)));
     gifts.push(...fair.earn(g, now));
   }
-  give([...gifts, ...hidden]);
+  give([...gifts, ...hidden, ...fresh ? [fresh, fresh, fresh] : []]);
   const mine = [match.score, n, daysNow()], old = run.record;
   if (!run.bought) saved.best = [...saved.best, mine].sort((a, b) => b[0] - a[0]).slice(0, 10);
   const rank = run.bought ? 0 : saved.best.indexOf(mine) + 1;
@@ -1456,7 +1562,7 @@ function highscore() {
 function album() {
   const box = el("dialog", { className: "confirm album", "aria-labelledby": "album-title" }, el("h2", { id: "album-title", textContent: t("Speisekarte und Sammelalbum") }),
     el("div", { className: "pages", tabIndex: 0, role: "region", "aria-labelledby": "album-title" },
-      el("ul", { className: "menu", "aria-label": t("Speisekarte") }, ...MENU.map((why, i) => el("li", {}, picture(ART[i] || MAIL), el("div", {}, el("strong", { textContent: NAMES[i] || t("Spammail") }), el("span", { textContent: why }))))),
+      el("ul", { className: "menu", "aria-label": t("Speisekarte") }, ...MENU.map((why, i) => el("li", {}, picture([...ART, MAIL, OFFER][i]), el("div", {}, el("strong", { textContent: [...NAMES, t("Spammail"), t("Angebote")][i] }), el("span", { textContent: why }))))),
       el("p", { textContent: t("{0} von {1} Spammails gekostet.", number.format(saved.mails.length), number.format(MAILS.length)) }), el("ol", {}, ...MAILS.map(([from, subject], i) => saved.mails.includes(i) ? el("li", {}, el("span", { textContent: from }), el("strong", { textContent: subject })) : el("li", { className: "missing" }, el("span", { textContent: "???" }), el("strong", { textContent: t("Noch nicht gefressen") }))))),
     el("label", { className: "join" }, el("input", { type: "checkbox", checked: saved.plain, on: { change: event => { decide("plain", event.target.checked); keep(); } } }), el("span", {}, t("Zaubern ohne Minispiel"),
       el("small", { textContent: t("Dann wirkt jeder Zauber normal stark, nie schwach und nie stark.") }))),
@@ -1596,7 +1702,7 @@ export async function enter() {
   if (!dirty || saved.who !== there.who) { saved = there; dirty = false; }
   else if (saved.rev !== there.rev) saved = unite(there, saved);   // das letzte Speichern ist gescheitert
   const spell = (name, does, icon) => el("button", { type: "button", className: "spell", title: does, on: { click: event => { run.keyed = !event.detail; choose(name); } } },
-    graft(svg("svg", { viewBox: "0 0 100 100", "aria-hidden": "true" }), `<g stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" fill="none">${icon}</g>`), el("code", { textContent: name.toUpperCase() }), el("small", { textContent: does }), name === "noop" ? null : el("b"));
+    rune(icon), el("code", { textContent: name.toUpperCase() }), el("small", { textContent: does }), name === "noop" ? null : el("b"));
   const spells = Object.fromEntries(SPELLS.map(name => [name, spell(name, MAGIC[name].does, MAGIC[name].icon)]));
   const field = el("canvas", { id: "field", tabIndex: 0, role: "application", "aria-label": t("Spielfeld. Mit den Pfeiltasten wählen, mit der Leertaste greifen, dann mit einer Pfeiltaste tauschen."), on: { pointerdown: press, pointermove: drag, pointerup: letGo, pointercancel: letGo, pointerleave: () => { if (run) run.over = -1; }, keydown: keys } });
   const part = (tagName, className, more = {}) => el(tagName, { className, ...more });
