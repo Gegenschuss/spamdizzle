@@ -2731,6 +2731,8 @@ class WebTest(TempCase):
         for body in (b"", b"nur Text", b"\x00\xff" * 50, b"Gruss: an alle\n\nText"):
             self.assertEqual(self.ask(path, body, kind)[0].status, 400)
         self.assertEqual(self.ask("/api/sniff?account=gibtsnicht", raw, kind)[0].status, 404)
+        for start, status in ((b"From: a@x.example\n\n", 200), (b"Subject: casino\n\n", 200), (b"To: a@x.example\n\n", 400)):   # eins von beiden reicht
+            self.assertEqual(self.ask(path, start + b"casino bonus", kind)[0].status, status, start)
         self.assertEqual(self.ask(path, raw + b"x" * 150_000, kind)[0].status, 200)
         self.assertEqual(self.ask(path, raw + b"x" * 3_000_000, kind)[0].status, 413)
         self.assertEqual(self.ask(path, raw, "text/plain")[0].status, 415)   # das könnte eine fremde Seite schicken
@@ -2945,6 +2947,31 @@ class WebTest(TempCase):
         self.assertEqual((answer.status, page.decode()), (200, plain))
         self.assertEqual(self.ask("/api/settings", {"serious": "ja"})[0].status, 400)
         self.assertFalse(self.ask("/api/settings", {"serious": False})[1]["general"]["serious"])
+
+    def test_only_missing_details_count_as_hidden(self):
+        """Ohne Betreff oder ohne Absender ist noch nicht verschwiegen"""
+        for sender, subject, hushed in (("a@x.example", "", False), ("", "Hallo", False), ("", "", True)):
+            self.db.add_verdicts("t", [engine.Judged(1, "k" + subject, "", (), sender, subject, engine.Verdict("ham", 0.1, "gelernt", []))], "behalten")
+            self.assertEqual(self.site.mails({})[0]["hushed"], hushed)
+
+    def test_medals_outlast_the_serious_mode(self):
+        """Hin und her schalten nimmt niemandem etwas weg, und gezählt wird in beiden Ansichten"""
+        self.login()
+        self.db.note_tally("", ["eaten"], 99)
+        self.db.note_tally("t", ["eaten"], 10)
+        for who, name in (("", "Hildegard"), ("t", "Kai")):
+            for step in ({"cheered": ["butcher", "rocker"]}, {"name": name}, {"on": {"hat": "chef#ffffff"}}, {"keep": "Koch", "look": {"hat": "chef#ffffff"}}):
+                self.site.dress(step, who)
+        have = lambda: [(self.site.medals(who), self.site.wardrobe(who)) for who in ("", "t")]
+        before = have()
+        self.assertEqual([[row[0] for row in medals if row[4]] for medals, _ in before], [["butcher", "rocker"]] * 2)
+        for serious in (True, False, True):
+            self.assertEqual(self.ask("/api/settings", {"serious": serious})[0].status, 200)
+            self.assertEqual((have(), self.site.overview()["medals"]), (before, [] if serious else before[0][0]))
+        self.db.add_verdicts("t", [engine.Judged(1, "k", "", (), "a@x.example", "x", engine.Verdict("spam", 1.0, "gelernt", []))], "verschoben")
+        self.ask("/api/settings", {"serious": False})
+        punk = next(row for row in self.site.overview()["medals"] if row[0] == "punk")
+        self.assertEqual(punk, ["punk", "eaten", 100, 100, 0])   # erreicht und noch nicht gefeiert
 
     def test_wardrobe(self):
         """Was das Maskottchen trägt und welche Kostüme im Schrank hängen, hat jeder Zugang für sich"""
@@ -3618,7 +3645,8 @@ class WebTest(TempCase):
         self.login()
         with mock.patch.object(web.time, "sleep"):
             self.assertEqual(self.ask("/api/password", {"old": "falsch", "new": "neu-und-lang"})[0].status, 403)
-        self.assertEqual(self.ask("/api/password", {"old": self.PASSWORD, "new": "kurz"})[0].status, 400)
+        for new in ("kurz", None, 123456789, ["neu-und-lang"]):
+            self.assertEqual(self.ask("/api/password", {"old": self.PASSWORD, "new": new})[0].status, 400)
         answer, _ = self.ask("/api/password", {"old": self.PASSWORD, "new": "neu-und-lang"})
         self.assertEqual(self.ask("/api/overview")[0].status, 401)   # alle anderen sind abgemeldet
         self.cookie = answer.getheader("Set-Cookie").partition(";")[0]
