@@ -203,12 +203,13 @@ function drawLearned() {
 
 function drawFacts(dots) {
   const { overview: o } = state, share = n => dots.length ? ` (${percent.format(n / dots.length)})` : "";
-  const many = kind => dots.filter(d => kindOf(d) === kind).length;
+  const many = kind => dots.filter(d => kindOf(d) === kind).length, alone = dots.filter(d => d.label === "spam" && kindOf(d) === "spam").length;
   $("facts-box").hidden = !o.accounts.length;
   $("facts-per").textContent = t("je {0} Tage, Portion: {1}", o.days, plural(dots.length, "Mail", "Mails"));
   const line = (name, value, className = "") => el("tr", { className }, el("th", { textContent: name, scope: "row" }), el("td", { textContent: value }));
   fill($("facts"), el("tbody", {},
-    ...[["ham", t("Erwünschte Post")], ["unsure", t("Unsicheres")], ["spam", spam]].map(([kind, name]) => line(name, number.format(many(kind)) + share(many(kind)))),
+    ...[["ham", t("Erwünschte Post")], ["unsure", t("Unsicheres")], ["spam", t("Spam")]].map(([kind, name]) => line(name, number.format(many(kind)) + share(many(kind)))),
+    line(t("davon ohne Hilfe erkannt"), number.format(alone) + (alone ? ` (${percent.format(alone / many("spam"))})` : ""), "part"),   // der Rest: von Hand als Spam gemeldet
     line(t("Irrtümer des Filters"), number.format(dots.filter(isWrong).length), "part"),
     line(t("Gelernter Spam"), number.format(o.learned.spam), "heavy"),
     line(t("Gelernte erwünschte Post"), number.format(o.learned.ham)),

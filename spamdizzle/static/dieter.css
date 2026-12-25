@@ -124,7 +124,7 @@
 .facts h2 { margin: 0; font-size: 38px; }
 #facts-per { padding-bottom: 7px; border-bottom: 9px solid var(--ink); }
 .facts th { text-align: left; }
-.facts td { padding-right: 0; }
+.facts td { padding-right: 0; white-space: nowrap; }
 .facts th, .facts td { border-top: 1px solid var(--ink); }
 .facts tr:first-child > * { border-top: 0; }
 .facts .part th { padding-left: 18px; color: var(--ink-2); }
