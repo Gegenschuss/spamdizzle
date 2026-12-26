@@ -1418,7 +1418,7 @@ const PARADE = ["march", "shanty", "calypso", "noreply", "lift", "march", "spa",
 function song() {
   const n = run.number, c = course.chapter(n), k = course.place(n), part = Math.floor((k - 1) / 12);
   if (c === course.MASH) return PARADE[k - 1];
-  return n === 72 ? "vikings" : n === 108 ? "tango" : TUNES[c][course.boss(n) ? 3 : course.endless(n) ? k % 3 : part];
+  return n === 24 ? "consent" : n === 72 ? "vikings" : n === 108 ? "tango" : TUNES[c][course.boss(n) ? 3 : course.endless(n) ? k % 3 : part];
 }
 /** Weiter im Level, mit mehr Zügen */
 async function resume(more = 0) {
@@ -1809,6 +1809,12 @@ function unseal(name, on) {
   card(el("h2", { textContent: t("Neuer Zauber!") }), el("p", { className: "unsealed" }, rune(MAGIC[name].icon), el("strong", { textContent: name.toUpperCase() })), el("p", { textContent: MAGIC[name].does + "." }),
     el("p", { className: "help", textContent: name === "expunge" ? t("Vor jedem Zauber kommt ein Minispiel, drei Sekunden lang. Je besser es läuft, desto stärker wird er.") : t("Drei Stück liegen schon bereit.") }), button(t("Einpacken"), on));
 }
+/** Endlos: Kurz vor dem eigenen Rekord wird es feierlich. -> was dazu zu sagen ist, sonst nichts */
+function landmark() {
+  const n = run.number, past = run.former && course.endless(n) && course.chapter(n) !== course.MASH ? course.place(n) - run.former : 9;
+  if (past === 1) { shout(t("Rekordrunde!"), "#a5e3c4"); noise.star(3); }
+  return [t("Noch eine Runde bis zum Rekord. Ich sage nichts. Ich schwitze nur."), t("So weit warst du noch nie. Ich schon, ich wohne hier."), t("Alter Rekord verdaut. Ab jetzt ist alles Zugabe.")][past];
+}
 /** Die Musik zum Level. Der Marsch im Finale legt von Mal zu Mal zu. */
 function tune() {
   const k = course.place(run.number);
@@ -1822,7 +1828,7 @@ async function start() {
   noise.pick();
   run.card.hidden = true;
   run.fared = "left";
-  say(opener());
+  say(landmark() || opener());
   hop();
   if (run.other) return (run.other === "clicker" ? business() : shift()).catch(crash);
   print(`* ${match.cells.filter(({ wall }) => !wall).length} EXISTS`);
@@ -2090,17 +2096,17 @@ async function digest(n, won) {
   card(el("h2", { textContent: won ? t("Tagesgericht verputzt!") : t("Teller nicht leer") }), el("p", {}, el("strong", { textContent: dish.named(day) })), rating(now), el("p", { className: "score" }, el("strong", { textContent: t("{0} Kalorien", number.format(score)) })),
     !won && run.result?.why ? el("p", { textContent: run.result.why }) : null, dish.punched(full || saved.dish.slice(3)),
     full ? el("p", { className: "perk", textContent: t("Die Stempelkarte ist voll. Das elfte Gericht ist umsonst, wie die zehn davor.") }) : null, gifts.length ? el("p", { className: "gifts" }, el("span", { textContent: t("Dazu gibt es:") }), ...fair.codes(gifts)) : null, ...honours().map(badge),
-    counts ? dish.brag(day, now, score) : el("p", { className: "help", textContent: t("Das war Nachschlag. Gewertet ist der erste Teller.") }),
+    counts ? dish.brag(day, now, score) : el("p", { className: "help", textContent: t("Das war Nachschlag. Gewertet ist der erste Teller.") }), el("p", { className: "help", textContent: dish.tomorrow(day) }),
     button(t("Weiter fressen"), () => invite(course.next(saved, Math.max(0, saved.chapter)))), el("div", { className: "actions" }, button(t("Nachschlag"), () => invite(n), "plain"), button(t("Andere Spiele"), () => pickChapter(), "plain")));
   run.spoken.textContent = t("{0} von {1} Sternen", now, 3);
 }
-/** Endlos macht nach jeder dritten Runde die Kantine auf: zwei Beilagen, eine kommt für den Rest des Laufs auf den Teller */
+/** Endlos macht nach der ersten und dann nach jeder dritten Runde die Kantine auf: zwei Beilagen, eine kommt für den Rest des Laufs auf den Teller */
 async function canteen(n) {
   const here = run;
   let food;
   try { food = await import("./canteen.js"); } catch { return; }   // ohne Kantine geht es auch weiter
   const { EVERY, SIDES, menu } = food, game = run?.other || "match", all = SIDES[game];
-  if (run !== here || (course.place(n) - run.entry) % EVERY) return;
+  if (run !== here || (course.place(n) - run.entry) % EVERY !== 1) return;
   run.lunch = true;
   noise.star(3);
   noise.music(saved.music, "bossa");
@@ -2187,10 +2193,10 @@ function wave() {
 }
 /** Endlos ist auch nur ein Wort: Hier ist Schluss */
 function terminus() {
-  const n = run.number, c = course.chapter(n), far = course.place(n) - run.entry, best = run.former;
+  const n = run.number, c = course.chapter(n), far = course.place(n) - run.entry, best = run.former, reached = far && course.place(n) - 1;   // wer später einsteigt, hat die Runden davor schon einmal geschafft
   card(el("h2", { textContent: t("Endstation") }), ...honours().map(badge), el("p", { className: "score" }, el("strong", { textContent: far ? t("{0} geschafft", plural(far, "Runde", "Runden")) : t("Gleich in Runde {0}", run.entry) })),
     match ? el("p", { textContent: t("Verhungert vor vollem Teller. {0} Kalorien, und der Magen ist trotzdem leer.", number.format(match.score)) }) : null,
-    far > best ? el("p", { className: "best-ever", textContent: t("So weit bist du noch nie gekommen.") }) : far && far === best ? el("p", { textContent: t("Genau so weit wie dein Rekord. Die Dose ist beeindruckt, aber nur höflich.") }) : best ? el("p", { textContent: t("Dein Rekord: Runde {0}", number.format(best)) }) : null,
+    reached > best ? el("p", { className: "best-ever", textContent: t("So weit bist du noch nie gekommen.") }) : reached && reached === best ? el("p", { textContent: t("Genau so weit wie dein Rekord. Die Dose ist beeindruckt, aber nur höflich.") }) : best ? el("p", { textContent: t("Dein Rekord: Runde {0}", number.format(best)) }) : null,
     button(t("Noch mal von vorn"), () => invite((c + 1) * 1000 + 1)), button(t("Andere Spiele"), () => pickChapter(), "plain"));
   keep();
 }

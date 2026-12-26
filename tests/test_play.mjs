@@ -16,6 +16,8 @@ const today = () => Math.floor((time - offset * 6e4) / (24 * HOUR));
 const stand = more => { const level = more?.level || 33; return { ways: [Math.min(36, level - 1), 0, 0, 0], told: Array(5).fill(99), endless: Array(4).fill(0), chapter: 0, level: 33, stars: "3".repeat(32), mails: [1, 2], spells: { search: 2, move: 2, expunge: 2, store: 1, idle: 1, sort: 1 }, sound: true, music: true, fails: Array(4).fill(0), moves: 20, counted: 0, spent: 0,
   day: today(), streak: 1, best: [[5000, 2, 20000]], open: false, seen: 999, rev: 4, ...more }; };
 const start = async peek => { byText("Los geht’s").click(); assert.equal(await settle(peek), "frei"); return peek().match; };
+/** Endlos: Runde k gewinnen und bis zur nächsten warten. Macht die Kantine auf, kommt das Erstbeste auf den Teller */
+const onwards = async (peek, k, first = true) => { if (first) await win(peek); for (let i = 0; i < 400 && peek().run.number !== 1001 + k; i++) { await run(33); if (peek().run.lunch) { await run(700); card().querySelector(".side").click(); } } await settle(peek); };
 const hide = async () => { document.hidden = true; document.fire("visibilitychange"); await run(50); document.hidden = false; document.fire("visibilitychange"); };
 const spell = name => [...$("view-spiel").all()].find(n => n.className.split(" ")[0] === "spell" && n.textContent.startsWith(name));
 /** Eine Tonausgabe, die alles annimmt und nichts von sich gibt */
@@ -554,8 +556,8 @@ const tests = {
     await start(peek);
     await win(peek);
     const saving = peek().match.moves, calories = peek().match.score;
-    for (let i = 0; i < 400 && peek().run.number !== 1002; i++) await run(33);
-    assert.deepEqual([peek().match.moves, peek().match.score, peek().run.score], [saving + 17, calories, calories]);   // Runde 2 legt 17 nach, das Übrige und die Kalorien bleiben
+    await onwards(peek, 1, false);
+    assert.deepEqual([peek().match.moves, peek().match.score, peek().run.score], [saving + 17 + (peek().run.sides.soup ? 6 : 0), calories, calories]);   // Runde 2 legt 17 nach, das Übrige und die Kalorien bleiben
     assert.ok(saving > 5 && calories && peek().match.suspect >= 0);
     await settle(peek);
     peek().run.casts = 3;
@@ -742,7 +744,10 @@ const tests = {
     byText("Endlosmodus, Rekord: Runde 2").click();
     await run(200);
     await start(peek);
-    for (let k = 1; k < 3; k++) { await win(peek); for (let i = 0; i < 400 && peek().run.number !== 1001 + k; i++) await run(33); await settle(peek); }
+    const heard = [];
+    for (let k = 1; k < 3; k++) { await onwards(peek, k); heard.push(peek().run.banter.textContent); }
+    assert.match(heard[0], /Noch eine Runde bis zum Rekord/);
+    assert.match(heard[1], /So weit warst du noch nie/);
     peek().match.moves = 1;
     peek().match.goal.eat = peek().match.goal.eat.map(([kind]) => [kind, 900]);
     while (card().hidden) { if (!peek().run.busy) swap(...peek().match.possible()[0]); await run(33); }
@@ -847,8 +852,7 @@ const tests = {
     byText("Endlosmodus, Rekord: Runde 2").click();
     await run(200);
     await start(peek);
-    for (let k = 1; k < 3; k++) { await win(peek); for (let i = 0; i < 400 && peek().run.number !== 1001 + k; i++) await run(33); await settle(peek); }
-    await win(peek);
+    await win(peek);   // schon nach der ersten Runde
     for (let i = 0; i < 400 && card().hidden; i++) await run(33);
     const choices = card().querySelectorAll(".side"), key = Object.keys(SIDES.match).find(one => SIDES.match[one][0] === choices[0].querySelector("strong").textContent), { moves } = peek().match;
     assert.deepEqual([choices.length, card().querySelector("h2").textContent, card().querySelector(".eaten-sides") ?? null], [2, "Die Kantine hat auf", null]);
@@ -857,12 +861,12 @@ const tests = {
     assert.deepEqual([card().hidden, peek().run.sides, sheet() ?? null], [false, {}, null]);
     await run(700);
     choices[0].click();
-    for (let i = 0; i < 400 && peek().run.number !== 1004; i++) await run(33);
+    for (let i = 0; i < 400 && peek().run.number !== 1002; i++) await run(33);
     await settle(peek);
     const { run: now, match } = peek();
     assert.deepEqual(now.sides, { [key]: 1 });
     assert.deepEqual([match.refilters, match.mercy, match.cells.some(({ power }) => power)], [key === "pad" ? 3 : 2, key === "bless", key === "crust"]);
-    assert.equal(match.moves - moves, supply(4) + (key === "soup" ? 6 : 0));
+    assert.equal(match.moves - moves, supply(2) + (key === "soup" ? 6 : 0));
     game.leave();
     await run(50);
     assert.deepEqual(errors, []);
@@ -1504,7 +1508,7 @@ const tests = {
   },
   async every_section_has_its_song() {
     globalThis.AudioContext = quietAudio();
-    for (const [level, song] of [[1, "shanty"], [12, "noreply"], [13, "calypso"], [25, "fog"], [36, "noreply"]]) {
+    for (const [level, song] of [[1, "shanty"], [12, "noreply"], [13, "calypso"], [24, "consent"], [25, "fog"], [36, "noreply"]]) {
       const { game, noise, peek } = await load(stand({ level, stars: "1".repeat(level - 1), seen: 999 }));
       await game.enter();
       await start(peek);

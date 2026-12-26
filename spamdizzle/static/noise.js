@@ -242,6 +242,12 @@ const SONGS = {
       alt: "_ _ _ _ _ _ _ _ | _ _ _ _ _ _ _ _ | _ _ _ _ _ _ _ _ | _ _ _ _ _ d6 _ d6 | _ _ _ _ _ _ _ _ | _ _ _ _ _ _ _ _ | _ _ _ _ _ _ _ _ | _ _ _ _ _ _ d6 -" },
     b: { chords: "Eb Bb Cm D7 Eb Bb Cm D7", alto: ["brass"], tune: "g5 - - eb5 bb4 - eb5 - | f5 - - d5 bb4 - d5 - | eb5 - - c5 g4 - c5 - | d5 - - - a4 - f#4 - | g5 _ g5 _ bb5 _ g5 _ | f5 _ f5 _ bb5 _ f5 _ | eb5 _ c5 _ g5 _ eb5 _ | d5 c5 bb4 a4 d5 _ _ _",
       alt: "bb4 - - g4 g4 - g4 - | bb4 - - bb4 f4 - f4 - | g4 - - g4 eb4 - eb4 - | f#4 - - - f#4 - d4 - | eb5 _ eb5 _ g5 _ eb5 _ | d5 _ d5 _ f5 _ d5 _ | c5 _ g4 _ eb5 _ c5 _ | f#4 _ _ _ f#4 _ _ _" } },
+  // Endgegner Datenschutz: säuselt wie eine Spieluhr, dann kommt das Kleingedruckte, und nach jedem Absatz macht es zweimal klick
+  consent: { steps: 8, long: .2, loud: .7, soft: 4200, waves: ["box"], alto: ["blip"], comp: "pluck", bass: "1...5...", chop: "..x...x.", kick: "x.......", form: "aab",
+    a: { chords: "F/Bb F Gm/C7 F Dm/Gm Gm/C7 Dm/Bb C7", tune: "a5 f5 c6 d6 bb5 g5 f5 _ | a5 - - - c6 - - _ | bb5 g5 d6 d6 c6 bb5 g5 _ | a5 - - - f5 - - _ | f5 d5 a5 a5 bb5 a5 g5 _ | bb5 g5 d6 d6 e6 d6 c6 _ | d6 - a5 - bb5 - d6 - | c6 - - bb5 a5 g5 _ _",
+      alt: "_ _ _ _ _ _ _ _ | _ _ _ _ _ _ f5/a5 _ | _ _ _ _ _ _ _ _ | _ _ _ _ _ _ f5/a5 _ | _ _ _ _ _ _ _ _ | _ _ _ _ _ _ _ _ | _ _ _ _ _ _ _ _ | _ _ _ _ _ _ e5/g5 _" },
+    b: { chords: "Dm Dm A7 A7 Dm Bb/Gm A7 Dm/C7", waves: ["reed"], comp: "", bass: "1.1.1.15", chop: "x.x.x.xx", kick: "x..xx.x.", snap: "......x.", fill: "x.x.xrrr", tune: "d5 d5 d5 d5 d5 d5 e5 f5 | d5 d5 d5 d5 a4 _ _ _ | c#5 c#5 c#5 c#5 c#5 c#5 d5 e5 | c#5 c#5 c#5 c#5 a4 _ _ _ | d5 d5 e5 f5 a5 a5 g5 f5 | bb5 bb5 a5 bb5 g5 - - _ | a5 - g5 - e5 - c#5 - | d5 _ a4 _ c5 _ e5 _",
+      alt: "_ _ _ _ _ _ _ _ | _ _ _ _ _ _ d5/a5 _ | _ _ _ _ _ _ _ _ | _ _ _ _ _ _ c#5/a5 _ | _ _ _ _ _ _ _ _ | _ _ _ _ _ _ d5/g5 _ | _ _ _ _ _ _ _ _ | _ _ _ _ _ _ _ _" } },
   // Endgegner Modem und Großrechner: wählt sich ein, pfeift, und dann ist besetzt
   modem: { steps: 8, long: .18, soft: 3800, fast: 1.4, climb: 2, waves: ["blip"], alto: ["ghost"], low: "synth", bass: "1.1.1.15", chop: "x.x.x.xx", kick: "x.x.x.x.", snap: "......xx", fill: "x.x.xrrr", form: "aab",
     a: { chords: "Em/Am Em Em/Am Em Am Em C/B7 Em", tune: "g5 e5 b5 c6 a5 f#5 e5 _ | e5/e5 e5 _ _ b4/b4 b4 _ _ | g5 e5 b5 c6 a5 f#5 e5 _ | e5/e5 e5 _ _ g5/g5 g5 _ _ | c6 a5 e5 c5 e5 _ a5 _ | b5 g5 e5 b4 e5 _ g5 _ | g5 e5 c5 _ d#5 f#5 b5 _ | e5 _ e5 _ e5 _ _ _",

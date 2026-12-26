@@ -33,7 +33,9 @@ const SAYINGS = {
   won: [t("Feierabend! Ich rolle nach Hause."), t("Band leer, Bauch voll."), t("Schicht aus. Stempel trocken."), t("Alles geprüft. Das meiste sogar richtig."), t("Der Chef hat nichts gemerkt. Er merkt nie etwas.")], lost: [t("Die Schicht ist um. Der Spam macht Überstunden."), t("Das Amt schließt. Aus Gründen."), t("Zu langsam gestempelt. Der Spam hat schon Feierabend.")],
   SEARCH: [t("Jetzt sieht man, wo es stinkt. Sagt man. Ich nicht.")], EXPUNGE: [t("Einmal alles, bitte. Ich habe nicht gekaut.")], IDLE: [t("Psst. Die Uhr schläft.")],
   flip: [t("Ich sitze jetzt drüben. Die Aussicht ist dieselbe.")], coffee: [t("Kaffee! Danach kommt immer alles auf einmal.")], audit: [t("Der Prüfer schaut zu. Bitte schön kauen.")], park: [t("Leg hin. Das klärt sich oder schimmelt.")],
+  unsure: [t("Unsicher? Leg es nach oben. Da ist noch Platz."), t("Wenn du so lange guckst, gehört es in die Ablage."), t("Im Zweifel: Ablage. So macht das der Chef auch.")],
 };
+const DOUBT = 2.6;   // so viele Sekunden darf man gucken, bevor sich die Ablage meldet
 const HAPS = t("HAPS!"), FREE = t("DURCH!"), ASIDE = t("ABLAGE"), RETOUR = t("RETOUR"), HEATS = [t("Läuft!"), t("Akkord!"), t("Fließband!"), t("Dosenrausch!")];
 /** Was in einem Level zum ersten Mal vorkommt */
 const FRESH = {
@@ -235,7 +237,7 @@ export class Round {
     return el("section", { className: "belt-orders", "aria-label": t("Dienstanweisung") }, el("div", { className: "belt-sheet" }, el("h3", { textContent: t("Dienstanweisung") }), el("div", { className: "belt-base" }, ...base),
       one.notes.length ? el("ol", {}, ...one.notes.map((name, i) => { const { text, joke, art, to } = note(name); return el("li", { className: `belt-${to}` }, el("i", { textContent: i + 1 }), el("span", { className: "belt-art" }, ...art.map(shapes => typeof shapes === "string" ? el("em", { textContent: shapes }) : pic(shapes)), el("em", { textContent: "→" }), goal(to)), el("b", { textContent: text }), el("small", { textContent: joke })); })) : null,
       one.notes.length > 1 ? el("p", { className: "belt-rule", textContent: t("Streiten sich zwei, gilt die höhere Nummer.") }) : null,
-      one.seats && one.notes.length < 3 ? el("p", { className: "belt-rule", textContent: t("Unsicher? Nach oben in die Ablage.") }) : null, go));
+      one.seats ? el("p", { className: "belt-rule", textContent: t("Unsicher? Nach oben in die Ablage.") }) : null, go));
   }
   begin() {
     if (this.shift.state !== "ready" || this.g.paused?.()) return;
@@ -462,6 +464,11 @@ export class Round {
     if (this.bulletin && (this.bulletin.age += dt) > NEWS + .1) this.bulletin = null;
     if (this.rain && Math.random() < dt * 9) { this.rain--; this.fluff.burst(rand(60, 540), rand(120, 480), [GOLD, PINK, MINT, "#9cc0ff"], 22, 380); this.sound("ping", 12 - this.rain); }
     if (shift.state === "play" && shift.time < 5.5 && Math.ceil(shift.time) !== this.tick_at) { this.tick_at = Math.ceil(shift.time); this.sound("tick"); this.bump = 1; }
+    if (shift.plan.seats && shift.seats && shift.state === "play" && shift.age > DOUBT && shift.front && this.nudged !== shift.front.id) {   // wer lange zögert, vergisst gern, dass es die Ablage gibt
+      this.nudged = shift.front.id;
+      this.shelf = 1;
+      if (!this.hinted && shift.front.way !== HOLD) { this.hinted = true; this.say("unsure", true); }
+    }
     if (shift.state === "play" && shift.open === 6 && !this.few) { this.few = true; this.say("few"); }
     if (shift.state === "won" && this.ending) this.paid = Math.round(shift.rest * clamp(1.35 - this.ending));
   }

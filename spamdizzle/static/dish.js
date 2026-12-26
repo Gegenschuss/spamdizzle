@@ -2,7 +2,7 @@
 // Hier steht, wie es heißt, wie die Karten dazu aussehen und wie voll die Stempelkarte ist. Welches Level es ist, weiß chapters.js.
 
 import { CHAPTERS, chapter, menu, total } from "./chapters.js";
-import { el, number, t } from "./core.js";
+import { el, number, sentences, t } from "./core.js";
 
 export const SINCE = 12;   // ab so vielen geschafften Leveln hängt die Tafel in der Kapitelwahl
 export const FULL = 10;   // so viele Stempel passen auf die Karte
@@ -17,6 +17,8 @@ const NAMES = [
   [t("Sonntagsbraten aus der Dose"), t("Falscher Hase vom echten Prinzen"), t("Oma kocht. Widerrede ist aus")],
 ];
 export const named = day => NAMES[(day + 3) % 7][Math.floor((day + 3) / 7) % 3];   // Tag 0 war ein Donnerstag
+/** Appetit auf morgen: Gericht und Spiel stehen schon fest */
+export const tomorrow = day => t("Morgen auf der Karte: {0} ({1})", named(day + 1), CHAPTERS[chapter(menu(day + 1))].play);
 /** Das wievielte Tagesgericht das ist. Das erste gab es am 26. Dezember 2026. */
 const count = day => Math.max(1, day - 20812);
 
@@ -55,6 +57,6 @@ export function board(saved, day, go) {
   const over = eaten(saved, day), [, stars, score] = saved.dish;
   return el("section", { className: "slate", "aria-labelledby": "slate-title" },
     el("div", {}, el("p", { className: "which", textContent: t("Tagesgericht Nr. {0}, {1}", number.format(count(day)), CHAPTERS[chapter(menu(day))].play) }), el("h3", { id: "slate-title", textContent: named(day) }),
-      el("p", { textContent: over ? stars ? t("Heute schon verputzt: {0}, {1} Kalorien. Morgen gibt es etwas anderes.", rating(stars), number.format(score)) : t("Heute stehen gelassen. Morgen gibt es etwas anderes.") : t("Ein Teller am Tag, für alle derselbe. Montags leicht, sonntags zäh.") })),
+      el("p", { textContent: over ? stars ? sentences(t("Heute schon verputzt: {0}, {1} Kalorien.", rating(stars), number.format(score)), tomorrow(day)) : sentences(t("Heute stehen gelassen."), tomorrow(day)) : t("Ein Teller am Tag, für alle derselbe. Montags leicht, sonntags zäh.") })),
     el("div", { className: "order" }, punched(saved.dish.slice(3)), el("button", { type: "button", className: over ? "solid pale" : "solid", textContent: over ? t("Nachschlag") : t("Bestellen"), on: { click: go } })));
 }
