@@ -2806,6 +2806,7 @@ class DaemonTest(ImapCase):
         subprocess.run([admin, "-c", self.server.root + "/dovecot.conf", "kick", self.user], check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.wait(lambda: not thread.healthy)
+        self.assertEqual(thread.problem, "")
         self.wait(lambda: thread.healthy)
         self.me.shutdown()
         self.me = self.server.client(self.user)

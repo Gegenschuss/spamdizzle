@@ -1174,6 +1174,7 @@ class Worker(threading.Thread):
 
     def run(self):
         self.delay = self.RETRY
+        fine = bool(self.store.get("ok:" + self.account.name))   # ging es zuletzt?
         while not self.stop.is_set():
             box, self.hurry = None, False
             try:
@@ -1192,7 +1193,9 @@ class Worker(threading.Thread):
                     self.delay = self.RETRY
                 delay = self.delay
                 self.filter.log.warning("%s: %s; neuer Versuch in %d s", type(e).__name__, e, delay)
-                self.problem = trouble(e)
+                # Ruhende Verbindungen kappt so mancher Server. Davon erzählt wird erst, wenn auch der neue Versuch scheitert.
+                torn = (fine or self.healthy) and isinstance(e, (ConnectionError, socket.timeout, TimeoutError, imaplib.IMAP4.abort))
+                self.problem = "" if torn else trouble(e)
             except Exception as e:
                 self.filter.log.exception("unerwarteter Fehler; neuer Versuch in 15 min")
                 self.problem = "Unerwarteter Fehler (%s), Einzelheiten stehen im Protokoll" % type(e).__name__
@@ -1201,7 +1204,7 @@ class Worker(threading.Thread):
                 if box:
                     box.close()
                 self.box = None
-            self.healthy = False
+            self.healthy = fine = False
             self.delay = min(delay * 2, self.PATIENCE)
             if not self.hurry:   # das Wecken allein genügt nicht, es kann noch in die letzte Runde gefallen sein
                 pause(delay, self.stop.fd)

@@ -2062,6 +2062,35 @@ class WorkerTest(TempCase):
         self.assertIn("Fehler im Programm", log.output[0])   # im Protokoll steht, wo
         self.assertTrue(all(box.close.called for box in tried))
 
+    def test_a_single_cut_is_no_news(self):
+        account, db = config.Account(name="a", host="h", user="u", password="p"), self.store()
+        worker, tried, seen = engine.Worker(config.Config(accounts=[account]), account, db), [], []
+        faults = [(True, imaplib.IMAP4.abort("socket error: EOF")), (False, socket.timeout()), (True, sqlite3.OperationalError("database or disk is full")), (True, ConnectionResetError())]
+
+        def session(box):
+            tried.append(box)
+            seen.append(worker.problem)
+            if len(tried) <= len(faults):
+                worker.healthy, fault = faults[len(tried) - 1]
+                worker.problem = ""
+                raise fault
+        with mock.patch.object(engine, "Mailbox"), mock.patch.object(worker, "session", session), mock.patch.object(engine, "pause"), self.assertLogs("spamdizzle") as log:
+            worker.start()
+            worker.join(5)
+        # was beim jeweils nächsten Versuch zu lesen war
+        self.assertEqual(seen, ["", "", engine.trouble(socket.timeout()), engine.FULL, ""])
+        self.assertEqual(len(log.output), len(faults))   # im Protokoll steht jeder Abriss
+
+        # Gleich nach dem Start zählt, ob es vorher schon einmal ging
+        for said in (engine.trouble(ConnectionResetError()), ""):
+            tried, seen, faults = [], [], [(False, ConnectionResetError())]
+            worker = engine.Worker(config.Config(accounts=[account]), account, db)
+            with mock.patch.object(engine, "Mailbox"), mock.patch.object(worker, "session", session), mock.patch.object(engine, "pause"), self.assertLogs("spamdizzle"):
+                worker.start()
+                worker.join(5)
+            self.assertEqual(seen, ["", said])
+            db.set("ok:a", "1")
+
     def until(self, true, seconds=5):
         end = time.monotonic() + seconds
         while not true() and time.monotonic() < end:
