@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { $, clock, errors, fireWindow, load, run, waitingFrames, windowListeners } from "./stage.mjs";
 
-const { EXTRA, FIRMS, FLOORS, HARD, HOME, LAST, SHAPE, SHOWS, SINCE, SPELLS, STAFF, TIERS, Works, sane } = await import("../spamdizzle/static/clicker.js");
+const { EXTRA, FIRMS, FLOORS, HARD, HOME, LAST, PACTS, SHAPE, SHOWS, SINCE, SPELLS, STAFF, TIERS, Works, sane } = await import("../spamdizzle/static/clicker.js");
 const HOUR = 3600, near = (a, b, why) => assert.ok(Math.abs(a - b) <= Math.abs(b) * 1e-9 + 1e-6, `${why}: ${a} statt ${b}`);
 const minimal = n => () => (n = (n * 16807) % 2147483647) / 2147483647;
 /** Spielt, bis firms Firmen pleite sind. own: Klickt der Bot auch selbst? greedy: kauft immer das Teuerste, was gerade geht */
@@ -192,6 +192,23 @@ const TESTS = {
     }
     const w = middle({ firm: 6, part: .3 }); w.due = true; w.step(.1); assert.ok(w.show); w.earn(w.whole); assert.ok(!w.show && !w.due && w.firm === 7);   // pleite mitten im Ereignis
   },
+  works_meeting() {   // nach der dritten, sechsten und neunten Firma, zwei verschiedene zur Wahl, auch nach dem Neuladen dieselben, und bis zur Insolvenz
+    const w = middle({ firm: 3 }); assert.deepEqual([w.meeting, w.agenda, w.vote(0)], [-1, [], false]);
+    w.firm = 4; const { agenda } = w; assert.equal(new Set(agenda).size, 2); assert.ok(agenda.every(one => PACTS.includes(one)));
+    assert.deepEqual(new Works({ stars: w.stars, saved: JSON.parse(JSON.stringify(w.save(1))) }).agenda, agenda); assert.ok(!w.vote(2) && w.vote(1) && w.agreed(agenda[1]) && !w.agreed(agenda[0])); assert.equal(w.meeting, -1);
+    w.firm = 10; assert.equal(w.meeting, 1); assert.ok(!w.agenda.includes(agenda[1])); w.vote(0); w.vote(0); assert.deepEqual([w.meeting, new Set(w.pact).size, w.pact.includes(0)], [-1, 3, false]);
+    w.firm = 13; assert.ok(w.bankrupt()); assert.deepEqual(w.pact, [0, 0, 0]);
+    const seen = new Set(); for (let stars = 0; stars < 60; stars++) for (const one of new Works({ stars, saved: { ...w.save(1), firm: 5, pact: [0, 0, 0] } }).agenda) seen.add(one); assert.equal(seen.size, PACTS.length);
+    const with_ = name => middle({ firm: 6, part: .3, pact: [PACTS.indexOf(name) + 1, 0, 0] }), plain = middle({ firm: 6, part: .3 }); for (const one of [plain, ...PACTS.map(with_)]) one.heap = .5;
+    assert.ok(with_("grans").flow > plain.flow && with_("fresh").flow > plain.flow && with_("bulk").price(2) < plain.price(2) && with_("hand").hand > plain.hand && with_("home").away(100).much > plain.away(100).much * 1.5 && with_("party").treat > 1);
+    const heaped = with_("messy"); heaped.heap = .5; assert.ok(heaped.boost > plain.boost); const papers = one => { let n = 0; for (let i = 0; i < 3000; i++) { n += one.step(.1).filter(({ kind, what }) => kind === "spawn" && what === "gold").length; if (one.waiting) one.finish(1); } return n; }; assert.ok(papers(with_("front")) > papers(middle({ firm: 6, part: .3 })) * 1.8);
+  },
+  async voting() {   // die Karte hält alles an, lässt sich mit einem Klick wählen, und wer sich nicht rührt, enthält sich
+    const v = await visit({ voted: false, firm: { ...middle({ firm: 7 }).save(Date.now()), scene: 12 } }); await run(400);
+    const choices = () => v.card()?.querySelectorAll(".clicker-pact"); assert.equal(choices().length, 2); choices()[1].click(); await run(100);
+    assert.equal(v.last().pact.filter(Boolean).length, 1); assert.equal(choices().length, 2, "die zweite Versammlung wird nachgeholt");
+    await run(33000); assert.equal(v.card(), null); assert.equal(v.last().pact.filter(Boolean).length, 2); v.halt.abort(); await run(50); v.gone();
+  },
   link_streak() {   // fünf eigene Treffer in vier Sekunden, dann eine Pause. Gehalten zählt nicht.
     const w = middle({ firm: 6, part: .3 }), hit = auto => { w.at = [...w.link]; w.last = -9; return w.press(auto); };
     for (let i = 0; i < 12; i++) { hit(true); w.step(.2); } assert.equal(w.frenzy, 0);
@@ -278,7 +295,8 @@ async function open() {
   return { view: await get("clicker-view.js"), firms: await get("clicker-firms.js"), art: await get("art.js") };
 }
 /** Ein Besuch im Betrieb. firm: was gespeichert war, mails: so viel echter Spam wartet schon, slow: Minispiele werden nie fertig */
-async function visit({ firm = null, mails = 0, strength = 1, slow = false } = {}) {
+async function visit({ firm = null, mails = 0, strength = 1, slow = false, voted = true } = {}) {
+  if (firm && voted) firm.pact = [6, 7, 8];   // sonst käme erst die Betriebsversammlung
   const { view } = await open(), before = windowListeners(), stage = document.createElement("div"), halt = new AbortController(), face = document.createElement("canvas");
   Object.assign(stage, { clientWidth: 390 }); face.width = face.height = 200; $("view-spiel").append(stage);
   const quiet = new Proxy({}, { get: () => () => {} }), v = { halt, stored: [], rated: [], scenes: [], finales: 0, out: undefined };

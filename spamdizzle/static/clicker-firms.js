@@ -72,6 +72,17 @@ export const RULES = {
   memory: t("Speicher voll: Nur die vier stärksten Sorten arbeiten, dafür mehr"), copies: t("Kopierer an: Jeder fünfte Kauf kommt doppelt"), sale: t("Schlussverkauf: Die Preise fallen, bis du etwas kaufst"),
 };
 /** Was es ab dieser Firma gibt, siehe SINCE */
+/** Die Vereinbarungen der Betriebsversammlung, siehe PACTS in clicker.js: Name, was sie bringt, Zeichen */
+export const PACT = {
+  grans: [t("Mehrgenerationenhaus"), t("Jede Oma feuert alle an: 0,3 % mehr Ertrag je Oma, bis hundert Omas."), GEAR.oma[2]],
+  fresh: [t("Welpenschutz"), t("Die neueste Sorte im Regal schafft 40 % mehr. Bis die nächste kommt."), [["M50 4L62 34L95 37L70 58L78 91L50 73L22 91L30 58L5 37L38 34Z", GOLD], eyes(50, 50, 9, 8), ["M42 62Q50 68 58 62", "", INK, 5]]],
+  bulk: [t("Sammelbestellung"), t("Alles im Regal kostet ein gutes Drittel weniger."), [["M8 48L48 8H90V50L50 92Z", RED], ["M74 26h.1", "", CREAM, 13], ["M34 60L62 42M40 42h.1M58 62h.1", "", WHITE, 9]]],
+  hand: [t("Handarbeit"), t("Deine Klicks und jeder Biss von Dieter bringen 70 % mehr."), GEAR.fork[2]],
+  front: [t("Titelseite"), t("Goldene Schlagzeilen kommen mehr als doppelt so oft."), [["M10 12H90V88H10Z", CREAM], ["M20 27H80", "", INK, 9], ["M20 46H46M20 60H46M20 74H46", "", GREY, 5], ["M56 44H80V74H56Z", GOLD]]],
+  home: [t("Heimarbeit"), t("Bist du weg, läuft der Betrieb mit voller Kraft weiter statt mit halber. Und Zauber ruhen nicht einmal halb so lang."), [["M50 6L96 48H82V92H18V48H4Z", RED], ["M40 92V60H60V92Z", WOOD]]],
+  messy: [t("Messie-Klausel"), t("Der Trümmerhaufen bleibt länger liegen und bringt dreimal so viel."), [["M4 90Q16 54 34 62Q46 28 62 54Q84 44 96 90Z", WOOD], ["M30 48L44 40L48 54L34 60Z", WHITE], ["M62 66H80V80H62Z", RED], ["M24 78h.1M48 74h.1", "", GOLD, 10]]],
+  party: [t("Betriebsausflug"), t("Ereignisse und weggeräumte Schikanen bringen zweieinhalbmal so viel."), [["M50 12L82 88H18Z", BLUE], ["M34 62L62 46M28 80L70 62", "", GOLD, 7], ["M50 10h.1", "", RED, 18]]],
+};
 export const NEWS = {
   gold: t("Goldene Schlagzeilen antippen, dann zählt kurz alles dreifach. Der blaue Link macht deine Klicks dreifach."), letter: t("Omas Brief: Zieht er über die Firma, lass kurz los. Kommt er durch, legt Oma Geld bei."), IDLE: t("IDLE: Eine Weile schaffen alle doppelt so viel."),
   cookie: t("Die Firma wehrt sich. Eine Rundmail verrät, was sie vorhat. Wer nichts tut, sitzt es aus."), many: t("Ab jetzt gibt es Mengenrabatt ohne Rabatt: links im Regal auf ×10 oder „alles“ stellen."), EXPUNGE: t("EXPUNGE beißt ein großes Stück ab und räumt weg, was im Weg steht."), fake: t("Reinfälle: Sternchen, gezackter Rand und „Anzeige“ heißt Finger weg."),

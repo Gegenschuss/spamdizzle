@@ -1,9 +1,9 @@
 // Klickbetrug auf dem Bildschirm: die Firma, die angebissen wird, das Regal mit Helfern und Ausbauten und alles, was dazwischenfunkt. Das Gewimmel macht clicker-crowd.js.
 
 import { ART, CREAM, INK, LETTER, paint, sheet } from "./art.js";
-import { FLOORS, HIGH, HOME, LAST, PERKS, SHOWS, SINCE, SPELLS, STAFF, STARS, TIERS, WIDE, Works } from "./clicker.js";
+import { FLOORS, HIGH, HOME, LAST, PACTS, PERKS, SHOWS, SINCE, SPELLS, STAFF, STARS, TIERS, WIDE, Works } from "./clicker.js";
 import { Crowd, FLOOR } from "./clicker-crowd.js";
-import { ALL, AWAY, BROKE, BUILT, EFFECT, FAKES, GEAR, GIFT, GOLD, GOLDEN, LINES, MEMO, MISSED, NEWS, PARTY, PERK, PLEAS, SIGNS, TIN, TROUPE, WHITE, WOOD, digits, firmOf, portrait, ruleOf, short, unit } from "./clicker-firms.js";
+import { ALL, AWAY, BROKE, BUILT, EFFECT, FAKES, GEAR, GIFT, GOLD, GOLDEN, LINES, MEMO, MISSED, NEWS, PACT, PARTY, PERK, PLEAS, SIGNS, TIN, TROUPE, WHITE, WOOD, digits, firmOf, portrait, ruleOf, short, unit } from "./clicker-firms.js";
 import { el, number, plural, t } from "./core.js";
 import { dice } from "./match.js";
 
@@ -11,7 +11,7 @@ export { sane } from "./clicker.js";
 export { brief } from "./clicker-firms.js";
 const HAPPY = "#7fe0a8", OUCH = "#ff8fa8", TAR = "#5a4a5e", LAWN = "#7fce8a", ROAD = 420, BAR = 527;
 const KEYS = "1234567890opl", CASTS = { IDLE: "i", EXPUNGE: "e", SEARCH: "f" }, AMOUNTS = [1, 10, Infinity];
-const NAP = 5, CARD = 120, STORE = 2;   // ab so vielen Sekunden zählt ein verdeckter Tab als Abwesenheit, ab so vielen gibt es dazu eine Karte, und so oft wird gespeichert
+const NAP = 5, CARD = 120, STORE = 2, THINK = 30, END = 3.6;   // ab so vielen Sekunden zählt ein verdeckter Tab als Abwesenheit, ab so vielen gibt es dazu eine Karte, so oft wird gespeichert, so lange dauert die Bedenkzeit der Betriebsversammlung und so lange der Schluss
 
 /** Vier Kulissen: Neustadt, Kurpark, 1978 und das Café von 1970 */
 const SKY = [["#ffe9c4", "#ffd08a", "#ffc06a", TAR], ["#e2f6e6", "#b9e6c3", LAWN, "#e9d3a4"], ["#8a4a1c", "#c9762f", "#e79a45", "#4d2a12"], ["#c9efe2", "#9ccfba", "#fff6f2", "#c8435c"]];
@@ -95,7 +95,7 @@ export async function play(stage, k, g) {
 
   // --- Was fliegt und leuchtet ---
   let words = [], clock = 0, shake = 0, squash = 0, stab = 0, mouth = 0, glad = 0, sad = 0, shown = 0, chatter = -9, told = "", memoOff = 0, later = null, keyed = false, numberAt = 0, heardAt = 0, boomAt = 0, pushed = null, rain = 0, slow = 16, amount = 1;
-  let slide = 1, gone = 0, halt = 0, stored = 0, finished = false, left = false;   // wie weit die Firma hereingerutscht ist, wie lange noch Trümmer statt Firma, wie viele Karten und Szenen offen sind
+  let slide = 1, gone = 0, halt = 0, stored = 0, finished = false, left = false, vote = null;   // wie weit die Firma hereingerutscht ist, wie lange noch Trümmer statt Firma, wie viele Karten und Szenen offen sind
   const say = (kind, sure = false) => { if (!sure && clock - chatter < 7) return; chatter = clock; g.say(g.some(LINES[kind])); };
   /** Viele kleine Treffer klingen wie einer, höchstens zwölf je Sekunde */
   const knock = big => { if (big >= 1 && clock > boomAt) { boomAt = clock + .24; noise.boom(.35); } else if (clock > heardAt) { heardAt = clock + .085; noise.key(); } };
@@ -163,7 +163,9 @@ export async function play(stage, k, g) {
         crowd.blast(Math.min(1, .3 + one.firm / 15 + one.strength * .15)); noise.boom(1.5); noise.cheer(2);
         word(WIDE / 2, 230, t("Pleite!"), { size: 74, fill: GOLD, long: 1.6, rise: 20 }); word(WIDE / 2, 300, "+" + short(one.loot), { size: 34, fill: HAPPY, long: 1.6, rise: 20 });
         say(one.firm === LAST ? "won" : "fall", true); finished ||= one.firm === LAST; store();
+        if (one.firm === LAST && !calm) swallow();
       }
+      if (kind === "pact") { noise.stamp(); glad = 1.5; const [name, what] = PACT[one.what]; word(WIDE / 2, 230, name, { size: 44, fill: GOLD, long: 1.8, rise: 20 }); note(what, 5, t("Beschlossen: {0}", name)); }
       if (kind === "bankrupt") { crowd.folk = []; crowd.blast(1); noise.boom(1.5); noise.shuffle(); gone = calm ? .8 : 1.7; slide = 0; say("again", true); staff(); }
     }
   }
@@ -276,6 +278,20 @@ export async function play(stage, k, g) {
     card.replaceChildren(el("h3", { textContent: title }), ...body, el("div", {}, ...nodes)); card.hidden = false; nodes[0].focus({ preventScroll: true });
   });
   const line = words => el("p", { textContent: words });
+  /** Betriebsversammlung: zwei Vereinbarungen, eine gilt. Wer sich nicht rührt, enthält sich, dann entscheidet Oma. */
+  const meet = () => new Promise(done => {
+    const { agenda } = w;
+    if (!agenda.length || left) { done(); return; }
+    halt++; drop(); noise.cheer(1);
+    const until = clock + THINK, bar = el("i"), end = i => {
+      halt--; vote = null; card.hidden = true; card.replaceChildren(); mark(card, "clicker-meet", false); canvas.focus({ preventScroll: true });
+      act(() => w.vote(i)); store(); meet().then(done);   // wer mit einem alten Betrieb kommt, holt nach
+    };
+    const nodes = agenda.map((one, i) => el("button", { type: "button", className: "clicker-pact", on: { click: () => end(i) } }, icon(PACT[one][2], 96), el("b", { textContent: PACT[one][0] }), el("span", { textContent: PACT[one][1] })));
+    vote = () => { const rest = until - clock; bar.style.width = `${Math.max(0, rest / THINK * 100)}%`; if (rest <= 0) { end(0); note(t("Enthaltung zählt als Ja. Oma hat für dich abgestimmt."), 5, t("Protokoll")); } };
+    mark(card, "clicker-meet", true); card.setAttribute("aria-label", t("Betriebsversammlung"));
+    card.replaceChildren(el("h3", { textContent: t("Betriebsversammlung") }), line(t("Worauf einigt ihr euch? Es gilt bis zur Insolvenz.")), el("div", {}, ...nodes), el("div", { className: "clicker-clock" }, bar)); card.hidden = false; nodes[0].focus({ preventScroll: true });
+  });
   async function broke() {
     if (!w.won || halt) return;
     const perk = PERK[w.runs + 1], no = await ask(t("Insolvenz anmelden?"), [line(BROKE.replace("{0}", number.format(w.runs + 2))), ...perk ? [line(perk)] : []], t("Alles weg, bitte"), t("Lieber nicht"));
@@ -318,6 +334,24 @@ export async function play(stage, k, g) {
     lines(text(fake ? FAKES : GOLDEN, one), 0, fake ? 5 : 0, 222, 23);
     if (fake) { ctx.beginPath(); ctx.roundRect(40, -54, 88, 26, 6); ctx.fillStyle = WHITE; ctx.fill(); ctx.lineWidth = 3; ctx.stroke(); lines(t("Anzeige"), 84, -40, 80, 20); }
     ctx.restore();
+  }
+  /** Zum Schluss bestellt das Schwarze Loch alles ab: Regal, Knöpfe, alles, was am Betrieb hing */
+  let hole = false;
+  function swallow() {
+    hole = true; gone = END;
+    const box = root.getBoundingClientRect(), one = box.width / WIDE;
+    [...Object.values(spells), ...ups.children, ...shelf.children].forEach((node, i) => {
+      const { left: x, top: y, width, height } = node.getBoundingClientRect(), far = box.left + HOME[0] * one - x - width / 2, up = box.top + HOME[1] * one - y - height / 2;
+      if (width) node.animate?.([{ transform: "none" }, { transform: `translate(${-far * .06}px, ${-up * .06}px) rotate(${rand(-25, 25)}deg)`, offset: .3 }, { transform: `translate(${far}px, ${up}px) rotate(${rand(250, 700)}deg) scale(0)` }], { duration: 800, delay: 900 + i * 50, easing: "ease-in", fill: "forwards" });
+    });
+    shop.animate?.([{ transform: "none" }, { transform: "translateY(120%)" }], { duration: 500, delay: 2200, easing: "ease-in", fill: "forwards" });
+  }
+  function abyss() {
+    const z = 1 - gone / END, big = z < .82 ? 190 * Math.min(1, z / .3) ** .5 * (1 + .04 * Math.sin(clock * 14)) : Math.max(0, 1 - (z - .82) / .08) * 190, [x, y] = HOME;
+    if (z > .9 && hole !== "satt") { hole = "satt"; noise.burp?.(); shake = 1; crowd.glitter(x, y, 90, 1.8); word(x, y, t("Alles abbestellt!"), { size: 56, fill: GOLD, long: 1 }); }
+    if (big < 1) return;
+    for (let i = 0; i < 26; i++) { const turn = i * 2.4 + clock * (3 + i % 4), far = big * (1 + (1 - (clock * .9 + i * .137) % 1) * 1.6); ctx.beginPath(); ctx.arc(x + Math.cos(turn) * far, y + Math.sin(turn) * far * .8, 3 + i % 5, 0, 7); ctx.fillStyle = [GOLD, "#9a63f0", CREAM][i % 3]; ctx.fill(); }
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-clock * 5); ctx.drawImage(picture("abyss", 380, GEAR.hole[2]), -big, -big, big * 2, big * 2); ctx.restore();
   }
   /** Was beim Großereignis zu erwischen ist. Taucht es auf, wächst es heraus, und bevor es verschwindet, schrumpft es. */
   let sheetsOff = [];
@@ -376,6 +410,7 @@ export async function play(stage, k, g) {
     ctx.save(); ctx.translate(84, FLOOR + 6); ctx.scale(1 + chew, 1 - chew); ctx.drawImage(g.face(mood), -84, -168, 168, 168); ctx.restore();
     crowd.front(ctx);
     words = words.filter(one => (one.age += dt) < one.long);
+    if (hole && gone > 0) abyss();
     for (const one of words) {
       const z = one.age / one.long, grow = calm ? 1 : .6 + .4 * Math.min(1, one.age * 9), py = one.y - one.rise * z;
       ctx.globalAlpha = Math.min(1, (1 - z) * 3);
@@ -405,6 +440,7 @@ export async function play(stage, k, g) {
     write(me.name, 250, 75, 22, CREAM, 0, 266);
     ctx.beginPath(); ctx.arc(558, 42, 36, 0, 7); ctx.fillStyle = INK; ctx.fill(); ctx.beginPath(); ctx.arc(558, 42, 31, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, (w.firm - 1 + w.done) / LAST)); ctx.strokeStyle = GOLD; ctx.lineWidth = 6; ctx.stroke();
     write(w.won ? "✓" : `${w.firm}/${LAST}`, 558, 43, 22, WHITE, .5, 54);
+    w.pact.forEach((one, i) => { if (one) { const name = PACTS[one - 1]; ctx.drawImage(picture("pact" + name, 40, PACT[name][2]), 562, 124 + i * 36, 30, 30); } });
     if (w.mails) { ctx.drawImage(picture("tin", 34, [["M20 20H80V84H20Z", GOLD], ...TIN.slice(1)]), 562, 84, 34, 34); write(short(w.mails), 562, 102, 20, GOLD, 1, 90); }
     const now = !gone && slide > .9 && status();
     if (now) { ctx.fillStyle = "#3b0a18dd"; ctx.fillRect(0, BAR - 15, WIDE, 30); const size = Math.min(26, 19 * small); ctx.font = `600 ${size}px Barlow, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = now[1]; ctx.fillText(now[0], WIDE / 2, BAR + 1, WIDE - 16); }
@@ -492,6 +528,7 @@ export async function play(stage, k, g) {
       await 0;   // was der Rahmen gesammelt hat, kommt gleich nach dem Anmelden
       if (from || w.sum) await welcome(since(from), mails); else { await scene(); if (!left) await hello(); if (!left) say("start", true); if (mails) feed(mails); }
       mails = 0; if (!left) await scene();
+      await meet();
       if (left) return;
       busy = false; if (!w.sum) introduce();
     };
@@ -513,6 +550,7 @@ export async function play(stage, k, g) {
       clock += dt;
       for (const key of arrows) { const [x, y] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[key] || [0, 0]; w.steer(x * 170 * dt, y * 170 * dt); }
       if (!halt && !gone) heard(w.step(dt));
+      vote?.();
       // Wie wild es zugeht, hängt an den Käufen. Bei achthundert Helfern ist es völlig durchgedreht.
       const wild = Math.min(1, (Math.log10(1 + w.many) / 2.9) ** 3), last_ = !gone && !w.won && w.floor === FLOORS - 1;
       crowd.step(dt, { spot: w.spot, wild, heap: gone ? 0 : (.12 + .88 * wild) * (.4 + .6 * w.done), still: false, asleep: false, last: last_ && w.firm > 2 || w.boss && w.firm === LAST && !gone, gold: Math.min(12, Math.ceil(Math.sqrt(w.mails) / 3)) });
@@ -521,7 +559,7 @@ export async function play(stage, k, g) {
       shake = Math.max(0, shake - dt * 3); squash = Math.max(0, squash - dt * 9); stab = Math.max(0, stab - dt * 8); mouth = Math.max(0, mouth - dt); glad = Math.max(0, glad - dt); sad = Math.max(0, sad - dt);
       if (!memo.hidden && clock > memoOff) memo.hidden = true;
       if (memo.hidden && wall.hidden && !gone && !halt && !w.memo) { if (later && clock > later.at) { note(later.words, 5, later.from); later = null; } else if (!later && queue.length) note(queue.shift(), 6, t("Gut zu wissen")); }
-      if (gone > 0) { gone -= dt; if (gone <= 0) { gone = 0; if (finished) { resolve(true); return; } slide = 0; enter(); staff(); obstacle(); scene().then(() => { if (!left) introduce(); }); } } else if (!halt) slide = Math.min(1, slide + dt * 1.4);
+      if (gone > 0) { gone -= dt; if (gone <= 0) { gone = 0; if (finished) { resolve(true); return; } slide = 0; enter(); staff(); obstacle(); scene().then(meet).then(() => { if (!left) introduce(); }); } } else if (!halt) slide = Math.min(1, slide + dt * 1.4);
       if (mails && !busy && !halt) { feed(mails); mails = 0; }
       if (backdrop) draw(dt);
       if (clock - shown > .1) { shown = clock; prices(); show(); }
