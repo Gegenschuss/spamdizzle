@@ -3765,6 +3765,7 @@
 "Die Lerndaten in der Datei sind beschädigt. Hier hat sich nichts geändert.": "The learned data in the file is damaged. Nothing has changed here.",
 "Die Verbindung zum Server ist abgerissen.": "The connection to the server was lost.",
 "Die Woche vom %s bis %s in Zahlen:": "The week from %s to %s in figures:",
+"Die Zertifikatsdatei %s fehlt oder ist unbrauchbar. Ihr Pfad steht als ca_file in der Konfigurationsdatei.": "The certificate file %s is missing or unusable. Its path is set as ca_file in the configuration file.",
 "Die hier liegen mir noch quer. Du findest sie im Ordner „%s“ oder im Posteingang. Zieh Spam in den Spamordner und Gutes in den Posteingang.": "These still aren’t sitting right with me. You’ll find them in the “%s” folder or in the inbox. Drag spam to the spam folder and good stuff to the inbox.",
 "Die hier liegen mir noch quer. Ist etwas davon Spam, zieh es in den Spamordner.": "These still aren’t sitting right with me. If any of them is spam, drag it to the spam folder.",
 "Diese Adresse ist ungültig.": "This address is not valid.",

@@ -3765,6 +3765,7 @@
 "Die Lerndaten in der Datei sind beschädigt. Hier hat sich nichts geändert.": "Los datos aprendidos del archivo están dañados. Aquí no ha cambiado nada.",
 "Die Verbindung zum Server ist abgerissen.": "Se cortó la conexión con el servidor.",
 "Die Woche vom %s bis %s in Zahlen:": "La semana del %s al %s en cifras:",
+"Die Zertifikatsdatei %s fehlt oder ist unbrauchbar. Ihr Pfad steht als ca_file in der Konfigurationsdatei.": "El archivo de certificado %s falta o no sirve. Su ruta figura como ca_file en el archivo de configuración.",
 "Die hier liegen mir noch quer. Du findest sie im Ordner „%s“ oder im Posteingang. Zieh Spam in den Spamordner und Gutes in den Posteingang.": "Estos todavía me pesan en el estómago. Los encontrarás en la carpeta «%s» o en la bandeja de entrada. Arrastra el spam a la carpeta de spam y lo bueno a la bandeja de entrada.",
 "Die hier liegen mir noch quer. Ist etwas davon Spam, zieh es in den Spamordner.": "Estos todavía me pesan en el estómago. Si alguno es spam, arrástralo a la carpeta de spam.",
 "Diese Adresse ist ungültig.": "Esta dirección no es válida.",

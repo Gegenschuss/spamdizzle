@@ -8,6 +8,7 @@ import os
 import re
 import shlex
 import sqlite3
+import ssl
 import subprocess
 import tempfile
 import threading
@@ -20,6 +21,16 @@ LOG = logging.getLogger("spamdizzle")
 
 class ConfigError(Exception):
     pass
+
+
+def trust(path):
+    """Woran sich ein Server ausweisen muss. path: Datei mit einem selbst ausgestellten Zertifikat, leer heißt keines"""
+    if not path:
+        return ssl.create_default_context()
+    try:
+        return ssl.create_default_context(cafile=os.path.expanduser(path))
+    except OSError:   # fehlt, ist gesperrt oder enthält kein Zertifikat. Python verrät nicht, um welche Datei es geht
+        raise ConfigError("Die Zertifikatsdatei %s fehlt oder ist unbrauchbar. Ihr Pfad steht als ca_file in der Konfigurationsdatei." % path) from None
 
 
 def default_config_path():

@@ -3765,6 +3765,7 @@
 "Die Lerndaten in der Datei sind beschädigt. Hier hat sich nichts geändert.": "Les données d’apprentissage dans le fichier sont endommagées. Rien n’a changé ici.",
 "Die Verbindung zum Server ist abgerissen.": "La connexion au serveur a été coupée.",
 "Die Woche vom %s bis %s in Zahlen:": "La semaine du %s au %s en chiffres :",
+"Die Zertifikatsdatei %s fehlt oder ist unbrauchbar. Ihr Pfad steht als ca_file in der Konfigurationsdatei.": "Le fichier de certificat %s est introuvable ou inutilisable. Son chemin est indiqué par ca_file dans le fichier de configuration.",
 "Die hier liegen mir noch quer. Du findest sie im Ordner „%s“ oder im Posteingang. Zieh Spam in den Spamordner und Gutes in den Posteingang.": "Ceux-ci me restent encore sur l’estomac. Tu les trouveras dans le dossier « %s » ou dans la boîte de réception. Glisse le spam dans le dossier spam et les bons dans la boîte de réception.",
 "Die hier liegen mir noch quer. Ist etwas davon Spam, zieh es in den Spamordner.": "Ceux-ci me restent encore sur l’estomac. Si l’un d’eux est du spam, glisse-le dans le dossier spam.",
 "Diese Adresse ist ungültig.": "Cette adresse n’est pas valide.",

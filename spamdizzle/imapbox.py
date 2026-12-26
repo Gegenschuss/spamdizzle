@@ -11,6 +11,8 @@ import time
 import unicodedata
 from dataclasses import dataclass
 
+from .config import trust
+
 # imaplib bricht sonst bei Suchergebnissen aus sehr großen Ordnern ab.
 imaplib._MAXLINE = max(imaplib._MAXLINE, 20_000_000)
 
@@ -154,7 +156,7 @@ def reach(account):
     _known(account.host)
     with socket.create_connection((account.host, account.port), PATIENCE) as line:
         if account.security == "ssl":
-            with ssl.create_default_context(cafile=account.ca_file or None).wrap_socket(line, server_hostname=account.host) as line:
+            with trust(account.ca_file).wrap_socket(line, server_hostname=account.host) as line:
                 line.recv(1)
         else:
             line.recv(1)   # auch unverschlüsselt grüßt der Server von sich aus
@@ -195,7 +197,7 @@ class Mailbox:
         self.readonly = True
         self.validity = 0
         self.can_mark = False
-        context = ssl.create_default_context(cafile=account.ca_file or None)
+        context = trust(account.ca_file)
         socket.setdefaulttimeout(TIMEOUT)  # IMAP4_SSL(timeout=) gibt es erst ab Python 3.9
         if account.security == "ssl":
             self.imap = _Secure(account.host, account.port, ssl_context=context)

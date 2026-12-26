@@ -3113,6 +3113,21 @@ class CertificateTest(TempCase):
             self.assertEqual([(path, body) for path, _, body in FakeTopic.seen], [("/thema", "Text")])
             self.assertEqual(fetch("localhost", ca_file=self.cert), {"anna@kunde.example"})
 
+    def test_names_the_missing_certificate(self):
+        """Ohne den Pfad hieße es nur „No such file or directory“, und niemand wüsste, welche Datei"""
+        with tempfile.TemporaryDirectory() as folder:
+            junk = os.path.join(folder, "leer.pem")
+            with open(junk, "w", encoding="utf-8") as f:
+                f.write("kein Zertifikat")
+            for path in (os.path.join(folder, "weg.pem"), junk, folder):
+                account = config.Account(name="t", host="localhost", user="u", password="p", ca_file=path)
+                for call in (lambda: imapbox.Mailbox(account), lambda: addressbook.Client(config.Book(name="b", url="https://localhost/", user="u", password="p", ca_file=path))):
+                    with self.assertRaises(config.ConfigError) as caught:
+                        call()
+                    self.assertIn(path, engine.trouble(caught.exception))
+            with mock.patch.dict(os.environ, HOME=os.path.dirname(self.cert)):
+                config.trust("~/" + os.path.basename(self.cert))
+
 
 class AddressbookTest(TempCase):
     def setUp(self):

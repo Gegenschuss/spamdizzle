@@ -9,13 +9,12 @@ import ipaddress
 import logging
 import re
 import sqlite3
-import ssl
 import time
 import xml.etree.ElementTree as ElementTree
 from urllib.parse import quote, urljoin, urlsplit
 
 from . import tokenizer
-from .config import ConfigError
+from .config import ConfigError, trust
 
 LOG = logging.getLogger("spamdizzle")
 SYNC_SECONDS = 86400
@@ -59,7 +58,7 @@ class Client:
     def __init__(self, book):
         self.site = _site(urlsplit(book.url).hostname or "")
         self.login = "Basic " + base64.b64encode(("%s:%s" % (book.user, book.secret())).encode("utf-8")).decode("ascii")
-        self.context = ssl.create_default_context(cafile=book.ca_file or None)
+        self.context = trust(book.ca_file)
 
     def ask(self, method, url, body, depth):
         """-> (Adresse nach allen Umleitungen, [(adresse, eigenschaften)])"""
