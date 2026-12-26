@@ -27,8 +27,10 @@ export const SIDES = {
   },
 };
 export const EVERY = 3;
-/** Zwei verschiedene Beilagen zur Wahl -> [Schlüssel, Schlüssel] */
-export function menu(game, random = Math.random) {
-  const left = Object.keys(SIDES[game]), one = left.splice(Math.floor(random() * left.length), 1)[0];
+/** Mehr Portionen davon bringen nichts */
+export const MOST = { bless: 1, flask: 1, onion: 2, tea: 4, pick: 4 };
+/** Zwei verschiedene Beilagen zur Wahl -> [Schlüssel, Schlüssel]. sides: wie oft welche schon auf dem Teller liegt */
+export function menu(game, sides = {}, random = Math.random) {
+  const left = Object.keys(SIDES[game]).filter(key => !(sides[key] >= MOST[key])), one = left.splice(Math.floor(random() * left.length), 1)[0];
   return [one, left[Math.floor(random() * left.length)]];
 }

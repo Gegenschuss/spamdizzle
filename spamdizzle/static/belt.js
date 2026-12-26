@@ -113,7 +113,7 @@ export class Shift {
     const p = this.plan = { ...plan(k), ...change }, { nap = 0, polite = 0, tea = 0, flask = 0 } = sides;
     p.time += nap * 6; p.letters += polite; if (tea) p.lies = Math.max(3, p.lies - tea * 3);
     Object.assign(this, { k, help, random: dice(seed), time: p.time * (1 + help * .12) + extra, state: "ready", events: [], notes: [...p.notes], ids: 0, clock: 0 });
-    Object.assign(this, { streak: 0, best: 0, shaky: false, seats: p.seats, still: 0, audit: 0, flipped: false, score: 0, right: 0, eaten: 0, omas: 0, missed: 0, complaints: 0, letters: p.letters + (help > 1 ? 1 : 0), spare: (k < 7 ? 3 : 2) + (help > 2 ? 1 : 0), why: {}, hp: p.boss ? p.goal -= help : 0 });
+    Object.assign(this, { streak: 0, best: 0, shaky: false, seats: p.seats, still: 0, audit: 0, flipped: false, score: 0, right: 0, eaten: 0, omas: 0, rushed: false, missed: 0, complaints: 0, letters: p.letters + (help > 1 ? 1 : 0), spare: (k < 7 ? 3 : 2) + (help > 2 ? 1 : 0), why: {}, hp: p.boss ? p.goal -= help : 0 });
     Object.assign(this, { wait: 0, span: .2, pause: 0, deaf: 0, age: 0, idle: 0, charge: 0, beam: 0, waiting: null, bulletin: null, next: null, met: new Set(), nuggets: 0, returns: 0, row: 0, sweep: 0, lines: {} });
     if (flask) this.charge = CHARGE;
     this.whole = this.time;
@@ -224,11 +224,13 @@ export class Shift {
     if (mail.gold) this.eaten += Number(!this.plan.boss);
     this.settle(mail, to, points, early ? 2 : 1);
     this.tell("right", { mail, to, points, streak: this.streak, quick, early, times });
-    if (mail.back) { this[mail.back]--; this.tell("mercy"); }
+    this.pardon(mail);
     if (this.gain > before) this.tell("gain", { gain: this.gain });
     if (this.plan.spell && this.charge === CHARGE && !this.told) { this.told = true; this.tell("ready"); }
     this.roll();
   }
+  /** Eine Retour, beim zweiten Mal richtig: Der Fehler ist vergeben, und was er vom Akkord gekostet hat, kommt zurück */
+  pardon(mail) { if (!mail.back) return; this[mail.back]--; this.streak += mail.lost; this.best = Math.max(this.best, this.streak); this.tell("mercy", { lost: mail.lost }); }
   /** Eine Mail ist richtig gelandet */
   settle(mail, to, points, hits = 1) { if (mail.note === "oma") this.omas++; this.right++; this.met.add(mail.from); this.score += points; if (to === EAT) this.eaten++; if (this.plan.boss) this.hp -= hits; }
   /** Zwei Plätze sind frei für Post, bei der man nicht sicher ist. Sie zählt dann gar nicht, weder so noch so. */
@@ -242,20 +244,21 @@ export class Shift {
   bad(mail, to) {
     const key = mail.note || (mail.way === EAT ? "spam" : "post");
     this.why[key] = (this.why[key] || 0) + 1;
-    this.streak = this.shaky ? 0 : this.streak >> 1; this.shaky = true; this.next = null;
+    const { streak } = this;
+    this.streak = this.shaky ? 0 : streak >> 1; this.shaky = true; this.next = null;
     this.met.add(mail.from);
     if (to === PASS && mail.way === EAT) { this.missed++; this.time -= SICK; } else this.complaints++;
     if (this.plan.boss) { this.complaints = this.complaints + this.missed; this.missed = 0; }   // Endgegner merken sich alles
     if (this.plan.boss) this.hp = Math.min(this.plan.goal, this.hp + HEAL);
-    else if (this.k > 3 && !mail.back && this.returns < RETURNS) this.send(mail, mail.way === EAT ? "missed" : "complaints");
+    else if (this.k > 3 && !mail.back && this.returns < RETURNS) this.send(mail, mail.way === EAT ? "missed" : "complaints", streak - this.streak);
     this.tell("wrong", { mail, to, field: mail.field, over: this.complaints > this.letters || !this.plan.boss && this.missed > this.spare });
     this.roll();
     this.wait = this.span = OOPS; this.deaf = OOPS * .6;   // ein Wisch im Schreck zählt nicht
   }
   /** Der Rückläufer reiht sich weiter hinten wieder ein. Es gilt, was dort an den Zetteln steht. */
-  send(mail, back) {
+  send(mail, back, lost) {
     this.returns++;
-    const at = Math.min(this.belt.length, BACK), one = { ...mail, id: -9 - this.returns, back, torn: false, rush: false };
+    const at = Math.min(this.belt.length, BACK), one = { ...mail, id: -9 - this.returns, back, lost, torn: false, rush: false };
     [one.way, one.field, one.note] = judge(one, this.valid(Math.max(...this.belt.slice(0, at).map(({ id }) => id))));
     this.belt.splice(at, 0, one);
   }
@@ -264,7 +267,7 @@ export class Shift {
     this.belt.shift();
     this.fill();
     this.wait = this.span = this.front?.rush ? .1 : GAP[this.gain - 1]; this.age = 0; this.row++;
-    if (this.open === this.plan.double) this.tell("spurt");
+    if (this.open === this.plan.double && !this.rushed) { this.rushed = true; this.tell("spurt"); }   // eine Retour kann danach noch einmal über die Grenze führen
     if (this.plan.choir && this.row % this.plan.choir === 0) this.tell("choir");
     if (this.front?.back) this.tell("back");
     if (this.beam > 0) this.beam--;
@@ -296,7 +299,7 @@ export class Shift {
   }
   clear(many) {
     const swept = [];
-    for (this.sweep = many; this.sweep && this.front && !this.bulletin; this.sweep--) { const mail = this.front; this.settle(mail, mail.way, POINT * this.gain); swept.push(mail); this.roll(); }
+    for (this.sweep = many; this.sweep && this.front && !this.bulletin; this.sweep--) { const mail = this.front; this.settle(mail, mail.way, POINT * this.gain); this.pardon(mail); swept.push(mail); this.roll(); }
     if (!this.front) this.sweep = 0;
     return swept;
   }

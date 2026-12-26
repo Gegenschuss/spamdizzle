@@ -393,6 +393,7 @@ export class Round {
     this.truce = !(need || triples || points || boss);
     if (this.truce) this.word(WIDE / 2, 392, t("Wir ergeben uns!"), { size: 34, fill: CREAM, long: 2.8, rise: 20, flat: true });
   }
+  on_ransom({ peg, worth }) { this.word(peg.x, peg.y - 44, "+" + number.format(worth), { size: 26, fill: GOLD, long: 2.2, rise: 24, flat: true }); this.sound("cash"); this.burst(peg.x, peg.y, GOLD, 10, 160); }
   on_slot({ slot, worth }) { const x = (slot + .5) * WIDE / 5; this.sound("cash"); this.sound("cheer", 3); this.word(x, HIGH - 90, "+" + number.format(worth), { size: 32, fill: GOLD, long: 1.6 }); this.burst(x, HIGH - 50, GOLD, 30, 320); }
   on_landed({ extra, back, many, caught, ...shot }) {
     this.clearing = .1;

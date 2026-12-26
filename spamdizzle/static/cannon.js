@@ -11,7 +11,7 @@ export const FIRST = 100, MORE = 150, EXTRA = [6, 10], SLOTS = [500, 750, 1000, 
 export const BURP = 6, FULL = 3;
 const GUST = 430, SIDE = 110;
 /** Heißt das Ziel „aller Spam“, ergeben sich die letzten: Einzelne zu jagen macht keinen Spaß */
-export const YIELD = 2;
+export const YIELD = 2, RANSOM = 100;   // und so viel zahlt jede dafür, dass sie nicht gefressen wird
 const SPEED = 640, FALL = 560, BOUNCE = .8, DT = 1 / 300, TURN = Math.PI * 2;
 
 const inside = x => Math.max(BALL, Math.min(WIDE - BALL, x));
@@ -405,6 +405,8 @@ export class Board {
     if (this.fever) return;
     this.fever = true;
     this.tell("fever", { peg });
+    const { need, triples, points, boss } = this.plan;
+    if (!need && !triples && !points && !boss) for (const one of this.pegs) if (one.kind === "spam" && !one.hit && !one.gone) { this.score += RANSOM; this.tell("ransom", { peg: one, worth: RANSOM }); }
     if (!this.flying.length) { this.score += SLOTS[2]; this.tell("slot", { slot: 2, worth: SLOTS[2] }); }   // erst bei der Abrechnung geschafft: Es fällt nichts mehr in die Dosen, dann gibt es die beste so
   }
   hit(one, ball) {

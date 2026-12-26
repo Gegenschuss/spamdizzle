@@ -230,6 +230,7 @@ const tests = {
     assert.ok(!told(shoot(board), "fever").length && board.left[0] === 1);
     const easy = field([spam(300, 400)]);
     assert.ok(told(shoot(easy), "fever").length === 1 && easy.pegs.filter(one => !one.hit).length === YIELD);
+    const rich = field([spam(300, 400)]), paid = told(shoot(rich), "ransom"); assert.deepEqual([paid.length, paid[0].worth], [YIELD, 100]);
     const { spam: many } = plan(9);
     assert.deepEqual([new Board(9).left, new Board(9).share], [[many - YIELD], 1]);
   },

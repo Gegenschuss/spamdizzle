@@ -169,11 +169,11 @@ export async function play(stage, k, g) {
         gone = calm ? .8 : 1.7; slide = 0; shake = calm ? 0 : 1; glad = 2; wall.hidden = memo.hidden = true; later = null;
         crowd.blast(Math.min(1, .3 + one.firm / 15 + one.strength * .15)); noise.boom(1.5); noise.cheer(2);
         word(WIDE / 2, 230, t("Pleite!"), { size: 74, fill: GOLD, long: 1.6, rise: 20 }); word(WIDE / 2, 300, "+" + short(one.loot), { size: 34, fill: HAPPY, long: 1.6, rise: 20 });
-        say(one.firm === LAST ? "won" : "fall", true); finished ||= one.firm === LAST; store();
+        say(one.firm === LAST ? "won" : "fall", true); g.nibble?.(w.soup); finished ||= one.firm === LAST; store();
         if (one.firm === LAST && !calm) swallow();
       }
       if (kind === "pact") { noise.stamp(); glad = 1.5; const [name, what] = PACT[one.what]; word(WIDE / 2, 230, name, { size: 44, fill: GOLD, long: 1.8, rise: 20 }); note(what, 5, t("Beschlossen: {0}", name)); }
-      if (kind === "bankrupt") { crowd.folk = []; crowd.blast(1); noise.boom(1.5); noise.shuffle(); gone = calm ? .8 : 1.7; slide = 0; say("again", true); staff(); }
+      if (kind === "bankrupt") { crowd.folk = []; crowd.blast(1); noise.boom(1.5); noise.shuffle(); g.nibble?.(0); gone = calm ? .8 : 1.7; slide = 0; say("again", true); staff(); }
     }
   }
   const bump = node => { if (!node) return; node.classList.remove("clicker-bought"); void node.offsetWidth; node.classList.add("clicker-bought"); };

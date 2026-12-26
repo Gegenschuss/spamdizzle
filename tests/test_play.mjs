@@ -778,10 +778,10 @@ const tests = {
       assert.ok(course.dish(n) && !course.endless(n) && !course.boss(n) && c < 3 && course.place(n) > 6 && course.place(n) < 36 && course.place(n) % 12 && course.step(n) === course.place(n) && dish.named(day));
       assert.ok(c === course.chapter(course.menu(day + 3)) && c !== course.chapter(course.menu(day + 1)));
     }
-    for (const [one, other, best] of [[[], [], 0], [[5, 1, 9], [], 0], [[], [5, 1, 9], 1], [[5, 1, 9, 1], [6, 0, 9], 1], [[6, 3, 9, 1, 2], [6, 0, 9, 1], 0], [[6, 3, 9, 1], [6, 0, 9, 1, 1], 1]]) assert.equal(dish.fresher(one, other), [one, other][best]);
+    for (const [one, other, best] of [[[], [], 0], [[5, 1, 9], [], 0], [[], [5, 1, 9], 1], [[5, 1, 9, 1], [6, 0, 9], 1], [[6, 3, 9, 1, 2], [6, 0, 9, 1], 0], [[6, 3, 9, 1], [6, 0, 9, 1, 1], 1], [[6, 2, 9], [6, 2, 9, ...Array(9).fill(1)], 0], [[6, 0, 9], [6, 1, 9, 1], 1]]) assert.equal(dish.fresher(one, other), [one, other][best]);
     const full = { dish: [1, 0, 0] };
-    assert.deepEqual([2, 3, 1, 0, 3, 3, 3, 3, 3, 3].map((stars, i) => dish.serve(full, i + 2, stars, 100)), Array(10).fill(false));
-    assert.deepEqual([full.dish, dish.serve(full, 12, 2, 1e9), full.dish], [[11, 3, 100, 2, 3, 1, 3, 3, 3, 3, 3, 3], true, [12, 2, 1e7]]);
+    assert.deepEqual([2, 3, 1, 0, 3, 3, 3, 3, 3, 3].map((stars, i) => dish.serve(full, i + 2, stars, 100)), Array(10).fill(null));
+    assert.deepEqual([full.dish, dish.serve(full, 12, 2, 1e9), full.dish], [[11, 3, 100, 2, 3, 1, 3, 3, 3, 3, 3, 3], [2, 3, 1, 3, 3, 3, 3, 3, 3, 2], [12, 2, 1e7]]);
 
     assert.equal(course.game(n), "match");
     await game.enter();
@@ -828,7 +828,7 @@ const tests = {
     const many = Object.values(saved.spells).reduce((sum, one) => sum + one, 0);
     await win(peek);
     await meal();
-    assert.deepEqual([saved.dish.length, Object.values(saved.spells).reduce((sum, one) => sum + one, 0) - many, card().querySelectorAll(".inked").length], [3, 3, 10]);
+    assert.deepEqual([saved.dish.length, Object.values(saved.spells).reduce((sum, one) => sum + one, 0) - many, card().querySelectorAll(".inked").length, card().querySelectorAll(".inked")[0].textContent], [3, 3, 10, "★★★"]);
     byText("Weiter fressen").click();
     await run(100);
     assert.equal(peek().run.number, 33);
@@ -838,8 +838,8 @@ const tests = {
     assert.deepEqual(errors, []);
   },
   async canteen() {
-    const { game, peek } = await load(stand({ ways: [36, 0, 0, 0], level: 37, stars: "3".repeat(36), endless: [2, 0, 0, 0] })), { SIDES, menu } = await import("../spamdizzle/static/canteen.js"), { supply } = await import("../spamdizzle/static/match.js");
-    for (const name of Object.keys(SIDES)) for (let i = 0; i < 50; i++) { const two = menu(name); assert.ok(new Set(two).size === 2 && two.every(key => SIDES[name][key].length === 3)); }
+    const { game, peek } = await load(stand({ ways: [36, 0, 0, 0], level: 37, stars: "3".repeat(36), endless: [2, 0, 0, 0] })), { MOST, SIDES, menu } = await import("../spamdizzle/static/canteen.js"), { supply } = await import("../spamdizzle/static/match.js");
+    for (const name of Object.keys(SIDES)) for (let i = 0; i < 50; i++) { const two = menu(name), full = menu(name, MOST); assert.ok(new Set(two).size === 2 && two.every(key => SIDES[name][key].length === 3) && new Set(full).size === 2 && !full.some(key => MOST[key])); }   // was nichts mehr bringt, steht nicht mehr zur Wahl
     await game.enter();
     await chooser();
     byText("Endlosmodus, Rekord: Runde 2").click();
@@ -850,6 +850,10 @@ const tests = {
     for (let i = 0; i < 400 && card().hidden; i++) await run(33);
     const choices = card().querySelectorAll(".side"), key = Object.keys(SIDES.match).find(one => SIDES.match[one][0] === choices[0].querySelector("strong").textContent), { moves } = peek().match;
     assert.deepEqual([choices.length, card().querySelector("h2").textContent, card().querySelector(".eaten-sides") ?? null], [2, "Die Kantine hat auf", null]);
+    choices[0].click();   // zu früh: Das galt noch dem Spiel
+    peek().run.title.click();
+    assert.deepEqual([card().hidden, peek().run.sides, sheet() ?? null], [false, {}, null]);
+    await run(700);
     choices[0].click();
     for (let i = 0; i < 400 && peek().run.number !== 1004; i++) await run(33);
     await settle(peek);
@@ -866,12 +870,14 @@ const tests = {
     const { game, peek } = await load(stand({ plain: true, level: 12, ways: [11, 0, 0, 0], stars: "3".repeat(11), wins: 2 })), goods = one => Object.values(one.spells).reduce((sum, n) => sum + n, 0);
     await game.enter();
     await start(peek);
-    const before = goods(peek().saved);
+    const before = goods(peek().saved), mine = { ...peek().saved };
     server.games[""] = { ...structuredClone(server.games[""]), ways: [11, 0, 1, 0], level: 13, stars: "3".repeat(11).padEnd(72, "0") + "2", chapter: 2, moves: 25, rev: 5 };
+    Object.assign(server.games[""], { day: today() - 1, streak: 4 });   // dort war heute noch niemand
     await win(peek);
     while (card().hidden) await run(33);
     await run(300);
     const there = server.games[""];
+    assert.deepEqual([there.day, there.streak, peek().saved.day], [today(), mine.streak, today()]);   // sonst gäbe es die Tagesration noch einmal
     assert.deepEqual([there.ways, there.wins, there.moves >= 25, goods(there) > before, goods(there) - goods(peek().saved)], [[12, 0, 1, 0], 3, true, true, 0]);
     // Zwei Betriebe lassen sich nicht mischen: Es gilt der, der weiter ist
     for (const [mine, theirs, best] of [[{ v: 1, sum: 5 }, null, 5], [{ v: 1, sum: 5 }, { v: 1, sum: 9 }, 9], [{ v: 1, sum: 5, runs: 1 }, { v: 1, sum: 9 }, 5], [null, { v: 1, sum: 9 }, 9]]) {

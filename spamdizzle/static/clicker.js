@@ -48,7 +48,7 @@ export const PACTS = ["grans", "fresh", "bulk", "hand", "front", "home", "messy"
 const GRANS = [.003, 100], FRESH = 1.4, BULK = .65, HAND = 1.7, FRONT = .4, HOMELY = .4, MESSY = .45, PARTIES = 2.5;   // so gewählt, dass jede beim mittleren Testspieler ungefähr gleich viel Zeit spart
 /** Buchstabensuppe: Praktikanten tragen den Titel des Spiels Buchstabe für Buchstabe zu Oma. So viele gehen hinein, um so viel wird mit jedem alles schneller, und so viele Sekunden Ertrag ist ein erwischter Dieb wert */
 export const SOUP = 9;
-const SPOON = .02, FOUND = 8;
+const SPOON = .02, FOUND = 25;
 const TRICKS = { cookie: 14, captcha: 16, decoy: 14, price: 18 }, WARN = 4, AGAIN = 60, PRIZE = 3;   // Schikanen und wie lange sie dauern. Jede geht von allein vorbei, keine hält die Klicks auf. Wer sie wegräumt, bekommt so viele Sekunden Ertrag
 /** Großereignisse zum Mitmachen, zweimal je Firma: was zu tun ist, wie oft. pop: taucht auf und verschwindet. fall: fliegt im Bogen heraus. swarm: rennt vorbei. rush: die Firma selbst, so schnell es geht */
 export const SHOWS = { support: ["pop", 10], bank: ["fall", 12], pyramid: ["swarm", 10], calendar: ["rush", 55], giant: ["pop", 12], copier: ["fall", 14], palace: ["swarm", 12], rear: ["fall", 14] };
@@ -333,8 +333,8 @@ export class Works {
     if (one.kind === "thief") { const much = this.flow * FOUND * this.treat; this.tell("caught", { ...one, much }); this.earn(much); return; }
     this.tell(one.kind, one);
   }
-  /** Mit der Taste S: die älteste echte Schlagzeile */
-  snatch() { const one = this.things.find(({ kind, gone, x }) => !gone && (kind === "gold" || kind === "prop") && x > -60 && x < WIDE + 60); if (one) this.grab(one); return Boolean(one); }
+  /** Mit der Taste S: was am längsten im Bild ist und sich lohnt */
+  snatch() { const one = this.things.find(({ kind, gone, x }) => !gone && ["gold", "prop", "thief"].includes(kind) && x > -60 && x < WIDE + 60); if (one) this.grab(one); return Boolean(one); }
 
   // --- Was sich bewegt ---
   move(dt) {

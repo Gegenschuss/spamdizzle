@@ -169,6 +169,17 @@ const tests = {
     // Hat sich der Zettel inzwischen geändert, gilt der neue
     const news = stack(7, ["rocket", ...texts], { notes: ["rise"], news: [[2, 0, "fall"]] }); assert.equal(news.front.way, PASS); put(news, EAT); const { way } = news.belt.find(({ back }) => back); assert.equal(way, EAT);
   },
+  /** Der vergebene Fehler gibt auch zurück, was er vom Akkord gekostet hat, egal ob von Hand sortiert oder mit EXPUNGE */
+  returns_give_back_the_chain() {
+    const texts = ["pill", "cake", "pill", "cat", "pill", "cake", "pill", "cat", "cake", "pill", "cake", "pill"], shift = stack(5, texts), right = n => { for (let i = 0; i < n; i++) put(shift, shift.front.way); };
+    right(5); put(shift, other(shift.front.way)); assert.deepEqual([shift.streak, shift.belt.find(({ back }) => back).lost], [2, 3]);
+    right(3); assert.ok(shift.front.back); assert.equal(shift.streak, 5);
+    right(1); assert.deepEqual([shift.streak, shift.best, shift.missed + shift.complaints], [9, 9, 0]);
+    const swept = stack(8, texts); put(swept, other(swept.front.way)); assert.equal(swept.missed, 1); swept.sweep = 5; const said = []; for (let i = 0; i < 9; i++) said.push(...swept.step(.1));
+    assert.deepEqual([swept.missed, told(said, "mercy").length], [0, 1], "EXPUNGE vergibt auch");
+    const late = stack(5, texts, { double: 6 }), heard = []; while (late.open > 7) heard.push(...put(late, late.front.way)); heard.push(...put(late, late.front.way)); heard.push(...put(late, other(late.front.way))); while (late.state === "play" && late.front) heard.push(...put(late, late.front.way));
+    assert.equal(told(heard, "spurt").length, 1, "Der Schlussspurt wird nur einmal angesagt");
+  },
   clock() {
     const shift = stack(1, ["pill", "pill", "pill"], { goal: 2 }); shift.time = .5; for (let i = 0; i < 60; i++) shift.step(.02); assert.equal(shift.state, "lost");
     const full = stack(1, ["pill", "pill", "pill"], { goal: 1 }); put(full, EAT); full.time = .5; for (let i = 0; i < 60; i++) full.step(.02); assert.equal(full.state, "won", "Soll geschafft, Zeit um");

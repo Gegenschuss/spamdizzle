@@ -213,7 +213,7 @@ const TESTS = {
     const run = (w, seconds, grab) => { const heard = {}; for (let i = 0; i < seconds * 10; i++) { for (const { kind } of w.step(.1)) heard[kind] = (heard[kind] || 0) + 1; if (w.waiting) w.finish(1); const one = w.things.find(({ kind }) => kind === "thief"); if (grab && one?.age > 1) w.grab(one); w.eaten = Math.min(w.eaten, w.whole * .5); } return heard; };
     const early = middle({ firm: 9, part: .1 }); assert.ok(!run(early, 200).soup && !early.soup);
     const w = middle({ firm: 10, part: .1 }), before = w.bonus, heard = run(w, 600); assert.deepEqual([w.soup, heard.soup, heard.caught], [SOUP, SOUP, undefined]); assert.ok(Math.abs(w.bonus / before - 1.18) < .001, w.bonus / before);
-    const strict = middle({ firm: 10, part: .1 }), found = run(strict, 300, true); assert.ok(strict.soup === 0 && found.caught > 5);
+    const strict = middle({ firm: 10, part: .1 }), found = run(strict, 300, true); assert.ok(strict.soup === 0 && found.caught > 5); const keys = middle({ firm: 10, part: .1 }); while (!keys.things.some(({ kind, x }) => kind === "thief" && x > 0 && x < 600)) keys.step(.1); keys.things = keys.things.filter(({ kind }) => kind === "thief"); assert.ok(keys.snatch() && !keys.snatch(), "Taste S erwischt ihn auch");
     assert.equal(new Works({ saved: JSON.parse(JSON.stringify(w.save(1))) }).soup, SOUP); w.firm = 13; assert.ok(w.bankrupt()); assert.equal(w.soup, 0);
   },
   async clock_turned_back() {   // Uhr vor, Uhr zurück: Die Zeit gibt es nur einmal, aber eine einmal völlig falsche Uhr sperrt nichts
