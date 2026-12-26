@@ -41,11 +41,11 @@ const FRESH = {
   2: t("Neu: Oma. Sie klebt Briefmarken, schreibt mit der Hand und SCHREIT IMMER. Oma darf immer durch, und wer keinen Brief von ihr frisst, bekommt Antwort."), 3: t("Neu: Dienstanweisungen. Was auf dem Zettel steht, geht vor. Nur Oma steht über jedem Zettel."),
   4: t("Neu: die Briefmarke, oben rechts. Und Schlussverkauf: Gleiches kommt im Dutzend."), 5: t("Neu: Bekannte. Oben links siehst du, wer schreibt."), 6: t("Neu: Akkord. Je mehr Richtige in Folge, desto mehr zählt jede. Und zum Schluss zählt alles doppelt, heute die letzten acht."),
   7: t("Neu: {0} umkringelt, worauf es ankommt. Sieben Richtige laden den Zauber auf. Und Eilmeldungen: Zettel können sich ändern.", "SEARCH"), 8: t("Neu: zwei Zettel. Streiten sie sich, gilt die höhere Nummer."), 9: t("Neu: Anhänge. Ein Foto ist ein Foto. Ein Zahnrad ist keins."),
-  10: t("Neu: das Bauchgefühl von Dieter. Es kennt den Spam, aber nicht die Zettel. Und bei Fremden rät es."), 11: t("Neu: Hausmarken. Auf der Briefmarke klebt, wer wirklich schreibt."), 12: t("Endgegner! Jede richtige Mail trifft ihn. Die Post lädt zeilenweise: Wer früh entscheidet, trifft doppelt. Ein Fehler heilt ihn."),
+  10: t("Neu: das Bauchgefühl von Dieter. Es kennt den Spam, aber nicht die Zettel. Und bei Fremden rät es."), 11: t("Neu: Hausmarken. Auf der Briefmarke klebt, wer wirklich schreibt."), 12: t("Endgegner! Jede richtige Mail trifft ihn. Die Post lädt zeilenweise: Wer früh entscheidet, trifft doppelt. Jeder Fehler heilt ihn, drei verzeiht er."),
   13: t("Neu: falsche Bärte. Wer einen trägt, ist nicht, wer er sagt. Auch Oma nicht."), 14: t("Neu: Wegweiser. Zeigt er auf etwas anderes als das Bild in der Mitte, ist es eine Falle."), 15: t("Neu: Siegel. Ein ganzes ändert nichts, ein zerbrochenes ist Spam."), 16: t("Neu: Pillen auf Rezept. Und mittags macht die Apotheke, was sie will."),
   17: t("Neu: {0} räumt die nächsten Mails richtig weg, Spam in den Bauch und Post ins Fach.", "EXPUNGE"), 18: t("Neu: Seitenwechsel. Nach der Durchsage sitzt Dieter auf der anderen Seite."), 19: t("Neu: die Ablage. Chefpost gehört nach oben. Und zwei Plätze sind frei für alles, bei dem du unsicher bist."), 20: t("Neu: drei Zettel auf einmal. Der Prinz schreibt heute ununterbrochen."),
   21: t("Neu: Fotos, hinter denen ein Zahnrad steckt. Genau hinschauen."), 22: t("Neu: {0} hält die Uhr an. Und das Fax schickt alles zweimal, einmal davon in Grau. Grau ist nie echt, auch Oma nicht.", "IDLE"), 23: t("Neu: Papierpost von 1978. Und ein Adressbuch, in dem jemand umblättert."), 24: t("Endgegner! Der Großrechner ändert die Vorschriften, während du arbeitest. Drei Fehler verzeiht er, jeder heilt ihn."),
-  25: t("Neu: das übergelaufene Adressfeld. Zwei Empfänger ändern nichts, eine Menschenmenge ist Spam."), 26: t("Neu: ein Praktikant. Er stempelt schon mal vor. Er rät."), 27: t("Neu: Kettenbriefe. Nicht fressen, nicht weiterleiten: ab in die Ablage."), 28: t("Neu: Stromausfall. Du hast eine Lampe, und sie wandert."),
+  25: [t("Neu: das übergelaufene Adressfeld. Zwei Empfänger ändern nichts, eine Menschenmenge ist Spam."), t("Ab heute sind nur noch zwei Beschwerden frei.")], 26: t("Neu: ein Praktikant. Er stempelt schon mal vor. Er rät."), 27: t("Neu: Kettenbriefe. Nicht fressen, nicht weiterleiten: ab in die Ablage."), 28: t("Neu: Stromausfall. Du hast eine Lampe, und sie wandert."),
   29: t("Neu: ein Zettel, der einen anderen Zettel ungültig macht."), 30: t("Neu: die Speisekarte. Morgens, mittags und abends gilt etwas anderes."), 31: t("Neu: Betriebsprüfung. Solange der Prüfer schaut, zählt alles doppelt."), 32: t("Neu: Wind. Die Post hält nicht still."),
   33: t("Neu: Kaffeepause. Vier Sekunden geschenkt, danach kommt der ganze Bus auf einmal."), 34: t("Neu: Doktorhüte. Oma hat keinen. Und das Licht flackert, die Rechnung ist wohl auch von gestern."), 35: t("Neu: Zaubertinte. Nach zwei Sekunden ist sie weg."), 36: t("Endgegner! Der Wikingerchor übertönt alle Worte. Trau nur den Bildern. Zwei Fehler verzeiht er."),
 };
@@ -236,6 +236,7 @@ export class Round {
     return el("section", { className: "belt-orders", "aria-label": t("Dienstanweisung") }, el("div", { className: "belt-sheet" }, el("h3", { textContent: t("Dienstanweisung") }), el("div", { className: "belt-base" }, ...base),
       one.notes.length ? el("ol", {}, ...one.notes.map((name, i) => { const { text, joke, art, to } = note(name); return el("li", { className: `belt-${to}` }, el("i", { textContent: i + 1 }), el("span", { className: "belt-art" }, ...art.map(shapes => typeof shapes === "string" ? el("em", { textContent: shapes }) : pic(shapes)), el("em", { textContent: "→" }), goal(to)), el("b", { textContent: text }), el("small", { textContent: joke })); })) : null,
       one.notes.length > 1 ? el("p", { className: "belt-rule", textContent: t("Streiten sich zwei, gilt die höhere Nummer.") }) : null,
+      one.round === 10 ? el("p", { className: "belt-rule", textContent: t("Ab heute sind nur noch zwei Beschwerden frei.") }) : null,
       one.seats ? el("p", { className: "belt-rule", textContent: t("Unsicher? Nach oben in die Ablage.") }) : null, go));
   }
   begin() {
@@ -495,12 +496,12 @@ export class Round {
   }
   /** Woran es lag, und was man ändern kann */
   why() {
-    const { shift } = this, [worst] = Object.entries(shift.why).sort((a, b) => b[1] - a[1])[0] || [], rule = shift.notes.find(name => name === worst);
-    if (rule) return t("Meistens lag es an diesem Zettel: „{0}“.", note(rule).text);
-    if (worst === "oma") return t("Oma wurde gefressen. Mehrmals. Sie klebt Marken, schreibt mit der Hand und schreit.");
+    const { shift } = this, [worst, often = 0] = Object.entries(shift.why).sort((a, b) => b[1] - a[1])[0] || [], rule = shift.notes.find(name => name === worst);
+    if (shift.time <= 0) return t("Die Zeit war um. Nicht lesen, nur schauen: Das Bild in der Mitte sagt fast alles.");
+    if (rule && often > 1) return t("Meistens lag es an diesem Zettel: „{0}“.", note(rule).text);
+    if (worst === "oma") return often > 1 ? t("Oma wurde gefressen. Mehrmals. Sie klebt Marken, schreibt mit der Hand und schreit.") : t("Oma wurde gefressen. Sie klebt Marken, schreibt mit der Hand und schreit.");
     if (shift.complaints > shift.letters) return t("Zu viel echte Post gefressen. Im Zweifel erst schauen, wer schreibt.");
-    if (shift.time > 0) return t("Zu viel Spam ist durchgerutscht. Höchstens {0} dürfen es sein.", shift.spare);
-    return t("Die Zeit war um. Nicht lesen, nur schauen: Das Bild in der Mitte sagt fast alles.");
+    return t("Zu viel Spam ist durchgerutscht. Höchstens {0} dürfen es sein.", shift.spare);
   }
 
   // --- Zeichnen ---

@@ -168,7 +168,7 @@ export class Board {
     this.random = dice(seed);
     this.plan = lighter({ ...plan(k), ...change }, sides);
     const { spam, sorts, need, tight, boss, points, locks = 0, links = 1, masks = 0, dears = 0, spell } = this.plan;
-    Object.assign(this, { k, help, time: 0, balls: this.plan.balls + help + extra, fed: 0, score: 0, flying: [], state: "aim", events: [], fever: false, waiting: null, auto: null, again: 0, low: false, guide: 0, shot: null, shots: 0, missed: 0, best: 0, wished: false, triples: 0, titles: new Set(), eaten: {}, boss: null, rest: 0 });
+    Object.assign(this, { k, help, time: 0, balls: this.plan.balls + help + extra, fed: 0, score: 0, flying: [], state: "aim", events: [], fever: false, waiting: null, auto: null, again: 0, low: false, guide: 0, shot: null, shots: 0, missed: 0, burnt: 0, best: 0, wished: false, triples: 0, titles: new Set(), eaten: {}, boss: null, rest: 0 });
     this.burps = k < BURP ? 0 : Math.min(FULL, 1 + (sides.onion || 0));
     this.goal = points ? Math.round(points * (1 - help * .08)) : 0;
     if (boss) this.boss = { x: WIDE / 2, y: boss.y, vx: 0, vy: 0, half: 0, turn: 0, hp: Math.round(boss.hp * (1 - help * .06)), full: Math.round(boss.hp * (1 - help * .06)), away: false, risen: false, sore: -9, acts: 0 };
@@ -422,7 +422,7 @@ export class Board {
       one.when = this.time;
       ball.burn = 1;
       ball.gone = first && !this.fever;
-      this.shot.done ||= ball.gone;
+      this.shot.done ||= ball.gone; this.burnt += ball.gone;
       return this.tell(ball.gone ? "burnt" : "singed", { x: ball.x, y: ball.y });
     }
     if (one.hit || one.lock && this.time - one.when < .15) return undefined;

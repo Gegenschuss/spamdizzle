@@ -219,10 +219,23 @@ const TESTS = {
     const heaped = with_("messy"); heaped.heap = .5; assert.ok(heaped.boost > plain.boost); const papers = one => { let n = 0; for (let i = 0; i < 3000; i++) { n += one.step(.1).filter(({ kind, what }) => kind === "spawn" && what === "gold").length; if (one.waiting) one.finish(1); } return n; }; assert.ok(papers(with_("front")) > papers(middle({ firm: 6, part: .3 })) * 1.8);
   },
   async voting() {   // die Karte hält alles an, lässt sich mit einem Klick wählen, und wer sich nicht rührt, enthält sich
-    const v = await visit({ voted: false, firm: { ...middle({ firm: 7 }).save(Date.now()), scene: 12 } }); await run(400);
-    const choices = () => v.card()?.querySelectorAll(".clicker-pact"); assert.equal(choices().length, 2); choices()[1].click(); await run(100);
+    const v = await visit({ voted: false, firm: { ...middle({ firm: 7 }).save(Date.now()), scene: 12 } }); await run(1000);
+    const choices = () => v.card()?.querySelectorAll(".clicker-pact"); assert.equal(choices().length, 2); choices()[1].click(); await run(1000);
     assert.equal(v.last().pact.filter(Boolean).length, 1); assert.equal(choices().length, 2, "die zweite Versammlung wird nachgeholt");
     await run(33000); assert.equal(v.card(), null); assert.equal(v.last().pact.filter(Boolean).length, 2); v.halt.abort(); await run(50); v.gone();
+  },
+  /** Wer noch auf die Firma einhämmert, wenn die Karte kommt, wählt nichts aus Versehen, und was beschlossen ist, bleibt stehen, bis es gelesen ist */
+  async no_vote_by_accident() {
+    const v = await visit({ voted: false, firm: { ...middle({ firm: 4 }).save(Date.now()), scene: 12 } }), choices = () => v.card()?.querySelectorAll(".clicker-pact"), memo = () => { const one = v.root().querySelector(".clicker-memo"); return one.hidden ? "" : one.textContent; };
+    for (let i = 0; i < 8; i++) { choices()[0].click(); await run(150); } assert.equal(choices()?.length, 2, "gehämmert");
+    let stopped = 0; v.card().fire("keydown", { key: "Enter", repeat: true, preventDefault: () => { stopped++; } }); assert.equal(stopped, 1, "gehaltene Taste");
+    await run(800); choices()[1].click(); await run(500); assert.equal(v.card(), null); assert.match(memo(), /^Beschlossen/);
+    await run(6000); assert.doesNotMatch(memo(), /^Beschlossen/); assert.ok(memo().length > 20, "danach stellt sich die Firma vor"); v.halt.abort(); await run(50); v.gone();
+  },
+  async the_clerk_can_be_stopped() {   // nach der ersten Insolvenz kauft jemand von allein ein, also steht da, wie man das abstellt
+    const v = await visit({ firm: { ...middle({ firm: 13 }).save(Date.now()), scene: 12 } }), seen = new Set(); await run(500); v.root().querySelector(".clicker-door").click(); await run(800); v.yes(); await run(100); assert.equal(v.last().runs, 1);
+    for (let i = 0; i < 40; i++) { await run(500); const one = v.root().querySelector(".clicker-memo"); if (!one.hidden) seen.add(one.textContent); }
+    assert.ok([...seen].some(text => text.includes("schickt ihn in die Pause")), [...seen].join(" | ")); v.halt.abort(); await run(50); v.gone();
   },
   alphabet_soup() {   // ab Firma 10: Wer die Diebe laufen lässt, wird schneller, wer sie erwischt, bekommt Finderlohn. Neun gehen hinein, nach der Insolvenz ist der Topf leer.
     const run = (w, seconds, grab) => { const heard = {}; for (let i = 0; i < seconds * 10; i++) { for (const { kind } of w.step(.1)) heard[kind] = (heard[kind] || 0) + 1; if (w.waiting) w.finish(1); const one = w.things.find(({ kind }) => kind === "thief"); if (grab && one?.age > 1) w.grab(one); w.eaten = Math.min(w.eaten, w.whole * .5); } return heard; };
@@ -270,7 +283,7 @@ const TESTS = {
   async first_visit() {
     const v = await visit();
     assert.ok(v.card().textContent.includes("Dein Betrieb")); assert.deepEqual(v.scenes, [1]);
-    v.yes(); await run(2000);
+    await run(800); v.yes(); await run(2000);
     assert.equal(v.count(), 0); await run(16000);
     v.tiles()[0].click(); assert.equal(v.count(), 1); assert.equal(v.last().staff[0], 1);   // jeder Kauf wird gleich gespeichert
     fireWindow("keydown", { key: " ", target: v.field() }); await run(3000); fireWindow("keyup", { key: " " });
@@ -281,7 +294,7 @@ const TESTS = {
     const firm = middle().save(Date.now() - 8 * HOUR * 1000), v = await visit({ firm, mails: 7 });
     assert.ok(v.card().textContent.includes("Während du weg warst") && v.card().textContent.includes("7 echte Spammails"), v.card().textContent);
     assert.ok(v.last().money > firm.money && v.last().firm === firm.firm && v.last().mails === firm.mails + 7);
-    v.yes(); await run(500); v.halt.abort(); await run(50); v.gone();
+    await run(800); v.yes(); await run(500); v.halt.abort(); await run(50); v.gone();
     const soon = await visit({ firm: { ...firm, at: Date.now() - 20000 } }); assert.equal(soon.card(), null); soon.halt.abort(); await run(50); soon.gone();
     const ahead = await visit({ firm: { ...firm, at: Date.now() + 1e9 } }); assert.equal(ahead.card(), null); assert.ok(ahead.last().money < firm.money * 1.02, "Uhr zurück"); ahead.halt.abort(); await run(50); ahead.gone();
   },
@@ -292,10 +305,10 @@ const TESTS = {
     assert.ok(v.out?.won && v.out.stars >= 1 && v.out.stars <= 3 && v.out.score > 0 && v.out.score <= 1e7 && v.out.lines.length <= 3, JSON.stringify(v.out));
     assert.equal(v.rated.at(-1), v.out.stars); assert.ok(v.rated.slice(0, -2).includes(undefined)); v.gone();
     const again = await visit({ firm: v.last() });
-    await run(500); again.root().querySelector(".clicker-door").click(); assert.ok(again.card()); again.yes(); await run(3000);
+    await run(500); again.root().querySelector(".clicker-door").click(); assert.ok(again.card()); again.yes(); assert.ok(again.card(), "zu früh, das galt noch der Firma"); await run(800); again.yes(); await run(3000);
     assert.equal(again.last().runs, 1); assert.equal(again.last().firm, 1); assert.ok(again.last().sum >= v.last().sum); again.halt.abort(); await run(50); again.gone();
     // Ab der zweiten Insolvenz gibt es eine Auflage zur Wahl, und sie steht hinterher auf der Schlusskarte
-    const third = await visit({ firm: { ...v.last(), runs: 1 } }); await run(500); third.root().querySelector(".clicker-door").click(); third.yes(); await run(100);
+    const third = await visit({ firm: { ...v.last(), runs: 1 } }); await run(500); third.root().querySelector(".clicker-door").click(); await run(800); third.yes(); await run(800);
     const choice = third.root().querySelectorAll(".clicker-pact"); assert.equal(choice.length, 2); choice[1].click(); await run(3000); assert.equal(VOWS[third.last().vow - 1], "power"); third.halt.abort(); await run(50); third.gone();
     const kept = await visit({ firm: { ...middle({ runs: 2 }).save(Date.now()), firm: 12, part: .999999999, scene: 12, vow: 2 }, strength: 1 }); await run(12000); assert.ok(kept.out.lines.length <= 3 && kept.out.lines[2].includes("Stromausfall"), JSON.stringify(kept.out)); assert.equal(kept.last().vows, 2); kept.gone();
   },
@@ -312,12 +325,13 @@ const TESTS = {
     assert.ok(v.card()?.textContent.includes("10 Minuten"), v.card()?.textContent); assert.ok(v.last().money > money);
     // Liegt beim Weggehen eine Karte darüber, wird die Zeit gutgeschrieben, sobald sie weg ist
     const had = v.last().money; let ahead = 1200000; document.hidden = true; await run(200); Date.now = () => real() + ahead; document.hidden = false; await run(200);
-    ahead += 3600000; await run(200); v.yes(); await run(300); Date.now = real;
+    ahead += 3600000; await run(200); await run(800); v.yes(); await run(300); Date.now = real;
     assert.ok(v.card()?.textContent.includes("70 Minuten"), v.card()?.textContent); assert.ok(v.last().money > had * 1.0001); v.halt.abort(); await run(50); v.gone();
   },
-  shop_beside_the_stage() {   // Telefon quer: Das Regal steht neben der Bühne. Schneidet die ab, was übersteht, kann man nichts kaufen.
-    const css = readFileSync(new URL("../spamdizzle/static/game.css", import.meta.url), "utf8"), side = css.split("@media").find(part => part.includes(".clicker-shop { left: calc(100%"));
-    assert.ok(/\.clicker-root \{[^}]*overflow: visible/.test(side) && /\.arena:has\(\.clicker-root\) \{[^}]*overflow: visible/.test(side));
+  shop_beside_the_stage() {   // Telefon quer: Das Regal steht neben der Bühne, und die Nachrichten stehen überall außerhalb. Schneidet die Bühne ab, was übersteht, kann man nichts kaufen und nichts lesen.
+    const css = readFileSync(new URL("../spamdizzle/static/game.css", import.meta.url), "utf8"), [root] = css.match(/^\.clicker-root \{[^}]*/m);
+    assert.ok(!root.includes("overflow") && /^\.arena:has\(\.clicker-root\) \{ overflow: visible/m.test(css) && css.includes(".clicker-shop { left: calc(100%"));
+    for (const [rule] of css.matchAll(/\.clicker-memo \{[^}]*/g)) assert.ok(/(left|bottom): calc\(100% \+/.test(rule), "über den Leuten: " + rule);
   },
   sources_are_clean() {
     for (const name of ["clicker.js", "clicker-view.js", "clicker-crowd.js", "clicker-firms.js"]) {

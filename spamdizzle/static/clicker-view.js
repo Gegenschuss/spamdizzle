@@ -17,7 +17,7 @@ const LOG = {
 };
 const HAPPY = "#7fe0a8", OUCH = "#ff8fa8", TAR = "#5a4a5e", LAWN = "#7fce8a", ROAD = 420, BAR = 527;
 const KEYS = "1234567890opl", CASTS = { IDLE: "i", EXPUNGE: "e", SEARCH: "f" }, AMOUNTS = [1, 10, Infinity];
-const NAP = 5, CARD = 120, STORE = 2, THINK = 30, END = 3.6;   // ab so vielen Sekunden zählt ein verdeckter Tab als Abwesenheit, ab so vielen gibt es dazu eine Karte, so oft wird gespeichert, so lange dauert die Bedenkzeit der Betriebsversammlung und so lange der Schluss
+const NAP = 5, CARD = 120, STORE = 2, THINK = 30, CALM = .7, END = 3.6;   // ab so vielen Sekunden zählt ein verdeckter Tab als Abwesenheit, ab so vielen gibt es dazu eine Karte, so oft wird gespeichert, so lange dauert die Bedenkzeit der Betriebsversammlung und so lange der Schluss
 
 /** Vier Kulissen: Neustadt, Kurpark, 1978 und das Café von 1970 */
 const SKY = [["#ffe9c4", "#ffd08a", "#ffc06a", TAR], ["#e2f6e6", "#b9e6c3", LAWN, "#e9d3a4"], ["#8a4a1c", "#c9762f", "#e79a45", "#4d2a12"], ["#c9efe2", "#9ccfba", "#fff6f2", "#c8435c"]];
@@ -105,7 +105,7 @@ export async function play(stage, k, g) {
   // --- Was fliegt und leuchtet ---
   let words = [], clock = 0, shake = 0, squash = 0, stab = 0, mouth = 0, glad = 0, sad = 0, shown = 0, chatter = -9, told = "", memoOff = 0, later = null, keyed = false, numberAt = 0, heardAt = 0, boomAt = 0, pushed = null, rain = 0, slow = 16, amount = 1;
   let loot = "";   // der Buchstabe, der gerade weggetragen wird
-  let proud = "";   // die Auflage, die gerade erfüllt wurde
+  let proud = "", light = false, opening = false, asked = 0, opened = 0;   // die Auflage, die gerade erfüllt wurde. Ob die Firma sich noch vorstellen muss. Seit wann eine Karte offen ist
   let dearer = false;   // eben ist alles tausendmal so teuer geworden
   let slide = 1, gone = 0, halt = 0, stored = 0, finished = false, left = false, vote = null;   // wie weit die Firma hereingerutscht ist, wie lange noch Trümmer statt Firma, wie viele Karten und Szenen offen sind
   const say = (kind, sure = false) => { if (!sure && clock - chatter < 7) return; chatter = clock; g.say(g.some(LINES[kind])); };
@@ -145,8 +145,8 @@ export async function play(stage, k, g) {
       if (kind === "gift") { crowd.gift(one.name); if (one.name === "viking") word(w.spot[0] + rand(-50, 50), w.spot[1] + rand(10, 70), t("DOSE!"), { size: 46, fill: OUCH, rise: 0, stamp: true }); else word(one.name === "cannon" ? 540 : 470, FLOOR - 96, "+" + short(one.much), { size: 24, fill: GOLD }); if (one.name !== "three") noise.boom(.4); }
       if (kind === "floor") { shake = calm ? 0 : 1; crowd.crash(16 + 80 * crowd.wild); noise.boom(.6); noise.star(Math.min(3, one.floor)); word(HOME[0], 250, one.last ? w.sale ? t("Alles muss rein!") : w.last_ ? t("Letzte Etage: ×2!") : t("Letzte Etage!") : t("Etage leer!"), { size: 46, fill: GOLD, long: 1.1 }); say(one.last ? w.sale ? "sale" : "last" : "floor", one.last && w.sale); if (one.last && !w.memo && !w.block) note(MEMO.last); }
       if (kind === "buy") hired(one);
-      if (kind === "copy") word(WIDE / 2, 400, t("{0} gratis dazu", one.free), { size: 28, fill: HAPPY });
-      if (kind === "build") { one.kind = one.what; noise.magic(); glad = 1; crowd.glitter(WIDE / 2, 380, 30, 1.2); word(WIDE / 2, 376, titleOf(one), { size: 36, fill: GOLD, long: 1.6, rise: 30 }); word(WIDE / 2, 410, effectOf(one), { size: 24, long: 1.6, rise: 30 }); }
+      if (kind === "copy") word(WIDE / 2, 176, t("{0} gratis dazu", one.free), { size: 28, fill: HAPPY });
+      if (kind === "build") { one.kind = one.what; noise.magic(); glad = 1; crowd.glitter(WIDE / 2, 380, 30, 1.2); aside(effectOf(one), 3, titleOf(one)); }
       if (kind === "gold") { noise.magic(); glad = 1.2; crowd.glitter(one.x, one.y, 40, 1.4); word(one.x, one.y, t("Turbo ×3!"), { size: 42, fill: GOLD, long: 1.1 }); say("gold"); }
       if (kind === "frenzy") { noise.magic(); noise.cheer(1); glad = 1.5; shake = calm ? 0 : .6; crowd.glitter(w.link[0], w.link[1], 50, 1.5); word(WIDE / 2, 230, t("Klickrausch ×2!"), { size: 52, fill: GOLD, long: 1.4, rise: 20 }); }
       if (kind === "fake") { noise.refuse(); sad = 1.2; word(one.x, one.y, t("Abo-Falle!"), { size: 38, fill: OUCH, long: 1.2 }); say("fake", true); }
@@ -178,7 +178,7 @@ export async function play(stage, k, g) {
       if (kind === "cast") { obstacle(); if (one.spell === "EXPUNGE") { shake = calm ? 0 : 1; crowd.crash(60 + 40 * one.strength); noise.boom(1 + one.strength * .3); } else noise.magic(); }
       if (kind === "ready") { noise.tick(); bump(spells[one.spell]); }
       if (kind === "fall") {
-        gone = calm ? .8 : 1.7; slide = 0; shake = calm ? 0 : 1; glad = 2; wall.hidden = memo.hidden = true; later = null;
+        gone = calm ? .8 : 1.7; slide = 0; shake = calm ? 0 : 1; glad = 2; wall.hidden = memo.hidden = true; later = null; opening = false;
         crowd.blast(Math.min(1, .3 + one.firm / 15 + one.strength * .15)); noise.boom(1.5); noise.cheer(2);
         word(WIDE / 2, 230, t("Pleite!"), { size: 74, fill: GOLD, long: 1.6, rise: 20 }); word(WIDE / 2, 300, "+" + short(one.loot), { size: 34, fill: HAPPY, long: 1.6, rise: 20 });
         say(one.firm === LAST ? "won" : "fall", true); g.nibble?.(w.soup); finished ||= one.firm === LAST; store();
@@ -186,7 +186,7 @@ export async function play(stage, k, g) {
       }
       if (kind === "pact") { noise.stamp(); glad = 1.5; const [name, what] = PACT[one.what]; word(WIDE / 2, 230, name, { size: 44, fill: GOLD, long: 1.8, rise: 20 }); note(what, 5, t("Beschlossen: {0}", name)); }
       if (kind === "bankrupt") { crowd.folk = []; crowd.blast(1); noise.boom(1.5); noise.shuffle(); g.nibble?.(0); gone = calm ? .8 : 1.7; slide = 0; say(w.vow ? "oath" : "again", true); staff(); }
-      if (kind === "kept") { proud = VOW[one.what][0]; word(WIDE / 2, 360, t("Auflage erfüllt!"), { size: 40, fill: GOLD, long: 2, rise: 20 }); noise.cheer(3); say("kept", true); }
+      if (kind === "kept") { proud = one.what; word(WIDE / 2, 360, t("Auflage erfüllt!"), { size: 40, fill: GOLD, long: 2, rise: 20 }); noise.cheer(3); say("kept", true); }
     }
   }
   const bump = node => { if (!node) return; node.classList.remove("clicker-bought"); void node.offsetWidth; node.classList.add("clicker-bought"); };
@@ -197,7 +197,7 @@ export async function play(stage, k, g) {
     const name = STAFF[who], passed = TIERS.filter(n => from < n && to >= n).pop();
     noise.cash(); bump(tiles[who]); crowd.hire(name, to);
     if (!from) { noise.born(); note(GEAR[name][1], 5, GEAR[name][0]); }
-    if (from < TIERS[0] && to >= TIERS[0]) { noise.cheer(1); note(TROUPE[name], 5, `${to} × ${GEAR[name][0]}`); } else if (passed) { noise.born(); word(WIDE / 2, 376, `${to} × ${GEAR[name][0]}`, { size: 38, fill: GOLD, long: 1.5 }); }
+    if (from < TIERS[0] && to >= TIERS[0]) { noise.cheer(1); note(TROUPE[name], 5, `${to} × ${GEAR[name][0]}`); } else if (passed) { noise.born(); aside(GEAR[name][1], 3, `${to} × ${GEAR[name][0]}`); }
   }
 
   // --- Regal, Rundmail, Schikanen ---
@@ -268,10 +268,12 @@ export async function play(stage, k, g) {
     set(door, "hidden", !w.won || gone > 0); mark(root, "clicker-won", w.won);
   }
   function note(words, long = 4, from = t("An: alle. Cc: du (versehentlich)")) {
-    if (!wall.hidden) return;
+    light = false;
     memo.replaceChildren(el("small", { textContent: from }), el("b", { textContent: words }));
     memo.hidden = false; memoOff = clock + long;
   }
+  /** Beiwerk zum Einkauf: Verdrängt nichts, was man wissen muss */
+  function aside(words, long, from) { if (memo.hidden || light) { note(words, long, from); light = true; } }
   /** Was die Firma dazwischenschiebt, liegt unten vor den Leuten. Nichts davon hält Klicks oder Käufe auf. */
   function obstacle(news) {
     const { block } = w;
@@ -293,11 +295,14 @@ export async function play(stage, k, g) {
     if (keyed) wall.focus({ preventScroll: true });
   }
   /** Eine Karte über dem Spiel, solange steht alles. -> welcher Knopf es war */
+  /** Was sich nicht zurücknehmen lässt, soll niemand aus Versehen wählen: Klicks, die noch der Firma galten, zählen nicht, und eine gehaltene Taste auch nicht */
+  const present = first => { asked = opened = clock; card.hidden = false; card.scrollTop = 0; (first || card).focus({ preventScroll: true }); }, meant = choose => () => { if (clock - asked >= CALM) choose(); else asked = Math.min(opened + 2, Math.max(asked, clock - CALM / 2)); };   // wer noch hämmert, muss erst kurz aufhören
+  card.tabIndex = -1; on(card, "keydown", event => { if (event.repeat && (event.key === " " || event.key === "Enter")) event.preventDefault(); });
   const ask = (title, body, ...buttons) => new Promise(done => {
     halt++; drop();
-    const nodes = buttons.map((words, i) => el("button", { type: "button", className: i ? "clicker-no" : "clicker-yes", textContent: words, on: { click: () => { halt--; card.hidden = true; card.replaceChildren(); canvas.focus({ preventScroll: true }); done(i); } } }));
+    const nodes = buttons.map((words, i) => el("button", { type: "button", className: i ? "clicker-no" : "clicker-yes", textContent: words, on: { click: meant(() => { halt--; card.hidden = true; card.replaceChildren(); canvas.focus({ preventScroll: true }); done(i); }) } }));
     card.setAttribute("aria-label", title);
-    card.replaceChildren(el("h3", { textContent: title }), ...body, el("div", {}, ...nodes)); card.hidden = false; nodes[0].focus({ preventScroll: true });
+    card.replaceChildren(el("h3", { textContent: title }), ...body, el("div", {}, ...nodes)); present(nodes[0]);
   });
   const line = words => el("p", { textContent: words });
   /** Betriebsversammlung: zwei Vereinbarungen, eine gilt. Wer sich nicht rührt, enthält sich, dann entscheidet Oma. */
@@ -309,10 +314,10 @@ export async function play(stage, k, g) {
       halt--; vote = null; card.hidden = true; card.replaceChildren(); mark(card, "clicker-meet", false); canvas.focus({ preventScroll: true });
       act(() => w.vote(i)); store(); meet().then(done);   // wer mit einem alten Betrieb kommt, holt nach
     };
-    const nodes = agenda.map((one, i) => el("button", { type: "button", className: "clicker-pact", on: { click: () => end(i) } }, icon(PACT[one][2], 96), el("b", { textContent: PACT[one][0] }), el("span", { textContent: PACT[one][1] })));
+    const nodes = agenda.map((one, i) => el("button", { type: "button", className: "clicker-pact", on: { click: meant(() => end(i)) } }, icon(PACT[one][2], 96), el("b", { textContent: PACT[one][0] }), el("span", { textContent: PACT[one][1] })));
     vote = () => { const rest = until - clock; bar.style.width = `${Math.max(0, rest / THINK * 100)}%`; if (rest <= 0) { end(0); later = { at: clock + 5.2, words: t("Enthaltung zählt als Ja. Oma hat für dich abgestimmt."), from: t("Protokoll") }; } };   // erst steht da, was beschlossen wurde
     mark(card, "clicker-meet", true); card.setAttribute("aria-label", t("Betriebsversammlung"));
-    card.replaceChildren(el("h3", { textContent: t("Betriebsversammlung") }), line(t("Worauf einigt ihr euch? Es gilt bis zur Insolvenz.")), el("div", {}, ...nodes), el("div", { className: "clicker-clock" }, bar)); card.hidden = false; nodes[0].focus({ preventScroll: true });
+    card.replaceChildren(el("h3", { textContent: t("Betriebsversammlung") }), line(t("Worauf einigt ihr euch? Es gilt bis zur Insolvenz. Wer schweigt, bekommt die linke Karte.")), el("div", {}, ...nodes), el("div", { className: "clicker-clock" }, bar)); present();
   });
   async function broke() {
     if (!w.won || halt) return;
@@ -328,9 +333,9 @@ export async function play(stage, k, g) {
     if (!terms.length) { done(""); return; }
     halt++; drop();
     const end = what => { halt--; card.hidden = true; card.replaceChildren(); mark(card, "clicker-meet", false); canvas.focus({ preventScroll: true }); done(what); };
-    const nodes = terms.map(one => el("button", { type: "button", className: "clicker-pact", on: { click: () => end(one) } }, icon(VOW[one][3], 96), el("b", { textContent: VOW[one][0] }), el("span", { textContent: VOW[one][1] }), el("em", { textContent: VOW[one][2] })));
+    const nodes = terms.map(one => el("button", { type: "button", className: "clicker-pact", on: { click: meant(() => end(one)) } }, icon(VOW[one][3], 96), el("b", { textContent: VOW[one][0] }), el("span", { textContent: VOW[one][1] }), el("em", { textContent: VOW[one][2] })));
     mark(card, "clicker-meet", true); card.setAttribute("aria-label", t("Auflage vom Insolvenzverwalter"));
-    card.replaceChildren(el("h3", { textContent: t("Auflage vom Insolvenzverwalter") }), line(t("Wer freiwillig verzichtet, hat hinterher für immer mehr davon. Es gilt, bis alle zwölf Firmen weg sind.")), el("div", {}, ...nodes), el("button", { type: "button", className: "clicker-no", textContent: t("Ohne Auflage"), on: { click: () => end("") } })); card.hidden = false; nodes[0].focus({ preventScroll: true });
+    card.replaceChildren(el("h3", { textContent: t("Auflage vom Insolvenzverwalter") }), line(t("Verzicht bis zur zwölften Pleite, Lohn für immer.")), el("button", { type: "button", className: "clicker-no", textContent: t("Ohne Auflage"), on: { click: meant(() => end("")) } }), el("div", {}, ...nodes)); present();
   });
   /** Der Rahmen drosselt selbst. Sterne gibt es, sobald alle zwölf weg sind. */
   const early = from > Date.now() && from - Date.now() < 864e5 ? from : 0;   // Wer die Uhr zurückdreht, bekommt die Zeit nicht zweimal
@@ -504,7 +509,7 @@ export async function play(stage, k, g) {
   on(canvas, "pointerdown", event => {
     if (event.button || halt) return;
     event.preventDefault(); canvas.focus({ preventScroll: true }); canvas.setPointerCapture?.(event.pointerId); noise.open(); keyed = false;
-    w.at = place(event); if (!act(() => w.press()) && w.sworn("hands") && !w.show && memo.hidden) note(t("Finger weg, laut Auflage. Dieter kommt zurecht."), 3, VOW.hands[0]); hands.set(event.pointerId, w.at); point();
+    w.at = place(event); if (!act(() => w.press()) && w.sworn("hands") && !w.show) { if (memo.hidden) note(t("Finger weg, laut Auflage. Dieter kommt zurecht."), 3, VOW.hands[0]); else word(...w.at, VOW.hands[0], { size: 26, fill: OUCH }); } hands.set(event.pointerId, w.at); point();
   });
   on(canvas, "pointermove", event => { if (hands.has(event.pointerId)) { hands.set(event.pointerId, place(event)); point(); } });
   for (const kind of ["pointerup", "pointercancel"]) on(canvas, kind, event => { hands.delete(event.pointerId); point(); });
@@ -562,7 +567,8 @@ export async function play(stage, k, g) {
     /** Eine neue Firma stellt sich vor, und was es ab ihr gibt */
     const introduce = () => {
       const fresh = w.runs ? [] : Object.keys(NEWS).filter(key => SINCE[key] === w.firm).map(key => NEWS[key]);
-      note(me.how, 6, me.name);
+      if (memo.hidden) note(me.how, 6, me.name); else opening = true;   // erst steht da, was beschlossen wurde
+      if (w.runs === 1 && w.firm === 1) fresh.push(t("Der Prokurist kauft jetzt von allein ein. Der Knopf mit seinem Gesicht schickt ihn in die Pause."));
       queue.push(...fresh);
       if (dearer) { dearer = false; noise.cash(); word(WIDE / 2, 300, t("Inflation!"), { size: 64, fill: GOLD, long: 2, rise: 20 }); word(WIDE / 2, 356, t("Alles mal tausend!"), { size: 34, fill: CREAM, long: 2, rise: 20 }); say("rise", true); }
       if (w.sale) { queue.push(t("Räumungsverkauf im Hintern! Schlagzeilen im Dutzend, und auf jeder Etage ist etwas los.")); }
@@ -609,7 +615,7 @@ export async function play(stage, k, g) {
       if (wild > .25 && !gone && (rain += dt * wild * (calm ? 2 : 14)) > 1) { rain = 0; word(rand(140, 560), rand(180, 400), "+" + short(w.flow * rand(.04, .3)), { size: g.some([18, 22, 26, 32]), fill: g.some([CREAM, GOLD, HAPPY]), rise: -70, long: .9 }); }   // Zahlenregen
       shake = Math.max(0, shake - dt * 3); squash = Math.max(0, squash - dt * 9); stab = Math.max(0, stab - dt * 8); mouth = Math.max(0, mouth - dt); glad = Math.max(0, glad - dt); sad = Math.max(0, sad - dt);
       if (!memo.hidden && clock > memoOff) memo.hidden = true;
-      if (memo.hidden && wall.hidden && !gone && !halt && !w.memo) { if (later && clock > later.at) { note(later.words, 5, later.from); later = null; } else if (!later && queue.length) note(queue.shift(), 6, t("Gut zu wissen")); }
+      if (memo.hidden && wall.hidden && !gone && !halt && !w.memo) { if (later && clock > later.at) { note(later.words, 5, later.from); later = null; } else if (!later && opening) { opening = false; note(me.how, 6, me.name); } else if (!later && queue.length) note(queue.shift(), 6, t("Gut zu wissen")); }
       if (gone > 0) { gone -= dt; if (gone <= 0) { gone = 0; if (finished) { resolve(true); return; } slide = 0; enter(); staff(); obstacle(); scene().then(meet).then(() => { if (!left) introduce(); }); } } else if (!halt) slide = Math.min(1, slide + dt * 1.4);
       if (mails && !busy && !halt) { feed(mails); mails = 0; }
       if (backdrop) draw(dt);
@@ -624,5 +630,5 @@ export async function play(stage, k, g) {
   watch?.disconnect(); for (const off of undo) off(); g.nibble?.(0); drawing++; root.remove(); sheets.clear(); tags.clear(); soon = null;
   if (!done) return null;
   const minutes = Math.round(w.time / 60);
-  return { won: true, stars: w.medal, score: w.score, lines: [t("Zwölf Firmen in {0} Minuten, mit {1} Helfern auf der Lohnliste.", number.format(minutes), number.format(w.many)), t("Macht zusammen {0} {1}. Der Automat nimmt nur einzeln an.", digits(w.sum), unit(w.sum)), proud ? t("Auflage „{0}“ erfüllt, das sind {1} von {2}. Ab dem nächsten Betrieb hast du für immer etwas davon.", proud, VOWS.filter(name => w.did(name)).length, VOWS.length) : w.runs ? t("Insolvenzen bisher: {0}. Das Gericht grüßt mit Vornamen.", number.format(w.runs)) : t("Wer jetzt weitermacht, kann Insolvenz anmelden und noch einmal schneller pleitegehen lassen.")] };
+  return { won: true, stars: w.medal, score: w.score, lines: [t("Zwölf Firmen in {0} Minuten, mit {1} Helfern auf der Lohnliste.", number.format(minutes), number.format(w.many)), t("Macht zusammen {0} {1}. Der Automat nimmt nur einzeln an.", digits(w.sum), unit(w.sum)), proud ? `${t("Auflage „{0}“ erfüllt, das sind {1} von {2}.", VOW[proud][0], VOWS.filter(name => w.did(name)).length, VOWS.length)} ${VOW[proud][2]}` : w.runs ? t("Insolvenzen bisher: {0}. Das Gericht grüßt mit Vornamen.", number.format(w.runs)) : t("Wer jetzt weitermacht, kann Insolvenz anmelden und noch einmal schneller pleitegehen lassen.")] };
 }

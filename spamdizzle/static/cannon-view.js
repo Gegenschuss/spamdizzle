@@ -56,7 +56,7 @@ const FRESH = {
   6: t("Neu: Bauchgrummeln. Ab jetzt bleibt nicht mehr alles an seinem Platz."), 7: t("Neu: Der rote Knopf „Abbestellen“ bringt viele Kalorien und steht nach jedem Klops woanders."), 8: t("Neu: Gesucht! Oben links steht, was ein einziger Klops erwischen soll. Das bringt einen Klops und eine Zeile fürs Album."), 9: t("Neu: harte Brocken. Die gehen nie kaputt."),
   10: t("Neu: {0} zeigt ein paar Klopse lang, wohin es geht.", "SEARCH"), 11: t("Neu: getarnter Spam. Er sieht aus wie Post, zuckt aber verdächtig. Ein Treffer in der Nähe entlarvt ihn."), 14: t("Neu: Rettungsringe. Sie schleudern den Klops mit Schwung zurück."),
   16: t("Neu: Den Spam schreibst du jetzt selbst."), 15: t("Neu: {0} macht aus einem Klops mehrere.", "COPY"), 19: t("Neu: Strudel. Sie ziehen den Klops zu sich."), 20: t("Neu: {0} hebt den Klops noch einmal nach oben.", "MOVE"), 22: t("Neu: Wackelkontakt. Was gerade blass ist, lässt den Klops durch."),
-  23: t("Neu: Pakete mit zwei Schlössern. Der Zoll war gründlich."), 25: t("Neu: {0} zieht den Klops zum Spam.", "FETCH"), 26: t("Neu: Omas Briefe. Wer direkt darauf zielt, verliert einen Klops. Abpraller zählen nicht."), 27: t("Neu: Newsletter. Trifft ein Klops keinen Spam, leitet sich einer weiter."),
+  23: t("Neu: doppelte Schlösser, also drei Treffer. Der Zoll war gründlich."), 25: t("Neu: {0} zieht den Klops zum Spam.", "FETCH"), 26: t("Neu: Omas Briefe. Wer direkt darauf zielt, verliert einen Klops. Abpraller zählen nicht."), 27: t("Neu: Newsletter. Trifft ein Klops keinen Spam, leitet sich einer weiter."),
   28: t("Neu: dicke Luft. Wo ein Klops fliegt, reißt sie kurz auf."), 29: t("Neu: Rohrpost. Hier hinein, dort wieder hinaus."), 30: t("Neu: die Firewall. Direkt hineingeschossen verkohlt der Klops, abgeprallt wird er nur heiß."),
 };
 const GUARD = { 12: t("Endgegner! Jede Kalorie tut ihm weh. Nach jedem dritten Klops flackert er kurz weg, dann fliegt alles durch ihn hindurch."), 24: t("Endgegner! Jede Kalorie tut ihm weh. Nach jedem dritten Klops versteckt er sich hinter Beipackzetteln."),
@@ -76,7 +76,7 @@ const BASICS = t("Ziele und lass los. Alles Helle ist Spam."), LAST_TWO = t("Die
 /** Für die Karte vor dem Level. basics: was wissen muss, wer noch nie hier war. wish: Bilder der gesuchten Betreffzeile, kann leer sein. per: so viele Klopse bringt eine Hilfe aus dem Vorrat */
 export function brief(k) {
   const one = plan(k), { need, triples, titles, points, boss } = one;
-  return { count: one.balls, label: t("Klopse"), per: 2, aims: aimsOf(one), wish: wishOf(one).map(sort => SIGN[sort]), fresh: k === BURP ? [FRESH[k], t("Neu: der Rülpser. Tippe kurz, während der Klops fällt, und Dieter pustet kräftig dagegen. Einer ist immer da, ein Dreier bringt noch einen.")] : FRESH[k], basics: BASICS, keys: t("Tastatur: Pfeile zielen, Leertaste schießt."), how: boss ? GUARD[k] : k === 1 ? sentences(BASICS, LAST_TWO) : need ? t("Nur die bestellten Sorten zählen. Nach jedem Klops kommt etwas nach.") :
+  return { count: one.balls, label: t("Klopse"), per: 2, aims: aimsOf(one), wish: need ? [] : wishOf(one).map(sort => SIGN[sort]), fresh: k === BURP ? [FRESH[k], t("Neu: der Rülpser. Tippe kurz, während der Klops fällt, und Dieter pustet kräftig dagegen. Einer ist immer da, ein Dreier bringt noch einen.")] : FRESH[k], basics: BASICS, keys: t("Tastatur: Pfeile zielen, Leertaste schießt."), how: boss ? GUARD[k] : k === 1 ? sentences(BASICS, LAST_TWO) : need ? t("Nur die bestellten Sorten zählen. Nach jedem Klops kommt etwas nach.") :
     triples ? t("Triff drei Gleiche mit einem einzigen Klops, so oft es oben steht.") : titles ? t("Schreib {0} verschiedene Betreffzeilen. Zwei Sorten oder drei Gleiche mit einem einzigen Klops ergeben eine. Doppelte zählen nicht.", titles) : points ? t("Sammle Kalorien. Je mehr ein einziger Klops erwischt, desto mehr zählt jeder Treffer.") : k === SPICED ? sentences(t("Würze: Je weniger Spam übrig ist, desto mehr zählt jeder Treffer."), LAST_TWO) : sentences(t("Friss den Spam, bevor dir die Klopse ausgehen."), LAST_TWO) };
 }
 
@@ -505,7 +505,7 @@ export class Round {
     if (board.state === "lost") {
       this.sound("lose");
       this.say("lost");
-      const more = await (this.g.more?.(t("Klopse")) ?? 0);
+      const more = await (this.g.more?.(t("Klopse"), this.why()) ?? 0);
       if (this.gone) return;
       if (more > 0) { board.more(more); this.mood = ""; this.aimed(); this.canvas.focus({ preventScroll: true }); return; }
     }
@@ -515,6 +515,7 @@ export class Round {
   /** Woran es lag, und was man ändern kann. Das erste, was zutrifft */
   why() {
     const { board } = this, { need, triples, titles, points } = board.plan, open = number.format(board.left.reduce((a, b) => a + b, 0)), rest = board.pegs.filter(one => one.kind === "spam" && !one.gone);
+    if (board.burnt > 1 && board.burnt >= board.missed) return t("{0} Klopse sind in der Firewall verkohlt. Direkt hinein geht nicht, abgeprallt schon.", board.burnt);
     if (board.missed > 1) return t("{0} Klopse gingen ganz daneben. Ziel auf Stifte, hinter denen noch mehr hängt.", board.missed);
     if (board.boss) return t("Kalorien, die gegen den Endgegner fehlten: {0}. Triff erst Spam und dann ihn, das tut doppelt weh.", open);
     if (triples) return t("Dreier, die noch fehlten: {0}. Ziel dorthin, wo Gleiches dicht beieinanderhängt.", open);

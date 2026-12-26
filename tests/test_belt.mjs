@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 globalThis.document = { documentElement: { lang: "de", dataset: {}, classList: { contains: () => false } } };   // belt-view.js braucht beim Laden nur die Sprache
 const { BOOKS, CHARGE, EAT, GOLD, HOLD, HOUSE, LAST, NEWS, NOTES, NUGGETS, PASS, SEATS, SICK, SPAM, STEPS, Shift, bars, grade, judge, plan, read, roster } = await import("../spamdizzle/static/belt.js");
 const { FACE, MOTIF, SPOT, TAIL, WEAR, because, describe, dress, note, target } = await import("../spamdizzle/static/belt-mails.js");
-const { brief, paper } = await import("../spamdizzle/static/belt-view.js");
+const { Round, brief, paper } = await import("../spamdizzle/static/belt-view.js");
 const { FIRST, LETTERS, next } = await import("../spamdizzle/static/granny.js");
 const { dice } = await import("../spamdizzle/static/match.js");
 
@@ -247,13 +247,21 @@ const tests = {
   words() {
     for (const k of [...ALL, ...ENDLESS.slice(0, 3)]) {
       const { how, count, label, per, aims, fresh } = brief(k), one = plan(k);
-      assert.ok(how.length > 20 && count === one.time && label === "Sekunden" && per > 0, named(k)); assert.ok(aims.length === 1 && aims[0][0] && Array.isArray(aims[0][1][0]) && aims[0][2] === one.goal, named(k)); assert.ok(fresh === undefined || fresh.startsWith("Neu: ") || fresh.startsWith("Endgegner! "), named(k));
+      assert.ok(how.length > 20 && count === one.time && label === "Sekunden" && per > 0, named(k)); assert.ok(aims.length === 1 && aims[0][0] && Array.isArray(aims[0][1][0]) && aims[0][2] === one.goal, named(k)); const [news] = [fresh].flat(); assert.ok(news === undefined || news.startsWith("Neu: ") || news.startsWith("Endgegner! "), named(k));
       for (const text of [...one.plain, ...one.lure, ...one.held]) for (let n = 0; n < 3; n++) { const mail = { ...read(text), n, text }, { name, subject } = dress(mail, one); [, , mail.note] = judge(mail, one.notes); assert.ok(name && subject && subject.length < 30 && describe(mail, true).length > 5 && because(mail), text); }
     }
     for (const name of [...Object.keys(NOTES), "flip", "coffee", "audit"]) { const { text, art } = note(name); assert.ok(text.length <= 38 && art.length, `${name}: ${text.length}`); for (const one of art) assert.ok(typeof one === "string" || typeof (one.on || one.sign || one)[0][0] === "string", `${name}: Zeichnung`); }
     assert.ok([EAT, PASS, HOLD].every(way => Array.isArray(target(way)))); assert.ok(Object.keys(WEAR).length === 2 && ALL.every(k => !SPOT[plan(k).name] || SPOT[plan(k).name].length));
   },
   /** Dumme Strategien gewinnen nicht. Ab Level 6 reicht das Motiv allein nicht mehr, ab Level 10 auch das Bauchgefühl nicht */
+  /** Die Schlusskarte nennt den Grund, an dem es wirklich lag */
+  blames_the_right_thing() {
+    const why = shift => Round.prototype.why.call({ shift: { notes: ["pills"], complaints: 0, letters: 3, missed: 0, spare: 2, time: 9, why: {}, ...shift } });
+    assert.match(why({ time: 0, why: { oma: 3, pills: 2 } }), /^Die Zeit war um/);
+    assert.match(why({ why: { pills: 2 } }), /^Meistens lag es an diesem Zettel/); assert.doesNotMatch(why({ missed: 3, why: { pills: 1 } }), /Zettel/);
+    assert.match(why({ why: { oma: 2 } }), /Mehrmals/); assert.match(why({ why: { oma: 1 } }), /^Oma wurde gefressen\. Sie/);
+    assert.match(why({ complaints: 4 }), /^Zu viel echte Post/); assert.match(why({ missed: 3 }), /^Zu viel Spam/);
+  },
   dumb() {
     for (const k of ALL) for (const bot of ["left", "right", ...k > 1 ? ["turns"] : [], ...k > 5 ? ["motif"] : [], ...k > 9 ? ["gut"] : []]) assert.ok(wins(k, bot, 12) < .26, `${named(k)}: ${bot}`);
   },

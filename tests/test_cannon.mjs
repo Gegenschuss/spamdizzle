@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 globalThis.document = { documentElement: { lang: "de", dataset: {}, classList: { contains: () => false } } };   // cannon-view.js braucht beim Laden nur die Sprache
 const { BALL, BODY, BURP, Board, CLASSICS, FULL, HIGH, LAST, MOUTH, PEG, SINCE, SLOTS, THICK, WIDE, WISH, YIELD, bars, classic, dice, plan } = await import("../spamdizzle/static/cannon.js");
-const { TITLES, album, brief } = await import("../spamdizzle/static/cannon-view.js");
+const { Round, TITLES, album, brief } = await import("../spamdizzle/static/cannon-view.js");
 
 const ALL = Array.from({ length: LAST }, (_, i) => i + 1), BOSSES = [12, 24, 36];
 const named = k => `Brett ${k}`, count = (board, test) => board.pegs.filter(one => !one.gone && test(one)).length;
@@ -142,7 +142,7 @@ const tests = {
     const rock = field([{ x: 300, y: 400, half: 40, kind: "rock" }, spam(90, 600)]), spring = field([{ x: 300, y: 400, kind: "spring" }, spam(90, 600)]);
     assert.ok(told(shoot(rock), "rock").length && !rock.pegs[0].hit && told(shoot(spring), "spring").length && !spring.pegs[0].hit);
     const direct = field([{ x: 300, y: 500, half: 60, kind: "fire" }, spam(90, 600)]), later = field([{ x: 300, y: 500, half: 60, kind: "fire" }, { x: 300, y: 300, kind: "rock" }, { x: 330, y: 330 }, { x: 270, y: 330 }]);
-    assert.ok(told(shoot(direct), "burnt").length === 1 && direct.missed === 0, "direkt hinein: verkohlt, kein Fehlschuss");
+    assert.ok(told(shoot(direct), "burnt").length === 1 && direct.missed === 0 && direct.burnt === 1, "direkt hinein: verkohlt, kein Fehlschuss");
     later.fire(0); later.shot.touched = true; later.flying[0].y = 440;
     assert.ok(told(later.step(.3), "singed").length === 1 && later.flying.length === 1, "abgeprallt: nur heiß");
   },
@@ -474,6 +474,12 @@ const tests = {
     assert.equal(classic({ 1: 3 }), index({ 1: 3 }));
     assert.equal(classic({}), -1);
     assert.equal(classic({ 1: 2, 2: 2, 3: 2, 4: 2, 5: 2 }), CLASSICS.length - 1);
+  },
+  /** Die Firewall ist kein Fehlschuss, und auf der Karte einer Bestellung steht nur, was zählt */
+  says_what_went_wrong() {
+    const why = more => Round.prototype.why.call({ board: { missed: 0, burnt: 0, best: 5, left: [4], pegs: [], plan: {}, ...more } });
+    assert.match(why({ burnt: 4, missed: 2 }), /^4 Klopse sind in der Firewall verkohlt/); assert.match(why({ burnt: 1, missed: 2 }), /^2 Klopse gingen ganz daneben/);
+    for (const k of ALL) assert.ok(!plan(k).need || !brief(k).wish.length, named(k));
   },
   briefs() {
     for (const k of [...ALL, 37]) {

@@ -2216,7 +2216,7 @@ function wave() {
 function terminus(won = 0) {
   const n = run.number, c = course.chapter(n), far = course.place(n) - run.entry + won, best = run.former, reached = far && course.place(n) - 1 + won;   // wer später einsteigt, hat die Runden davor schon einmal geschafft
   card(el("h2", { textContent: t("Endstation") }), ...honours().map(badge), el("p", { className: "score" }, el("strong", { textContent: far ? t("{0} geschafft", plural(far, "Runde", "Runden")) : t("Gleich in Runde {0}", run.entry) })),
-    won ? el("p", { textContent: t("Runde 999. Mehr steht nicht auf der Karte.") }) : match ? el("p", { textContent: t("Verhungert vor vollem Teller. {0} Kalorien, und der Magen ist trotzdem leer.", number.format(match.score)) }) : null,
+    won ? el("p", { textContent: t("Runde 999. Mehr steht nicht auf der Karte.") }) : match ? el("p", { textContent: t("Verhungert vor vollem Teller. {0} Kalorien, und der Magen ist trotzdem leer.", number.format(match.score)) }) : run.result?.why ? el("p", { textContent: run.result.why }) : null,
     reached > best ? el("p", { className: "best-ever", textContent: t("So weit bist du noch nie gekommen.") }) : reached && reached === best ? el("p", { textContent: t("Genau so weit wie dein Rekord. Die Dose ist beeindruckt, aber nur höflich.") }) : best ? el("p", { textContent: t("Dein Rekord: Runde {0}", number.format(best)) }) : null,
     button(t("Noch mal von vorn"), () => invite((c + 1) * 1000 + 1)), button(t("Andere Spiele"), () => pickChapter(), "plain"));
   keep();
