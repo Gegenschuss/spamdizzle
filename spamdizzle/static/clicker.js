@@ -89,8 +89,8 @@ export class Works {
     const left = PACTS.filter((_, i) => !pact.includes(i + 1)), random = dice(1 + meeting + this.runs * 3 + this.stars * 1000), [first] = left.splice(Math.floor(random() * left.length), 1);
     return [first, left[Math.floor(random() * left.length)]];
   }
-  /** Gilt diese Auflage gerade? */
-  sworn(name) { return this.vow > 0 && VOWS[this.vow - 1] === name; }
+  /** Gilt diese Auflage gerade? Sind alle Firmen weg, ist sie erfüllt. */
+  sworn(name) { return this.vow > 0 && !this.won && VOWS[this.vow - 1] === name; }
   /** So viel mal so viel bringt eine erfüllte Auflage für immer, ohne sie 1 */
   paid(name) { return this.did(name) ? PAID[name] : 1; }
   /** Ist diese Auflage schon erfüllt? */

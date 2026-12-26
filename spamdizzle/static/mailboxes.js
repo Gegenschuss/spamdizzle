@@ -23,14 +23,14 @@ export async function openMailboxes() {
 
 export function drawMailboxes(entering) {
   const wanted = location.hash.split("/")[1];
-  if (entering && wanted !== undefined) {
+  if (entering && wanted) {
     history.replaceState(null, "", "#postfaecher");
     turn(wanted === "neu" && !byName("neu") ? "" : decodeURIComponent(wanted));
   } else if (entering && editing === null) {
     if (state.settings.moving.accounts.length) open(state.settings.moving.accounts[0].name);
     else if (state.settings.accounts.length) drawHint();
     else open("");
-  }
+  } else if (entering) cover(back, true);   // war offen geblieben
   drawList();
 }
 
@@ -66,7 +66,7 @@ let typed = false;   // steht im Formular etwas, das noch nicht gespeichert ist?
 /** Ein anderes Postfach aufschlagen. Was im offenen Formular steht, geht nicht stillschweigend verloren. */
 async function turn(name) {
   if (typed && editing !== null) {
-    if (name === editing) { $("editor").classList.add("shown"); return cover(back); }
+    if (name === editing) { $("editor").classList.add("shown"); return cover(back, true); }
     if (!await sure()) return;
   }
   open(name);
@@ -74,7 +74,7 @@ async function turn(name) {
 const sure = () => ask(t("Änderungen verwerfen?"), editing ? t("Was du bei {0} eingetragen hast, ist noch nicht gespeichert.", editing) : t("Das neue Postfach ist noch nicht gespeichert."), t("Verwerfen"), true);
 /** Der Zurück-Knopf des Telefons */
 async function back() {
-  if (typed && !await sure()) cover(back); else close();
+  if (typed && !await sure()) cover(back, true); else close();
 }
 
 function close() {
@@ -200,7 +200,7 @@ function drawEditor() {
   $("editor").replaceChildren(form);
   typed = false;
   $("editor").classList.add("shown");
-  cover(back);
+  cover(back, true);
   $("editor").scrollTop = 0;
   if (covered) form.querySelector(".close").focus({ preventScroll: true });   // die Liste liegt jetzt darunter
   drawFolders(a);

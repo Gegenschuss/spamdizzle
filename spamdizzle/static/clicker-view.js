@@ -246,7 +246,7 @@ export async function play(stage, k, g) {
     }
     for (; known > now; known--) { const tile = tiles[known - 1]; tile.firstChild.width = 96; tile.disabled = true; tile.title = tile.children[1].textContent = ""; tile.children[2].textContent = "?"; tile.children[3].hidden = true; name_(tile, t("Noch unbekannt")); mark(tile, "clicker-poor", false); }   // nach einer Insolvenz
     for (let i = 0; i < now; i++) {
-      const many = amount === Infinity ? Math.max(1, w.most(i)) : amount, price = w.price(i, many), n = w.staff[i], [, , cost, badge] = tiles[i].children, room = w.room(i), tag = room ? short(price) : n ? t("voll") : t("aus");
+      const many = amount === Infinity ? Math.max(1, w.most(i)) : amount, price = w.price(i, many), n = w.staff[i], [, , cost, badge] = tiles[i].children, room = w.room(i), tag = room ? short(price) : n ? t("voll") : t("kein Strom");
       label(cost, tag); set(badge, "textContent", String(n)); set(badge, "hidden", !n);
       mark(tiles[i], "clicker-poor", w.money < price || !room); mark(tiles[i], "clicker-dull", w.dull?.who === i || w.block?.who === i);
       name_(tiles[i], room < 1 ? `${GEAR[STAFF[i]][0]}. ${shut(i)}` : t("{0}, kostet {1}, schon {2}", (many > 1 ? many + " × " : "") + GEAR[STAFF[i]][0], tag, n));
@@ -486,7 +486,7 @@ export async function play(stage, k, g) {
     write(w.won ? "✓" : `${w.firm}/${LAST}`, 558, 43, 22, WHITE, .5, 54);
     w.pact.forEach((one, i) => { if (one) { const name = PACTS[one - 1]; ctx.drawImage(picture("pact" + name, 40, PACT[name][2]), 562, 124 + i * 36, 30, 30); } });
     if (w.soup) { ctx.drawImage(picture("bowl", 40, BOWL), 562, 232, 30, 30); write(String(w.soup), 577, 266, 17, CREAM); }
-    if (w.vow) { ctx.drawImage(picture("vow" + VOWS[w.vow - 1], 48, VOW[VOWS[w.vow - 1]][3]), 556, 286, 40, 40); write("§", 577, 340, 22, GOLD); }   // die Auflage
+    if (w.vow && !w.won) { ctx.drawImage(picture("vow" + VOWS[w.vow - 1], 48, VOW[VOWS[w.vow - 1]][3]), 556, 286, 40, 40); write("§", 577, 340, 22, GOLD); }   // die Auflage
     if (w.mails) { ctx.drawImage(picture("tin", 34, [["M20 20H80V84H20Z", GOLD], ...TIN.slice(1)]), 562, 84, 34, 34); write(count(w.mails), 562, 102, 20, GOLD, 1, 90); }
     const now = !gone && slide > .9 && status();
     if (now) { ctx.fillStyle = "#3b0a18dd"; ctx.fillRect(0, BAR - 15, WIDE, 30); const size = Math.min(26, 19 * small); ctx.font = `600 ${size}px Barlow, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = now[1]; ctx.fillText(now[0], WIDE / 2, BAR + 1, WIDE - 16); }

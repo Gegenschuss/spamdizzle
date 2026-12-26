@@ -132,15 +132,18 @@ export function ago(seconds) {
 // --- Server ---
 
 export async function api(path, body) {
-  let response;
+  let response, data;
   try {
     response = await fetch("/api/" + path, body === undefined ? { signal: AbortSignal.timeout?.(20000) } :   // sonst wartet der Browser minutenlang auf eine Maschine, die schläft
       body instanceof Blob ? { method: "POST", headers: { "Content-Type": path === "restore" ? "application/zip" : "message/rfc822" }, body } :
       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: path === "game" || path.startsWith("mails/") });   // Spielstand und Korrekturen kommen auch an, wenn die Seite gerade zugeht
+    data = await response.json().catch(error => {   // auch mitten in der Antwort kann die Zeit um sein, das ist dann keine leere
+      if (error.name !== "SyntaxError") throw error;
+      return {};
+    });
   } catch {
     throw new Error(t("Der Filter antwortet nicht."));
   }
-  const data = await response.json().catch(() => ({}));
   if (response.status === 401) dispatchEvent(new Event("signed-out"));
   if (!response.ok) throw Object.assign(new Error(data.error || t("Unerwartete Antwort")), { status: response.status });
   return data;
@@ -148,25 +151,36 @@ export async function api(path, body) {
 
 // --- Zurück-Knopf auf dem Telefon ---
 
-let sheet = null;   // schließt das Blatt, das gerade über der Liste liegt
-/** Ein Blatt liegt über der Liste: Zurück schließt es, statt die Seite zu verlassen. */
-export function cover(shut) {
-  if (!narrow()) return;
-  sheet = shut;
-  if (!history.state?.sheet) history.pushState({ ...history.state, sheet: true }, "");
+const area = () => location.hash.split("/")[0];
+let sheet = null, left = null;   // das Blatt, das gerade über der Liste liegt, und eins, das in einem anderen Bereich offen blieb
+/** Ein Blatt liegt über der Liste: Zurück schließt es mit shut, statt die Seite zu verlassen. stay: Es bleibt offen, wenn
+ *  jemand inzwischen in einem anderen Bereich ist */
+export function cover(shut, stay = false) {
+  sheet = { shut, stay, area: area(), noted: narrow() };   // ist Platz für beides, liegt es daneben und braucht keinen Eintrag im Verlauf
+  if (left?.area === sheet.area) left = null;
+  if (sheet.noted && !history.state?.sheet) history.pushState({ ...history.state, sheet: true }, "");
 }
 /** Das Blatt ist anders zugegangen, etwa mit „Schließen“ */
 export function uncover() {
-  if (!sheet) return;
+  const gone = sheet;
   sheet = null;
-  if (history.state?.sheet) history.back();
+  if (gone?.noted && gone.area === area() && history.state?.sheet) history.back();
 }
-/** Der Browser ist im Verlauf gesprungen */
+/** Der Browser ist im Verlauf gesprungen. Das meldet er auch, wenn jemand oben einen anderen Bereich wählt. */
 export function moved() {
-  if (!sheet || history.state?.sheet) return;
-  const shut = sheet;
-  sheet = null;
-  shut();
+  const noted = history.state?.sheet;
+  if (sheet?.noted && (!noted || sheet.area !== area())) {
+    const gone = sheet;
+    sheet = null;
+    if (gone.stay && gone.area !== area()) left = gone; else gone.shut();
+  } else if (!sheet && noted) {
+    if (left?.area === area()) [sheet, left] = [left, null];
+    else history.back();   // das Blatt zu diesem Eintrag ist längst zu
+  }
+}
+/** Das Fenster ist schmaler geworden, etwa auf einem gedrehten Tablet: Aus daneben wird darüber. */
+export function squeezed() {
+  if (sheet && !sheet.noted && narrow() && sheet.area === area()) cover(sheet.shut, sheet.stay);
 }
 export const narrow = () => innerWidth <= 900;   // dort liegen Begründung und Formular über der Liste
 

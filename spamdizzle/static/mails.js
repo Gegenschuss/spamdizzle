@@ -20,8 +20,9 @@ const DAYS = 90;           // so weit reicht das Protokoll, siehe JOURNAL_SECOND
 let noting = 0;
 function remember() {
   clearTimeout(noting);   // Safari erlaubt nur hundert Einträge in dreißig Sekunden
-  noting = setTimeout(() => { if (kind && location.hash === "#mails") history.replaceState({ ...history.state, mails: [kind, $("search").value, picked] }, ""); }, 300);
+  noting = setTimeout(() => { if (kind && location.hash === "#mails") history.replaceState({ ...history.state, mails: [kind, $("search").value, picked, state.overview.who] }, ""); }, 300);
 }
+let fresh = true;          // nur einmal nach dem Laden, nicht nach jedem Wechsel des Postfachs
 
 const EMPTY = {
   open: tone("Hier riecht nichts komisch: Es wartet keine unsichere Mail auf dich.", "Alles klar: Es wartet keine unsichere Mail auf deine Entscheidung."),
@@ -38,6 +39,8 @@ export function resetMails(all) {
   kind = "";
   picked = null;
   stamp = "";
+  fresh ||= all;
+  uncover();
   known.clear();
   if (all || !$("sniffed")) drawStart();
 }
@@ -54,6 +57,8 @@ export async function drawMails(entering, id) {
   }
   if (id === "zweifel") {
     history.replaceState(null, "", "#mails");
+    $("search").value = "";
+    before = null;
     select("doubt");
     return load(false);
   }
@@ -65,8 +70,9 @@ export async function drawMails(entering, id) {
     return;
   }
   if (!kind) {
-    const [last, text, id] = Array.isArray(history.state?.mails) ? history.state.mails : [];
-    if (last in EMPTY && !$("search").value) {   // neu geladen
+    const [last, text, id, who] = fresh && Array.isArray(history.state?.mails) ? history.state.mails : [];
+    fresh = false;
+    if (last in EMPTY && who === state.overview.who && !$("search").value) {   // neu geladen
       $("search").value = text;
       select(last);
       if (text) before = last;
@@ -96,7 +102,8 @@ function select(next) {
   $("search").hidden = kind === "doubt";
   $("sniff").hidden = Boolean(state.overview.who);
   const wait = state.overview.ham_days;
-  $("kind-help").textContent = kind === "spam" ? tone("Etwas Gutes dabei? „Erwünscht“ holt es zurück in den Posteingang, und Dieter merkt es sich.", "Etwas Erwünschtes dabei? „Erwünscht“ holt es zurück in den Posteingang.") :
+  $("kind-help").textContent = kind === "spam" && !state.overview.active ? tone("Etwas Gutes dabei? Sag „Erwünscht“, dann merkt Dieter es sich. Im Probelauf bleibt alles liegen.", "Etwas Erwünschtes dabei? „Erwünscht“ wählen, der Filter lernt daraus. Im Probelauf bleibt alles liegen.") :
+    kind === "spam" ? tone("Etwas Gutes dabei? „Erwünscht“ holt es zurück in den Posteingang, und Dieter merkt es sich.", "Etwas Erwünschtes dabei? „Erwünscht“ holt es zurück in den Posteingang.") :
     kind !== "ham" && kind !== "all" ? "" : sentences(tone("Spam durchgerutscht? Drück bei der Mail auf „Spam“ oder zieh sie im Mailprogramm in den Spamordner.", "Spam im Posteingang? Bei der Mail „Spam“ wählen oder sie im Mailprogramm in den Spamordner ziehen."),
       wait && tone("Bleibt sie gelesen liegen, hält Dieter sie nach {0} für erwünscht.", "Bleibt sie gelesen liegen, lernt der Filter sie nach {0} als erwünscht.", plural(wait, "Tag", "Tagen")));
   $("kind-help").hidden = true;   // kommt mit der Liste
@@ -140,7 +147,7 @@ async function load(more, quiet = false) {
   if (!quiet) $("list").classList.add("loading");
   if (kind === "doubt") return loadDoubts(mine, then);
   doubts = null;
-  if (!more) $("end").hidden = true;
+  if (!more && !quiet) $("end").hidden = true;
   const query = new URLSearchParams({ kind, text: $("search").value.trim(), account: state.account });
   if (more && mails.length) query.set("before", mails[mails.length - 1].id);
   try {
@@ -167,7 +174,7 @@ async function loadDoubts(mine, then) {
     if (mine !== round) return;
     stamp = then;
     doubts = found;
-    $("more").hidden = true;
+    $("more").hidden = $("end").hidden = true;
     drawDoubtList();
   } catch (error) {
     complain(error);
@@ -270,7 +277,7 @@ function drawList() {
   const foreign = !state.overview.who && state.overview.accounts.find(a => a.name === state.account)?.private;
   $("empty").textContent = foreign ? tone("Dieses Postfach gehört jemand anderem. Dieter schweigt wie eine Dose.", "Dieses Postfach gehört jemand anderem. Du siehst davon nur Zahlen.") :
     $("search").value.trim() ? kind !== "all" ? t("In dieser Auswahl ist nichts dabei. Unter „Alle“ wird überall gesucht.") :
-      sentences(tone("Nichts gefunden. So eine Mail hatte Dieter in den letzten {0} Tagen nicht auf dem Teller.", "Nichts gefunden. So eine Mail hat der Filter in den letzten {0} Tagen nicht beurteilt.", DAYS), t("Probier ein Stück der Adresse, oder sieh im Spamordner nach: Auch dein Anbieter sortiert vor.")) : EMPTY[kind];
+      state.account ? t("Nichts gefunden in „{0}“. Stell oben auf „alle“, dann wird in jedem Postfach gesucht.", state.account) : sentences(tone("Nichts gefunden. So eine Mail hatte Dieter in den letzten {0} Tagen nicht auf dem Teller.", "Nichts gefunden. So eine Mail hat der Filter in den letzten {0} Tagen nicht beurteilt.", DAYS), t("Probier ein Stück der Adresse, oder sieh im Spamordner nach: Auch dein Anbieter sortiert vor.")) : EMPTY[kind];
   $("kind-help").hidden = !mails.length || !$("kind-help").textContent;
 }
 

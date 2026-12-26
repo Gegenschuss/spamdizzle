@@ -3746,7 +3746,7 @@ class WebTest(TempCase):
 
     @unittest.skipUnless(shutil.which("node"), "node fehlt")
     def test_game_rules(self):
-        for part in ("test_match.mjs", "test_micro.mjs", "test_noise.mjs", "test_cannon.mjs", "test_clicker.mjs", "test_belt.mjs", "test_year.mjs", "test_play.mjs"):
+        for part in ("test_match.mjs", "test_micro.mjs", "test_noise.mjs", "test_cannon.mjs", "test_clicker.mjs", "test_belt.mjs", "test_year.mjs", "test_sheet.mjs", "test_play.mjs"):
             done = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), part)], capture_output=True, text=True, encoding="utf-8", timeout=120)
             self.assertEqual((done.returncode, done.stdout + done.stderr), (0, ""))
 
@@ -4086,9 +4086,9 @@ class WebTest(TempCase):
         _, state = self.ask("/api/overview")
         self.assertEqual([(a["name"], a["healthy"]) for a in state["accounts"]], [("t", False)])
         dots = self.ask("/api/dots")[1]
-        self.assertEqual([(d["id"], d["score"], d["label"], d["truth"], d["from"], d["dry"]) for d in dots],
-                         [(spam, .97, "spam", "ham", "gewinn.example", False), (ham, .01, "ham", "spam", "kunde.example", False),
-                          (unsure, .7, "unsure", "spam", "messe.example", False)])
+        self.assertEqual([(d["id"], d["score"], d["label"], d["truth"], d["from"], d["dry"], d["moved"]) for d in dots],
+                         [(spam, .97, "spam", "ham", "gewinn.example", False, True), (ham, .01, "ham", "spam", "kunde.example", False, False),
+                          (unsure, .7, "unsure", "spam", "messe.example", False, False)])
         self.assertEqual((ids("account=t"), ids("account=x")), ([unsure, ham, spam], []))
 
     def test_details_are_explained_and_private_fields_stay_here(self):

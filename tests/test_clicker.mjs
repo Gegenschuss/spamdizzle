@@ -132,6 +132,7 @@ const TESTS = {
     let w = new Works({ saved: { v: 1, firm: 13, runs: 1 } }); const seen = [];
     while (w.terms.length) { const [what] = w.terms; seen.push(what); assert.ok(w.bankrupt(what)); assert.equal(VOWS[w.vow - 1], what); w = new Works({ saved: { ...w.save(1), firm: 12, part: .5 } }); assert.ok(!w.did(what)); w.eaten = w.whole; w.fall(1); assert.ok(w.did(what)); }
     assert.deepEqual(seen, VOWS); assert.equal(w.vows, 2 ** VOWS.length - 1); assert.ok(w.bankrupt("bare")); assert.equal(w.vow, 0, "nur was zur Wahl steht"); assert.equal(w.vows, 2 ** VOWS.length - 1);
+    const over = new Works({ saved: { v: 1, runs: 2, vow: 1, vows: 1, firm: 13 } }); assert.ok(over.won && !over.sworn("hands") && over.hand > 0 && over.room(i) > 0, "nach dem Sieg ist sie abgegolten");
     const strict = at("power"), had = strict.staff[i]; assert.ok(!strict.buy(i) && !strict.buy(i, Infinity) && strict.staff[i] === had && strict.buy(0)); near(paid("power").strength(i), 3 * free.strength(i), "Maschinen"); assert.equal(paid("power").strength(0), free.strength(0));
     const idle = at("hands"), { sum } = idle; idle.at = [...idle.spot]; assert.ok(!idle.press() && idle.hand === 0 && !idle.cast("IDLE")); assert.equal(idle.sum, sum); near(paid("hands").hand, 3 * free.hand, "Klicks"); assert.ok(free.cast("IDLE"));
     assert.ok(!idle.offers.some(({ kind }) => kind === "fork")); idle.show = null; for (let n = 0; n < 900; n++) idle.step(.1); assert.ok(!idle.things.some(({ kind }) => kind === "gold"));

@@ -192,7 +192,7 @@ function drawDays(dots) {
 function drawWeeks(dots) {
   const today = new Date(), monday = back => new Date(today.getFullYear(), today.getMonth(), today.getDate() - (today.getDay() + 6) % 7 - 7 * back);
   const [before, now] = [[1, 0], [0, -1]].map(([from, to]) => dots.filter(d => d.ts * 1000 >= monday(from) && d.ts * 1000 < monday(to)));
-  const figures = some => [some.length, some.filter(d => d.label === "spam" && !d.dry).length, some.filter(d => d.label === "unsure").length].map(n => number.format(n));
+  const figures = some => [some.length, some.filter(d => d.moved).length, some.filter(d => d.label === "unsure").length].map(n => number.format(n));
   const sunday = monday(0);
   sunday.setDate(sunday.getDate() - 1);
   $("weeks").hidden = !state.overview.active || !before.length;

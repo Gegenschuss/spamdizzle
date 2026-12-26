@@ -1,6 +1,6 @@
 // Anmeldung, Bereiche und der regelmäßige Abgleich mit dem Filter
 
-import { $, api, ask, busy, called, chosen, clock, complain, el, isOpen, isWrong, longDay, moved, number, playful, serious, state, t, toast, tone } from "./core.js";
+import { $, api, ask, busy, called, chosen, clock, complain, el, isOpen, isWrong, longDay, moved, number, playful, serious, squeezed, state, t, toast, tone } from "./core.js";
 import { drawOverview, drawSieve } from "./overview.js";
 import { drawDoubts, drawMails, resetMails } from "./mails.js";
 import { drawMailboxes, openMailboxes, resetMailboxes } from "./mailboxes.js";
@@ -44,6 +44,7 @@ $("login").addEventListener("submit", async event => {
 });
 $("logout").addEventListener("click", async () => {
   await api("logout", {}).catch(() => {});
+  history.replaceState(null, "");   // wonach hier gesucht wurde, geht den Nächsten nichts an
   location.reload();
 });
 
@@ -155,7 +156,7 @@ function drawBar() {
   $("running").textContent = !accounts.length ? t("kein Postfach") : !ill.length ? t("läuft auf {0}", state.overview.machine) :
     ill.length === 1 ? t("{0} gestört", ill[0].name) : t("{0} von {1} Postfächern gestört", ill.length, accounts.length);
   $("running").classList.toggle("off", !accounts.length || ill.length > 0);
-  if (ill.length && !state.overview.who) $("running").href = "#postfaecher/" + (ill.length === 1 ? encodeURIComponent(ill[0].name) : ""); else $("running").removeAttribute("href");
+  if (ill.length && !state.overview.who) $("running").href = "#postfaecher" + (ill.length === 1 ? "/" + encodeURIComponent(ill[0].name) : ""); else $("running").removeAttribute("href");
   $("mode-dry").setAttribute("aria-pressed", !active);
   $("mode-active").setAttribute("aria-pressed", active);
   $("mode-dry").disabled = $("mode-active").disabled = Boolean(state.overview.who);
@@ -253,6 +254,7 @@ addEventListener("resize", () => {
   if (innerWidth === lastWidth) return;   // auf dem Telefon ändert schon das Scrollen die Höhe
   lastWidth = innerWidth;
   clearTimeout(resizing);
+  squeezed();
   resizing = setTimeout(() => { if (state.overview && view() === "uebersicht") draw(true); }, 120);
 });
 

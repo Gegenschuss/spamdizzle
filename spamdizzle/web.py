@@ -33,7 +33,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import __version__, addressbook, alarm, config, corpus, engine, flood, language, mascot, palette, tokenizer, transfer
 from .imapbox import Mailbox, reach
-from .store import CORPUS, damaged
+from .store import CORPUS, DONE, damaged
 
 LOG = logging.getLogger("spamdizzle")
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -434,7 +434,7 @@ class Site:
         jemand anderem"""
         hidden = self._hidden(who)
         return [{"id": id_, "score": round(score, 4), "label": label, "truth": truth, "ts": int(ts), "account": account,
-                 "dry": action == "Probelauf", "learned": reason == "gelernt", "hidden": account in hidden,
+                 "dry": action == "Probelauf", "moved": label == "spam" and action in DONE, "learned": reason == "gelernt", "hidden": account in hidden,
                  "from": tokenizer.base_domain(tokenizer.domain_of(sender)) if "spam" in (label, truth) and account not in hidden else ""}
                 for id_, score, label, truth, action, ts, account, sender, reason in self.store.outcomes(DAYS) if who in ("", account)]
 
