@@ -1721,7 +1721,7 @@ function chart(first) {
     if (!run.going) return invite(n);
     const open = run.started && !run.extra ? null : [...run.card.children], { renew } = run;   // eine Karte mitten im Level, vielleicht mit gekauften Zügen darauf
     run.started = false;
-    card(el("h2", { textContent: t("Mitten im Essen aufstehen?") }), el("p", { textContent: t("Dieses Level fängt dann von vorn an, und eine Siegesserie wäre auch weg.") }), button(t("Weiterspielen"), () => { if (open) { card(...open); run.renew = renew; run.started = Boolean(run.extra); } else resume(); }), button(t("Trotzdem gehen"), () => { giveUp(); invite(n); }, "plain"));
+    card(el("h2", { textContent: t("Mitten im Essen aufstehen?") }), el("p", { textContent: course.endless(run.number) ? t("Dann ist dieser Endloslauf zu Ende. Die geschafften Runden zählen trotzdem.") : t("Dieses Level fängt dann von vorn an, und eine Siegesserie wäre auch weg.") }), button(t("Weiterspielen"), () => { if (open) { card(...open); run.renew = renew; run.started = Boolean(run.extra); } else resume(); }), button(t("Trotzdem gehen"), () => { giveUp(); invite(n); }, "plain"));
   }, first).catch(stuck);
 }
 /** Kommt die Karte nicht an, geht es ohne sie weiter */

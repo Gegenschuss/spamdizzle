@@ -728,6 +728,23 @@ const tests = {
     await run(200);
     assert.equal(peek().run.number, 1001);
   },
+  /** Auch mitten im Endlosmodus lässt sich die Karte ausrollen */
+  async map_while_endless() {
+    const { game, peek } = await load(stand({ ways: [0, 36, 0, 0], chapter: 1, level: 37, stars: "0".repeat(36) + "3".repeat(36), endless: [0, 2, 0, 0] }));
+    await game.enter();
+    for (let i = 0; i < 500 && !byText("Andere Spiele"); i++) await run(1, 1);
+    await chooser();
+    byText("Endlosmodus, Rekord: Runde 2").click();
+    await run(200);
+    assert.equal(peek().run.number, 2001);
+    peek().run.title.click();
+    await unrolled();
+    assert.equal(sheet().querySelectorAll(".stop").length, 36);
+    sheet().close();
+    game.leave();
+    await run(50);
+    assert.deepEqual(errors, []);
+  },
   /** Nach der dritten Endlosrunde macht die Kantine auf. Die Beilage gilt, bis der Lauf zu Ende ist. */
   async canteen() {
     const { game, peek } = await load(stand({ ways: [36, 0, 0, 0], level: 37, stars: "3".repeat(36), endless: [2, 0, 0, 0] })), { SIDES, menu } = await import("../spamdizzle/static/canteen.js"), { supply } = await import("../spamdizzle/static/match.js");
