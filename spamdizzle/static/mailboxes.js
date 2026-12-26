@@ -370,7 +370,7 @@ const save = (data, button) => once(button, async () => {
   try {
     state.settings = await api("accounts", data);
     await refresh();
-    toast(data.active ? t("{0} filtert mit, sobald der Filter aktiv ist.", data.name) :
+    toast(data.active ? state.overview.active ? t("{0} filtert jetzt mit.", data.name) : t("{0} filtert mit, sobald der Filter aktiv ist.", data.name) :
       tone("{0}: Dieter schnuppert nur, dort bleibt alles liegen.", "{0} bleibt im Probelauf.", data.name));
   } catch (error) {
     complain(error);

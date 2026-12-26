@@ -27,7 +27,6 @@ const SAYINGS = {
   letter: [t("Das war echte Post. Schmeckte auch so: nach nichts."), t("Hoppla. Da stand mein Name drauf.")],
   spam: [t("Mir ist schlecht. Wer hat das durchgelassen?"), t("Im Posteingang gärt was. Danke dafür.")],
   news: [t("Neue Vorschrift! Die alte war erst drei Minuten alt."), t("Eilmeldung vom Chef. Er ist im Urlaub.")],
-  gold: [t("Echter Spam, frisch aus deinem Postfach!")],
   back: [t("Retour! Die hatten wir schon mal."), t("Der Brief will nicht aufgeben. Zweite Chance.")],
   few: [t("Gleich Feierabend. Nur noch die paar."), t("Nur noch eine Handvoll. Danach gibt es Kuchen von Elfriede."), t("Fast geschafft. Jetzt bloß nichts Falsches schlucken.")], late: [t("Schneller! Der Pförtner schließt ab."), t("Die Uhr tickt. Oder ist das mein Magen?")],
   won: [t("Feierabend! Ich rolle nach Hause."), t("Band leer, Bauch voll."), t("Schicht aus. Stempel trocken."), t("Alles geprüft. Das meiste sogar richtig."), t("Der Chef hat nichts gemerkt. Er merkt nie etwas.")], lost: [t("Die Schicht ist um. Der Spam macht Überstunden."), t("Das Amt schließt. Aus Gründen."), t("Zu langsam gestempelt. Der Spam hat schon Feierabend.")],
@@ -201,7 +200,7 @@ export class Round {
     this.orders = this.pin_up();
     stage.append(this.canvas, this.voice, this.buttons, this.orders);
     this.done = new Promise(done => { this.finish = done; });
-    g.fed?.(n => { const took = this.gone ? 0 : this.shift.feed(n); if (took) { this.sound("star", 3); this.say("gold", true); this.loud(`+${took * GAIN} ${t("Sekunden")}`, { size: 44, fill: MINT, long: 1.3 }); } return took; });
+    g.fed?.(n => { const took = this.gone ? 0 : this.shift.feed(n); if (took) { this.sound("star", 3); this.loud(`+${took * GAIN} ${t("Sekunden")}`, { size: 44, fill: MINT, long: 1.3 }); } return took; });
     this.listen();
     this.fit();
     this.show();
@@ -334,6 +333,7 @@ export class Round {
     this.g.show?.({ count, score: shift.score + paid, aims: [[name, shift.plan.boss ? this.foe : shapes, shift.left]], bar: this.bar });
     const hurry = shift.state === "play" && (shift.time < 9 || shift.gain > 3);
     if (hurry !== this.hurry) this.g.hurry?.(this.hurry = hurry);
+    if (hurry && !this.late && shift.time < 9) { this.late = true; this.say("late", true); }
     this.g.mood?.(shift.heat);
   }
   speak() {

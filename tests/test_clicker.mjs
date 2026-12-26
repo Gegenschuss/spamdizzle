@@ -122,6 +122,7 @@ const TESTS = {
     assert.ok(all[0] < 35 * 60 && all[1] < all[0] && all[2] < all[1], all.map(Math.round).join()); assert.ok(all[4] > all[3] * .9 && all[4] < 25 * 60, all.map(Math.round).join());
     const at = runs => new Works({ saved: { v: 1, runs, firm: 5 } });
     assert.deepEqual([0, 1, 2].map(runs => at(runs).rules.length), [1, 1, 2]);
+    for (let firm = 1; firm <= LAST; firm++) { const one = new Works({ saved: { v: 1, runs: 2, firm } }); for (const rule of one.rules) assert.ok(STAFF.indexOf(rule) < one.known, `Firma ${firm} wirbt für ${rule}, das gibt es dort nicht`); }
     assert.deepEqual([2, 3].map(runs => new Works({ saved: { v: 1, runs, firm: 12 } }).known), [12, 13]);
     assert.ok(at(HARD).whole > at(HARD - 1).whole && at(1).whole === at(0).whole);
     assert.ok(Number.isFinite(at(1e6).whole) && at(1e6).whole <= 1e28);
@@ -136,7 +137,7 @@ const TESTS = {
     const strict = at("power"), had = strict.staff[i]; assert.ok(!strict.buy(i) && !strict.buy(i, Infinity) && strict.staff[i] === had && strict.buy(0)); near(paid("power").strength(i), 3 * free.strength(i), "Maschinen"); assert.equal(paid("power").strength(0), free.strength(0));
     const idle = at("hands"), { sum } = idle; idle.at = [...idle.spot]; assert.ok(!idle.press() && idle.hand === 0 && !idle.cast("IDLE")); assert.equal(idle.sum, sum); near(paid("hands").hand, 3 * free.hand, "Klicks"); assert.ok(free.cast("IDLE"));
     assert.ok(!idle.offers.some(({ kind }) => kind === "fork")); idle.show = null; for (let n = 0; n < 900; n++) idle.step(.1); assert.ok(!idle.things.some(({ kind }) => kind === "gold"));
-    const rare = at("scarce"); assert.ok(rare.price(0) > free.price(0)); const n = rare.most(9); rare.money = rare.price(9, n || 1); assert.equal(rare.most(9), n || 1); const fresh = new Works({ saved: { v: 1, runs: 3, vows: 4 } }); fresh.step(.1); assert.equal(fresh.staff[0], 10);
+    const rare = at("scarce"); assert.ok(rare.price(0) > free.price(0)); const n = rare.most(9); rare.money = rare.price(9, n || 1); assert.equal(rare.most(9), n || 1); const fresh = new Works({ saved: { v: 1, runs: 3, vows: 4 } }); const said = fresh.step(.1); assert.equal(fresh.staff[0], 10); assert.deepEqual(said.filter(one => one.kind === "buy").map(({ from, to }) => [from, to]), [[0, 10]]);
     assert.ok(at("bare").offers.every(({ kind }) => kind === "staff")); near(paid("bare").offers.find(({ kind }) => kind === "all").price * 2, free.offers.find(({ kind }) => kind === "all").price + 1, "halber Preis");
     const life = vow => works({ own: true, saved: { v: 1, runs: 2, vow } }).t, bare = life(0); for (const vow of VOWS.map((_, n) => n + 1)) { const t = life(vow); assert.ok(t > bare * 1.05 && t < bare * 3, `${VOWS[vow - 1]}: ${Math.round(t)} statt ${Math.round(bare)} s`); }
   },

@@ -3,7 +3,7 @@
 // Alles hier entsteht beim Hineingehen und verschwindet beim Verlassen wieder. Die Regale zeichnen nur, was gerade zu sehen
 // ist, und ein Aussehen sind ein paar kurze Wörter.
 
-import { $, api, ask, called, complain, el, graft, once, state, svg, t, toast } from "./core.js";
+import { $, api, ask, called, complain, el, graft, once, playful, state, svg, t, toast } from "./core.js";
 import { dress, feed, hop, placeDieter } from "./dieter.js";
 import { NAMES, lacking, missing } from "./medals.js";
 import { BASE, CANS, COSTUMES, INK, MOST_EXTRAS, cheeksOf, clean, draw, picture, sketch, split } from "./parts.js";
@@ -50,8 +50,8 @@ const TINTS = ["#2f1c14", "#5b3219", "#a8502a", "#d8652f", "#f0c04a", "#e0c08f",
 // Was er dazu sagt
 const LINES = {
   can: [t("Frisch lackiert. Nicht anfassen."), t("Die Farbe macht mich zwei Gramm leichter.")], print: [t("Endlich ein Etikett mit Geschmack.")], tin: [t("Echtes Blech. Nur das Beste.")], meat: [t("Auf die inneren Werte kommt es an.")],
-  teeth: [t("Zum Kauen reicht es."), t("Der Zahnarzt wird staunen.")], glasses: [t("Jetzt sehe ich Betrug noch schärfer."), t("Steht mir. Sag nichts.")], brows: [t("So schaue ich ab jetzt jedes Gewinnspiel an.")],
-  hair: [t("Endlich Haare. Vorher war da nur Gelee."), t("Hoffentlich passt der Deckel noch zu.")], beard: [t("Kitzelt beim Kauen."), t("Da bleibt was für später hängen.")], hat: [t("Mit Hut ist im Spiel in jedem Level ein Zauber gratis."), t("Unter dem Hut ist auch nur Fleisch."), t("Steht mir. Sag nichts.")],
+  teeth: [t("Zum Kauen reicht es."), t("Der Zahnarzt wird staunen.")], glasses: [t("Jetzt sehe ich Betrug noch schärfer."), t("Steht mir. Sag nichts.")], brows: [t("So schaue ich ab jetzt jedes Gewinnspiel an.")], lashes: [t("Einmal klimpern, und der Spam wird rot.")],
+  hair: [t("Endlich Haare. Vorher war da nur Gelee."), t("Hoffentlich passt der Deckel noch zu.")], beard: [t("Kitzelt beim Kauen."), t("Da bleibt was für später hängen.")], hat: [...playful ? [t("Mit Hut ist im Dreierlei in jedem Level ein Zauber gratis.")] : [], t("Unter dem Hut ist auch nur Fleisch."), t("Steht mir. Sag nichts.")],
   top: [t("Endlich was Warmes um den Bauch."), t("Kneift ein bisschen am Falz.")], pattern: [t("Das trägt man jetzt so.")], extras: [t("Zu viel ist genau richtig."), t("Das trägt man jetzt so.")], prop: [t("Und womit esse ich jetzt?")], back: [t("Ich hebe gleich ab.")],
   dice: [t("Wer hat mich denn so angezogen?"), t("Blind in den Schrank gegriffen."), t("Das trägt man jetzt so.")], bare: [t("Nackt wie in der Fabrik.")], keep: [t("Hängt im Schrank.")], costume: [t("Wie angegossen."), t("Darin gehe ich heute Abend aus.")],
 };
@@ -275,7 +275,7 @@ function sketchShelves() {
   for (const node of $("rack")?.querySelectorAll("[data-sketch]") || []) {
     const { slot, value } = node.dataset, near = node.hasAttribute("data-near");
     if (!near) { node.replaceChildren(); node.dataset.sketch = ""; continue; }
-    const key = slot === "costume" ? value : [value, ...["can", "meat", "tin", "gloves", ...slot === "pattern" ? ["top", "sleeves"] : []].map(one => look[one] || "")].join();
+    const key = slot === "costume" ? value : [value, ...["can", "meat", "tin", "gloves", ...{ pattern: ["top", "sleeves"], top: ["sleeves"] }[slot] || []].map(one => look[one] || "")].join();
     if (node.dataset.sketch === key) continue;
     node.dataset.sketch = key;
     const [view, drawing] = slot === "costume" ? ["-30 -44 300 300", draw(JSON.parse(value), "happy")] : sketch(slot, value, look);
@@ -563,8 +563,7 @@ function studio() {
       el("h3", { textContent: t("Ausschnitt") }), el("label", { className: "zoom" }, el("span", { textContent: t("nur das Gesicht") }), zoom, el("span", { textContent: t("die ganze Dose") })),
       el("h3", { textContent: t("Form") }), choice(t("Form"), "circle", [[false, t("Quadrat")], [true, t("Kreis")]]),
       el("h3", { textContent: t("Hintergrund") }), wall,
-      el("div", { className: "actions" }, el("button", { type: "button", className: "solid", textContent: t("Bild herunterladen"), on: { click: take("png") } }), size, el("button", { type: "button", className: "verdict", textContent: t("Als SVG"), on: { click: take("svg") } })),
-      el("p", { id: "developed", className: "help", hidden: true })))];
+      el("div", { className: "actions" }, el("button", { type: "button", className: "solid", textContent: t("Bild herunterladen"), on: { click: take("png") } }), size, el("button", { type: "button", className: "verdict", textContent: t("Als SVG"), on: { click: take("svg") } }))))];
 }
 
 async function pixels(drawing, size) {

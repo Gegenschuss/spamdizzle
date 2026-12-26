@@ -25,7 +25,7 @@ const listed = i => i >= 0 && (CLASSICS[i].many || Object.values(CLASSICS[i]).re
 const NAMES = ["", t("Blaue Pille"), t("Krone vom Prinzen"), t("Casinochip"), t("Phishing-Fisch"), t("Paket am Zoll")];
 const EFFECTS = {
   EXPUNGE: [t("Kleiner Knall"), t("Ordentlicher Knall"), t("Großer Knall")], SEARCH: [t("Zwei Klopse mit Zielhilfe"), t("Drei Klopse mit Zielhilfe"), t("Fünf Klopse mit Zielhilfe")], COPY: [t("Ein Klops dazu"), t("Zwei Klopse dazu"), t("Drei Klopse dazu")],
-  MOVE: [t("Einmal zurück nach oben"), t("Einmal zurück nach oben"), t("Zweimal zurück nach oben")], FETCH: [t("Zieht ein bisschen"), t("Zieht ordentlich"), t("Zieht wie ein Staubsauger")],
+  MOVE: [t("Zurück bis zur Mitte"), t("Einmal zurück nach oben"), t("Zweimal zurück nach oben")], FETCH: [t("Zieht ein bisschen"), t("Zieht ordentlich"), t("Zieht wie ein Staubsauger")],
 };
 const SAYINGS = {
   start: [t("Elfriede lädt. Du zielst. Schuld ist der Absender."), t("Hier liegt ja noch alles herum. Feuer frei."), t("Drei Gleiche mit einem Klops, dann knallt’s."), t("Das Rohr ist geputzt. Mit Soße."), t("Elfriede hat nachgewürzt. Bitte Abstand halten.")],
@@ -396,6 +396,7 @@ export class Round {
   on_fever() {
     if (this.g.noise?.feast?.()) this.g.noise.music(false);   // ohne Ton spielt die Musik lieber weiter
     this.say("won");
+    this.feverAt = this.clock;
     this.shake = .8; this.mood = "";
     this.word(WIDE / 2, 330, t("Sülzfieber!"), { size: 84, fill: GOLD, long: 3.2, rise: 20, flat: true });
     this.fire_works = this.calm ? 0 : 9;
@@ -494,7 +495,8 @@ export class Round {
     const state = board.clear();
     this.heard(board.events);
     this.moving = board.pegs.some(one => !one.gone && (one.way || one.blink)) || Boolean(board.boss);
-    if (state !== "aim") { this.ending = state === "won" ? .9 : .5; this.mood = state === "won" ? "" : "sad"; return; }
+    if (state !== "aim") { this.ending = state === "won" ? Math.max(.9, 2.6 - (this.clock - (this.feverAt ?? -9))) : .5;   // Zählt das Ziel erst bei der Landung, fällt kein Klops mehr. Gefeiert wird trotzdem
+      this.mood = state === "won" ? "" : "sad"; return; }
     if (board.left.length === 1 && board.left[0] === 1) this.say(special(board.plan) ? "nearly" : "last"); else if (board.balls === 2) this.say("few");
     if (this.down && this.pointer) this.target(this.pointer); else this.aimed();   // Der Finger liegt schon wieder da
   }

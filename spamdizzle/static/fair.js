@@ -5,7 +5,7 @@
 import { ART, INK, picture } from "./art.js";
 import { unroll, world } from "./atlas.js";
 export { world };
-import { CHAPTERS, apart, chapter, done, heading as called, next, place, total, unlocked } from "./chapters.js";
+import { CHAPTERS, MASH, apart, chapter, done, heading as called, next, place, total, unlocked } from "./chapters.js";
 import { $, el, graft, locale, number, svg, t } from "./core.js";
 import { calm, placeDieter } from "./dieter.js";
 import * as noise from "./noise.js";
@@ -90,8 +90,8 @@ export async function map(g, n, pick, first = "") {
         booth("pig", t("Sparschwein"), t("{0} von {1}", number.format(saved.pig), PIG), PIGGY, () => enter(pig(g, back)), saved.pig >= PIG),
         booth("pass", t("Fleischpass"), t("Stufe {0} von {1}", stage(g), STAGES), PASS, () => enter(pass(g, back)))),
       el("div", { className: "pager legs" }, leaf(-1, t("Voriges Kapitel")), el("p", { className: "where" }, el("strong", { textContent: c < 3 ? `${called(c)}: ${CHAPTERS[c].play}` : called(c) }),
-        el("span", { textContent: t("{0} von {1} Leveln", number.format(saved.ways[c]), number.format(CHAPTERS[c].size)) }), saved.wins ? el("span", { className: "won-row", textContent: t("Siegesserie: {0}", number.format(saved.wins)) }) : null), leaf(1, t("Nächstes Kapitel"))),
-      done(saved, c) ? el("button", { type: "button", className: "solid pale forever", textContent: best ? t("Endlosmodus, Rekord: Runde {0}", number.format(best)) : t("Endlosmodus"), on: { click: () => { noise.open(); noise.pick(); box.close(); pick((c + 1) * 1000 + 1); } } }) : null, today ? el("p", { className: "feast", textContent: FEASTS[today] }) : null].filter(Boolean));
+        el("span", { textContent: c === MASH ? t("{0} von {1} Firmen pleite", number.format(saved.ways[c]), number.format(CHAPTERS[c].size)) : t("{0} von {1} Leveln", number.format(saved.ways[c]), number.format(CHAPTERS[c].size)) }), saved.wins ? el("span", { className: "won-row", textContent: t("Siegesserie: {0}", number.format(saved.wins)) }) : null), leaf(1, t("Nächstes Kapitel"))),
+      done(saved, c) && c !== MASH ? el("button", { type: "button", className: "solid pale forever", textContent: best ? t("Endlosmodus, Rekord: Runde {0}", number.format(best)) : t("Endlosmodus"), on: { click: () => { noise.open(); noise.pick(); box.close(); pick((c + 1) * 1000 + 1); } } }) : null, today ? el("p", { className: "feast", textContent: FEASTS[today] }) : null].filter(Boolean));
     inner.replaceChildren(chart.view);
     placeDieter("map-dieter");
     chart.ready();

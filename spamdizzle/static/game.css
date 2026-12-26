@@ -179,6 +179,7 @@
 .spell.beckons { animation: beckon .9s ease-in-out infinite; }
 @keyframes beckon { 50% { scale: 1.06; background: var(--label); } }
 .spell.none { background: #ffdbe1; }
+.spell[aria-disabled="true"] { opacity: .55; cursor: default; }
 .spell.sealed { background: none; border-style: dashed; border-color: #ffb0c0; color: #ffd9df; }
 .spell.sealed svg { filter: brightness(0) invert(1); opacity: .35; }
 .spell.sealed small { color: #ffd9df; }

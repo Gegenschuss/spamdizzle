@@ -197,7 +197,7 @@ export async function play(stage, k, g) {
     const name = STAFF[who], passed = TIERS.filter(n => from < n && to >= n).pop();
     noise.cash(); bump(tiles[who]); crowd.hire(name, to);
     if (!from) { noise.born(); note(GEAR[name][1], 5, GEAR[name][0]); }
-    if (passed === TIERS[0]) { noise.cheer(1); note(TROUPE[name], 5, `${to} × ${GEAR[name][0]}`); } else if (passed) { noise.born(); word(WIDE / 2, 376, `${to} × ${GEAR[name][0]}`, { size: 38, fill: GOLD, long: 1.5 }); }
+    if (from < TIERS[0] && to >= TIERS[0]) { noise.cheer(1); note(TROUPE[name], 5, `${to} × ${GEAR[name][0]}`); } else if (passed) { noise.born(); word(WIDE / 2, 376, `${to} × ${GEAR[name][0]}`, { size: 38, fill: GOLD, long: 1.5 }); }
   }
 
   // --- Regal, Rundmail, Schikanen ---
@@ -276,7 +276,7 @@ export async function play(stage, k, g) {
   function obstacle(news) {
     const { block } = w;
     if (news && !block) g.shout({ price: t("Preiserhöhung!") }[news.trick] || "", OUCH);
-    wall.hidden = !block; wall.className = `clicker-block clicker-${block?.kind}`;
+    wall.hidden = !block;
     if (!block) { wall.replaceChildren(); return; }
     const born = clock, choice = (i, words, className) => el("button", { type: "button", className, textContent: words, on: { click: event => { back(event); if (clock - born > .5 || event.detail > 0) act(() => w.answer(i)); } } });
     if (block.kind === "cookie") {
@@ -310,7 +310,7 @@ export async function play(stage, k, g) {
       act(() => w.vote(i)); store(); meet().then(done);   // wer mit einem alten Betrieb kommt, holt nach
     };
     const nodes = agenda.map((one, i) => el("button", { type: "button", className: "clicker-pact", on: { click: () => end(i) } }, icon(PACT[one][2], 96), el("b", { textContent: PACT[one][0] }), el("span", { textContent: PACT[one][1] })));
-    vote = () => { const rest = until - clock; bar.style.width = `${Math.max(0, rest / THINK * 100)}%`; if (rest <= 0) { end(0); note(t("Enthaltung zählt als Ja. Oma hat für dich abgestimmt."), 5, t("Protokoll")); } };
+    vote = () => { const rest = until - clock; bar.style.width = `${Math.max(0, rest / THINK * 100)}%`; if (rest <= 0) { end(0); later = { at: clock + 5.2, words: t("Enthaltung zählt als Ja. Oma hat für dich abgestimmt."), from: t("Protokoll") }; } };   // erst steht da, was beschlossen wurde
     mark(card, "clicker-meet", true); card.setAttribute("aria-label", t("Betriebsversammlung"));
     card.replaceChildren(el("h3", { textContent: t("Betriebsversammlung") }), line(t("Worauf einigt ihr euch? Es gilt bis zur Insolvenz.")), el("div", {}, ...nodes), el("div", { className: "clicker-clock" }, bar)); card.hidden = false; nodes[0].focus({ preventScroll: true });
   });
@@ -494,6 +494,7 @@ export async function play(stage, k, g) {
   function show() {
     const rest = Math.max(0, LAST + 1 - w.firm), now = { count: rest, score: w.score, time: w.time, bar: STARS, aims: [[t("Pleiten"), SIGNS.all, rest]] }, key = [now.score, Math.floor(w.time / 60), rest].join();
     if (key !== told) { told = key; g.show(now); }
+    noise.mood(w.won ? 0 : w.done * .6);   // je näher die Pleite, desto wilder die Kapelle
   }
 
   // --- Bedienung ---
@@ -579,7 +580,7 @@ export async function play(stage, k, g) {
       mails = 0; if (!left) await scene();
       await meet();
       if (left) return;
-      busy = false; if (!w.sum) introduce();
+      busy = false; if (!w.sum || w.won) introduce();   // danach stellt sich nur noch das Gericht vor
     };
     open();
     g.nibble?.(w.soup);

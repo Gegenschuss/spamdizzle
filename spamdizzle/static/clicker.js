@@ -78,7 +78,7 @@ export class Works {
   // --- Rechnen ---
   get name() { return FIRMS[this.firm - 1][0]; }
   /** Hausregeln: eine je Firma, nach der zweiten Insolvenz noch die einer anderen dazu */
-  get rules() { const { firm } = this, all = firm > LAST ? [] : [FIRMS[firm - 1][2]]; if (all.length && this.runs >= PERKS.twice) all.push(FIRMS[(firm + 4) % LAST][2]); return all.filter(Boolean); }
+  get rules() { const { firm } = this, all = firm > LAST ? [] : [FIRMS[firm - 1][2]], more = FIRMS[(firm + 4) % LAST][2]; if (all.length && this.runs >= PERKS.twice && STAFF.indexOf(more) < this.known) all.push(more); return all.filter(Boolean); }
   is(rule) { return this.rules.includes(rule); }
   /** Welche Versammlung noch aussteht (0 bis 2) oder -1 */
   get meeting() { return this.won ? -1 : this.pact.findIndex((one, i) => !one && this.firm > MEET * (i + 1)); }
@@ -202,7 +202,7 @@ export class Works {
     this.move(dt);
     this.fly(dt);
     this.learn();
-    if (this.did("scarce")) for (let i = 0; i < this.known; i++) if (!this.staff[i]) this.staff[i] = Math.min(CREW, this.room(i));
+    if (this.did("scarce")) for (let i = 0; i < this.known; i++) if (!this.staff[i]) { const to = Math.min(CREW, this.room(i)); if (to) { this.staff[i] = to; this.tell("buy", { who: i, from: 0, to }); } }
     this.heap = Math.max(0, this.heap - (this.agreed("messy") ? .01 : .02) * dt);
     const { boost } = this;
     this.earn(this.work * boost * dt);

@@ -136,14 +136,14 @@ const ASPIC = [["M50 14Q84 10 84 40Q90 84 52 86Q12 90 16 48Q14 14 50 14Z", "#ffb
 function measure() {
   if (!run) return;
   const { field, sky } = run, box = field.getBoundingClientRect(), sharp = Math.min(devicePixelRatio || 1, 2);
-  if (!box.width) return;
-  run.cell = box.width / SIZE;
   run.sharp = sharp;
+  sky.width = Math.round(innerWidth * sharp);
+  sky.height = Math.round(innerHeight * sharp);
+  if (!box.width) return;   // die anderen Spiele haben ihr eigenes Bild
+  run.cell = box.width / SIZE;
   run.grain = pixel ? 17 / run.cell : sharp;   // im Pixelmodus sind es nur 17 Punkte je Feld
   field.width = field.height = Math.round(box.width * run.grain);
   run.tray.classList.toggle("pixel", pixel);
-  sky.width = Math.round(innerWidth * sharp);
-  sky.height = Math.round(innerHeight * sharp);
   const size = run.cell * run.grain;
   run.plate = sheet(size * SIZE, ctx => {
     ctx.scale(100 / SIZE, 100 / SIZE);
@@ -550,6 +550,7 @@ function floating(text, x, y, size, color = "#fff", long = 900, wait = 0) {
 const opener = () => quip(run.other ? SAYINGS.begin : SAYINGS.start);
 /** Ein Wort quer über das ganze Feld. aside: am oberen Rand und kleiner, weil darunter schon weitergespielt wird */
 function shout(text, color = "#ffd21f", aside = false) {
+  if (run.other) locate();   // deren Bild kommt erst nach dem Start und wächst mit
   const x = run.left + run.cell * SIZE / 2, y = run.top + run.cell * SIZE * (aside ? .08 : .42), ctx = run.air || run.sky.getContext("2d");
   ctx.font = "100px Shrikhand, Barlow, sans-serif";
   const size = Math.min(run.cell * (aside ? .95 : 1.35), run.cell * SIZE * .92 / ctx.measureText(text).width * 100);
@@ -971,6 +972,7 @@ function goals(of = match) {
     ...goal.offers ? [{ left: offers, name: t("Angebote"), shapes: OFFER }] : [], ...goal.solid ? [{ left: solid, name: t("Unverdauliches"), shapes: STUFF[0] }] : [],
     ...goal.letters ? [{ left: letters, name: t("Omas Briefe"), shapes: LETTER }] : [], ...goal.calories ? [{ left: calories, name: t("Fehlende Kalorien"), shapes: HUNGER }] : []];
 }
+const brute = n => course.boss(n) && course.chapter(n) !== course.MASH;   // im Finale zählt die Marke Firmen, die hat keinen Lebensbalken
 const chips = list => list.map(({ left, name, shapes, boss }) => el("li", { title: name, "data-left": left, className: boss ? "boss" : "" }, picture(shapes), el("span", { className: "unseen", textContent: name + ": " }), el("b", { textContent: number.format(left) })));
 
 // Das Terminal: Was hier läuft, läuft nur hier.
@@ -1060,7 +1062,7 @@ function drawSpells() {
   const next = SPELLS.find(name => SINCE[name] > skill());
   const spent = course.dish(run.number) || Boolean(match?.purse && run.casts >= casts());   // im Endloslauf sind nur ein paar Zauber erlaubt, beim Tagesgericht gar keine
   if (run.refile.hidden !== !filing()) run.refile.hidden = !filing();
-  run.refile.disabled = !match?.refilters;
+  run.refile.setAttribute("aria-disabled", !match?.refilters);
   run.refile.classList.toggle("none", !match?.refilters);
   run.refile.querySelector("b").textContent = number.format(match?.refilters || 0);
   run.refile.setAttribute("aria-pressed", run.aim === "filter");
@@ -1071,7 +1073,7 @@ function drawSpells() {
       button.querySelector("code").textContent = sealed ? "???" : name.toUpperCase();
       button.querySelector("small").textContent = button.title = sealed ? t("ab Level {0}", SINCE[name]) : MAGIC[name].does;
     }
-    button.disabled = sealed || spent;
+    button.setAttribute("aria-disabled", sealed || spent);   // Antippen geht trotzdem, dann sagt choose(), warum nicht
     button.hidden = sealed && name !== next;
     button.classList.toggle("none", !left);
     button.classList.toggle("gratis", free);
@@ -1089,7 +1091,7 @@ function gift(at, name = some(known(skill()))) {
   floating("+1 " + name.toUpperCase(), x, y - run.cell * .5, run.cell * .55, "#a5e3c4", 1300, 200);
   drawSpells();
   bump(run.spells[name]);
-  if (at !== undefined) say(quip(SAYINGS.gift));
+  if (at !== undefined && Math.random() < .5) say(quip(SAYINGS.gift));   // sonst bleibt stehen, was zum Fünfer gesagt wurde
 }
 
 // --- Spielen ---
@@ -1709,7 +1711,7 @@ function recipe(n) {
     goal.boss ? t("Endgegner! Jede Kalorie tut ihm weh, gefressene Spammails am meisten. Alle drei Züge schlägt er zurück.") :
     k === 2 ? t("Spammails lassen sich nicht schieben. Räum daneben ab, dann werden sie gefressen. Frisst du in einem Zug keine, leitet sich eine weiter.") :
     solid && offers ? t("Unverdauliches, Angebote und Sülze. Der Koch hat gekündigt.") : solid ? t("Unverdauliches muss nach unten hinaus. Räum darunter ab, oder schieb es: Das geht immer und kostet einen Zug.") :
-    offers && aspic ? t("Sülze, Spam und lauter Angebote. Der Koch hat jetzt eine Kundenkarte.") : offers ? t("Nur noch heute! Friss die Angebote, bevor ihre Zahl abläuft. Jedes verpasste kostet {0} Züge.", PRICE) :
+    offers ? t("Nur noch heute! Friss die Angebote, bevor ihre Zahl abläuft. Jedes verpasste kostet {0} Züge.", PRICE) :
     locks && aspic ? t("Alles auf einmal: Sülze, Ketten und Spam. Der Koch hatte schlechte Laune.") : aspic ? k < THICK ? t("Unter den Teilen klebt Sülze. Räum darüber ab, dann ist sie weg.") : t("Unter den Teilen klebt Sülze. Räum darüber ab, dann ist sie weg. Die dunkle ist doppelt so dick und braucht es zweimal.") : locks ? t("Kettenbriefe hängen fest. Räum daneben ab, dann springt das Schloss auf.") : t("Friss, was oben steht, bevor dir die Züge ausgehen.");
   const fresh = [k === 2 && t("Vier in einer Reihe geben ein Zauberteil. Probier es aus."), k === LEARNS && t("Neu: Dieter lernt mit! Nach {0} Reihen derselben Sorte holt sich Dieter alle davon allein. Die Punkte auf den Teilen zählen mit.", NEED), k === DEAR && t("Neu: Omas Brief. Holt sich Dieter die Teile daneben, ist der Brief mit weg und kostet {0} Züge, bei der Sorte auf dem Filter {1}. Unten im Eingang bringt der Brief einen Zug.", SLIP, SLIP + 1),
     match.goal.shape >= 0 && t("{0}: Dieses Postfach ist zu {1} % voll mit nichts.", FORMS[match.goal.shape], Math.round(match.goal.holes.length / CELLS * 100)) + (k === SHAPED ? " " + t("Was fällt, rutscht hinter den Lücken durch.") : ""),
@@ -1738,7 +1740,7 @@ function offer(n, { how, keys, count: many, label = t("Züge"), aims, fresh = []
   lay(n, { count: many, label, aims, per });
   card(course.dish(n) ? el("h2", { textContent: course.called(n) }) : el("div", { className: "pager" }, turn(-1, t("Voriges Level")), el("h2", { textContent: course.called(n) }), turn(1, t("Nächstes Level"))), stars(n) ? rating(stars(n)) : null,
     course.dish(n) ? el("p", {}, el("strong", { textContent: dish.named(course.dayOf(n)) })) : null, course.dish(n) ? el("p", { className: "help", textContent: dish.eaten(saved, course.dayOf(n)) ? t("Nachschlag. Gewertet ist der erste Teller.") : t("Ein Teller am Tag, für alle derselbe. Kein Vorrat, keine Zauber, und nur der erste zählt.") }) : null,
-    el("p", { className: "subject" }, el("span", { textContent: t("Von: {0}", from) }), el("strong", { textContent: subject })), el("ul", { className: "aims" }, ...aims ? chips(aims.map(([name, shapes, left]) => ({ left, name, shapes, boss: course.boss(n) }))) : chips(goals())), el("p", { textContent: how }), keys && course.step(n) === 1 && !matchMedia("(pointer: coarse)").matches ? el("p", { className: "help", textContent: keys }) : null, wish.length ? el("p", { className: "wanted" }, el("span", { textContent: t("Gesucht:") }), ...wish.map(shapes => picture(shapes))) : null,
+    el("p", { className: "subject" }, el("span", { textContent: t("Von: {0}", from) }), el("strong", { textContent: subject })), el("ul", { className: "aims" }, ...aims ? chips(aims.map(([name, shapes, left]) => ({ left, name, shapes, boss: brute(n) }))) : chips(goals())), el("p", { textContent: how }), keys && course.step(n) === 1 && !matchMedia("(pointer: coarse)").matches ? el("p", { className: "help", textContent: keys }) : null, wish.length ? el("p", { className: "wanted" }, el("span", { textContent: t("Gesucht:") }), ...wish.map(shapes => picture(shapes))) : null,
     green ? el("p", { className: "perk", textContent: sentences(t("Zum ersten Mal hier? {0}", basics), t("Der Teller wird bis Mitternacht nicht kalt, also probier ruhig erst Level 1.")) }) : null, suspects(n),
     match?.purse ? el("p", { textContent: t("{0} Züge für alles. Jede Runde legt etwas nach, und was übrig bleibt, nimmst du mit. Dazu höchstens {1} Zauber.", START, CASTS) }) : course.endless(n) ? el("p", { textContent: t("Runde für Runde schwerer, ohne Pause und ohne Vorrat, bis nichts mehr geht.") }) : null, course.endless(n) && saved.endless[c] ? el("p", { className: "perk", textContent: t("Dein Rekord: Runde {0}", number.format(saved.endless[c])) }) : null,
     many && !match?.purse ? el("p", { textContent: t("Dafür hast du {0}.", amount(many)) }) : null, packed(n), course.dish(n) ? null : taste(n) ? null : match && run.free ? el("p", { className: "perk", textContent: t("Der Hut hilft mit: Ein {0} ist gratis.", run.free.toUpperCase()) }) : !match || perk() || !known(skill()).length ? null : !bonus() ? el("p", { className: "help" }, t("Mit Hut gäbe es hier einen Zauber gratis."), " ", el("a", { href: "#umkleide", textContent: t("Zur Umkleide") })) : null,
@@ -1751,7 +1753,7 @@ function offer(n, { how, keys, count: many, label = t("Züge"), aims, fresh = []
 function lay(n, { count: many, label, aims, per = 1 }) {
   run.per = per;
   run.lid.children[1].textContent = label;
-  if (aims) { run.aims.replaceChildren(...chips(aims.map(([name, shapes, left]) => ({ left, name, shapes, boss: course.boss(n) })))); drawMoves(many); }
+  if (aims) { run.aims.replaceChildren(...chips(aims.map(([name, shapes, left]) => ({ left, name, shapes, boss: brute(n) })))); drawMoves(many); }
 }
 /** Die Karte vor dem Finale. Gerechnet und gekauft wird im Spiel, hier steht nur, wie weit der Betrieb ist. */
 function premises(n, { how, aims }) {
@@ -1835,7 +1837,10 @@ async function start() {
   noise.pick();
   run.card.hidden = true;
   run.fared = "left";
-  say(landmark() || opener());
+  const near = landmark(), first = near || run.word;
+  run.word = "";
+  say(first || opener());
+  run.hush = first ? performance.now() + 2500 : 0;   // die anderen Spiele melden sich gleich selbst zu Wort
   hop();
   if (run.other) return (run.other === "clicker" ? business() : shift()).catch(crash);
   print(`* ${match.cells.filter(({ wall }) => !wall).length} EXISTS`);
@@ -1855,7 +1860,7 @@ async function start() {
 function lend(gone) {
   const here = run;
   return {
-    say, shout, log: (text, kind) => { if (!gone()) print(text, kind); }, paused: () => document.hidden || !here.card.hidden || Boolean(document.querySelector("dialog[open]")), hurry: on => { if (!gone()) noise.rushed(on); }, show: news => { if (!gone()) report(news); },
+    say: text => { if (performance.now() >= here.hush) say(text); }, shout, log: (text, kind) => { if (!gone()) print(text, kind); }, paused: () => document.hidden || !here.card.hidden || Boolean(document.querySelector("dialog[open]")), hurry: on => { if (!gone()) noise.rushed(on); }, show: news => { if (!gone()) report(news); },
     spell: async (name, effect) => {
       const strength = saved.plain ? 1 : await contest(here, null, { effect });
       if (gone() || strength === null) return 0;
@@ -1997,8 +2002,9 @@ function report({ count: left, score, time, aims, bar }) {
   if (time !== undefined) run.figure.textContent = lasted(time);   // im Finale zählt die Zeit, siehe headline()
   aims?.forEach(([name, shapes, left], i) => {
     const chip = run.aims.children[i];
-    if (!chip || chip.title !== name) { const [fresh] = chips([{ left, name, shapes, boss: course.boss(run.number) }]); if (chip) chip.replaceWith(fresh); else run.aims.append(fresh); return; }
+    if (!chip || chip.title !== name) { const [fresh] = chips([{ left, name, shapes, boss: brute(run.number) }]); if (chip) chip.replaceWith(fresh); else run.aims.append(fresh); return; }
     if (Number(chip.dataset.left) === left) return;
+    if (chip.classList.contains("boss")) chip.style.setProperty("--life", left / (chip.dataset.most ||= chip.dataset.left));
     chip.dataset.left = left;
     chip.lastChild.textContent = left ? number.format(left) : "✓";
     chip.classList.toggle("done", !left);
@@ -2130,7 +2136,7 @@ async function canteen(n) {
       noise.crunch(3, 4);
       hop();
       tune();
-      say(t("{0}? Immer her damit.", all[key][0]));
+      run.word = t("{0}? Immer her damit.", all[key][0]);
       done();
     };
     card(el("h2", { textContent: t("Die Kantine hat auf") }), el("p", { textContent: t("Eine Beilage geht aufs Haus. Sie gilt, bis der Lauf zu Ende ist.") }),
@@ -2138,10 +2144,17 @@ async function canteen(n) {
       plate.length ? el("p", { className: "eaten-sides" }, t("Schon auf dem Teller:"), ...plate.map(([name, , shapes]) => el("span", { title: name, role: "img", "aria-label": name }, picture(shapes)))) : null);
   });
 }
+/** Endlos hält nur an, wenn Oma geschrieben hat: Den Brief gibt es kein zweites Mal */
+const read = post => new Promise(done => {
+  const since = performance.now();
+  card(letter(post, t("Beigelegt: {0} für den Vorrat.", plural(ENCLOSED, "Zug", "Züge"))), button(t("Weiter"), () => { if (performance.now() - since > 600) done(); }));   // ein Tipper, der noch dem Spiel galt, blättert nicht weg
+});
 /** Endlos geht es ohne Karte weiter */
 async function further(n) {
   const here = run;
   await rest(900);
+  if (run !== here) return;
+  if (here.result?.post) await read(here.result.post);
   if (run !== here) return;
   await canteen(n);
   if (run !== here) return;
@@ -2358,12 +2371,13 @@ async function send() {
     again = performance.now() + 10000;
   }
 }
-/** Wo das Feld im Fenster liegt. Beim Scrollen verschiebt es sich. */
+/** Wo das Feld im Fenster liegt. Beim Scrollen verschiebt es sich. In den anderen Spielen ist es das größte Quadrat mitten in deren Bild. */
 function locate() {
   if (!run) return;
-  const box = run.field.getBoundingClientRect();
-  run.left = box.left;
-  run.top = box.top;
+  const own = run.field.getBoundingClientRect(), box = own.width ? own : run.tray.getBoundingClientRect(), side = Math.min(box.width, box.height || box.width);
+  if (!own.width && side) run.cell = side / SIZE;
+  run.left = box.left + (own.width ? 0 : (box.width - side) / 2);
+  run.top = box.top + (own.width ? 0 : (box.height - side) / 2);
 }
 function fit() { measure(); locate(); }
 function hidden() {

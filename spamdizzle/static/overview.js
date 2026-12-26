@@ -302,8 +302,8 @@ async function drawWaiting(open) {
   const key = [open, state.account, state.overview.stamp].join();
   if (key === asked) return;
   asked = key;
-  const mails = open ? await api("mails?" + new URLSearchParams({ kind: "open", account: state.account })).catch(() => []) : [];
-  if (key !== asked) return;
+  const mails = open ? await api("mails?" + new URLSearchParams({ kind: "open", account: state.account })).catch(() => { asked = ""; return []; }) : [];
+  if (key !== asked) return;   // inzwischen neu gefragt, oder es hat nicht geklappt: Dann versucht es die nächste Runde
   keepFocus($("waiting"), () => $("waiting").replaceChildren(...mails.slice(0, 5).map(mail => mailRow(mail, { dated: true, buttons: true }))));
   $("waiting").hidden = !mails.length;
   $("waiting-empty").hidden = mails.length > 0;

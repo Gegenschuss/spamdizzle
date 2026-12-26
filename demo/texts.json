@@ -9,7 +9,6 @@
   "Der Vorrat ist leer. Für jede echte Spammail, die der Filter frisst, kommt ein Zug hinein.": "Der Vorrat ist leer. Alle zwei Minuten kommt ein Zug hinein.",
   "Echter Spam, frisch gefressen! Der Vorrat wächst um {0}.": "Erfundener Spam, frisch gefressen! Der Vorrat wächst um {0}.",
   "Frisch aus deinem Postfach. Bio-Qualität.": "Frisch aus dem Nichts. Bio-Qualität.",
-  "Echter Spam, frisch aus deinem Postfach!": "Erfundener Spam, frisch aus dem Nichts!",
   "Darin: {0} echte Spammails aus deinem Postfach, frisch gefressen.": "Darin: {0} erfundene Spammails, frisch gefressen.",
   "Gefällt dir der Spamfilter?": "Gefällt dir das Spiel?"
  },
@@ -47,7 +46,6 @@
   "erfundene Spammail": "Made-up spam email",
   "erfundene Spammails": "Made-up spam emails",
   "Frisch aus dem Nichts. Bio-Qualität.": "Fresh out of nowhere. Organic quality.",
-  "Erfundener Spam, frisch aus dem Nichts!": "Made-up spam, fresh out of nowhere!",
   "Darin: {0} erfundene Spammails, frisch gefressen.": "Including: {0} made-up spam emails, freshly eaten.",
   "Gefällt dir das Spiel?": "Do you like the game?"
  },
@@ -85,7 +83,6 @@
   "erfundene Spammail": "Correo basura inventado",
   "erfundene Spammails": "Correos basura inventados",
   "Frisch aus dem Nichts. Bio-Qualität.": "Recién salido de la nada. Calidad ecológica.",
-  "Erfundener Spam, frisch aus dem Nichts!": "¡Spam inventado, recién salido de la nada!",
   "Darin: {0} erfundene Spammails, frisch gefressen.": "Incluye {0} correos basura inventados, recién comidos.",
   "Gefällt dir das Spiel?": "¿Te gusta el juego?"
  },
@@ -123,7 +120,6 @@
   "erfundene Spammail": "Spam inventé",
   "erfundene Spammails": "Spams inventés",
   "Frisch aus dem Nichts. Bio-Qualität.": "Tout droit sorti de nulle part. Qualité bio.",
-  "Erfundener Spam, frisch aus dem Nichts!": "Du spam inventé, tout droit sorti de nulle part !",
   "Darin: {0} erfundene Spammails, frisch gefressen.": "Dont {0} spams inventés, tout juste dévorés.",
   "Gefällt dir das Spiel?": "Le jeu te plaît ?"
  },
@@ -161,7 +157,6 @@
   "erfundene Spammail": "Spam inventado",
   "erfundene Spammails": "Spams inventados",
   "Frisch aus dem Nichts. Bio-Qualität.": "Fresquinho, vindo do nada. Qualidade orgânica.",
-  "Erfundener Spam, frisch aus dem Nichts!": "Spam inventado, fresquinho, vindo do nada!",
   "Darin: {0} erfundene Spammails, frisch gefressen.": "Incluindo {0} spams inventados, comidos agora.",
   "Gefällt dir das Spiel?": "Está gostando do jogo?"
  }

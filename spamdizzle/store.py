@@ -823,14 +823,14 @@ class Store:
         return dict(zip(names, rows[0]), clues=json.loads(rows[0][11])) if rows else None
 
     def outcomes(self, days=30):
-        """[(id, score, label, truth, action, ts, account, sender, reason)] der letzten Tage, älteste zuerst"""
-        return self._rows("SELECT id, score, label, truth, action, ts, account, sender, reason"
+        """[(id, score, label, truth, action, ts, account, sender)] der letzten Tage, älteste zuerst"""
+        return self._rows("SELECT id, score, label, truth, action, ts, account, sender"
                           + self._MAILS + "WHERE ts>? ORDER BY id",
                           (time.time() - days * 86400,))
 
     def newest(self, days=30, account=""):
-        """(id der jüngsten Entscheidung, Anzahl) der letzten Tage"""
-        return self._rows("SELECT coalesce(max(id), 0), count(*) FROM verdicts WHERE ts>? AND ? IN ('', account)",
+        """(id der jüngsten Entscheidung, Anzahl, wie viele davon jemand selbst entschieden hat) der letzten Tage"""
+        return self._rows("SELECT coalesce(max(id), 0), count(*), count(fixed) FROM verdicts WHERE ts>? AND ? IN ('', account)",
                           (time.time() - days * 86400, account))[0]
 
     def helped(self, account, since):

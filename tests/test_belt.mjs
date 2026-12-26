@@ -151,6 +151,9 @@ const tests = {
     for (let i = 0; i < 3; i++) { put(shift, shift.front.way); put(shift, other(shift.front.way)); }
     shift.step(.02); assert.equal(shift.state, "lost"); assert.ok(shift.complaints > shift.letters);
     assert.ok(shift.more(15) && shift.state === "play" && shift.complaints === shift.letters, "Nachschlag");
+    const end = stack(1, Array(shift.letters + 1).fill("cake")); while (end.front) put(end, EAT);
+    end.step(.02); assert.deepEqual([end.state, end.front ?? null], ["lost", null]);
+    assert.ok(end.more(15), "Nachschlag nach der letzten Mail"); end.step(1); assert.equal(end.state, "won");
     const spam = stack(8, Array(9).fill("pill"), { goal: 7 }); for (let i = 0; i < 3; i++) put(spam, PASS); spam.step(.02);
     assert.equal(spam.state, "lost", "zu viel Spam durch");
   },

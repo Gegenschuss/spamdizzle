@@ -19,6 +19,7 @@ const start = async peek => { byText("Los geht’s").click(); assert.equal(await
 /** Endlos: Runde k gewinnen und bis zur nächsten warten. Macht die Kantine auf, kommt das Erstbeste auf den Teller */
 const onwards = async (peek, k, first = true) => { if (first) await win(peek); for (let i = 0; i < 400 && peek().run.number !== 1001 + k; i++) { await run(33); if (peek().run.lunch) { await run(700); card().querySelector(".side").click(); } } await settle(peek); };
 const hide = async () => { document.hidden = true; document.fire("visibilitychange"); await run(50); document.hidden = false; document.fire("visibilitychange"); };
+const barred = node => node.getAttribute("aria-disabled") === "true";   // gesperrt, aber antippbar
 const spell = name => [...$("view-spiel").all()].find(n => n.className.split(" ")[0] === "spell" && n.textContent.startsWith(name));
 /** Eine Tonausgabe, die alles annimmt und nichts von sich gibt */
 const quietAudio = () => {
@@ -560,6 +561,7 @@ const tests = {
     assert.deepEqual([peek().match.moves, peek().match.score, peek().run.score], [saving + 17 + (peek().run.sides.soup ? 6 : 0), calories, calories]);   // Runde 2 legt 17 nach, das Übrige und die Kalorien bleiben
     assert.ok(saving > 5 && calories && peek().match.suspect >= 0);
     await settle(peek);
+    delete peek().run.sides.spice;   // das Gewürzregal erlaubt mehr
     peek().run.casts = 3;
     peek().run.spells.expunge.click();
     assert.deepEqual([peek().run.aim, /Drei Zauber je Lauf/.test(peek().run.banter.textContent)], ["", true]);
@@ -569,6 +571,42 @@ const tests = {
     while (card().hidden) { if (!peek().run.busy) swap(...peek().match.possible()[0]); await run(33); }
     assert.match(card().textContent, /^Endstation.*1 Runde geschafft.*Verhungert vor vollem Teller.*So weit bist du noch nie gekommen/);
     assert.equal(peek().saved.best.length, 2);   // die Bestenliste zählt nur Level
+    game.leave();
+  },
+  /** Im Endlosmodus gibt es keine Siegkarte. Omas Brief hält ihn kurz an, und Dieters erster Satz zum Rekord bleibt stehen. */
+  async endless_mail_from_grandma() {
+    const instead = { "belt-view.js": `export const brief = () => ({ how: "So geht es.", count: 5, label: "Sekunden", per: 2, aims: [["Endgegner", [["M0 0h9", "#fff"]], 30]] });
+      export const album = () => [];
+      export const play = (stage, k, g) => new Promise(done => { globalThis.act = { k, g, done }; g.say("Hunger."); g.signal.addEventListener("abort", () => done(null)); });` };
+    const { game, peek } = await load(stand({ level: 37, chapter: 1, ways: [0, 36, 0, 0], stars: "0".repeat(36) + "1".repeat(36), endless: [0, 2, 0, 0], moves: 9 }), { instead });
+    await game.enter();
+    for (let i = 0; i < 500 && !byText("Endlosmodus, Rekord: Runde 2"); i++) { if (byText("Andere Spiele")) byText("Andere Spiele").click(); await run(33); }
+    byText("Endlosmodus, Rekord: Runde 2").click();
+    for (let i = 0; i < 500 && !byText("Los geht’s"); i++) await run(1, 1);
+    const act = async () => { for (let i = 0; i < 900 && !globalThis.act; i++) await run(33, 1); return globalThis.act; };
+    globalThis.act = null;
+    byText("Los geht’s").click();
+    const first = await act();
+    assert.equal(peek().run.banter.textContent, "Hunger.");
+    globalThis.act = null;
+    first.done({ won: true, score: 900, stars: 1, spare: 0, found: [40], post: { i: 0, text: "Brief eins.", face: [["M0 0h9", "#fff"]] } });
+    for (let i = 0; i < 900 && card().hidden; i++) await run(33);
+    assert.match(card().textContent, /^Post von Oma, Brief 1Brief eins\.Beigelegt: 3 Züge für den Vorrat\.Weiter$/);
+    byText("Weiter").click();
+    await run(100);
+    assert.equal(globalThis.act, null, "ein Tipper aus dem Spiel blättert den Brief nicht weg");
+    await run(700);
+    byText("Weiter").click();
+    for (let i = 0; i < 900 && !globalThis.act; i++) { card().querySelector(".side")?.click(); await run(33, 1); }
+    assert.match(peek().run.banter.textContent, /Noch eine Runde bis zum Rekord/);
+    await run(3000);
+    globalThis.act.g.say("Hunger.");
+    assert.equal(peek().run.banter.textContent, "Hunger.");
+    // Die Marke des Endgegners leert sich
+    globalThis.act.g.show({ aims: [["Endgegner", [["M0 0h9", "#fff"]], 12]] });
+    peek().run.aims.children[0].classList.add("boss");
+    globalThis.act.g.show({ aims: [["Endgegner", [["M0 0h9", "#fff"]], 3]] });
+    assert.equal(Number(peek().run.aims.children[0].style["--life"]), .25);
     game.leave();
   },
   /** Oma schreibt zurück: Der Brief liegt auf der Karte, die Züge im Vorrat, und im Album kann man nachlesen */
@@ -704,7 +742,7 @@ const tests = {
     await run(2500);
     const { run: now, match } = peek(), field = now.field, { moves } = match, press = async at => { const [x, y] = [now.left + (at % 8 + .5) * now.cell, now.top + (Math.floor(at / 8) + .5) * now.cell]; field.fire("pointerdown", { clientX: x, clientY: y, button: 0, pointerId: 1 }); await run(1500); };
     const other = not => match.cells.findIndex(({ kind }) => kind >= 0 && kind !== match.suspect && kind !== not), was = match.suspect;
-    assert.deepEqual([now.refile.hidden, now.refile.disabled, now.refile.querySelector("b").textContent], [false, false, "2"]);
+    assert.deepEqual([now.refile.hidden, barred(now.refile), now.refile.querySelector("b").textContent], [false, false, "2"]);
     now.refile.click();
     await press(match.cells.findIndex(({ kind }) => kind === was));
     assert.deepEqual([match.suspect, match.refilters, now.aim], [was, 2, "filter"]);
@@ -713,7 +751,9 @@ const tests = {
     assert.deepEqual([match.suspect, match.refilters, now.aim, now.busy, match.moves, now.refile.querySelector("b").textContent], [kind, 1, "", false, moves, "1"]);
     now.refile.click();
     await press(other(was));
-    assert.deepEqual([match.refilters, now.refile.disabled], [0, true]);
+    assert.deepEqual([match.refilters, barred(now.refile)], [0, true]);
+    now.refile.click();
+    assert.match(now.banter.textContent, /Mehr als zweimal umstempeln/);   // Der gesperrte Knopf sagt, warum
     game.leave();
     await run(50);
     assert.deepEqual(errors, []);
@@ -801,7 +841,7 @@ const tests = {
     assert.deepEqual([peek().run.number, card().querySelector("h2").textContent, peek().saved.chapter], [n, "Tagesgericht", 0]);
     await start(peek);
     const first = peek().match.cells.map(({ kind }) => kind).join("");
-    assert.deepEqual([peek().match.moves, peek().match.cells.some(({ power }) => power), spell("EXPUNGE").disabled], [level(course.step(n)).moves, false, true]);   // kein Sprengstoff aus der Siegesserie, keine Zauber
+    assert.deepEqual([peek().match.moves, peek().match.cells.some(({ power }) => power), barred(spell("EXPUNGE"))], [level(course.step(n)).moves, false, true]);   // kein Sprengstoff aus der Siegesserie, keine Zauber
     peek().run.lid.click();
     assert.ok(card().hidden);   // auch kein Vorrat
     const before = { ...peek().saved, spells: { ...peek().saved.spells } };
@@ -1590,7 +1630,7 @@ const tests = {
   /** Am Anfang wird nur gefressen. Zauber und Buden kommen nach und nach, und wer noch nicht zaubern kann, bekommt Züge. */
   async spells_arrive_one_by_one() {
     const { game, peek } = await load(stand({ level: 2, stars: "3", day: today() - 1, moves: 0, wins: 1, spells: {} }));
-    const seen = () => Object.entries(peek().run.spells).filter(([, button]) => !button.hidden).map(([name, button]) => [name, button.disabled, button.querySelector("code").textContent, button.querySelector("small").textContent]), all = () => Object.values(peek().saved.spells).reduce((a, b) => a + b);
+    const seen = () => Object.entries(peek().run.spells).filter(([, button]) => !button.hidden).map(([name, button]) => [name, barred(button), button.querySelector("code").textContent, button.querySelector("small").textContent]), all = () => Object.values(peek().saved.spells).reduce((a, b) => a + b);
     await game.enter();
     assert.deepEqual([card().querySelector("h2").textContent, card().querySelector(".gifts").textContent, peek().saved.moves, all(), byText("Zum Glücksrad")], ["Tagesration", "3 Züge", 3, 0, undefined]);
     byText("Einpacken").click();
@@ -1780,7 +1820,8 @@ const tests = {
     const { folder, game, peek } = await load(stand({ level: 12, stars: "3".repeat(11), plain: true, best: [], mails: [...Array(23).keys()], lore: [...Array(51).keys()] })), { COUNT, cabinet, earned, haul } = await import(pathToFileURL(join(folder, "feats.js")));
     assert.deepEqual(haul(stand({ level: 7, stars: "321303", day: 20812, lore: [0, 5], mails: [0, 5, 23], best: [[700, 7, 20812]], poems: [2, 12, 40, 41], firm: { runs: 2 } })), [7, 12, 20812, 3, 2, 3, 700, [6, 0, 0, 0], [0, 0, 0, 0], 2, 1, 2]);   // dieselben Zahlen wie in test_unit.py
     const row = (level, threes = 0, ways = [0, 0, 0, 0], ...rest) => [level, 0, 0, threes, rest[0] || 0, rest[1] || 0, rest[2] || 0, ways, rest[3] || [0, 0, 0, 0], rest[4] || 0, rest[5] || 0, rest[6] || 0];
-    assert.deepEqual([earned([]), earned([row(1)]), earned([row(121, 120, [36, 36, 36, 12], 52, 24, 50000, [0, 0, 0, 10], 16, 11, 3)]).length], [[], [], COUNT]);
+    assert.deepEqual([earned([]), earned([row(1)]), earned([row(121, 120, [36, 36, 36, 12], 52, 24, 50000, [0, 0, 10, 0], 16, 11, 3)]).length], [[], [], COUNT]);
+    assert.equal(earned([row(1, 0, [0, 0, 0, 0], 0, 0, 0, [0, 0, 0, 10])]).length, 0);   // Insolvenzen sind keine Runden
     assert.deepEqual(earned([row(37, 0, [0, 36, 0, 0]), row(2, 0, [1, 0, 0, 0], 52)]).length, 4);   // der beste der drei Spielstände zählt
     assert.deepEqual([...cabinet([row(13, 9, [12, 0, 0, 0])]).children].filter(one => one.className === "missing").length, COUNT - 2);
     await game.enter();

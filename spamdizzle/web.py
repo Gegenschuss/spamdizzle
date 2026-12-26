@@ -428,7 +428,7 @@ class Site:
             "doubts": 0 if who else len(self._doubts()), "medals": [] if cfg.web.serious else self.medals(who),
             "belly": 0 if cfg.web.serious or not cfg.web.game else mascot.belly(store, who, tally.get("eaten", 0)),
             # Ändert sich dieser Wert, holt der Browser Punkte und Liste neu.
-            "stamp": "%d %d %d %d" % (*store.newest(DAYS, who), spam, ham),
+            "stamp": "%d %d %d %d %d" % (*store.newest(DAYS, who), spam, ham),
         }
 
     def dots(self, who=""):
@@ -436,9 +436,9 @@ class Site:
         jemand anderem"""
         hidden = self._hidden(who)
         return [{"id": id_, "score": round(score, 4), "label": label, "truth": truth, "ts": int(ts), "account": account,
-                 "dry": action == "Probelauf", "moved": label == "spam" and action in DONE, "learned": reason == "gelernt", "hidden": account in hidden,
+                 "dry": action == "Probelauf", "moved": label == "spam" and action in DONE, "hidden": account in hidden,
                  "from": tokenizer.base_domain(tokenizer.domain_of(sender)) if "spam" in (label, truth) and account not in hidden else ""}
-                for id_, score, label, truth, action, ts, account, sender, reason in self.store.outcomes(DAYS) if who in ("", account)]
+                for id_, score, label, truth, action, ts, account, sender in self.store.outcomes(DAYS) if who in ("", account)]
 
     def mails(self, query, who=""):
         kind, before = query.get("kind", "all"), query.get("before", "")

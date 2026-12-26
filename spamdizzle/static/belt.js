@@ -99,7 +99,7 @@ export function plan(k, day) {
   const round = Math.max(0, k - LAST), at = round ? roster(round, day) : k, one = LEVELS[at - 1];
   const [name, time, many, spam, notes, plain, lure, lies, more] = one, extra = Math.min(6, round >> 1), split = text => text ? text.split(" ") : [];
   const own = { spell: "", boss: false, double: at > 6 && !more.boss ? SPURT : 0, look: "", first: [], news: [], flood: [], after: [], choir: 0, ...more }, list = own.boss ? 0 : spam + extra, [holds, held] = own.holds || [0, ""];
-  return { ...own, k, at, name, round, time: Math.round(time * (round ? (own.boss ? 1.16 : 1.07) * .965 ** round : 1)), many: many + extra, spam: list, goal: own.boss ? many : list - (k < 7 ? 3 : 2), notes, plain: split(plain), lure: split(lure), lies, holds, held: split(held), gut: k > 9, seats: at > 18 ? SEATS : 0, letters: at > 24 || round > 9 ? LETTERS - 1 : LETTERS, old: k > 22 && !round };
+  return { ...own, k, at, name, round, time: Math.round(time * (round ? (own.boss ? 1.16 : 1.07) * .965 ** round : 1)), many: many + extra, spam: list, goal: own.boss ? many : list - (k < 7 ? 3 : 2), notes, plain: split(plain), lure: split(lure), lies, holds, held: split(held), gut: k > 9, seats: at > 18 ? SEATS : 0, letters: at > 24 || round > 9 ? LETTERS - 1 : LETTERS, old: at > 22 };
 }
 /** Aus der Kurzschrift wird eine Mail */
 export function read(text) {
@@ -307,7 +307,7 @@ export class Shift {
   finish(strength) { this.waiting = null; if (strength > 0 || this.risen) this.end("won"); else { this.risen = true; this.hp = 2; this.time = Math.max(this.time, RISE); this.tell("up"); } }
   /** Nachschlag nach einer Niederlage: Sekunden, und eine Beschwerde wandert in den Schredder */
   more(seconds) {
-    if (this.state !== "lost" || !this.front) return false;
+    if (this.state !== "lost") return false;   // auch wenn das Band schon leer ist: Dann war es die letzte Mail, und die Schicht ist damit geschafft
     this.time = Math.max(0, this.time) + seconds;
     this.complaints = Math.min(this.complaints, this.letters); this.missed = Math.min(this.missed, this.spare);
     Object.assign(this, { state: "play", wait: .4, span: .4 });

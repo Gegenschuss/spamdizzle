@@ -4154,9 +4154,11 @@ class WebTest(TempCase):
         # Was im Mailprogramm korrigiert und dann gelernt wurde, ist auch hier erledigt.
         self.db.learn("k1", {"a"}, "ham")
         self.db.learn("k3", {"a"}, "spam")
+        before = self.ask("/api/overview")[1]["stamp"]
         self.db.fix(ham, "spam")
         self.assertEqual((ids("kind=open"), ids("kind=wrong")), ([], [ham, spam]))
         _, state = self.ask("/api/overview")
+        self.assertNotEqual(state["stamp"], before)   # sonst zeigt ein zweites Gerät weiter den alten Stand
         self.assertEqual([(a["name"], a["healthy"]) for a in state["accounts"]], [("t", False)])
         dots = self.ask("/api/dots")[1]
         self.assertEqual([(d["id"], d["score"], d["label"], d["truth"], d["from"], d["dry"], d["moved"]) for d in dots],

@@ -151,7 +151,7 @@ function starve(wait = 45000 + Math.random() * 60000) {
 
 /** Echter Spam ist gerade im Spamordner gelandet: Der wird sofort verputzt */
 function treat() {
-  const newest = Math.max(0, ...state.dots.filter(dot => dot.label === "spam" && !dot.dry && !dot.learned).map(dot => dot.id));
+  const newest = Math.max(0, ...state.dots.filter(dot => dot.moved).map(dot => dot.id));
   if (seen !== null && newest > seen) starve(600);
   seen = newest;
 }
