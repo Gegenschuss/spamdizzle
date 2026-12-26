@@ -35,7 +35,7 @@ export const FIRMS = [["box", 6e4, ""], ["boss", 3.4e6, "oma"], ["customs", 3e7,
 export const FLOORS = 5, BOSS = 4, LAST = 12;
 const SALE = [.5, .12];   // Räumungsverkauf in der letzten Firma: So viel schneller kommen die Schlagzeilen, erst überall, dann auf der letzten Etage
 /** In wie vielen Sekunden es zwei und drei Sterne gibt, und bei wie vielen Kalorien sie deshalb am Balken stehen */
-const QUICK = [5400, 3300], worth = seconds => 12000 - seconds * .6;
+export const QUICK = [5400, 3300], worth = seconds => 12000 - seconds * .6;
 export const STARS = QUICK.map(worth);
 /** Ab welcher Firma es was gibt */
 export const SINCE = { gold: 1, letter: 2, IDLE: 2, cookie: 3, many: 3, EXPUNGE: 5, fake: 5, captcha: 6, SEARCH: 7, price: 8, decoy: 9, soup: 10 };

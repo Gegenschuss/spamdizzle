@@ -89,6 +89,8 @@ const tests = {
   one_thing_at_a_time() {
     const parts = n => { const { eat, ...goal } = level(n); return [eat.length && "eat", ...["spam", "aspic", "locks", "offers", "solid", "letters", "calories", "boss"].filter(what => goal[what])].filter(Boolean); }, all = (from, to) => new Set(Array.from({ length: to - from + 1 }, (_, i) => parts(from + i)).flat());
     assert.deepEqual([1, 2, 4, 6, 12].map(parts), [["eat"], ["spam"], ["eat", "locks"], ["aspic"], ["boss"]]);
+    const thick = n => Array.from({ length: 9 }, (_, seed) => new Match(level(n), dice(seed + 1))).some(({ aspic }) => aspic.includes(2));
+    assert.deepEqual([6, 9, 11, 15].map(thick), [false, false, false, true]);   // das erklärt die Karte von THICK an
     for (let n = 1; n < 11; n++) assert.ok(parts(n).length < 3, `Level ${n}`);
     assert.deepEqual([[1, OFFERS - 1], [OFFERS, SOLID - 1], [SOLID, 36], [37, 72]].map(([from, to]) => ["offers", "solid"].filter(what => all(from, to).has(what))), [[], ["offers"], ["offers", "solid"], ["offers", "solid"]]);
     assert.deepEqual([14, 15, 17, TWIST, 23, 27, 29, 33, 35].map(n => parts(n)[0]), ["spam", "aspic", "eat", "letters", "calories", "aspic", "eat", "letters", "calories"]);   // nie zweimal hintereinander dasselbe

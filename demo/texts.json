@@ -7,7 +7,11 @@
   "echte Spammails\"": "erfundene Spammails\"",
   "Im Vorrat: {0}. Für jede echte Spammail, die der Filter frisst, kommt ein Zug dazu.": "Im Vorrat: {0}. Alle zwei Minuten kommt ein Zug dazu.",
   "Der Vorrat ist leer. Für jede echte Spammail, die der Filter frisst, kommt ein Zug hinein.": "Der Vorrat ist leer. Alle zwei Minuten kommt ein Zug hinein.",
-  "Echter Spam, frisch gefressen! Der Vorrat wächst um {0}.": "Erfundener Spam, frisch gefressen! Der Vorrat wächst um {0}."
+  "Echter Spam, frisch gefressen! Der Vorrat wächst um {0}.": "Erfundener Spam, frisch gefressen! Der Vorrat wächst um {0}.",
+  "Frisch aus deinem Postfach. Bio-Qualität.": "Frisch aus dem Nichts. Bio-Qualität.",
+  "Echter Spam, frisch aus deinem Postfach!": "Erfundener Spam, frisch aus dem Nichts!",
+  "Darin: {0} echte Spammails aus deinem Postfach, frisch gefressen.": "Darin: {0} erfundene Spammails, frisch gefressen.",
+  "Gefällt dir der Spamfilter?": "Gefällt dir das Spiel?"
  },
  "en": {
   "Anderer Hut": "Another hat",
@@ -41,7 +45,11 @@
   "Eine erfundene Spammail ist da!": "A made-up spam email has arrived!",
   "{0} gefressen. Liegt alles im Vorrat.": "{0} eaten. All of it is in the larder.",
   "erfundene Spammail": "Made-up spam email",
-  "erfundene Spammails": "Made-up spam emails"
+  "erfundene Spammails": "Made-up spam emails",
+  "Frisch aus dem Nichts. Bio-Qualität.": "Fresh out of nowhere. Organic quality.",
+  "Erfundener Spam, frisch aus dem Nichts!": "Made-up spam, fresh out of nowhere!",
+  "Darin: {0} erfundene Spammails, frisch gefressen.": "Including: {0} made-up spam emails, freshly eaten.",
+  "Gefällt dir das Spiel?": "Do you like the game?"
  },
  "es": {
   "Anderer Hut": "Otro sombrero",
@@ -75,7 +83,11 @@
   "Eine erfundene Spammail ist da!": "¡Ha llegado un correo basura inventado!",
   "{0} gefressen. Liegt alles im Vorrat.": "{0} en la barriga. Todo está en la despensa.",
   "erfundene Spammail": "Correo basura inventado",
-  "erfundene Spammails": "Correos basura inventados"
+  "erfundene Spammails": "Correos basura inventados",
+  "Frisch aus dem Nichts. Bio-Qualität.": "Recién salido de la nada. Calidad ecológica.",
+  "Erfundener Spam, frisch aus dem Nichts!": "¡Spam inventado, recién salido de la nada!",
+  "Darin: {0} erfundene Spammails, frisch gefressen.": "Incluye {0} correos basura inventados, recién comidos.",
+  "Gefällt dir das Spiel?": "¿Te gusta el juego?"
  },
  "fr": {
   "Anderer Hut": "Autre chapeau",
@@ -109,7 +121,11 @@
   "Eine erfundene Spammail ist da!": "Un spam inventé vient d’arriver !",
   "{0} gefressen. Liegt alles im Vorrat.": "{0} au menu. Tout est dans la réserve.",
   "erfundene Spammail": "Spam inventé",
-  "erfundene Spammails": "Spams inventés"
+  "erfundene Spammails": "Spams inventés",
+  "Frisch aus dem Nichts. Bio-Qualität.": "Tout droit sorti de nulle part. Qualité bio.",
+  "Erfundener Spam, frisch aus dem Nichts!": "Du spam inventé, tout droit sorti de nulle part !",
+  "Darin: {0} erfundene Spammails, frisch gefressen.": "Dont {0} spams inventés, tout juste dévorés.",
+  "Gefällt dir das Spiel?": "Le jeu te plaît ?"
  },
  "pt": {
   "Anderer Hut": "Outro chapéu",
@@ -143,6 +159,10 @@
   "Eine erfundene Spammail ist da!": "Chegou um spam inventado!",
   "{0} gefressen. Liegt alles im Vorrat.": "{0} na barriga. Está tudo na despensa.",
   "erfundene Spammail": "Spam inventado",
-  "erfundene Spammails": "Spams inventados"
+  "erfundene Spammails": "Spams inventados",
+  "Frisch aus dem Nichts. Bio-Qualität.": "Fresquinho, vindo do nada. Qualidade orgânica.",
+  "Erfundener Spam, frisch aus dem Nichts!": "Spam inventado, fresquinho, vindo do nada!",
+  "Darin: {0} erfundene Spammails, frisch gefressen.": "Incluindo {0} spams inventados, comidos agora.",
+  "Gefällt dir das Spiel?": "Está gostando do jogo?"
  }
 }

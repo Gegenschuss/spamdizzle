@@ -1,7 +1,7 @@
 // Klickbetrug auf dem Bildschirm: die Firma, die angebissen wird, das Regal mit Helfern und Ausbauten und alles, was dazwischenfunkt. Das Gewimmel macht clicker-crowd.js.
 
 import { ART, BOWL, CREAM, INK, LETTER, paint, sheet } from "./art.js";
-import { FLOORS, HIGH, HOME, LAST, PACTS, PERKS, PLUG, SHOWS, SINCE, SOUP, SPELLS, STAFF, STARS, TIERS, VOWS, WIDE, Works } from "./clicker.js";
+import { FLOORS, HIGH, HOME, LAST, PACTS, PERKS, PLUG, QUICK, SHOWS, SINCE, SOUP, SPELLS, STAFF, STARS, TIERS, VOWS, WIDE, Works } from "./clicker.js";
 import { Crowd, FLOOR } from "./clicker-crowd.js";
 import { ALL, AWAY, BROKE, BUILT, EFFECT, FAKES, GEAR, GIFT, GOLD, GOLDEN, LINES, MEMO, MISSED, NEWS, PACT, PARTY, PERK, PLEAS, SIGNS, TIN, TROUPE, VOW, WHITE, WOOD, count, digits, firmOf, inflate, portrait, ruleOf, short, unit } from "./clicker-firms.js";
 import { el, number, plural, t } from "./core.js";
@@ -347,7 +347,7 @@ export async function play(stage, k, g) {
     await ask(t("Während du weg warst …"), [line(g.some(AWAY)), el("p", { className: "clicker-sum", textContent: "+" + short(much + fed.much) }), line(past > time + 60 ? t("Nach {0} war Feierabend.", span(time)) : t("So viel hat der Betrieb in {0} ganz ohne dich verdient.", span(time))),
       ...fed.all ? [line(t("Darin: {0} echte Spammails aus deinem Postfach, frisch gefressen.", number.format(fed.all)))] : []], t("An die Arbeit"));
   }
-  const hello = () => ask(t("Dein Betrieb"), [line(t("Dieter klickt von allein. Du kaufst Helfer, und die Firmen gehen der Reihe nach pleite.")), line(w.stars ? t("Deine {0} Sterne bringen für immer {1} % mehr Ertrag. Und drei alte Bekannte packen mit an:", w.stars, number.format(Math.round(w.stars * 3) / 10)) : t("Drei alte Bekannte packen mit an:")),
+  const hello = () => ask(t("Dein Betrieb"), [line(t("Dieter klickt von allein. Du kaufst Helfer, und jedes Pfand, das ihr verdient, frisst an der Firma. Zwölf gehen der Reihe nach pleite.")), line(t("Sterne gibt es fürs Tempo: drei unter {0} Minuten, zwei unter {1}.", QUICK[1] / 60, QUICK[0] / 60)), ...matchMedia("(pointer: coarse)").matches ? [] : [line(t("Tastatur: Leertaste klickt, Tab führt zum Laden."))], line(w.stars ? t("Deine {0} Sterne bringen für immer {1} % mehr Ertrag. Und drei alte Bekannte packen mit an:", w.stars, number.format(Math.round(w.stars * 3) / 10)) : t("Drei alte Bekannte packen mit an:")),
     el("ul", {}, ...Object.values(GIFT).map(([name, what, shapes]) => el("li", {}, icon(shapes), el("span", {}, el("b", { textContent: name }), " " + what))))], t("Betrieb eröffnen"));
 
   // --- Malen ---
@@ -492,7 +492,7 @@ export async function play(stage, k, g) {
     if (now) { ctx.fillStyle = "#3b0a18dd"; ctx.fillRect(0, BAR - 15, WIDE, 30); const size = Math.min(26, 19 * small); ctx.font = `600 ${size}px Barlow, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = now[1]; ctx.fillText(now[0], WIDE / 2, BAR + 1, WIDE - 16); }
   }
   function show() {
-    const rest = Math.max(0, LAST + 1 - w.firm), now = { count: rest, score: w.score, bar: STARS, aims: [[t("Pleiten"), SIGNS.all, rest]] }, key = [now.score, rest].join();
+    const rest = Math.max(0, LAST + 1 - w.firm), now = { count: rest, score: w.score, time: w.time, bar: STARS, aims: [[t("Pleiten"), SIGNS.all, rest]] }, key = [now.score, Math.floor(w.time / 60), rest].join();
     if (key !== told) { told = key; g.show(now); }
   }
 

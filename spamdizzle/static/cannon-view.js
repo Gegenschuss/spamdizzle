@@ -3,7 +3,7 @@
 
 import { ART, CREAM, HUNGER, INK, LETTER, foe, foeName, paint, picture as drawing } from "./art.js";
 import { BALL, BODY, BURP, Board, CLASSICS, FIRST, HIGH, MOUTH, PEG, SLOTS, THICK, WIDE, YIELD, bars, dice, plan, special } from "./cannon.js";
-import { el, locale, number, quip, t } from "./core.js";
+import { el, locale, number, quip, sentences, t } from "./core.js";
 
 const GOLD = "#ffd21f", GREEN = "#8dffb9", RED = "#e0304f", GAS = "#c9f26b", TURN = Math.PI * 2;
 
@@ -72,11 +72,12 @@ const aimsOf = ({ need, triples, titles, points, boss, spam, k }) => boss ? [[fo
   triples ? [[t("Dreier"), TRIO, triples]] : titles ? [[t("Betreffzeilen"), DRAFT, titles]] : points ? [[t("Fehlende Kalorien"), HUNGER, points]] : [[t("Spammails"), ANY, spam - YIELD]];
 /** Die gesuchte Betreffzeile als Liste von Sorten: Wer sie mit einem Klops zusammenbekommt, bekommt einen Klops und den Eintrag ins Album */
 const wishOf = ({ wish }) => Object.entries(CLASSICS[wish] || {}).flatMap(([sort, n]) => Array(n).fill(+sort));
-/** Für die Karte vor dem Level. wish: Bilder der gesuchten Betreffzeile, kann leer sein. per: so viele Klopse bringt eine Hilfe aus dem Vorrat */
+const BASICS = t("Ziele und lass los. Alles Helle ist Spam."), LAST_TWO = t("Die letzten zwei ergeben sich."), SPICED = 2;   // ab diesem Level steht die Würze dabei, vorher sagt sie niemandem etwas
+/** Für die Karte vor dem Level. basics: was wissen muss, wer noch nie hier war. wish: Bilder der gesuchten Betreffzeile, kann leer sein. per: so viele Klopse bringt eine Hilfe aus dem Vorrat */
 export function brief(k) {
   const one = plan(k), { need, triples, titles, points, boss } = one;
-  return { count: one.balls, label: t("Klopse"), per: 2, aims: aimsOf(one), wish: wishOf(one).map(sort => SIGN[sort]), fresh: k === BURP ? [FRESH[k], t("Neu: der Rülpser. Tippe kurz, während der Klops fällt, und Dieter pustet kräftig dagegen. Einer ist immer da, ein Dreier bringt noch einen.")] : FRESH[k], how: boss ? GUARD[k] : k === 1 ? t("Ziele und lass los. Alles Helle ist Spam. Die letzten zwei ergeben sich.") : need ? t("Nur die bestellten Sorten zählen. Nach jedem Klops kommt etwas nach.") :
-    triples ? t("Triff drei Gleiche mit einem einzigen Klops, so oft es oben steht.") : titles ? t("Schreib {0} verschiedene Betreffzeilen. Zwei Sorten oder drei Gleiche mit einem einzigen Klops ergeben eine. Doppelte zählen nicht.", titles) : points ? t("Sammle Kalorien. Je mehr ein einziger Klops erwischt, desto mehr zählt jeder Treffer.") : k === 2 ? t("Je weniger Spam übrig ist, desto mehr zählt jeder Treffer. Die letzten zwei ergeben sich.") : t("Friss den Spam, bevor dir die Klopse ausgehen. Die letzten zwei ergeben sich.") };
+  return { count: one.balls, label: t("Klopse"), per: 2, aims: aimsOf(one), wish: wishOf(one).map(sort => SIGN[sort]), fresh: k === BURP ? [FRESH[k], t("Neu: der Rülpser. Tippe kurz, während der Klops fällt, und Dieter pustet kräftig dagegen. Einer ist immer da, ein Dreier bringt noch einen.")] : FRESH[k], basics: BASICS, keys: t("Tastatur: Pfeile zielen, Leertaste schießt."), how: boss ? GUARD[k] : k === 1 ? sentences(BASICS, LAST_TWO) : need ? t("Nur die bestellten Sorten zählen. Nach jedem Klops kommt etwas nach.") :
+    triples ? t("Triff drei Gleiche mit einem einzigen Klops, so oft es oben steht.") : titles ? t("Schreib {0} verschiedene Betreffzeilen. Zwei Sorten oder drei Gleiche mit einem einzigen Klops ergeben eine. Doppelte zählen nicht.", titles) : points ? t("Sammle Kalorien. Je mehr ein einziger Klops erwischt, desto mehr zählt jeder Treffer.") : k === SPICED ? sentences(t("Würze: Je weniger Spam übrig ist, desto mehr zählt jeder Treffer."), LAST_TWO) : sentences(t("Friss den Spam, bevor dir die Klopse ausgehen."), LAST_TWO) };
 }
 
 // --- Bilder ---
@@ -367,7 +368,7 @@ export class Round {
     this.word(peg.x, peg.y - 34, [t("Dreier!"), t("Doppeldreier!"), t("Dreierkette!")][Math.min(2, triples - 1)], { size: 34 + triples * 5, fill: look(peg)[1], long: 1.3 });
     this.say("triple");
   }
-  on_gain({ gain }) { this.word(WIDE / 2, 400, t("Würze ×{0}", gain), { size: 46, fill: GOLD, long: 1.2, flat: true }); this.sound("star", Math.min(4, gain)); }
+  on_gain({ gain }) { if (this.k >= SPICED) this.word(WIDE / 2, 400, t("Würze ×{0}", gain), { size: 46, fill: GOLD, long: 1.2, flat: true }); this.sound("star", Math.min(4, gain)); }
   on_spell({ peg, spell }) {
     if (!this.board.waiting?.spell || this.asked) return;   // der zweite Zauber im selben Schuss wirkt gleich
     this.word(peg.x, peg.y - 26, "> " + spell, { size: 28, fill: GREEN, long: 1.3 });
@@ -675,7 +676,7 @@ export class Round {
     if (aiming) meatball(ctx, MOUTH.x + Math.sin(angle) * 14, MOUTH.y - 4 + Math.cos(angle) * 14, angle, 9);
     for (let i = 0; i < Math.min(16, board.balls - (aiming ? 1 : 0)); i++) meatball(ctx, WIDE - 22 - i % 8 * 22, 24 - this.top + Math.floor(i / 8) * 23, i, 7.5);   // der Vorrat
     const { gain } = board;
-    if (gain > 1 && !board.fever) { ctx.font = `${Math.max(22, this.fluff.least)}px Shrikhand, Barlow, sans-serif`; ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.lineWidth = 5; ctx.lineJoin = "round"; ctx.strokeStyle = INK; ctx.fillStyle = GOLD; const text = t("Würze ×{0}", gain); ctx.strokeText(text, WIDE - 14, 76 - this.top); ctx.fillText(text, WIDE - 14, 76 - this.top); }
+    if (gain > 1 && !board.fever && this.k >= SPICED) { ctx.font = `${Math.max(22, this.fluff.least)}px Shrikhand, Barlow, sans-serif`; ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.lineWidth = 5; ctx.lineJoin = "round"; ctx.strokeStyle = INK; ctx.fillStyle = GOLD; const text = t("Würze ×{0}", gain); ctx.strokeText(text, WIDE - 14, 76 - this.top); ctx.fillText(text, WIDE - 14, 76 - this.top); }
   }
   /** Unten schwimmt die Fangdose im Brei, im Sülzfieber tauchen fünf Fächer auf */
   catcher() {

@@ -40,7 +40,7 @@ function coin([, , , , [rim, face], shapes], won) {
 /** Die Nummern der Medaillen, die in diesen Spielständen stecken */
 export const earned = rows => FEATS.flatMap(([, , have, goal], i) => rows.some(row => have(row) >= goal) ? [i] : []);
 export const title = i => FEATS[i][0];
-export const badge = i => el("p", { className: "perk medaled" }, coin(FEATS[i], true), el("span", { textContent: t("Neue Medaille: {0}", title(i)) }));
+export const badge = i => el("p", { className: "perk medaled" }, coin(FEATS[i], true), el("span", { textContent: `${t("Neue Medaille: {0}", title(i))} (${FEATS[i][1]})` }));
 /** Die ganze Reihe. rows: die Spielstände, aus denen gelesen wird, der beste zählt */
 export function cabinet(rows) {
   const won = earned(rows);

@@ -609,8 +609,9 @@ const tests = {
     g.log("* 550 5.7.1", "good");   // das Protokoll im Terminal
     assert.deepEqual([peek().run.terminal.lastChild.textContent, peek().run.terminal.lastChild.className], ["* 550 5.7.1", "good"]);
     // Es fehlt etwas: Vorrat gegen Klopse, oder aufgeben
-    const more = g.more();
+    const more = g.more("Klopse", "Zu wenig Klopse.");
     assert.equal(title(), "Fast!");
+    assert.ok(card().textContent.includes("Zu wenig Klopse."));   // warum Schluss ist, steht dabei
     peek().run.lid.click();   // Der Deckel und die Karte sind Umwege, keine Aufgabe
     assert.equal(title(), "Fast!");
     peek().run.title.click();
@@ -840,7 +841,18 @@ const tests = {
     byText("Weiter fressen").click();
     await run(100);
     assert.equal(peek().run.number, 33);
-    time -= 72 * HOUR;
+    // Morgen ist ein Spiel dran, das noch niemand kennt: Der Teller wartet, bis Level 1 probiert ist
+    time += 24 * HOUR;
+    peek().saved.day = today();
+    await chooser();
+    byText("Bestellen").click();
+    for (let i = 0; i < 500 && !byText("Erst Level 1 probieren"); i++) await run(1, 1);
+    const c = course.chapter(course.menu(today()));
+    assert.deepEqual([c > 0, /Zum ersten Mal hier\? .*bis Mitternacht/.test(card().textContent), peek().run.unit.textContent, peek().run.trophy.hidden], [true, true, "Kalorien", false]);
+    byText("Erst Level 1 probieren").click();
+    await run(200);
+    assert.deepEqual([peek().run.number, dish.eaten(peek().saved, today())], [course.first(c), false]);
+    time -= 96 * HOUR;
     game.leave();
     await run(50);
     assert.deepEqual(errors, []);
@@ -1016,6 +1028,9 @@ const tests = {
     for (let n = 1; n <= 9; n++) stolen.push(one.g.nibble(n));
     assert.deepEqual([stolen.every(Boolean), [...stolen.join("")].sort().join(""), holes(), name.textContent], [true, [..."DOSENRAUSCH"].sort().join(""), 11, "Dosenrausch"]);
     one.g.nibble(0); assert.deepEqual([holes(), name.textContent], [0, "Dosenrausch"]);
+    // Oben steht die Zeit, denn die zählt hier, und kein Highscore aus einem anderen Spiel
+    one.g.show({ count: 12, score: 5000, time: 3725, bar: [8760, 10020], aims: [] });
+    assert.deepEqual([peek().run.figure.textContent, peek().run.unit.textContent, peek().run.trophy.hidden], ["1:02", "Spielzeit", true]);
     // Drei Minuten Arbeit sind höchstens zwölf Speicherungen, eine Pleite zählt sofort
     const { rev = 0 } = kept();
     for (let i = 0; i < 60; i++) { one.g.store({ ...firm, sum: 500 + i }); await run(100); }

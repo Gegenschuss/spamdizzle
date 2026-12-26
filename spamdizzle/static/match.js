@@ -21,6 +21,8 @@ export const START = 30, supply = round => Math.max(7, 18 - Math.floor(round / 2
 /** Ab Level SHAPED hat jedes zweite Feld eine Form: offener Umschlag, Sanduhr, zwei Fächer, Dosenrand, Anhang, Warteschlange.
  * Was fällt, rutscht hinter den Lücken durch, sonst sind sie wie Wände. */
 export const SHAPED = 13;
+/** Ab hier klebt manche Sülze doppelt */
+export const THICK = 13;
 const SHAPES = ["###..### ##....## #......#", "  #......# ##....## ##....## #......#", "...#.... ...#.... ...#.... ...#.... ...#....", "##....## #......#     #......# ##....##", "   ..####.. ..####..", "   .######."]
   .map(rows => rows.split(" ").flatMap((line, y) => [...line].flatMap((one, x) => one === "#" ? [y * SIZE + x] : [])));
 /** Zwei Aufgaben, die sich ab Level TWIST mit den alten abwechseln: alle Briefe von Oma nach unten bringen, oder Kalorien sammeln, egal womit.
@@ -131,7 +133,7 @@ export class Match {
     // Sülze liegt als Klumpen in der Mitte
     const heart = at => Math.abs(row(at) - 3.5) + Math.abs(col(at) - 3.5) * .8;
     this.aspic = Array(CELLS).fill(0);
-    for (const at of this.mixed().filter(at => !this.cells[at].wall).sort((a, b) => heart(a) - heart(b)).slice(0, goal.aspic)) this.aspic[at] = goal.number > 12 && this.random() < .3 ? 2 : 1;
+    for (const at of this.mixed().filter(at => !this.cells[at].wall).sort((a, b) => heart(a) - heart(b)).slice(0, goal.aspic)) this.aspic[at] = goal.number >= THICK && this.random() < .3 ? 2 : 1;
   }
 
   pick(list) { return list[Math.floor(this.random() * list.length)]; }

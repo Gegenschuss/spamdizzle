@@ -40,7 +40,7 @@ const HAPS = t("HAPS!"), FREE = t("DURCH!"), ASIDE = t("ABLAGE"), RETOUR = t("RE
 /** Was in einem Level zum ersten Mal vorkommt */
 const FRESH = {
   2: t("Neu: Oma. Sie klebt Briefmarken, schreibt mit der Hand und SCHREIT IMMER. Oma darf immer durch, und wer keinen Brief von ihr frisst, bekommt Antwort."), 3: t("Neu: Dienstanweisungen. Was auf dem Zettel steht, geht vor. Nur Oma steht über jedem Zettel."),
-  4: t("Neu: die Briefmarke, oben rechts. Und Schlussverkauf: Gleiches kommt im Dutzend."), 5: t("Neu: Bekannte. Oben links siehst du, wer schreibt."), 6: t("Neu: Akkord. Je mehr Richtige in Folge, desto mehr zählt jede. Und die letzten acht zählen doppelt."),
+  4: t("Neu: die Briefmarke, oben rechts. Und Schlussverkauf: Gleiches kommt im Dutzend."), 5: t("Neu: Bekannte. Oben links siehst du, wer schreibt."), 6: t("Neu: Akkord. Je mehr Richtige in Folge, desto mehr zählt jede. Und zum Schluss zählt alles doppelt, heute die letzten acht."),
   7: t("Neu: {0} umkringelt, worauf es ankommt. Sieben Richtige laden den Zauber auf. Und Eilmeldungen: Zettel können sich ändern.", "SEARCH"), 8: t("Neu: zwei Zettel. Streiten sie sich, gilt die höhere Nummer."), 9: t("Neu: Anhänge. Ein Foto ist ein Foto. Ein Zahnrad ist keins."),
   10: t("Neu: das Bauchgefühl von Dieter. Es kennt den Spam, aber nicht die Zettel. Und bei Fremden rät es."), 11: t("Neu: Hausmarken. Auf der Briefmarke klebt, wer wirklich schreibt."), 12: t("Endgegner! Jede richtige Mail trifft ihn. Die Post lädt zeilenweise: Wer früh entscheidet, trifft doppelt. Ein Fehler heilt ihn."),
   13: t("Neu: falsche Bärte. Wer einen trägt, ist nicht, wer er sagt. Auch Oma nicht."), 14: t("Neu: Wegweiser. Zeigt er auf etwas anderes als das Bild in der Mitte, ist es eine Falle."), 15: t("Neu: Siegel. Ein ganzes ändert nichts, ein zerbrochenes ist Spam."), 16: t("Neu: Pillen auf Rezept. Und mittags macht die Apotheke, was sie will."),
@@ -50,7 +50,7 @@ const FRESH = {
   29: t("Neu: ein Zettel, der einen anderen Zettel ungültig macht."), 30: t("Neu: die Speisekarte. Morgens, mittags und abends gilt etwas anderes."), 31: t("Neu: Betriebsprüfung. Solange der Prüfer schaut, zählt alles doppelt."), 32: t("Neu: Wind. Die Post hält nicht still."),
   33: t("Neu: Kaffeepause. Vier Sekunden geschenkt, danach kommt der ganze Bus auf einmal."), 34: t("Neu: Doktorhüte. Oma hat keinen. Und das Licht flackert, die Rechnung ist wohl auch von gestern."), 35: t("Neu: Zaubertinte. Nach zwei Sekunden ist sie weg."), 36: t("Endgegner! Der Wikingerchor übertönt alle Worte. Trau nur den Bildern. Zwei Fehler verzeiht er."),
 };
-const HOW = { 1: t("Links frisst Dieter den Spam, rechts geht die Post durch. Wischen, Pfeiltasten oder unten antippen.") };
+const HOW = { 1: t("Links frisst Dieter den Spam, rechts geht die Post durch. Wischen, Pfeiltasten oder unten antippen. Drei Fehler jeder Sorte sind frei.") };
 
 const aimsOf = ({ at, boss, goal }) => boss ? [[t("Endgegner"), foe(LEVEL + at), goal]] : [[t("Spammails"), MAIL, goal]];
 /** Für die Karte vor dem Level. per: so viele Sekunden bringt eine Hilfe aus dem Vorrat */
@@ -184,7 +184,7 @@ class Fluff {
 
 export class Round {
   pull = [0, 0]; hold = null; flies = []; oops = null; balls = []; bulletin = null; keys = new Set(); undo = []; sprites = new Map(); cards = new Map(); faces = {};
-  clock = 0; last = 0; shake = 0; punch = 0; lunge = 0; bite = 0; door = 0; spit = 0; heat = 0; spin = 0; belt = 0; sick = 0; glad = 0; bump = 0; badge = 0; sore = 0; ending = 0; tick_at = 0; chatter = -9; shelf = 0; choir = 0; told = ""; slip = ""; hurry = false;
+  clock = 0; last = 0; shake = 0; punch = 0; lunge = 0; bite = 0; door = 0; spit = 0; heat = 0; spin = 0; belt = 0; sick = 0; glad = 0; bump = 0; badge = 0; sore = 0; ending = 0; share = 0; tick_at = 0; chatter = -9; shelf = 0; choir = 0; told = ""; slip = ""; hurry = false;
 
   constructor(stage, k, g) {
     Object.assign(this, { stage, k, g, calm: Boolean(g.calm?.matches), fluff: new Fluff() });
@@ -327,11 +327,11 @@ export class Round {
   // --- Was der Rahmen anzeigt ---
 
   show() {
-    const { shift } = this, count = Math.ceil(shift.time), said = [count, shift.score, shift.left].join();
+    const { shift } = this, count = Math.ceil(shift.time * (1 - this.share)), paid = Math.round(shift.rest * this.share), said = [count, shift.score + paid, shift.left].join();
     if (said === this.told) return;
     this.told = said;
     const [[name, shapes]] = aimsOf(shift.plan);
-    this.g.show?.({ count, score: shift.score + (this.paid || 0), aims: [[name, shift.plan.boss ? this.foe : shapes, shift.left]], bar: this.bar });
+    this.g.show?.({ count, score: shift.score + paid, aims: [[name, shift.plan.boss ? this.foe : shapes, shift.left]], bar: this.bar });
     const hurry = shift.state === "play" && (shift.time < 9 || shift.gain > 3);
     if (hurry !== this.hurry) this.g.hurry?.(this.hurry = hurry);
     this.g.mood?.(shift.heat);
@@ -470,13 +470,13 @@ export class Round {
       if (!this.hinted && shift.front.way !== HOLD) { this.hinted = true; this.say("unsure", true); }
     }
     if (shift.state === "play" && shift.open === 6 && !this.few) { this.few = true; this.say("few"); }
-    if (shift.state === "won" && this.ending) this.paid = Math.round(shift.rest * clamp(1.35 - this.ending));
+    if (shift.state === "won" && this.ending) this.share = clamp(1.35 - this.ending);   // die übrigen Sekunden werden zu Kalorien
   }
   async over() {
     const { shift } = this;
     if (shift.state === "lost") {
       this.sound("lose");
-      const more = await (this.g.more?.(t("Sekunden")) ?? 0);
+      const more = await (this.g.more?.(t("Sekunden"), this.reason()) ?? 0);
       if (this.gone) return;
       if (more > 0 && shift.more(more)) { this.sick = 0; this.keys.clear(); this.canvas.focus({ preventScroll: true }); return; }
     }
@@ -487,6 +487,11 @@ export class Round {
   reply() {
     const { g, k, shift } = this, i = shift.dear && (g.seed ?? null) === null ? answer(k, n => g.album?.has?.(n)) : -1;
     return i < 0 ? {} : { found: [FIRST + i], post: { i, text: LETTERS[i], face: FACE.oma } };
+  }
+  /** Warum Schluss ist, und was ein Nachschlag daran ändert, siehe Shift.more() */
+  reason() {
+    const { shift } = this;
+    return shift.complaints > shift.letters ? t("Eine Beschwerde zu viel. Wer nachlegt, lässt eine im Schredder verschwinden.") : shift.missed > shift.spare ? t("Eine Spammail zu viel ist durchgerutscht. Wer nachlegt, holt eine zurück.") : t("Die Schicht ist um, und es liegt noch Post da.");
   }
   /** Woran es lag, und was man ändern kann */
   why() {

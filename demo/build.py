@@ -53,13 +53,14 @@ def build(target, base="", imprint=""):
     for name in parts:
         shutil.copyfile(os.path.join(STATIC, name), os.path.join(target, name))
     texts = json.loads(read(HERE, "texts.json"))
-    game = read(STATIC, "game.js")
+    files = {name: read(STATIC, name) for name in parts if name.endswith(".js")}
     for old, new in texts.pop("instead").items():
-        if old not in game:
-            raise SystemExit("game.js sagt nicht mehr: " + old)
-        game = game.replace(old, new)
-    with open(os.path.join(target, "game.js"), "w", encoding="utf-8") as f:
-        f.write(game)
+        if not any(old in text for text in files.values()):
+            raise SystemExit("Das Spiel sagt nicht mehr: " + old)
+        files = {name: text.replace(old, new) for name, text in files.items()}
+    for name, text in files.items():
+        with open(os.path.join(target, name), "w", encoding="utf-8") as f:
+            f.write(text)
     page = read(HERE, "index.html").replace("<!--dieter-->", read(STATIC, "dieter.html"))
     if base:
         picture = html.escape(base.rstrip("/") + "/preview.png")

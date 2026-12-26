@@ -690,7 +690,7 @@
 .clicker-six .clicker-done { background: #7fe0a8; }
 .clicker-four button { flex: 1; min-width: 0; padding: 0 !important; font-size: calc(var(--u) * 21 * var(--z, 1)) !important; }
 .clicker-four button:disabled { opacity: .3; }
-.clicker-card { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: calc(var(--u) * 14); padding: calc(var(--u) * 24); overflow: auto; background: #3b0a18ee; color: #fff6f2; font-size: max(calc(var(--u) * 25), 13px); line-height: 1.25; text-align: center; }
+.clicker-card { position: absolute; inset: 0; display: grid; align-content: safe center; justify-items: center; gap: calc(var(--u) * 14); padding: calc(var(--u) * 24); overflow: auto; background: #3b0a18ee; color: #fff6f2; font-size: max(calc(var(--u) * 25), 13px); line-height: 1.25; text-align: center; }
 .clicker-card h3 { margin: 0; color: #ffd21f; font: 400 calc(var(--u) * 48)/1.1 Shrikhand, Barlow, sans-serif; }
 .clicker-card p { max-width: 30em; margin: 0; }
 .clicker-card .clicker-sum { color: #7fe0a8; font: 400 calc(var(--u) * 62)/1 Shrikhand, Barlow, sans-serif; }
@@ -699,6 +699,7 @@
 .clicker-card li canvas { flex: none; width: calc(var(--u) * 72); height: calc(var(--u) * 72); border-radius: 50%; background: #fff6f2; }
 .clicker-card li b { color: #ffd21f; }
 .clicker-card > div { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 14); justify-content: center; }
+.clicker-card:not(.clicker-meet) > div:last-child { position: sticky; bottom: calc(var(--u) * -24); justify-self: stretch; margin-bottom: calc(var(--u) * -24); padding: calc(var(--u) * 16) 0 calc(var(--u) * 24); background: linear-gradient(#3b0a1800, #3b0a18 calc(var(--u) * 16)); }   /* auf kleinen Schirmen wird gerollt, der Knopf bleibt da */
 .clicker-card .clicker-yes { color: #3b0a18; }
 .clicker-card .clicker-no { color: #ffb1bd; }
 /* Telefon quer, in allen Spielen: Die Bühne nimmt die ganze Höhe, die Kopfzeile steht daneben. Bei Klickbetrug steht auch das Regal daneben statt darunter. */
