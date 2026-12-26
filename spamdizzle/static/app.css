@@ -62,6 +62,7 @@ h1:focus, h2:focus { outline: 0; }
 .mode button { border: 0; border-radius: 7px; padding: 6px 14px; white-space: nowrap; background: none; color: var(--band-ink-2); }
 .mode button[aria-pressed="true"] { background: #fff; color: var(--deep); font-weight: 600; }
 .trouble { margin: 4px 0 8px; padding: 10px 14px; border-radius: 8px; background: #fff; color: #8f1239; font-weight: 500; }
+.lead .alert { grid-column: 1 / -1; justify-self: start; max-width: 60ch; margin-bottom: 8px; padding: 10px 14px; border-radius: 8px; background: #fff; color: #8f1239; font-weight: 500; }
 .trouble .plain, .trouble .plain:hover { color: inherit; }
 .trouble :focus-visible { outline-color: currentColor; }
 .account-box { display: block; padding-top: 20px; color: var(--ink-2); }
@@ -69,7 +70,7 @@ h1:focus, h2:focus { outline: 0; }
 .lead { padding: 26px 0 10px; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 4px 28px; }
 .lead h1 { font-size: clamp(28px, 4.2vw, 44px); line-height: 1.1; font-weight: 600; letter-spacing: -.012em; max-width: 24ch; }
 .lead p { grid-column: 1; color: var(--band-ink-2); font-size: 18px; }
-.lead .solid { grid-column: 2; grid-row: 1 / span 2; background: #fff; color: var(--deep); }
+.lead .solid { grid-column: 2; grid-row: 2 / span 2; background: #fff; color: var(--deep); }
 
 .sieve { padding: 6px 0 22px; }
 .sieve svg { display: block; width: 100%; overflow: visible; }
@@ -159,6 +160,9 @@ select { min-height: 39px; }
 .doubt .title { white-space: normal; overflow-wrap: anywhere; }   /* hier lässt sich nichts aufklappen */
 .doubt .at:empty { display: none; }
 .doubt .title:has(+ .at:empty) { grid-column: 2 / -1; }
+.open-mail .from { display: flex; }
+.open-mail .from span { flex: 0 1 auto; min-width: 2.5ch; overflow: hidden; text-overflow: ellipsis; }
+.open-mail .from span + span { flex: none; max-width: 80%; }
 .open-mail .from { grid-column: 2; color: var(--ink-2); font-size: 14px; }
 .open-mail .at, .open-mail .note { color: var(--ink-2); font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
 .quick { display: flex; gap: 6px; padding-right: 14px; }
@@ -183,6 +187,9 @@ a.verdict { text-decoration: none; }
 .detail .choice + .help { margin-top: 8px; font-size: 14px; }
 .sender-lists { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 18px; margin-top: 4px; color: var(--ink-2); }
 .detail h3 { margin: 26px 0 0; font-size: 16px; font-weight: 600; }
+.slider .ends { grid-column: 1 / -1; margin: 0; }
+a.running { text-decoration: none; }
+a.running[href] { text-decoration: underline; text-underline-offset: 3px; }
 .ends { display: flex; justify-content: space-between; margin: 6px 0 4px; color: var(--ink-2); font-size: 14px; }
 .clue { padding: 7px 0 6px; }
 .clue .what { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }

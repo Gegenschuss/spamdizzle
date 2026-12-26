@@ -133,7 +133,7 @@ export function ago(seconds) {
 export async function api(path, body) {
   let response;
   try {
-    response = await fetch("/api/" + path, body === undefined ? {} :
+    response = await fetch("/api/" + path, body === undefined ? { signal: AbortSignal.timeout?.(20000) } :   // sonst wartet der Browser minutenlang auf eine Maschine, die schläft
       body instanceof Blob ? { method: "POST", headers: { "Content-Type": path === "restore" ? "application/zip" : "message/rfc822" }, body } :
       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: path === "game" || path.startsWith("mails/") });   // Spielstand und Korrekturen kommen auch an, wenn die Seite gerade zugeht
   } catch {
@@ -144,6 +144,30 @@ export async function api(path, body) {
   if (!response.ok) throw Object.assign(new Error(data.error || t("Unerwartete Antwort")), { status: response.status });
   return data;
 }
+
+// --- Zurück-Knopf auf dem Telefon ---
+
+let sheet = null;   // schließt das Blatt, das gerade über der Liste liegt
+/** Ein Blatt liegt über der Liste: Zurück schließt es, statt die Seite zu verlassen. */
+export function cover(shut) {
+  if (!narrow()) return;
+  sheet = shut;
+  if (!history.state?.sheet) history.pushState({ ...history.state, sheet: true }, "");
+}
+/** Das Blatt ist anders zugegangen, etwa mit „Schließen“ */
+export function uncover() {
+  if (!sheet) return;
+  sheet = null;
+  if (history.state?.sheet) history.back();
+}
+/** Der Browser ist im Verlauf gesprungen */
+export function moved() {
+  if (!sheet || history.state?.sheet) return;
+  const shut = sheet;
+  sheet = null;
+  shut();
+}
+export const narrow = () => innerWidth <= 900;   // dort liegen Begründung und Formular über der Liste
 
 export const refresh = () => new Promise((done, failed) =>
   dispatchEvent(new CustomEvent("refresh", { detail: { done, failed } })));

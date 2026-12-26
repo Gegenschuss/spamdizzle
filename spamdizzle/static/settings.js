@@ -45,17 +45,17 @@ function drawSettings() {
   const count = ([key, before, after, help]) => el("label", { className: "line" }, el("span", { textContent: before }),
     el("input", { type: "number", name: key, value: g[key], min: 1, required: true }), el("span", { textContent: after }),
     help ? el("small", { textContent: help }) : null);
-  const slider = (key, label, min, max) => el("label", { className: "slider" }, el("span", { textContent: label }),
-    el("b", {}), el("input", { type: "range", name: key, min, max, step: .01, value: g[key] }));
+  const slider = (key, label, min, max, low, high) => el("label", { className: "slider" }, el("span", { textContent: label }),
+    el("b", {}), el("input", { type: "range", name: key, min, max, step: .01, value: g[key] }), el("small", { className: "ends", "aria-hidden": "true" }, el("span", { textContent: low }), el("span", { textContent: high })));
   const list = (key, label, help) => el("label", { className: "field" }, el("span", { textContent: label }),
     el("textarea", { name: key, rows: Math.min(12, Math.max(4, g[key].length + 1)), spellcheck: false, value: g[key].join("\n") }), el("small", { textContent: help }));
   $("general").replaceChildren(
     el("section", { className: "group" }, el("h2", { tabIndex: -1, textContent: tone("Appetit", "Strenge") }), serious ? null : el("p", { id: "diet", className: "help" }),
-      slider("spam_threshold", t("In den Spamordner ab"), Math.min(.7, g.spam_threshold), 1), el("p", { id: "effect", className: "effect" }),
-      slider("unsure_threshold", t("Unsicher ab"), .5, .95), el("p", { className: "effect", id: "effect-unsure" })),
+      slider("spam_threshold", t("In den Spamordner ab"), Math.min(.7, g.spam_threshold), 1, tone("frisst mehr", "strenger"), tone("frisst vorsichtiger", "vorsichtiger")), el("p", { id: "effect", className: "effect" }),
+      slider("unsure_threshold", t("Unsicher ab"), .5, .95, t("fragt öfter"), t("fragt seltener")), el("p", { className: "effect", id: "effect-unsure" })),
     el("section", { className: "group" }, el("h2", { tabIndex: -1, textContent: t("Absender") }),
-      el("div", { className: "pair" }, list("block", t("Immer aussortieren"), t("Eine Adresse oder Domain je Zeile. firma.example gilt auch für mail.firma.example.")),
-        list("allow", t("Nie aussortieren"), t("Gilt nur, solange der Absender nicht nachweislich gefälscht ist.")))),
+      el("div", { className: "pair" }, list("block", t("Sperrliste: immer aussortieren"), t("Eine Adresse oder Domain je Zeile. firma.example gilt auch für mail.firma.example. Einzelne Absender sperrst du am schnellsten unter Mails, bei der Begründung.")),
+        list("allow", t("Freigabeliste: nie aussortieren"), t("Gilt nur, solange der Absender nicht nachweislich gefälscht ist.")))),
     el("section", { className: "group" }, el("h2", { tabIndex: -1, textContent: tone("Haltbarkeit", "Fristen") }), ...NUMBERS.times.map(count)),
     drawAlert(g),
     el("section", { className: "group" }, el("h2", { tabIndex: -1, textContent: t("Aussehen") }),
@@ -262,7 +262,7 @@ function effect() {
   if (!serious) $("diet").textContent = spamFrom >= .97 ? t("Feinschmecker: Dieter rührt nur an, was mit größter Sicherheit Spam ist. Mehr Spam bleibt liegen.") :
     spamFrom >= .85 ? t("Gesunder Hunger: der beste Kompromiss für die meisten.") :
     t("Allesfresser: Dieter erwischt mehr Spam, aber auch leichter eine Mail, die du behalten wolltest.");
-  $("effect").textContent = !mails.length ? t("Je höher, desto vorsichtiger. Sobald Mails beurteilt sind, steht hier, was sich ändern würde.") :
+  $("effect").textContent = spamFrom >= 1 ? t("So käme fast nichts mehr in den Spamordner, nur was auf der Sperrliste steht.") : !mails.length ? t("Je höher, desto vorsichtiger. Sobald Mails beurteilt sind, steht hier, was sich ändern würde.") :
     spamFrom === now.spam_threshold ? t("In den letzten {0} Tagen: {1} im Spamordner, davon {2}.", state.overview.days, plural(then.length, "Mail", "Mails"), errors) :
     t("In den letzten {0} Tagen: {1} im Spamordner statt {2}, davon {3}.", state.overview.days, plural(then.length, "Mail", "Mails"), number.format(before.length), errors);
   $("effect-unsure").textContent = !mails.length ? t("Solche Mails bleiben liegen und warten hier auf deine Entscheidung.") :

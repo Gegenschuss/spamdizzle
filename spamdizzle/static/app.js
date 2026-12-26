@@ -1,6 +1,6 @@
 // Anmeldung, Bereiche und der regelmäßige Abgleich mit dem Filter
 
-import { $, api, ask, busy, called, chosen, clock, complain, el, isOpen, isWrong, longDay, number, playful, serious, state, t, toast, tone } from "./core.js";
+import { $, api, ask, busy, called, chosen, clock, complain, el, isOpen, isWrong, longDay, moved, number, playful, serious, state, t, toast, tone } from "./core.js";
 import { drawOverview, drawSieve } from "./overview.js";
 import { drawDoubts, drawMails, resetMails } from "./mails.js";
 import { drawMailboxes, openMailboxes, resetMailboxes } from "./mailboxes.js";
@@ -125,6 +125,7 @@ function draw(entering) {
   if (name === "postfaecher") { if (entering) openMailboxes(); else drawMailboxes(false); }
   if (name === "einstellungen" && entering) openSettings();
 }
+addEventListener("popstate", moved);
 addEventListener("hashchange", () => { show(); scrollTo(0, 0); });
 
 $("account").addEventListener("change", () => {
@@ -152,8 +153,9 @@ function drawFlood(hit) {
 function drawBar() {
   const { accounts, active, error, repaired } = state.overview, ill = accounts.filter(a => a.problem);
   $("running").textContent = !accounts.length ? t("kein Postfach") : !ill.length ? t("läuft auf {0}", state.overview.machine) :
-    ill.length === accounts.length && ill.length === 1 ? t("Postfach gestört") : t("{0} von {1} Postfächern gestört", ill.length, accounts.length);
+    ill.length === 1 ? t("{0} gestört", ill[0].name) : t("{0} von {1} Postfächern gestört", ill.length, accounts.length);
   $("running").classList.toggle("off", !accounts.length || ill.length > 0);
+  if (ill.length && !state.overview.who) $("running").href = "#postfaecher/" + (ill.length === 1 ? encodeURIComponent(ill[0].name) : ""); else $("running").removeAttribute("href");
   $("mode-dry").setAttribute("aria-pressed", !active);
   $("mode-active").setAttribute("aria-pressed", active);
   $("mode-dry").disabled = $("mode-active").disabled = Boolean(state.overview.who);
@@ -262,7 +264,8 @@ async function poll() {
       await load();
     } catch (error) {
       if (error.status !== 401) {
-        $("running").textContent = t("keine Verbindung");
+        $("running").textContent = tone("Dieter antwortet nicht", "Filter antwortet nicht");
+        $("running").removeAttribute("href");
         $("running").classList.add("off");
       }
     }

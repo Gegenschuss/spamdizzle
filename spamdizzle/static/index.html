@@ -40,7 +40,7 @@
           <a href="#einstellungen">Einstellungen</a>
           <a class="roomy" href="/hilfe">Hilfe</a>
         </nav>
-        <span id="running" class="running"></span>
+        <a id="running" class="running"></a>
         <div class="mode admin" role="group" aria-label="Betriebsart">
           <button id="mode-dry" type="button" title="{{Probelauf: |}}Alles bleibt liegen, du siehst nur, was passieren würde">{{Nur schnuppern|Probelauf}}</button>
           <button id="mode-active" type="button" title="{{Aktiv: |}}Spam kommt in den Spamordner">{{Fressen|Aktiv}}</button>
@@ -50,6 +50,7 @@
       <div id="flood" class="trouble" role="alert" hidden></div>
       <div id="hero">
         <div class="lead">
+          <p id="ill" class="alert" hidden></p>
           <h1 id="headline" tabindex="-1"></h1>
           <p id="subline"></p>
           <a id="review" class="solid" href="#mails" hidden></a>
@@ -85,6 +86,7 @@
         <h2>{{Eintopf des Tages|Post pro Tag}}</h2>
 {{        <p class="help">Post pro Tag: blau erwünscht, gelb unsicher, rot Spam.</p>
 |}}        <svg id="days" role="img" aria-label="Mails pro Tag, die Zahlen stehen in der Tabelle darunter"></svg>
+        <p id="weeks" class="help" hidden></p>
         <details><summary>Als Tabelle</summary><div class="scroll"><table id="days-table"></table></div></details>
       </section>
       <section id="waiting-box">
@@ -133,9 +135,11 @@
         </div>
       </div>
       <p id="doubt-help" class="help" hidden>{{So hat Dieter diese Mails gelernt, aber irgendwas daran stößt sauer auf. Sag, was stimmt, dann kommt dazu keine Frage mehr.|Ihrem Inhalt nach gehören diese Mails eher zur anderen Sorte, als sie gelernt wurden. Sag dem Filter, was stimmt, dann fragt er bei ihnen nie wieder.}}</p>
+      <p id="kind-help" class="help" hidden></p>
       <ol id="list" class="mails"></ol>
       <p id="empty" class="empty" hidden></p>
       <button id="more" class="plain" type="button" hidden>Ältere anzeigen</button>
+      <p id="end" class="help" hidden>Das ist alles aus den letzten 90 Tagen. Älteres steht nicht mehr im Protokoll.</p>
     </section>
     <aside id="detail" class="sheet detail" aria-label="Begründung" aria-live="polite"></aside>
   </main>
@@ -159,6 +163,7 @@
 |}}  <main id="view-einstellungen" class="wrap view settings" hidden>
     <h1>Einstellungen</h1>
     <p class="help admin">Sie gelten für diese Maschine, sofort nach dem Speichern. Läuft der Filter noch auf einer anderen, dort dasselbe eintragen.</p>
+    <p class="help admin">Newsletter-Ordner, Unsicheres beiseitelegen, Wochenbericht und ein eigener Zugang für Familie oder Kollegen gehören zum einzelnen Postfach: <a href="#postfaecher">zu den Postfächern</a>.</p>
     <form id="general" class="admin"></form>
     <section id="books" class="group admin">
       <h2>{{Stammgäste|Adressbuch}}</h2>

@@ -2650,7 +2650,7 @@ class ReportTest(TempCase):
             msg, reader = self.write("de", serious)[1], Reader()
             reader.feed(msg.get_body(("html",)).get_content()), reader.close()
             self.assertEqual((reader.open, reader.images), ([], [] if serious else ["cid:dieter"]))
-            table = [reader.words[i:i + 2] for i, word in enumerate(reader.words) if word in ("Geprüft", "Unsicher", "Beschnuppert", "Magengrummeln")]
+            table = [reader.words[i:i + 2] for i, word in enumerate(reader.words) if word in ("Geprüft", "Unsicher", "Beschnuppert", "Riecht komisch")]
             self.assertEqual([number for _, number in table], ["12", "2"])
             self.assertEqual(reader.words.count(msg["Subject"]), 2)   # im Titel und als Überschrift
             for piece in ("vom 14.12. bis 20.12.", "ist etwas davon Spam", "Abbestellen: in der"):
@@ -3510,6 +3510,20 @@ class WebTest(TempCase):
         self.assertEqual((answer.status, page.decode()), (200, plain))
         self.assertEqual(self.ask("/api/settings", {"serious": "ja"})[0].status, 400)
         self.assertFalse(self.ask("/api/settings", {"serious": False})[1]["general"]["serious"])
+
+    def test_a_rejected_login_asks_for_the_password(self):
+        """„Versucht es von selbst weiter“ wäre dort der falsche Rat"""
+        refused = str(imapbox.LoginError("Anmeldung abgelehnt. Stimmen Benutzer und Passwort? (nein)"))
+        for problem, locked in ((refused, True), ("Der Server gibt gerade keine Mails heraus", False), ("", False)):
+            with mock.patch.object(self.service, "worker", return_value=mock.Mock(problem=problem, healthy=not problem, flood=None)):
+                self.assertEqual([(one["problem"], one["locked"]) for one in self.site.overview()["accounts"]], [(problem, locked)])
+        with open(os.path.join(os.path.dirname(imapbox.__file__), "imapbox.py"), encoding="utf-8") as source:
+            self.assertIn('LoginError("' + refused[:20], source.read())
+
+    def test_the_page_knows_how_long_the_log_reaches(self):
+        for name, pattern in (("mails.js", r"DAYS = (\d+);"), ("index.html", r"aus den letzten (\d+) Tagen")):
+            with open(os.path.join(os.path.dirname(web.__file__), "static", name), encoding="utf-8") as page:
+                self.assertEqual([int(days) * 86400 for days in re.findall(pattern, page.read())], [store.JOURNAL_SECONDS], name)
 
     def test_only_missing_details_count_as_hidden(self):
         """Ohne Betreff oder ohne Absender ist noch nicht verschwiegen"""

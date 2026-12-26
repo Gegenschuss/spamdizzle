@@ -415,7 +415,7 @@ class Site:
             last, worker = store.get("ok:" + account.name), self.service.worker(account.name)
             accounts.append({"name": account.name, "user": account.user, "active": account.active, "private": account.private,
                              "flood": self._flood(account.name), "ok": float(last) if last else None, "wanted": store.wanted(account.name),
-                             "problem": worker.problem if worker else "", "healthy": bool(worker and worker.healthy)})
+                             "problem": worker.problem if worker else "", "locked": bool(worker and worker.problem.startswith("Anmeldung abgelehnt")), "healthy": bool(worker and worker.healthy)})
         return {
             "who": who, "version": __version__, "build": self.build, "machine": socket.gethostname().partition(".")[0], "days": DAYS,
             "active": cfg.active, "spam_from": cfg.spam_threshold, "unsure_from": cfg.unsure_threshold,

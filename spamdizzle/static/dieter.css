@@ -40,6 +40,7 @@
 .lead { padding: 22px 0; grid-template-columns: none; align-items: normal; gap: 12px; justify-items: start; }
 .lead h1 { font-size: clamp(38px, 5.4vw, 70px); line-height: 1.02; letter-spacing: normal; max-width: 13ch; text-wrap: balance; }
 .lead p { grid-column: auto; font-size: 19px; max-width: 46ch; }
+.lead .alert { font-size: 17px; border: 3px solid var(--deep); border-radius: 14px; }
 .lead .solid { grid-area: auto; margin-top: 6px; background: var(--label); color: var(--deep); border: 3px solid var(--deep); border-radius: 30px; padding: 11px 22px;
   font-size: 18px; }
 .lead .solid:hover { background: #fff; }

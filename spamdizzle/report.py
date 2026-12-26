@@ -71,7 +71,7 @@ def write(account, words, serious, monday, rows, name="Dieter", photo=b"", medal
         tell("Wochenbericht von Dieter: %s Mal Dosenfleisch", "Wochenbericht: %s Mails als Spam aussortiert", len(moved))
     hello = tell("Moin, hier ist Dieter. Das war meine Woche vom %s bis %s:", "Die Woche vom %s bis %s in Zahlen:", first, last)
     figures = [(tell("Beschnuppert", "Geprüft"), len(rows)), (tell("Verputzt", "In den Spamordner verschoben"), len(moved)),
-               (tell("Magengrummeln", "Unsicher"), len(unsure)),
+               (tell("Riecht komisch", "Unsicher"), len(unsure)),
                (tell("Danebengebissen", "Falsch eingeordnet, von dir berichtigt"), len(wrong))]
     if medals and medals[0] and not serious:
         figures.append((tell("Medaillen am Blech", "Medaillen am Blech"), tell("%s von %s, neu: %s", "%s von %s, neu: %s", *medals) if medals[2] else

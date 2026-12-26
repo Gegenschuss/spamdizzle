@@ -1,7 +1,7 @@
 // Mails: Liste, Begründung und Korrektur
 
 import { chomp, spit } from "./dieter.js";
-import { $, api, busy, chosen, clock, complain, dayName, el, isOpen, isToday, keepFocus, kindOf, NAMES, number, once, plural, refresh, score, sentences, serious, shortDay, state, t, toast, tone } from "./core.js";
+import { $, api, busy, chosen, clock, complain, cover, dayName, el, isOpen, isToday, keepFocus, kindOf, narrow, NAMES, number, once, plural, refresh, score, sentences, serious, shortDay, state, t, toast, tone, uncover } from "./core.js";
 
 const PAGE = 50;
 const known = new Map();   // id -> Mail mit Begründung
@@ -14,7 +14,14 @@ let doubts = null;         // gelernte Mails, denen der Filter nicht traut, sola
 const settling = new Set();   // davon gerade entschieden, der Server weiß es noch nicht
 const deciding = new Map();   // ebenso bei beurteilten Mails: id -> "spam" oder "ham"
 const now = () => state.overview.stamp + "/" + state.overview.doubts;
-const narrow = () => innerWidth <= 900;   // dort liegt die Begründung über der Liste
+let before = null;         // die Auswahl vor der Suche. Gesucht wird erst einmal überall.
+const DAYS = 90;           // so weit reicht das Protokoll, siehe JOURNAL_SECONDS in store.py
+/** Reiter, Suche und offene Mail überstehen das Neuladen. Sie hängen am Eintrag im Verlauf, nicht im Speicher des Browsers. */
+let noting = 0;
+function remember() {
+  clearTimeout(noting);   // Safari erlaubt nur hundert Einträge in dreißig Sekunden
+  noting = setTimeout(() => { if (kind && location.hash === "#mails") history.replaceState({ ...history.state, mails: [kind, $("search").value, picked] }, ""); }, 300);
+}
 
 const EMPTY = {
   open: tone("Hier riecht nichts komisch: Es wartet keine unsichere Mail auf dich.", "Alles klar: Es wartet keine unsichere Mail auf deine Entscheidung."),
@@ -40,6 +47,7 @@ export async function drawMails(entering, id) {
     history.replaceState(null, "", "#mails");
     select("open");
     $("search").value = "";
+    before = null;
     await load(false);
     if (mails.length && !narrow()) pick(mails[0].id);
     return;
@@ -57,7 +65,16 @@ export async function drawMails(entering, id) {
     return;
   }
   if (!kind) {
-    select(chosen().some(isOpen) ? "open" : "all");
+    const [last, text, id] = Array.isArray(history.state?.mails) ? history.state.mails : [];
+    if (last in EMPTY && !$("search").value) {   // neu geladen
+      $("search").value = text;
+      select(last);
+      if (text) before = last;
+      await load(false);
+      if (id && last !== "doubt" && !$("sniffed")) pick(id);
+      return;
+    }
+    select($("search").value.trim() ? "all" : chosen().some(isOpen) ? "open" : "all");
     await load(false);
     if (mails.length && !narrow() && !$("sniffed")) pick(mails[0].id);
   } else if (stamp !== now()) {
@@ -78,6 +95,11 @@ function select(next) {
   for (const button of $("kinds").children) button.setAttribute("aria-pressed", button.dataset.kind === kind);
   $("search").hidden = kind === "doubt";
   $("sniff").hidden = Boolean(state.overview.who);
+  const wait = state.overview.ham_days;
+  $("kind-help").textContent = kind === "spam" ? tone("Etwas Gutes dabei? „Erwünscht“ holt es zurück in den Posteingang, und Dieter merkt es sich.", "Etwas Erwünschtes dabei? „Erwünscht“ holt es zurück in den Posteingang.") :
+    kind !== "ham" && kind !== "all" ? "" : sentences(tone("Spam durchgerutscht? Drück bei der Mail auf „Spam“ oder zieh sie im Mailprogramm in den Spamordner.", "Spam im Posteingang? Bei der Mail „Spam“ wählen oder sie im Mailprogramm in den Spamordner ziehen."),
+      wait && tone("Bleibt sie gelesen liegen, hält Dieter sie nach {0} für erwünscht.", "Bleibt sie gelesen liegen, lernt der Filter sie nach {0} als erwünscht.", plural(wait, "Tag", "Tagen")));
+  $("kind-help").hidden = true;   // kommt mit der Liste
   drawDoubts();
 }
 
@@ -91,11 +113,23 @@ export function drawDoubts() {
 
 $("kinds").addEventListener("click", event => {
   const button = event.target.closest("button");
-  if (button) { select(button.dataset.kind); load(false); }
+  if (!button) return;
+  if (button.dataset.kind === "doubt") { $("search").value = ""; before = null; }
+  if (before !== null) before = button.dataset.kind;   // bei einer Suche mit Absicht gewählt
+  select(button.dataset.kind);
+  load(false);
 });
 let typing = 0;
 $("search").addEventListener("input", () => {
   clearTimeout(typing);
+  const text = $("search").value.trim();
+  if (text && before === null) {   // wer eine Mail vermisst, sucht sie überall
+    before = kind;
+    select("all");
+  } else if (!text && before !== null) {
+    select(before);
+    before = null;
+  }
   typing = setTimeout(() => load(false), 200);
 });
 $("more").addEventListener("click", () => load(true));
@@ -106,6 +140,7 @@ async function load(more, quiet = false) {
   if (!quiet) $("list").classList.add("loading");
   if (kind === "doubt") return loadDoubts(mine, then);
   doubts = null;
+  if (!more) $("end").hidden = true;
   const query = new URLSearchParams({ kind, text: $("search").value.trim(), account: state.account });
   if (more && mails.length) query.set("before", mails[mails.length - 1].id);
   try {
@@ -115,7 +150,10 @@ async function load(more, quiet = false) {
     if (quiet && mails.length > PAGE) return;   // wer weiter unten liest, behält seine Liste
     $("more").hidden = found.length < PAGE;
     mails = more ? mails.concat(found) : found;
+    $("more").textContent = t("Ältere anzeigen, {0} stehen schon da", number.format(mails.length));
+    $("end").hidden = !more || found.length === PAGE;
     drawList();
+    remember();
   } catch (error) {
     complain(error);
   } finally {
@@ -195,6 +233,12 @@ function note(mail) {
 /** Bei einem Postfach, das jemand anderem gehört, stehen erwünschte Mails ohne Absender und Betreff im Protokoll. */
 export const title = mail => mail.hushed ? tone("Post, die Dieter nichts angeht", "Erwünschte Mail") : mail.subject || t("(ohne Betreff)");
 
+/** Wird es eng, kürzt sich der Name und nicht die Domain: An ihr sieht man, ob eine Mail echt ist. */
+function parted(sender) {
+  const at = sender.lastIndexOf("@");
+  return at > 0 && !sender.includes(" ") ? [el("span", { textContent: sender.slice(0, at) }), el("span", { textContent: sender.slice(at) })] : [el("span", { textContent: sender })];
+}
+
 /** Eine Zeile, auch für die Übersicht. dated: Datum statt Uhrzeit, wenn darüber kein Tag steht */
 export function mailRow(mail, { dated = false, buttons = false } = {}) {
   const date = new Date(mail.ts * 1000), here = location.hash.startsWith("#mails");
@@ -203,7 +247,7 @@ export function mailRow(mail, { dated = false, buttons = false } = {}) {
       drawDot(kindOf(mail)),
       el("span", { className: "title", textContent: title(mail) }),
       el("span", { className: "at", textContent: dated && !isToday(date) ? shortDay.format(date) : clock.format(date) }),
-      el("span", { className: "from", textContent: mail.sender }),
+      el("span", { className: "from" }, ...parted(mail.sender)),
       el("span", { className: "note", textContent: note(mail) })),
     buttons ? el("div", { className: "quick" }, ...verdictButtons(mail)) : null);
   row.dataset.id = mail.id;
@@ -225,7 +269,9 @@ function drawList() {
   $("empty").hidden = mails.length > 0;
   const foreign = !state.overview.who && state.overview.accounts.find(a => a.name === state.account)?.private;
   $("empty").textContent = foreign ? tone("Dieses Postfach gehört jemand anderem. Dieter schweigt wie eine Dose.", "Dieses Postfach gehört jemand anderem. Du siehst davon nur Zahlen.") :
-    $("search").value.trim() ? t("Keine Mail mit diesem Absender oder Betreff.") : EMPTY[kind];
+    $("search").value.trim() ? kind !== "all" ? t("In dieser Auswahl ist nichts dabei. Unter „Alle“ wird überall gesucht.") :
+      sentences(tone("Nichts gefunden. So eine Mail hatte Dieter in den letzten {0} Tagen nicht auf dem Teller.", "Nichts gefunden. So eine Mail hat der Filter in den letzten {0} Tagen nicht beurteilt.", DAYS), t("Probier ein Stück der Adresse, oder sieh im Spamordner nach: Auch dein Anbieter sortiert vor.")) : EMPTY[kind];
+  $("kind-help").hidden = !mails.length || !$("kind-help").textContent;
 }
 
 // --- Entscheiden ---
@@ -335,6 +381,7 @@ function result(mail) {
 
 async function pick(id) {
   picked = id;
+  remember();
   for (const row of $("list").querySelectorAll(".mail")) row.classList.toggle("picked", Number(row.dataset.id) === id);
   try {
     if (!known.has(id)) {
@@ -355,6 +402,8 @@ function redraw(id) {
 function close() {
   const last = picked;
   picked = null;
+  uncover();
+  remember();
   if (kind !== "doubt") drawStart();
   else {
     $("detail").classList.remove("shown");
@@ -367,12 +416,13 @@ function close() {
 function drawStart() {
   $("detail").classList.remove("shown");
   $("detail").replaceChildren(el("p", { className: "help", textContent:
-    t("Wähle eine Mail, dann steht hier, warum der Filter so entschieden hat. Mit den Pfeiltasten geht es durch die Liste, S heißt Spam, E heißt erwünscht.") }));
+    t("Wähle eine Mail, dann steht hier, warum der Filter so entschieden hat. Mit den Pfeiltasten geht es durch die Liste, S heißt Spam, E heißt erwünscht. Pfeil rechts führt in die Begründung.") }));
 }
 
 function senderLists(mail) {
   if (state.overview.who) return null;   // die Listen gelten für alle Postfächer
   const address = mail.sender.toLowerCase(), { allow, block } = state.settings.general;
+  if (/^[^\s@]+(@[^\s@]*)?…$/.test(address)) return el("p", { className: "help", textContent: t("Diese Adresse ist zu lang für einen Klick auf Sperren oder Freigeben. Trag die Domain in den Einstellungen unter „Absender“ ein.") });
   if (!/^[^\s@]+@[^\s@…]+$/.test(address)) return null;
   const put = (list, text) => el("button", { className: "plain", type: "button", textContent: text, on: { click: event => once(event.target, async () => {
     try {
@@ -408,6 +458,7 @@ function open(...parts) {
   box.replaceChildren(...parts);
   box.classList.add("shown");
   box.scrollTop = 0;
+  cover(close);
   if (covered) box.querySelector(".close").focus({ preventScroll: true });   // die Liste liegt jetzt darunter
 }
 
@@ -500,8 +551,14 @@ addEventListener("keydown", event => {
     return;
   }
   if (event.target.matches("input, select, textarea")) return;
-  const position = mails.findIndex(m => m.id === picked);
-  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+  const position = mails.findIndex(m => m.id === picked), inside = $("detail").contains(document.activeElement);
+  if (event.key === "ArrowRight" && picked && !inside) {
+    event.preventDefault();
+    $("detail").querySelector(".choice .verdict")?.focus();
+  } else if (event.key === "ArrowLeft" && picked && inside) {
+    event.preventDefault();
+    $("list").querySelector(`[data-id="${picked}"] .open-mail`)?.focus();
+  } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     const next = mails[position < 0 ? 0 : position + (event.key === "ArrowDown" ? 1 : -1)];
     if (!next) return;
     event.preventDefault();

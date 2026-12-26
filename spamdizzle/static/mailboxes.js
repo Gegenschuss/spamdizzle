@@ -1,6 +1,6 @@
 // Postfächer: anlegen, prüfen, ändern, entfernen
 
-import { $, api, ask, busy, complain, el, fill, once, plural, refresh, state, t, toast, tone } from "./core.js";
+import { $, api, ask, busy, complain, cover, el, fill, once, plural, refresh, state, t, toast, tone, uncover } from "./core.js";
 import { health } from "./overview.js";
 
 let editing = null;   // Bezeichnung des geöffneten Postfachs, "" für ein neues
@@ -57,7 +57,7 @@ function drawList() {
 function drawHint() {
   $("editor").classList.remove("shown");
   $("editor").replaceChildren(el("p", { className: "help", textContent:
-    t("Wähle ein Postfach, um Zugang und Ordner zu ändern. Mit dem Schalter bleibt es im Probelauf, auch wenn der Filter aktiv ist.") }));
+    t("Wähle ein Postfach, um Zugang und Ordner zu ändern, Newsletter beiseitezulegen, den Wochenbericht zu bestellen oder jemandem einen eigenen Zugang zu geben. Mit dem Schalter bleibt es im Probelauf, auch wenn der Filter aktiv ist.") }));
 }
 
 $("add").addEventListener("click", () => turn(""));
@@ -66,16 +66,22 @@ let typed = false;   // steht im Formular etwas, das noch nicht gespeichert ist?
 /** Ein anderes Postfach aufschlagen. Was im offenen Formular steht, geht nicht stillschweigend verloren. */
 async function turn(name) {
   if (typed && editing !== null) {
-    if (name === editing) return $("editor").classList.add("shown");
-    if (!await ask(t("Änderungen verwerfen?"), editing ? t("Was du bei {0} eingetragen hast, ist noch nicht gespeichert.", editing) : t("Das neue Postfach ist noch nicht gespeichert."), t("Verwerfen"), true)) return;
+    if (name === editing) { $("editor").classList.add("shown"); return cover(back); }
+    if (!await sure()) return;
   }
   open(name);
+}
+const sure = () => ask(t("Änderungen verwerfen?"), editing ? t("Was du bei {0} eingetragen hast, ist noch nicht gespeichert.", editing) : t("Das neue Postfach ist noch nicht gespeichert."), t("Verwerfen"), true);
+/** Der Zurück-Knopf des Telefons */
+async function back() {
+  if (typed && !await sure()) cover(back); else close();
 }
 
 function close() {
   const last = editing;
   editing = handed = null;
   typed = false;
+  uncover();
   drawHint();
   drawList();
   (rowOf(last) || $("add")).focus({ preventScroll: true });
@@ -194,6 +200,7 @@ function drawEditor() {
   $("editor").replaceChildren(form);
   typed = false;
   $("editor").classList.add("shown");
+  cover(back);
   $("editor").scrollTop = 0;
   if (covered) form.querySelector(".close").focus({ preventScroll: true });   // die Liste liegt jetzt darunter
   drawFolders(a);

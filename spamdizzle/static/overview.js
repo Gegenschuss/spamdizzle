@@ -32,6 +32,10 @@ export function drawOverview() {
       o.active ? "" : t("Im Probelauf bleibt alles liegen."),
       wrong ? t("{0} bekannt und gelernt.", plural(wrong, "Irrtum ist", "Irrtümer sind")) : t("Bisher ist kein Irrtum bekannt."));
   }
+  const ill = o.accounts.filter(a => a.problem);   // gehört nach oben, der Kasten mit den Postfächern steht auf dem Telefon zwei Bildschirme tiefer
+  $("ill").hidden = !ill.length;
+  $("ill").textContent = !ill.length ? "" : ill.length === 1 ? tone("„{0}“ bekommt gerade nichts zu fressen: {1}", "Postfach „{0}“ wird gerade nicht gefiltert: {1}", ill[0].name, health(ill[0]).text) :
+    t("{0} Postfächer werden gerade nicht gefiltert. Woran es liegt, steht bei jedem dabei.", number.format(ill.length));
   $("review").hidden = Boolean(o.accounts.length) && !open;
   $("review").href = o.accounts.length ? "#mails/unsicher" : "#postfaecher/neu";
   $("review").textContent = !o.accounts.length ? t("Postfach hinzufügen") :
@@ -40,6 +44,7 @@ export function drawOverview() {
 
   wakeDieter();
   drawDays(all);
+  drawWeeks(all);
   drawBoxes();
   if (serious) drawLearned(); else drawFacts(all);
   drawOrigins(all);
@@ -173,11 +178,24 @@ function drawDays(dots) {
       ...KINDS.map(([kind]) => el("td", { textContent: number.format(day[kind]) }))))));
 }
 
+/** Die Zahlen des Wochenberichts, mit seinen Wörtern */
+function drawWeeks(dots) {
+  const today = new Date(), monday = back => new Date(today.getFullYear(), today.getMonth(), today.getDate() - (today.getDay() + 6) % 7 - 7 * back);
+  const [before, now] = [[1, 0], [0, -1]].map(([from, to]) => dots.filter(d => d.ts * 1000 >= monday(from) && d.ts * 1000 < monday(to)));
+  const figures = some => [some.length, some.filter(d => d.label === "spam" && !d.dry).length, some.filter(d => d.label === "unsure").length].map(n => number.format(n));
+  const sunday = monday(0);
+  sunday.setDate(sunday.getDate() - 1);
+  $("weeks").hidden = !state.overview.active || !before.length;
+  $("weeks").textContent = sentences(tone("Letzte Woche ({0} bis {1}): {2} beschnuppert, {3} verputzt, {4} rochen komisch.", "Letzte Woche ({0} bis {1}): {2} geprüft, {3} aussortiert, {4} unsicher.", shortDay.format(monday(1)), shortDay.format(sunday), ...figures(before)),
+    now.length && t("Diese Woche bisher: {0}, {1} und {2}.", ...figures(now)));
+}
+
 // --- Postfächer ---
 
 export function health(account) {
   const { overview: o } = state;
-  if (account.problem) return { bad: true, text: sentences(account.problem, t("Der Filter versucht es von selbst weiter.")) };
+  if (account.problem) return { bad: true, text: sentences(account.problem, account.ok && t("Zuletzt erreicht: {0}.", ago(account.ok)),
+    account.locked ? !o.who && t("Trag beim Postfach das neue Passwort ein.") : t("Der Filter versucht es von selbst weiter.")) };
   if (account.wanted < o.need_wanted) {
     return { text: sentences(account.ok === null && t("Liest gerade die Ordner."), t("Lernt noch: {0} von {1} erwünschten Mails aus diesem Postfach.", number.format(account.wanted), number.format(o.need_wanted)),
       o.ham_days && t("Gelesenes im Posteingang zählt nach {0} von selbst.", plural(o.ham_days, "Tag", "Tagen")), !o.who && t("Schneller geht es mit einem Ordner voll Erwünschtem. Den wählst du beim Postfach aus.")) };
@@ -187,12 +205,13 @@ export function health(account) {
 
 function drawBoxes() {
   const { overview: o } = state;
+  const figures = dots => [plural(dots.length, "Mail", "Mails"), number.format(dots.filter(d => d.label === "spam" && d.dry !== o.active).length)];   // wie in der Überschrift
   $("boxes-box").hidden = !o.accounts.length;
   fill($("boxes"), ...o.accounts.map(account => {
     const mine = state.dots.filter(d => d.account === account.name), state_ = health(account);
     return el("li", { className: state_.bad ? "bad" : "" },
       o.who ? el("b", { textContent: account.name }) : el("a", { href: "#postfaecher/" + encodeURIComponent(account.name), textContent: account.name }),
-      el("span", { textContent: t("{0}, {1} Spam", plural(mine.length, "Mail", "Mails"), number.format(mine.filter(d => kindOf(d) === "spam").length)) }),
+      el("span", { textContent: (o.active ? tone("{0}, {1} verputzt", "{0}, {1} aussortiert", ...figures(mine)) : t("{0}, {1} Spam", ...figures(mine))) }),
       el("p", { textContent: sentences(state_.text, o.active && !account.active && t("Bleibt im Probelauf."),
         account.private && !o.who && tone("Gehört jemand anderem, Dieter verrät nur Zahlen.", "Gehört jemand anderem, du siehst nur Zahlen.")) }));
   }));
