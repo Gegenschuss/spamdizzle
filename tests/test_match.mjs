@@ -334,6 +334,11 @@ const tests = {
     empty.turns = 6;
     empty.attack(other);
     assert.equal(other[0].how, "chains");   // ohne Spam gibt es nichts zu beantworten
+    const stuck = field("Sk", "kk"), third = [];
+    stuck.goal = { ...match.goal };
+    stuck.turns = 6;
+    stuck.attack(third);
+    assert.equal(third[0].how, "chains");   // eingebauter Spam erreicht niemanden
   },
   the_boss_strikes_back() {
     for (const [n, turns, ways] of [[12, 7, ["spam", "chains"]], [24, 10, ["consent", "consent", "consent"]], [36, 13, ["spam", "reply", "spam", "reply"]]]) {
@@ -343,7 +348,7 @@ const tests = {
         const before = match.left().boss, steps = match.swap(...match.possible().at(-1)), hurt = cleared(steps).reduce((sum, step) => sum + step.hurt, 0), eaten = cleared(steps).flatMap(({ gone }) => gone).filter(({ spam }) => spam).length;
         const { healed = 0 } = steps.find(({ what }) => what === "tick") || {};
         assert.equal(match.left().boss, Math.max(0, before - hurt + healed));
-        assert.equal(hurt, cleared(steps).reduce((sum, { points }) => sum + points, 0) + eaten * 150);
+        assert.equal(hurt, cleared(steps).reduce((sum, { points }) => sum + points, 0) + eaten * (n === 36 ? 0 : 150));
         const attack = steps.find(({ what }) => what === "attack");
         assert.equal(Boolean(attack), turn % 3 === 0);
         if (attack) { told.push(attack.how); assert.ok(attack.hit.every(({ id }) => match.cells.find(cell => cell.id === id)[{ chains: "locked", consent: "timer", spam: "spam", reply: "spam" }[attack.how]])); }

@@ -3,7 +3,7 @@
 // Geladen wird es erst, wenn jemand spielt. Mit dem Filter hat es nichts zu tun: Die Befehle im Terminal sind Theater, es
 // geht keiner davon hinaus, und die Spammails sind erfunden, bis auf manchen Absender (siehe caught). Gemerkt wird nur der Spielstand.
 
-import { ART, CREAM, INK, LETTER, MAIL, OFFER, STUFF, STUFF_NAMES, foe, foeName, paint, picture, sheet } from "./art.js";
+import { ART, CREAM, INK, HUNGER, LETTER, MAIL, OFFER, STUFF, STUFF_NAMES, foe, foeName, paint, picture, sheet } from "./art.js";
 import { $, api, complain, el, graft, kindOf, locale, number, plural, quip, shortDay, sentences, state, svg, t } from "./core.js";
 import { calm, chomp, hop, placeDieter, spit, spitOut, welcome } from "./dieter.js";
 import * as course from "./chapters.js";
@@ -55,7 +55,7 @@ const SAYINGS = {
   declined: [t("Nicht zugestimmt. Gefressen."), t("Abgelehnt, in dreifacher Ausfertigung."), t("Seite vier fehlte Salz.")],
   agreed: [t("Zugestimmt? Ich habe doch nur gekaut!"), t("Schweigen gilt als Zustimmung. Kauen anscheinend auch.")],
   reply: [t("Allen antworten! Wer macht denn so was?"), t("Jetzt antworten alle allen. Rette sich, wer kann!"), t("Bitte nehmt mich aus dem Verteiler!")],
-  home: [t("Alle Briefe da. Oma zählt nach, das weißt du."), t("Omas Post ist komplett. Sogar die mit den Krümeln.")],
+  home: [t("Alle Briefe da. Oma zählt nach, das weißt du."), t("Omas Post ist komplett. Sogar der Brief mit den Krümeln.")],
   caught: [t("Angebot abgelehnt. Und gegessen."), t("Nur noch heute? Nur noch jetzt."), t("Kein Interesse, aber Hunger.")],
   late: [t("Angebot abgelaufen. Morgen gilt es wieder, aber die Züge sind weg."), t("Zu spät. Jetzt bin ich Stammkunde.")],
   exit: [t("Gute Reise! Und Grüße an die Kanalisation."), t("Das ging glatt durch. Ich sage nicht, wie es sich anfühlt."), t("Hinaus mit dir. Quietsch nicht so.")],
@@ -305,7 +305,7 @@ function drawField() {
     ctx.globalAlpha = shown;
     ctx.translate(x * size, y * size);
     const alive = spam && !calm.matches ? Math.sin(clock / 170 + piece.id) * .05 : 0, picked = run.picked === piece.id ? 1.12 + Math.sin(clock / 110) * .04 : 1;
-    ctx.rotate(turn + alive + (calm.matches ? 0 : dear && run.worried ? Math.sin(clock / 55) * .09 : ripe ? Math.sin(clock / 120 + piece.id) * .06 : 0));
+    ctx.rotate(turn + alive + (calm.matches ? 0 : dear && run.worried.has(piece.id) ? Math.sin(clock / 55) * .09 : ripe ? Math.sin(clock / 120 + piece.id) * .06 : 0));
     ctx.scale(scale * picked * (1 + squash), scale * picked * (1 - squash));
     if (power === "all") drawWild(ctx, size, clock);
     else {
@@ -740,12 +740,19 @@ const SHOW = {
     }
     if (match.goal.trick === "consent") {   // der Datenschutz erholt sich, dafür bleiben die Züge
       const chip = run.aims.firstChild;
-      noise.refuse(); noise.magic(); shock(10, 40);
-      if (healed) { wound(-healed); floating("+" + number.format(healed), ...spot(late[0].at), run.cell * .7, "#8db4ff", 1300); }
-      if (!calm.matches) chip.animate([{ transform: "none" }, { transform: "scale(1.35)" }, { transform: "none" }], { duration: 480 });
+      noise.refuse();
+      for (const { at } of late) fly(run.forms[0], spot(at), chip, 0);
+      await rest(520);
+      noise.magic();
+      shock(10, 40);
+      const box = chip.getBoundingClientRect();
+      if (healed) { wound(-healed); floating("+" + number.format(healed), box.left + box.width / 2, box.bottom, Math.min(run.cell * .7, 40), "#8db4ff", 1500); }
+      chip.classList.add("healed");
+      setTimeout(() => chip.classList.remove("healed"), 1200);
+      if (!calm.matches) chip.animate([{ transform: "none" }, { transform: "scale(1.4)" }, { transform: "none" }], { duration: 600 });
       print(`* OK [CONSENT] ${t("Zugestimmt. Der Gegner bekommt {0} Kalorien zurück.", number.format(healed))}`);
       say(quip(SAYINGS.agreed));
-      return rest(420);
+      return rest(700);
     }
     noise.refuse();
     noise.cash();
@@ -816,8 +823,9 @@ const SHOW = {
     ring(x, top, run.cell * 1.3, "#7fe0a8", 520, .3);
     if (more) { floating("+" + number.format(more), x, top - run.cell * .5, run.cell * .9, "#a5e3c4", 1300); drawMoves(Number(run.tally.dataset.left) + more); }
     print("* OK [DELIVERED] oma.eml", "good");
-    say(quip(match.goal.letters && match.won ? SAYINGS.home : SAYINGS.saved));
-    if (match.goal.letters) count();
+    const chip = match.goal.letters ? run.aims.firstChild : null, rest = chip && Math.max(0, Number(chip.dataset.left) - 1);
+    if (chip) { chalk(chip, rest); bump(chip); }
+    say(quip(rest === 0 ? SAYINGS.home : SAYINGS.saved));
     gain(points);
     await glide(460, z => { piece.y = y + z * z * 1.5; piece.scale = 1 + Math.sin(z * Math.PI) * .25; piece.shown = 1 - z ** 4; });
     pieces.delete(id);
@@ -912,7 +920,7 @@ function gain(points) {
     run.bar.style.width = Math.min(100, (now - base) / full * 100) + "%";
   });
   brag(from, to);
-  if (match.goal.calories) { const chip = run.aims.firstChild, left = Math.max(0, Number(chip.dataset.left) - Math.round(points * (1 + match.patience * .1))); chip.dataset.left = left; chip.lastChild.textContent = left ? number.format(left) : "✓"; chip.classList.toggle("done", !left); }
+  if (match.goal.calories) { const chip = run.aims.firstChild; chalk(chip, Math.max(match.left().calories, Number(chip.dataset.left) - Math.round(points * (1 + match.patience * .1)))); }
   stars.forEach((least, i) => { if (from - base < least && to - base >= least) { run.marks[i].classList.add("lit"); noise.star(i); } });
 }
 /** Mitten im Spiel am alten Rekord vorbei */
@@ -926,13 +934,17 @@ function drawMoves(n) {
   run.lid.classList.toggle("few", n <= (run.few ?? 5) && !match?.won);
   bump(run.lid);
 }
+/** Eine Marke: was noch fehlt, oder ein Haken */
+function chalk(chip, left) {
+  chip.dataset.left = left;
+  chip.lastChild.textContent = left ? number.format(left) : "✓";
+  chip.classList.toggle("done", !left);
+}
 /** Der Endgegner verliert Kalorien */
 function wound(points) {
   const chip = run.aims.firstChild, before = Number(chip.dataset.left), now = Math.max(0, Math.min(match.goal.boss, before - points)), least = match.goal.boss * .3;
   if (!before) return;
-  chip.dataset.left = now;
-  chip.lastChild.textContent = now ? number.format(now) : "✓";
-  chip.classList.toggle("done", !now);
+  chalk(chip, now);
   chip.style.setProperty("--life", now / match.goal.boss);
   if (!calm.matches) chip.animate([{ transform: "none" }, { transform: "translateX(-5px) rotate(-3deg)" }, { transform: "translateX(5px) rotate(3deg)" }, { transform: "none" }], { duration: 200 });
   if (now && now < least && before >= least) { say(SAYINGS.weak[0]); noise.growl(); }
@@ -946,9 +958,7 @@ function count(only) {
     if (only !== undefined && only !== i) return;
     const chip = run.aims.children[i], now = only !== undefined && left ? Math.max(left, Number(chip.dataset.left) - 1) : left;
     if (Number(chip.dataset.left) === now) return;
-    chip.dataset.left = now;
-    chip.lastChild.textContent = now ? number.format(now) : "✓";
-    chip.classList.toggle("done", !now);
+    chalk(chip, now);
     if (match.goal.boss) chip.style.setProperty("--life", now / match.goal.boss);
     bump(chip);
   });
@@ -959,7 +969,7 @@ function goals(of = match) {
   return [...eat.map(([kind, left]) => ({ left, name: NAMES[dishes[kind]], shapes: ART[dishes[kind]] })), ...goal.spam ? [{ left: spam, name: t("Spammails"), shapes: MAIL }] : [],
     ...goal.aspic ? [{ left: aspic, name: t("Sülze"), shapes: ASPIC }] : [], ...goal.locks ? [{ left: locks, name: t("Kettenbriefe"), shapes: CHAIN }] : [],
     ...goal.offers ? [{ left: offers, name: t("Angebote"), shapes: OFFER }] : [], ...goal.solid ? [{ left: solid, name: t("Unverdauliches"), shapes: STUFF[0] }] : [],
-    ...goal.letters ? [{ left: letters, name: t("Omas Briefe"), shapes: LETTER }] : [], ...goal.calories ? [{ left: calories, name: t("Kalorien"), shapes: ART[0] }] : []];
+    ...goal.letters ? [{ left: letters, name: t("Omas Briefe"), shapes: LETTER }] : [], ...goal.calories ? [{ left: calories, name: t("Fehlende Kalorien"), shapes: HUNGER }] : []];
 }
 const chips = list => list.map(({ left, name, shapes, boss }) => el("li", { title: name, "data-left": left, className: boss ? "boss" : "" }, picture(shapes), el("span", { className: "unseen", textContent: name + ": " }), el("b", { textContent: number.format(left) })));
 
@@ -1088,8 +1098,8 @@ const target = (spell, at) => spell === "search" || spell === "filter" ? match.c
 
 /** Omas Brief zittert, solange daneben etwas liegt, das Dieter nach der nächsten Reihe allein holt */
 function worry() {
-  const at = match.cells.findIndex(({ dear }) => dear);
-  run.worried = at >= 0 && match.beside(at).some(i => { const { kind } = match.cells[i]; return kind >= 0 && match.taught[kind] === match.need(kind) - 1; });
+  const ripe = i => { const { kind } = match.cells[i]; return kind >= 0 && match.taught[kind] === match.need(kind) - 1; };
+  run.worried = new Set(match.cells.flatMap(({ dear, id }, at) => dear && match.beside(at).some(ripe) ? [id] : []));
 }
 /** Spielt Schritte ab und sieht danach nach, ob es vorbei ist. Solange ist das Feld gesperrt. */
 async function act(steps) {
@@ -1125,7 +1135,10 @@ function confess() {
 function draw(a, b) {
   if (run.busy) { run.wish = [a, b]; return; }   // schon den nächsten Zug gemacht, während es noch kracht
   const before = match.moves, steps = match.swap(a, b);
-  if (!steps.length) return;
+  if (!steps.length) {   // ins Loch lässt sich nichts schieben
+    if (match.cells[a].dear || match.cells[a].solid) { noise.refuse(); say(t("Da ist ein Loch. Räum darunter ab, dann rutscht es durch.")); }
+    return;
+  }
   if (steps[0].what !== "refuse") {
     const now = before - 1;   // was der Zug sonst noch kostet oder bringt, zeigen erst die Schritte
     drawMoves(now);
@@ -1345,7 +1358,7 @@ function keys(event) {
     if (picked) { run.picked = 0; draw(cursor, to); return; }
     if (run.aim) run.over = to;
     const { id, kind, power, locked, spam, timer, solid, dear, wall } = match.cells[to];
-    run.spoken.textContent = [wall ? t("Lücke") : spam ? t("Spammail") : dear ? t("Omas Brief") : solid ? STUFF_NAMES[id % STUFF.length] : NAMES[dishes[kind]], power && POWERS[power], locked && t("Kettenbrief"), match.taught[kind] && t("{0} von {1} gelernt", match.taught[kind], match.need(kind)), timer && t("Angebot, läuft in {0} Zügen ab", timer), run.aspic[to] && t("Sülze"), t("Zeile {0}, Spalte {1}", rows(to) + 1, to % SIZE + 1)].filter(Boolean).join(", ");
+    run.spoken.textContent = [wall ? t("Lücke") : spam ? t("Spammail") : dear ? t("Omas Brief") : solid ? STUFF_NAMES[id % STUFF.length] : NAMES[dishes[kind]], power && POWERS[power], locked && t("Kettenbrief"), match.taught[kind] && t("{0} von {1} gelernt", match.taught[kind], match.need(kind)), timer && (match.goal.trick ? t("Einwilligung, gilt in {0} Zügen als erteilt", timer) : t("Angebot, läuft in {0} Zügen ab", timer)), run.aspic[to] && t("Sülze"), t("Zeile {0}, Spalte {1}", rows(to) + 1, to % SIZE + 1)].filter(Boolean).join(", ");
   } else if (event.key === " " || event.key === "Enter") {
     event.preventDefault();
     if (event.repeat) return;   // wer die Taste hält, greift nicht zehnmal zu
@@ -1521,7 +1534,7 @@ function begin(n, on = false) {
   run.board = match?.cells.map(({ id }) => id) || [];
   run.aspic = [...match?.aspic || []];
   run.glides = [];
-  Object.assign(run, { score: 0, started: false, going: false, renew: null, busy: true, picked: 0, from: -1, cursor: [27, 28, 35, 36, 19, 20, 26, 29, 34, 37].find(at => !match?.cells[at].wall) ?? 27, over: -1, aim: "", taught: [...match?.taught || []], worried: false, wish: null, booked: null, casting: false, speed: 1, feast: false, hurry: false, idle: 0, spare: 0, number: n, bought: 0, failed: false, rigged: "", free: match && !course.dish(n) && (taste(n) || known(skill()).includes(perk()) && perk()) || "", tries: 0, tied: false, watched: false, few: 5, refills: 0, halt: null, result: null, extra: null, fed: null, per: 1, pack: false, waved: false });
+  Object.assign(run, { score: 0, started: false, going: false, renew: null, busy: true, picked: 0, from: -1, cursor: [27, 28, 35, 36, 19, 20, 26, 29, 34, 37].find(at => !match?.cells[at].wall) ?? 27, over: -1, aim: "", taught: [...match?.taught || []], worried: new Set(), wish: null, booked: null, casting: false, speed: 1, feast: false, hurry: false, idle: 0, spare: 0, number: n, bought: 0, failed: false, rigged: "", free: match && !course.dish(n) && (taste(n) || known(skill()).includes(perk()) && perk()) || "", tries: 0, tied: false, watched: false, few: 5, refills: 0, halt: null, result: null, extra: null, fed: null, per: 1, pack: false, waved: false });
   run.tray.dataset.feast = fair.feast();
   run.needle.style.left = "50%";
   run.cheat.hidden = course.step(n) < CHEATS;
@@ -1684,9 +1697,9 @@ const BASICS = t("Zieh ein Teil neben zwei gleiche.");
 function recipe(n) {
   const { goal } = match, k = course.step(n), news = !course.apart(n) && SPELLS.find(name => SINCE[name] === k), { offers, solid, aspic, locks, letters, calories, trick } = goal;
   const how = k === 1 ? BASICS :
-    trick === "consent" ? t("Endgegner! Der Datenschutz legt dir Einwilligungen hin. Wer eine {0} Züge lang liegen lässt, hat zugestimmt, und der Gegner bekommt {1} Kalorien zurück.", CONSENT, number.format(HEAL)) :
+    trick === "consent" ? t("Endgegner! Der Datenschutz legt dir Einwilligungen hin. Bleibt eine {0} Züge liegen, hast du zugestimmt, und der Gegner bekommt {1} Kalorien zurück.", CONSENT, number.format(HEAL)) :
     trick === "reply" ? t("Endgegner! Noreply drückt „Allen antworten“, und jede Spammail auf dem Feld leitet sich weiter. Friss sie vorher.") :
-    letters ? t("Omas Post ist in den Bauch gerutscht. Bring {0} Briefe nach unten in den Eingang. Räum darunter ab, oder schieb sie: Das geht immer und kostet einen Zug.", letters) :
+    letters ? t("Omas Post ist in den Bauch gerutscht. Bring {0} Briefe nach unten in den Eingang. Räum darunter ab, oder schieb sie, das kostet einen Zug.", letters) :
     calories ? t("Heute zählt nur der Hunger: {0} Kalorien. Was du frisst, ist egal. Wie viel auf einmal, nicht.", number.format(calories)) :
     goal.boss ? t("Endgegner! Jede Kalorie tut ihm weh, gefressene Spammails am meisten. Alle drei Züge schlägt er zurück.") :
     k === 2 ? t("Spammails lassen sich nicht schieben. Räum daneben ab, dann werden sie gefressen. Frisst du in einem Zug keine, leitet sich eine weiter.") :
@@ -1829,7 +1842,7 @@ async function start() {
 function lend(gone) {
   const here = run;
   return {
-    say, shout, paused: () => document.hidden || !here.card.hidden || Boolean(document.querySelector("dialog[open]")), hurry: on => { if (!gone()) noise.rushed(on); }, show: news => { if (!gone()) report(news); },
+    say, shout, log: (text, kind) => { if (!gone()) print(text, kind); }, paused: () => document.hidden || !here.card.hidden || Boolean(document.querySelector("dialog[open]")), hurry: on => { if (!gone()) noise.rushed(on); }, show: news => { if (!gone()) report(news); },
     spell: async (name, effect) => {
       const strength = saved.plain ? 1 : await contest(here, null, { effect });
       if (gone() || strength === null) return 0;

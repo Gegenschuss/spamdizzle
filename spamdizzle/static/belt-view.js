@@ -126,6 +126,8 @@ function write(c, text, y, hand) {
   if (alone > 37) { line(c, text, 0, y, Math.min(46, alone), most, { font, fill }); return; }
   wrap(c, text, most, 37, 2, font).forEach((row, i) => line(c, row, 0, y + (i - .5) * 36, 37, most, { font, fill }));
 }
+/** Das Protokoll im Terminal nebenan, mit den Nummern, die auch echte Mailserver sagen: abgelehnt, angenommen, später noch mal */
+const CODES = { [EAT]: "* 550 5.7.1", [PASS]: "* 250 2.0.0", [HOLD]: "* 451 4.7.1" };
 /** Ein Stempel: gefressen, durchgelassen, abgelegt oder zurückgekommen */
 function seal(c, to, x, y, size, turn) {
   const [color, text] = { [EAT]: ["#c41f3e", HAPS], [PASS]: ["#14803f", FREE], [HOLD]: ["#8a5200", ASIDE], back: ["#7a3fd0", RETOUR] }[to];
@@ -403,6 +405,7 @@ export class Round {
   landed({ mail, to, good, streak }) {
     const at = this.spot(to), colors = [WHITE, ...MOTIF[mail.motif].map(([, fill]) => fill).filter(Boolean)], { heat, gain } = this.shift;
     this.punch = Math.max(this.punch, .3 + heat * .4);
+    this.g.log?.(`${CODES[to]} "${dress(mail, this.shift.plan).subject}"${good ? "" : " [OOPS]"}`, good ? "good" : "");
     if (to === EAT) {
       this.sound("chomp", streak, heat);
       this.bite = 1; this.shake = Math.max(this.shake, .22 + heat * .4);

@@ -43,8 +43,8 @@
 .canlid { position: relative; padding: 0; color: var(--deep); cursor: pointer; display: grid; place-content: center; justify-items: center; width: 116px; height: 116px; border: 3px solid var(--deep); border-radius: 50%; line-height: 1;
   background: radial-gradient(#f4f7f8 0 50%, #aebcc4 51% 55%, #e7eef1 56% 63%, #aebcc4 64% 66%, #e7eef1 67%); }
 .canlid b { font: 400 46px/1 var(--display); }
-.canlid span { font-size: 14px; font-weight: 600; }
-.canlid em { position: absolute; right: -4px; bottom: 0; width: 34px; height: 34px; border: 3px solid var(--deep); border-radius: 50%; background: var(--label); font: 400 24px/26px var(--display); }
+.canlid span { font-size: 14px; font-weight: 600; margin-bottom: 5px; }
+.canlid em { position: absolute; right: -11px; bottom: -9px; width: 34px; height: 34px; border: 3px solid var(--deep); border-radius: 50%; background: var(--label); font: 400 24px/26px var(--display); }
 .canlid:hover em { background: #fff; }
 .canlid.dry em { display: none; }
 .canlid.few { background: radial-gradient(#ffd21f 0 50%, #d8405f 51% 55%, #ffe98f 56% 63%, #d8405f 64% 66%, #ffe98f 67%); }
@@ -56,6 +56,8 @@
 .aims .boss { position: relative; padding-bottom: 12px; }
 .aims .boss svg { width: 88px; height: 88px; margin: -22px 0 -4px; }   /* er schaut über den Rand */
 .aims .boss::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 9px; border: 2px solid var(--deep); border-radius: 6px; background: linear-gradient(90deg, #e0304f calc(var(--life, 1) * 100%), #fff 0); }
+.aims .healed b { color: #2f5fc4; }
+.aims .healed::after { box-shadow: 0 0 0 4px #8db4ff; }
 .card .boss svg { width: 104px; height: 104px; margin: 0; }
 .aims .done b { color: #0b7a45; font-family: Barlow, system-ui, sans-serif; font-weight: 600; }
 .score p { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 4px; margin: 8px 0 5px; font-size: 14px; }
@@ -450,7 +452,7 @@
   .canlid b { font-size: 30px; }
   .canlid span { font-size: 12px; }
   .canlid span { margin-bottom: 7px; }
-  .canlid em { right: -7px; bottom: -11px; width: 28px; height: 28px; font-size: 20px; line-height: 21px; }
+  .canlid em { right: -9px; bottom: -14px; width: 28px; height: 28px; font-size: 20px; line-height: 21px; }
   .cheat { grid-column: 1 / -1; grid-template-columns: auto minmax(0, 1fr) auto; margin: 9px 6px 0; font-size: 12px; line-height: 1; white-space: nowrap; }
   .cheat div { height: 6px; }
   .cheat i { top: -4px; height: 14px; }

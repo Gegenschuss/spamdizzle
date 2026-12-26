@@ -604,6 +604,8 @@ const tests = {
     assert.deepEqual([k, g.extra, g.help, peek().saved.spells.ball, g.album.has(2), g.album.has(3), arena.isConnected ?? true], [4, 1, 1, 1, true, false, true]);   // nach einer Niederlage ist die Ware schon vorgemerkt
     g.show({ count: 4, score: 1200, bar: [2000, 4000], aims: [["Spammails", [["M0 0h9", "#fff"]], 1]] });
     assert.deepEqual([peek().run.tally.textContent, peek().run.figure.textContent, peek().run.aims.children[0].lastChild.textContent], ["4", "1.200", "1"]);
+    g.log("* 550 5.7.1", "good");   // das Protokoll im Terminal
+    assert.deepEqual([peek().run.terminal.lastChild.textContent, peek().run.terminal.lastChild.className], ["* 550 5.7.1", "good"]);
     // Es fehlt etwas: Vorrat gegen Klopse, oder aufgeben
     const more = g.more();
     assert.equal(title(), "Fast!");
@@ -1681,7 +1683,7 @@ const tests = {
   },
   /** Die beiden Aufgaben ab Level 21: Auf der Marke steht nach jedem Zug, was wirklich noch fehlt */
   async letters_and_calories() {
-    for (const [level, name] of [[21, "Omas Briefe"], [23, "Kalorien"]]) {
+    for (const [level, name] of [[21, "Omas Briefe"], [23, "Fehlende Kalorien"]]) {
       const { game, peek } = await load(stand({ level, stars: "3".repeat(level - 1), fails: [2, 0, 0, 0] }));
       await game.enter();
       const match = await start(peek), { run: now } = peek(), chip = () => now.aims.firstChild, left = () => match.left()[level === 21 ? "letters" : "calories"];
@@ -1689,6 +1691,20 @@ const tests = {
       const before = left();
       for (let i = 0; i < 3 && !match.won; i++) { swap(...match.hints()[0]); assert.equal(await settle(peek), "frei"); assert.equal(Number(chip().dataset.left), left()); }
       if (level === 23) assert.ok(left() < before);
+      if (level === 21) {   // nur der Brief zittert, neben dem gleich zugeschnappt wird
+        const letters = match.cells.flatMap(({ dear }, at) => dear ? [at] : []), at = letters.at(-1), beside = match.beside(at).find(i => match.cells[i].kind >= 0), { kind } = match.cells[beside];
+        match.taught.fill(0);
+        match.taught[kind] = match.need(kind) - 1;
+        const dull = match.cells.findIndex(({ dear, wall, kind: one }, i) => !dear && !wall && one >= 0 && i % 8 < 7 && match.cells[i + 1].kind >= 0 && !match.possible().some(([a, b]) => a === i && b === i + 1));
+        swap(dull, dull + 1);
+        await settle(peek);
+        assert.deepEqual([...now.worried].sort(), letters.filter(i => match.beside(i).some(one => match.cells[one].kind === kind)).map(i => match.cells[i].id).sort());
+        assert.ok(now.worried.has(match.cells[at].id));
+        const hole = match.cells.findIndex(({ wall }) => wall), above = hole - 8;
+        Object.assign(match.cells[above], { dear: true, solid: true });
+        swap(above, hole);
+        assert.match(now.banter.textContent, /Da ist ein Loch/);
+      }
       game.leave();
     }
   },

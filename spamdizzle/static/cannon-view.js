@@ -308,6 +308,7 @@ export class Round {
     if (!length) return;
     this.subject.textContent = found < 0 ? "Re: Re: " + this.line.join(" ") + (length > 2 ? "!!!" : "") : TITLES[found];
     this.sum.textContent = "+" + number.format(worth + bonus);
+    this.g.log?.(`* 550 5.7.1 "${this.subject.textContent}" ${this.sum.textContent}`, "good");   // so lehnen auch echte Mailserver ab
     this.stamp.textContent = `${t("Spam")} ${new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(1 - .58 / length ** 2.6)}`;
     this.mail.classList.remove("cannon-off");
     clearTimeout(this.away);
@@ -324,6 +325,7 @@ export class Round {
 
   heard(events) { for (const { kind, ...one } of events) this[`on_${kind}`]?.(one); }
   on_burp({ balls }) {
+    this.g.log?.("* 421 4.4.2 RUELPS");
     this.sound("burp", .4);
     this.spat = 1;
     this.shake = Math.max(this.shake, .5);
@@ -336,7 +338,7 @@ export class Round {
     this.sound(peg.kind === "spam" ? "hot" : "ping", many);
     this.burst(peg.x, peg.y, look(peg)[1], 5);
     if (peg.kind === "spam") this.add(peg);
-    if (peg.kind === "quit") { this.word(peg.x, peg.y - 24, t("Abbestellt! +{0}", number.format(worth)), { fill: GOLD, size: 22, long: 1.3 }); this.say("quit"); }
+    if (peg.kind === "quit") { this.word(peg.x, peg.y - 24, t("Abbestellt! +{0}", number.format(worth)), { fill: GOLD, size: 22, long: 1.3 }); this.say("quit"); this.g.log?.("List-Unsubscribe: <mailto:null@localhost>"); }
     if (many === 10) this.say("many");
   }
   on_wall() { this.sound("thud"); }
@@ -402,6 +404,7 @@ export class Round {
     this.judge(shot);
     this.tick_off();
     if (extra) { this.word(WIDE / 2, 560, extra > 1 ? t("+{0} Klopse!", extra) : t("+1 Klops!"), { size: 34, fill: GOLD, long: 1.6 }); this.sound("born"); }
+    if (back || !many) this.g.log?.(`* ${back ? "551 5.1.6 Returned to sender" : caught ? "250 2.0.0 Queued again" : "550 5.1.1 User unknown"}`);
     if (back) { this.say("back"); this.sound("letter", true); this.word(WIDE / 2, 540, t("Zurück an den Absender"), { size: 30, fill: GOLD, long: 1.5 }); }
     else if (!many && !caught) { this.say("none"); this.sound("refuse"); }
   }

@@ -25,8 +25,9 @@ const SHAPES = ["###..### ##....## #......#", "  #......# ##....## ##....## #...
   .map(rows => rows.split(" ").flatMap((line, y) => [...line].flatMap((one, x) => one === "#" ? [y * SIZE + x] : [])));
 /** Zwei Aufgaben, die sich ab Level TWIST mit den alten abwechseln: alle Briefe von Oma nach unten bringen, oder Kalorien sammeln, egal womit.
  * Die Endgegner danach haben jeder eine eigene Gemeinheit: Der eine legt Einwilligungen hin, die nach CONSENT Zügen als erteilt gelten und ihn um
- * HEAL Kalorien heilen. Der andere drückt „Allen antworten“: Dann leitet sich jede Spammail auf dem Feld auf einmal weiter. */
-export const TWIST = 21, CONSENT = 6, HEAL = 600;
+ * HEAL Kalorien heilen. Fünf und nicht sechs, sonst fiele das immer mit dem nächsten Angriff zusammen, und niemand bekäme es mit. Der andere drückt
+ * „Allen antworten“: Dann leitet sich jede Spammail auf dem Feld auf einmal weiter. An Spam verdirbt er sich nicht mehr den Magen, sonst wäre das ein Geschenk. */
+export const TWIST = 21, CONSENT = 5, HEAL = 600;
 const CROWDED = 26;   // so viele Spammails und Ketten höchstens, sonst ginge irgendwann gar nichts mehr
 const row = at => Math.floor(at / SIZE), col = at => at % SIZE;
 export const near = (a, b) => Math.abs(row(a) - row(b)) + Math.abs(col(a) - col(b)) === 1;
@@ -71,7 +72,7 @@ export function level(n) {
     solid ? { moves: 18, locks: grow(5, 8), solid: 2 } : offers ? { moves: 18, locks: grow(5, 8), offers: grow(3, 6) } : { moves: 16, locks: grow(6, 11), eat: eat(1, grow(16, 24)) },
     twist ? { moves: 16, calories: 100 * grow(50, 62) } : { moves: 18, spam: grow(7, 13), eat: eat(2, grow(14, 20)) },
     solid ? { moves: 22, aspic: grow(8, 12), offers: 3, solid: 2 } : offers ? { moves: 20, aspic: grow(10, 15), offers: 3, spam: grow(5, 9) } : { moves: 21, aspic: grow(12, 18), locks: grow(5, 8), spam: grow(6, 11) },
-  ][kind], ease = late ? 2 - Math.floor(late / 3) : 0, boss = late || n % 12 ? null : { moves: 21, eat: [], spam: 0, aspic: 0, locks: 0, offers: 0, solid: 0, letters: 0, calories: 0, dear: true, trick: { 24: "consent", 36: "reply" }[n] || "", boss: 100 * grow(96, 142), stars: [100 * grow(122, 170), 100 * grow(180, 240)] };
+  ][kind], ease = late ? 2 - Math.floor(late / 3) : 0, boss = late || n % 12 ? null : { moves: 21, eat: [], spam: 0, aspic: 0, locks: 0, offers: 0, solid: 0, letters: 0, calories: 0, dear: true, trick: { 24: "consent", 36: "reply" }[n] || "", boss: 100 * grow(96, 142), stars: [100 * grow(122, 170), 100 * grow(180, 240)].map(least => n === 24 || n === 36 ? Math.round(least * 1.15 / 100) * 100 : least) };
   const shape = n < SHAPED || n % 2 === 0 ? -1 : (n - SHAPED) / 2 % SHAPES.length;
   plan.moves += Math.max(-8, ease) + (shape < 0 ? 0 : [1, 0, 1, 1, 4, 1][shape]);   // endlos beginnt gemütlich und wird knapp, und wo Felder fehlen, braucht es mehr
   if (shape === 4 && plan.aspic) plan.aspic = Math.round(plan.aspic * .8);   // um den Anhang herum kommt man schlecht heran
@@ -298,13 +299,13 @@ export class Match {
   attack(steps) {
     if (this.crowded) return;
     const { trick } = this.goal, turn = this.turns / 3;
-    if (trick === "reply" && turn % 2 === 0 && this.count("spam")) return this.reply(steps);
-    const how = trick === "consent" ? trick : turn % 2 ? "spam" : "chains", timer = CONSENT, hit = this.plain().slice(0, 2 + (this.goal.number > 24));
+    if (trick === "reply" && turn % 2 === 0 && this.reply(steps)) return;
+    const how = trick === "consent" ? trick : turn % 2 ? "spam" : "chains", timer = CONSENT, hit = this.plain().slice(0, 2 + (this.goal.number > 12));
     for (const at of hit) this.cells[at] = how === "consent" ? { ...this.cells[at], timer } : how === "chains" ? { ...this.cells[at], locked: true } : { ...this.fresh(), kind: -1, spam: true };
     steps.push({ what: "attack", how, timer, hit: hit.map(at => ({ at, id: this.cells[at].id })) });
     if (!this.possible().length) steps.push(this.shuffle());
   }
-  /** „Allen antworten“: Jede Spammail auf dem Feld leitet sich einmal weiter */
+  /** „Allen antworten“: Jede Spammail auf dem Feld leitet sich einmal weiter. -> ob es überhaupt eine konnte */
   reply(steps) {
     const hit = [];
     for (const from of this.mixed().filter(at => this.cells[at].spam)) {
@@ -313,8 +314,10 @@ export class Match {
       this.cells[at] = { ...this.fresh(), kind: -1, spam: true };
       hit.push({ at, id: this.cells[at].id, from });
     }
+    if (!hit.length) return false;
     steps.push({ what: "attack", how: "reply", hit });
     if (!this.possible().length) steps.push(this.shuffle());
+    return true;
   }
 
   /** In diesem Zug keine gefressen: Eine Spammail leitet sich selbst weiter und belegt noch ein Feld */
@@ -407,7 +410,7 @@ export class Match {
       made.push({ at, id: this.cells[at].id, kind: this.cells[at].kind, power, from: cells });
     }
     const full = (gone.length * 20 + (opened.length + aspic.length) * 40 + made.length * 60 + shots.length * 40 + gone.filter(({ timer }) => timer).length * 60) * chain, points = this.earn(full);
-    const hurt = this.goal.boss ? full + 150 * gone.filter(({ spam }) => spam).length : 0;   // die eigenen Spammails bekommen ihm am schlechtesten
+    const hurt = this.goal.boss ? full + (this.goal.trick === "reply" ? 0 : 150) * gone.filter(({ spam }) => spam).length : 0;   // die eigenen Spammails bekommen ihm am schlechtesten
     this.hurt += hurt;
     return { what: "clear", chain, gone, opened, aspic, shots, made, points, hurt, groups: groups.map(({ cells }) => cells) };
   }
