@@ -6,6 +6,7 @@ globalThis.document = { documentElement: { lang: "de", dataset: {}, classList: {
 const { BOOKS, CHARGE, EAT, GOLD, HOLD, HOUSE, LAST, NEWS, NOTES, NUGGETS, PASS, SEATS, SICK, SPAM, STEPS, Shift, bars, grade, judge, plan, read, roster } = await import("../spamdizzle/static/belt.js");
 const { FACE, MOTIF, SPOT, TAIL, WEAR, because, describe, dress, note, target } = await import("../spamdizzle/static/belt-mails.js");
 const { brief, paper } = await import("../spamdizzle/static/belt-view.js");
+const { FIRST, LETTERS, next } = await import("../spamdizzle/static/granny.js");
 const { dice } = await import("../spamdizzle/static/match.js");
 
 const ALL = Array.from({ length: LAST }, (_, i) => i + 1), BOSSES = [12, 24, 36], ENDLESS = Array.from({ length: 24 }, (_, i) => LAST + 1 + i), named = k => `Level ${k}`;
@@ -59,6 +60,17 @@ const tests = {
       for (const [one] of lines) said.add(one);
     }
     assert.equal(said.size, 8 + 6 + 4);
+  },
+  /** Oma antwortet, wenn ihre Post ankam und keine davon gefressen wurde. Die Briefe kommen der Reihe nach, frühestens alle zwei Level */
+  grandma_writes_back() {
+    const mails = ["sock", "pill", "sock", "pill"], play = ways => { const shift = stack(4, mails); assert.equal(shift.belt.filter(one => one.note === "oma").length, 2); for (const way of ways) put(shift, way); return shift.dear; };
+    assert.deepEqual([play([PASS, EAT, PASS, EAT]), play([PASS, EAT, EAT]), play([])], [true, false, false]);
+    const has = (...list) => n => list.includes(n - FIRST);
+    assert.deepEqual([next(1, has()), next(2, has()), next(3, has(0)), next(4, has(0)), next(40, has(0, 2)), next(99, () => true)], [-1, 0, -1, 1, 1, -1]);
+    assert.ok(LETTERS.length === 16 && FIRST + LETTERS.length < 60 && LETTERS.every(one => one.length < 220) && new Set(LETTERS).size === 16);
+    let got = 0;
+    for (const k of ALL) if (next(k, n => n < FIRST + got) >= 0) got++;
+    assert.equal(got, 16, "Wer kein Level auslässt, hat am Ende alle");
   },
   every_level() {
     for (const k of [...ALL, ...ENDLESS]) {
@@ -241,7 +253,7 @@ const tests = {
     assert.ok(wins(24, "weak", 40, { help: 3 }) > wins(24, "weak", 40), "Hilfe hilft");
   },
   clean_code() {
-    for (const file of ["belt.js", "belt-mails.js", "belt-view.js"]) {
+    for (const file of ["belt.js", "belt-mails.js", "belt-view.js", "granny.js"]) {
       const text = readFileSync(new URL(`../spamdizzle/static/${file}`, import.meta.url), "utf8");
       for (const word of ["innerHTML", "insertAdjacentHTML", "eval(", "localStorage", "http", "window.", "TODO"]) assert.ok(!text.includes(word), `${file}: ${word}`);
       assert.ok(!/\bt\((?!")/.test(text), `${file}: t() mit etwas anderem als einem Text`);

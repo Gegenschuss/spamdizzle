@@ -3473,7 +3473,7 @@ class WebTest(TempCase):
             quoted = re.findall(r'class(?:Name: |=|List\.\w+\()\\?"([^"]+)"', text) + re.findall(r'className: [^",}]+\? "([^"]+)" : "([^"]+)"', text)
             return {word for part in quoted for word in " ".join([part] if isinstance(part, str) else part).split()}
         game = {"game.js", "fair.js", "story.js", "micro.js", "micro-post.js", "micro-office.js", "micro-belly.js", "micro-boss.js", "pantry.js", "feats.js", "match.js", "noise.js", "shell.js", "atlas.js", "pen.js", "sea.js", "town.js", "guts.js",
-                "mash.js", "chapters.js", "choice.js", "arcade.js", "gala.js", "art.js", "canteen.js", "dish.js", "cannon.js", "cannon-view.js", "clicker.js", "clicker-view.js", "clicker-firms.js", "clicker-crowd.js", "belt.js", "belt-mails.js", "belt-view.js"}
+                "mash.js", "chapters.js", "choice.js", "arcade.js", "gala.js", "art.js", "canteen.js", "dish.js", "granny.js", "cannon.js", "cannon-view.js", "clicker.js", "clicker-view.js", "clicker-firms.js", "clicker-crowd.js", "belt.js", "belt-mails.js", "belt-view.js"}
         own = {"wardrobe.js", "medals.js"}
         rest = {name for name in source if not name.endswith(".css")} - game - own
         self.assertGreater(min(len(used(game)), len(used(own)), len(used(rest)), len(styled("game.css")), len(styled("dieter.css"))), 20)

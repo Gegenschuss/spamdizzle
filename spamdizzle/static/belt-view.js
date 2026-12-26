@@ -5,6 +5,7 @@ import { foe, paint, picture as drawing } from "./art.js";
 import { CHARGE, EAT, GOLD as GAIN, HOLD, LAST, NEWS, NOTES, PASS, SPAM, Shift, bars, grade, plan } from "./belt.js";
 import { COAL, CREAM, DOOR, EATS, FACE, GOLD, GREEN, GREY, INK, MARKS, MOTIF, PINK, RED, SPOT, STEEL, TAIL, WEAR, WHITE, because, describe, dress, note, target } from "./belt-mails.js";
 import { el, graft, number, svg, t } from "./core.js";
+import { FIRST, LETTERS, next as answer } from "./granny.js";
 import { WORLD } from "./town.js";
 
 const WIDE = 600, HIGH = 800, W = 416, H = 364, HOME = [300, 392], MOUTH = [122, 668], SLOT = [484, 652], BADGE = [300, 648], TRAY = [554, 316], MINT = "#8dffb9", TURN = Math.PI * 2;
@@ -36,7 +37,7 @@ const SAYINGS = {
 const HAPS = t("HAPS!"), FREE = t("DURCH!"), ASIDE = t("ABLAGE"), RETOUR = t("RETOUR"), HEATS = [t("Läuft!"), t("Akkord!"), t("Fließband!"), t("Dosenrausch!")];
 /** Was in einem Level zum ersten Mal vorkommt */
 const FRESH = {
-  2: t("Neu: Oma. Sie klebt Briefmarken, schreibt mit der Hand und SCHREIT IMMER. Oma darf immer durch."), 3: t("Neu: Dienstanweisungen. Was auf dem Zettel steht, geht vor. Nur Oma steht über jedem Zettel."),
+  2: t("Neu: Oma. Sie klebt Briefmarken, schreibt mit der Hand und SCHREIT IMMER. Oma darf immer durch, und wer keinen Brief von ihr frisst, bekommt Antwort."), 3: t("Neu: Dienstanweisungen. Was auf dem Zettel steht, geht vor. Nur Oma steht über jedem Zettel."),
   4: t("Neu: die Briefmarke, oben rechts. Und Schlussverkauf: Gleiches kommt im Dutzend."), 5: t("Neu: Bekannte. Oben links siehst du, wer schreibt."), 6: t("Neu: Akkord. Je mehr Richtige in Folge, desto mehr zählt jede. Und die letzten acht zählen doppelt."),
   7: t("Neu: {0} umkringelt, worauf es ankommt. Sieben Richtige laden den Zauber auf. Und Eilmeldungen: Zettel können sich ändern.", "SEARCH"), 8: t("Neu: zwei Zettel. Streiten sie sich, gilt die höhere Nummer."), 9: t("Neu: Anhänge. Ein Foto ist ein Foto. Ein Zahnrad ist keins."),
   10: t("Neu: das Bauchgefühl von Dieter. Es kennt den Spam, aber nicht die Zettel. Und bei Fremden rät es."), 11: t("Neu: Hausmarken. Auf der Briefmarke klebt, wer wirklich schreibt."), 12: t("Endgegner! Jede richtige Mail trifft ihn. Die Post lädt zeilenweise: Wer früh entscheidet, trifft doppelt. Ein Fehler heilt ihn."),
@@ -470,7 +471,12 @@ export class Round {
       if (more > 0 && shift.more(more)) { this.sick = 0; this.keys.clear(); this.canvas.focus({ preventScroll: true }); return; }
     }
     const won = shift.state === "won", score = shift.score + (won ? shift.rest : 0), [two, three] = this.bar;
-    this.finish({ won, score, stars: won ? score >= three ? 3 : score >= two ? 2 : 1 : 0, spare: won ? Math.min(9, Math.floor(shift.time / 3)) : 0, ...won ? { paper: paper(shift) } : { why: this.why() } });
+    this.finish({ won, score, stars: won ? score >= three ? 3 : score >= two ? 2 : 1 : 0, spare: won ? Math.min(9, Math.floor(shift.time / 3)) : 0, ...won ? { paper: paper(shift), ...this.reply() } : { why: this.why() } });
+  }
+  /** Oma schreibt zurück. Beim Tagesgericht nicht, das ist für alle gleich */
+  reply() {
+    const { g, k, shift } = this, i = shift.dear && (g.seed ?? null) === null ? answer(k, n => g.album?.has?.(n)) : -1;
+    return i < 0 ? {} : { found: [FIRST + i], post: { i, text: LETTERS[i], face: FACE.oma } };
   }
   /** Woran es lag, und was man ändern kann */
   why() {
@@ -764,7 +770,10 @@ const CARE = [
 /** -> [[was darin steht, was es heißt], …] */
 export const paper = shift => { const [care, pace] = grade(shift), odd = Math.round(shift.score / 10); return [CARE[care][odd % 2], PACE[pace][(odd >> 1) % 2], WISHES[(odd >> 2) % 4]]; };
 
-/** Eine Schicht -> { won, score, stars, spare }, bei einer Niederlage dazu why */
+/** Alle Briefe für das Sammelalbum: [Nummer im Spielstand, Text] */
+export const album = () => ({ face: FACE.oma, letters: LETTERS.map((text, i) => [FIRST + i, text]) });
+
+/** Eine Schicht -> { won, score, stars, spare }, bei einer Niederlage dazu why, sonst paper und vielleicht post */
 export async function play(stage, k, g) {
   const round = new Round(stage, k, g);
   if (g.signal?.aborted) round.close();

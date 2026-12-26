@@ -569,6 +569,26 @@ const tests = {
     assert.equal(peek().saved.best.length, 2);   // die Bestenliste zählt nur Level
     game.leave();
   },
+  /** Oma schreibt zurück: Der Brief liegt auf der Karte, die Züge im Vorrat, und im Album kann man nachlesen */
+  async grandma_encloses_moves() {
+    const instead = { "belt-view.js": `export const brief = () => ({ how: "So geht es.", count: 5, label: "Sekunden", per: 2, aims: [] });
+      export const album = () => ({ face: [["M0 0h9", "#fff"]], letters: [[40, "Brief eins."], [41, "Brief zwei."], [42, "Brief drei."]] });
+      export const play = (stage, k, g) => new Promise(done => { globalThis.act = { k, g, done }; g.signal.addEventListener("abort", () => done(null)); });` };
+    const { game, peek } = await load(stand({ level: 5, chapter: 1, ways: [0, 4, 0, 0], stars: "0".repeat(36) + "1111", poems: [40], moves: 9 }), { instead }), kept = () => server.games[""];
+    const round = async out => { for (let i = 0; i < 500 && !byText("Los geht’s"); i++) await run(1, 1); globalThis.act = null; byText("Los geht’s").click(); for (let i = 0; i < 500 && !globalThis.act; i++) await run(1, 1); const { g } = globalThis.act; globalThis.act.done({ won: true, score: 900, stars: 1, spare: 0, ...out }); for (let i = 0; i < 900 && card().hidden; i++) await run(33); await run(50); return g; };
+    await game.enter();
+    const g = await round({ found: [41], post: { i: 1, text: "Brief zwei.", face: [["M0 0h9", "#fff"]] } });
+    assert.deepEqual([g.album.has(40), g.album.has(41), kept().poems, kept().moves], [true, true, [40, 41], 12]);
+    assert.match(card().querySelector(".gran").textContent, /Post von Oma, Brief 2Brief zwei\.Beigelegt: 3 Züge für den Vorrat/);
+    byText("Noch mal").click();
+    await round({});
+    assert.deepEqual([card().querySelector(".gran"), kept().poems, kept().moves], [null, [40, 41], 12]);
+    [...$("view-spiel").all()].find(one => one.attrs["aria-label"] === "Speisekarte und Sammelalbum").click();
+    await run(50);
+    const pages = globalThis.document.querySelector("dialog.album").querySelectorAll(".gran").map(one => one.textContent);
+    assert.deepEqual(pages, ["Post von Oma, Brief 1Brief eins.", "Post von Oma, Brief 2Brief zwei."]);
+    game.leave();
+  },
   /** Was die anderen Spiele melden, landet da, wo es bei Dreierlei auch landet. Das Spiel selbst ist hier nur ein Statist. */
   async other_games_report_back() {
     const instead = { "cannon-view.js": `export const brief = () => ({ how: "So geht es.", count: 5, label: "Klopse", per: 2, aims: [["Spammails", [["M0 0h9", "#fff"]], 3]] });

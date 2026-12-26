@@ -1802,6 +1802,9 @@ function lend(gone) {
     },
   };
 }
+const GRAN = 40, ENCLOSED = 3;   // ab dieser Nummer sind es in saved.poems Briefe von Oma, siehe granny.js, und so viele Züge legt sie jedem bei
+/** Ein Brief von Oma, siehe granny.js: liniertes Papier, Briefmarke, alles groß */
+const letter = ({ i, text, face }, foot) => el("article", { className: "gran" }, el("i", {}, picture(face)), el("h3", { textContent: t("Post von Oma, Brief {0}", number.format(i + 1)) }), el("p", { textContent: text }), foot ? el("small", { textContent: foot }) : null);
 /** Eine Runde Klopskanone oder Fleischbeschau, siehe arcade.js. Was sie anzeigen wollen, landet an denselben Stellen wie bei Dreierlei. */
 async function shift() {
   let most = 0;
@@ -1832,7 +1835,12 @@ async function shift() {
   const out = await arcade.round(run.tray, run.other, course.step(n), own, run.halt.signal);
   if (gone() || !out) return;
   const found = [...new Set(out.found)].filter(i => !saved.poems.includes(i));   // auch wer verliert, behält, was im Album gelandet ist
-  if (found.length) { saved.poems.push(...found); dirty = true; keep(); }
+  if (found.length) {
+    saved.poems.push(...found);
+    if (out.post) saved.moves = Math.min(FULL, saved.moves + ENCLOSED);
+    dirty = true;
+    keep();
+  }
   run.result = out;
   run.score = out.score;
   return out.won ? finish() : lose();
@@ -2001,6 +2009,7 @@ async function finish() {
   card(el("h2", { textContent: title }), lights, el("p", { className: "score" }, el("strong", { textContent: t("{0} Kalorien", number.format(score)) })),
     run.bought ? el("p", { className: "help", textContent: t("Gekauft ist gekauft: ein Stern, kein Highscore, kaum Würde.") }) : null,
     rank ? el("p", { className: record ? "best-ever" : "", textContent: record ? t("Neuer Highscore! Bisher: {0}", number.format(old)) : t("Platz {0} in deiner Bestenliste", number.format(rank)) }) : null,
+    run.result?.post ? letter(run.result.post, t("Beigelegt: {0} für den Vorrat", plural(ENCLOSED, "Zug", "Züge"))) : null,
     run.result?.paper ? el("details", { className: "paper" }, ...run.result.paper.flatMap(([said, meant], i) => [i ? el("p", { textContent: said }) : el("summary", {}, el("strong", { textContent: t("Arbeitszeugnis") }), el("span", { textContent: said })), el("p", { className: "meant", textContent: t("Im Klartext: {0}", meant) })])) : null,
     gifts.length ? el("p", { className: "gifts" }, el("span", { textContent: t("Dazu gibt es:") }), ...fair.codes(gifts)) : null,
     ...honours().map(badge), hidden.length ? fair.tin(hidden) : null, run.bought ? null : fair.takings(g),
@@ -2163,15 +2172,22 @@ async function poems(shelf) {
   shelf.append(el("h3", { textContent: t("Poesiealbum") }), el("p", { textContent: t("{0} von {1} Betreffzeilen gedichtet, jede mit einem einzigen Klops.", number.format(list.filter(([i]) => saved.poems.includes(i)).length), number.format(list.length)) }),
     el("ol", {}, ...list.map(([i, title, need]) => saved.poems.includes(i) ? el("li", {}, el("strong", { textContent: title })) : el("li", { className: "missing" }, el("strong", {}, ...Array.isArray(need) ? need.map(shapes => picture(shapes)) : [t("{0} auf einen Schlag", number.format(need))])))));
 }
+/** Omas Briefe zum Nachlesen */
+async function mailbag(shelf) {
+  const { album: all } = await (await import("./arcade.js")).load("belt"), { face, letters } = all(), have = letters.filter(([n]) => saved.poems.includes(n));
+  shelf.append(el("h3", { textContent: t("Post von Oma") }), el("p", { textContent: t("{0} von {1} Briefen sind da. Oma schreibt nach einer Schicht, in der keiner von ihr gefressen wurde.", number.format(have.length), number.format(letters.length)) }),
+    ...have.map(([, text], i) => letter({ i, text, face })));
+}
 /** Das Sammelalbum: jede Spammail, die schon einmal gefressen wurde */
 function album() {
-  const verses = el("section", { className: "verses" });
-  if (saved.poems.length) poems(verses).catch(stuck);
+  const verses = el("section", { className: "verses" }), post = el("section", { className: "verses" });
+  if (saved.poems.some(n => n < GRAN)) poems(verses).catch(stuck);
+  if (saved.poems.some(n => n >= GRAN)) mailbag(post).catch(stuck);
   const box = el("dialog", { className: "confirm album", "aria-labelledby": "album-title" }, el("h2", { id: "album-title", textContent: t("Speisekarte und Sammelalbum") }),
     el("div", { className: "pages", tabIndex: 0, role: "region", "aria-labelledby": "album-title" },
       el("ul", { className: "menu", "aria-label": t("Speisekarte") }, ...MENU.map((why, i) => el("li", {}, picture([...ART, MAIL, OFFER, LETTER][i]), el("div", {}, el("strong", { textContent: [...NAMES, t("Spammail"), t("Angebote"), t("Omas Brief")][i] }), el("span", { textContent: why }))))),
       el("p", { textContent: t("{0} von {1} Spammails gekostet.", number.format(saved.mails.length), number.format(MAILS.length)) }), el("ol", {}, ...MAILS.map(([from, subject], i) => saved.mails.includes(i) ? el("li", {}, el("span", { textContent: from }), el("strong", { textContent: subject })) : el("li", { className: "missing" }, el("span", { textContent: "???" }), el("strong", { textContent: t("Noch nicht gefressen") })))),
-      verses, el("h3", { textContent: t("Medaillen aus dem Spiel") }), cabinet([haul(saved)])),
+      verses, post, el("h3", { textContent: t("Medaillen aus dem Spiel") }), cabinet([haul(saved)])),
     el("label", { className: "join" }, el("input", { type: "checkbox", checked: saved.plain, on: { change: event => { decide("plain", event.target.checked); keep(); } } }), el("span", {}, t("Zaubern ohne Minispiel"),
       el("small", { textContent: t("Dann wirkt jeder Zauber normal stark, nie schwach und nie stark.") }))),
     el("div", { className: "actions" }, el("button", { type: "button", className: "solid", textContent: t("Zuklappen"), on: { click: () => box.close() } })));
