@@ -1870,7 +1870,7 @@ class CommandTest(TempCase):
         out = self.run_cli("explain", self.path("alt/spam/3.eml"))
         self.assertRegex(out, r"^spam \([01]\.\d+\), gelernt, gerechnet für Konto studio\n  \+ spricht für Spam")
 
-        for options, said, then in (((), "neue Maschine fragt danach", "Es fehlt noch das Passwort.*account:studio"),
+        for options, said, then in (((), "fragt die neue Maschine", "Es fehlt noch das Passwort.*account:studio"),
                                     (("--with-passwords",), "nach dem Umzug löschen", "Eingerichtet: account:studio")):
             self.assertIn(said, self.run_cli("export", self.path("umzug.zip"), *options))
             self.assertEqual(os.stat(self.path("umzug.zip")).st_mode & 0o777, 0o600)

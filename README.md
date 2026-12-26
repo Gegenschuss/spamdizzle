@@ -37,7 +37,8 @@ Inhalt: [Einrichten](#einrichten) · [Sicherheit](#sicherheit-in-kürze) · [Web
 [Befehle](#befehle) · [Woraus gelernt wird](#woraus-gelernt-wird) ·
 [Startbestand](#startbestand-importieren) · [Mehrere Postfächer](#mehrere-postfächer-ein-filter) ·
 [Mehrere Maschinen](#mehrere-maschinen-ein-postfach) · [Umzug](#umzug-auf-eine-andere-maschine) ·
-[Deinstallieren](#deinstallieren) · [Grenzen](#grenzen) · [Alternativen](#alternativen) · [Technik](#technik) · [Lizenz](#lizenz)
+[Deinstallieren](#deinstallieren) · [Grenzen](#grenzen) · [Alternativen](#alternativen) · [Trefferquote](#trefferquote) ·
+[Technik](#technik) · [Lizenz](#lizenz)
 
 ## So arbeitet er
 
@@ -67,11 +68,12 @@ lässt und weder Rechnung, Termin, Code noch Antwort ist und nicht von einem Kon
 in den richtigen Ordner: Das gilt ab dann für diesen Absender, auf beiden Maschinen. Gelernt wird aus dem Ordner wie aus dem
 Posteingang, also erst, wenn etwas gelesen ist. Auch dieser Ordner braucht einen Server mit Markierungen.
 
-Schreiben binnen einer Stunde 25 oder mehr verschiedene Fremde, ist das wohl eine Mailbombe: Betrüger melden eine Adresse bei
-Hunderten Verteilern an, damit eine einzelne Mail untergeht. Der Filter warnt dann in der Übersicht und auf Wunsch per
-Nachricht, und solange es anhält, gilt Post von Fremden als unsicher. Mails, deren Betreff von Geld, Bestellungen oder
-Passwörtern handelt, lässt er dabei liegen. In drei Jahren echter Post schrieben nie mehr als neun Fremde in einer
-Stunde, Spam eingerechnet. Schreiben in einem Postfach immer viele Fremde, liegt die Schwelle beim Vierfachen des Üblichen.
+Kommt binnen einer Stunde Post aus 25 oder mehr Domains, von denen noch nie etwas Erwünschtes kam, ist das wohl eine
+Mailbombe: Betrüger melden eine Adresse bei Hunderten Verteilern an, damit eine einzelne Mail untergeht. Der Filter warnt
+dann in der Übersicht und auf Wunsch per Nachricht, und solange es anhält, gilt Post von Fremden als unsicher. Mails,
+deren Betreff von Geld, Bestellungen oder Passwörtern handelt, lässt er dabei liegen. In drei Jahren echter Post
+schrieben nie mehr als neun Fremde in einer Stunde, Spam eingerechnet. Schreiben in einem Postfach immer viele Fremde,
+liegt die Schwelle beim Vierfachen des Üblichen.
 
 Schwankte der Filter bei einer Mail und lernt er danach Ähnliches als Spam, urteilt er noch einmal, solange sie ungelesen
 ist. Die Hürde liegt dann höher, bei 0,95 statt 0,9. So erwischt er auch die ersten Mails einer Welle.
@@ -83,8 +85,8 @@ Ein später hinzugefügtes wartet also, bis der Filter es kennt.
 
 ## Einrichten
 
-Gebraucht werden Linux, macOS oder Synology DSM 7, dazu Python ab 3.8 (bei DSM 7 dabei) und Git. Unter Windows läuft der
-Filter nicht.
+Gebraucht werden Linux, macOS oder Synology DSM 7, dazu Python ab 3.8 mit SQLite ab 3.24 (bei DSM 7 dabei) und Git. Unter
+Windows läuft der Filter nicht.
 
 **Synology vorbereiten:** Unter Systemsteuerung > Terminal & SNMP den SSH-Dienst einschalten, unter Systemsteuerung > Benutzer
 und Gruppe > Erweitert den Benutzer-Home-Dienst, und im Paket-Zentrum „Git Server" installieren. Dann vom eigenen Rechner aus
@@ -120,6 +122,8 @@ aufrufen, die am Postfach nichts ändern. Nach dem Probelauf `active = yes` setz
 
 Änderungen gelten sofort, wenn sie aus der Weboberfläche kommen, und nach etwa zehn Sekunden, wenn die Datei von Hand
 geändert wurde. Enthält sie einen Fehler, läuft der Filter mit den alten Werten weiter und meldet das.
+Beim Start gibt es keine alten Werte: Dann startet er nicht, und systemd versucht es auch nicht erneut. `spamdizzle status`
+nennt den Fehler, danach hilft `systemctl --user restart spamdizzle`.
 
 Aktualisieren: `git pull`, dann `deploy/install.sh` erneut ausführen. Konfiguration und Lerndaten bleiben erhalten. Wertet die
 neue Version Mails anders aus, steht das in `status` und im Protokoll: Sie lernt die Ordner noch einmal und behält,
@@ -161,8 +165,8 @@ und ohne Witze. Einschalten lässt er sich in den Einstellungen, oder gleich bei
   Anbieter oder ein früherer Filter falsch einsortiert hat. Die „Riechprobe" (schlicht: „Mail prüfen") beurteilt eine
   einzelne eingeworfene Mail, ohne sie zu behalten.
 - **Postfächer:** hinzufügen, prüfen, ändern, entfernen. Mit dem Schalter bleibt ein einzelnes im Probelauf. Auf Wunsch
-  liegt dort montags ein Wochenbericht im Posteingang: Zahlen und die knappsten Urteile. Verschickt wird dafür nichts,
-  der Filter legt die Mail selbst ab, auch bei zwei Maschinen nur einmal.
+  liegt dort montags ab sieben ein Wochenbericht im Posteingang, sofern dort wirklich gefiltert wird: Zahlen und die
+  knappsten Urteile. Verschickt wird dafür nichts, der Filter legt die Mail selbst ab, auch bei zwei Maschinen nur einmal.
 - **Einstellungen:** Strenge mit Vorschau, was sie an der letzten Post geändert hätte, Sperr- und Freigabeliste, Fristen,
   Farbe (sieben Vorschläge oder eine eigene, hell, dunkel oder wie das Gerät), Sprache, Adressbuch, Umzug, Impressum.
   Auf Wunsch kommt eine Nachricht, wenn ein Postfach länger als drei Stunden nicht geht: als Mail in ein anderes Postfach
@@ -172,7 +176,8 @@ und ohne Witze. Einschalten lässt er sich in den Einstellungen, oder gleich bei
   Diese drei Seiten gibt es auch ohne Anmeldung.
 
 Sie ist nur mit Passwort erreichbar, holt nichts aus dem Netz und zeigt gespeicherte Passwörter nie an. Ein neues
-Passwort setzt `spamdizzle password`. Ohne Passwort in der Konfiguration startet sie nicht.
+Passwort setzt du in den Einstellungen oder, wenn es vergessen ist, mit `spamdizzle password`. Ohne Passwort in der
+Konfiguration startet sie nicht.
 
 Zunächst antwortet sie nur auf der Maschine selbst, unter `http://127.0.0.1:8377/`. Von anderen Geräten aus:
 
@@ -219,8 +224,9 @@ eigenes Spiel, eine eigene gezeichnete Weltkarte zum Ziehen und Zoomen und 36 Le
 
 ![Die erste Weltkarte: Inseln, Leuchtturm, Eisberg und Vulkan im Spam-Meer, dazwischen die Level als Stationen](docs/weltkarte.png)
 
-Dazu gibt es jeden Tag ein Tagesgericht: eine Runde aus einem der drei Spiele, für alle dieselbe, montags leicht und sonntags
-zäh. Gewertet wird nur der erste Teller, und das Ergebnis lässt sich zum Angeben weiterschicken.
+Nach zwölf geschafften Leveln gibt es dazu jeden Tag ein Tagesgericht: eine Runde aus einem der drei Spiele, für alle
+dieselbe, montags leicht und sonntags zäh. Gewertet wird nur der erste Teller, und das Ergebnis lässt sich zum Angeben
+weiterschicken.
 
 Wer ein Kapitel schafft, spielt dessen Spiel danach endlos weiter. Nach der ersten und dann nach jeder dritten Runde macht dort die Kantine auf: Zwei
 Beilagen stehen zur Wahl, eine davon hilft bis zum Ende des Laufs. Wer alle drei Kapitel schafft, bekommt **Das große Püree**
@@ -386,7 +392,8 @@ spamdizzle export umzug.zip          # alte Maschine, auch im laufenden Betrieb
 spamdizzle restore umzug.zip         # neue Maschine, Filter vorher anhalten
 ```
 
-- **Passwörter** sind nicht darin. `export --with-passwords` nimmt sie mit, dann ist die Datei so vertraulich wie die
+- **Passwörter** sind nicht darin, die ntfy-Adresse für Störungsmeldungen auch nicht: Die trägst du auf der neuen Maschine
+  neu ein. `export --with-passwords` nimmt beides mit, dann ist die Datei so vertraulich wie die
   Postfächer selbst. Auch ohne sie enthält sie Absender und Betreffzeilen, also nach dem Umzug löschen.
 - **Einspielen ersetzt**, was die neue Maschine schon gelernt hat. Der alte Stand bleibt daneben 90 Tage als `vorher.db` liegen.
   Postfächer, die dort schon eingerichtet sind, bleiben unverändert.
@@ -419,7 +426,7 @@ die Erlaubnis zurück, ohne Anmeldung zu laufen, falls sonst nichts sie braucht.
   ganz, auch einen Irrtum.
 - Wird der Spamordner schneller geleert als `confirm_days`, lernt der Filter aus seinen eigenen Treffern
   nichts dazu, aus deinen Korrekturen schon.
-- Angefasst werden nur ungelesene Mails, die höchstens `max_age_days` alt sind.
+- Angefasst werden nur ungelesene Mails, die weder markiert noch beantwortet und höchstens `max_age_days` alt sind.
 - Holst du eine Mail zurück, die der Anbieter eben erst aussortiert hat, kann der Filter sie einmal erneut
   verschieben. Beim zweiten Zurückholen bleibt sie.
 - Kann der Server Mails nur kopieren und löschen statt verschieben (`check` zeigt hinter „MOVE / IDLE" als Erstes „nein"), kann nach
@@ -455,7 +462,7 @@ dazugelernt, mit denselben Wartezeiten wie im Betrieb (`confirm_days`, `ham_days
 | 0.95 | 84,9 %, 0 von 955 | 79,8 %, 1 von 2.538 |
 
 So wenige Irrtümer verraten nur eine Obergrenze: Bei 0.90 trifft es auf Dauer höchstens 0,19 % der erwünschten Mails, mit 95 %
-Sicherheit gerechnet aus dem einen unter 2.538. Aus keinem unter 955 folgt nur: höchstens 0,32 %.
+Sicherheit gerechnet aus dem einen unter 2.538. Aus keinem unter 955 folgt nur: höchstens 0,31 %.
 
 Das ist das erste Urteil. Der zweite Blick auf noch Ungelesenes hebt die Erkennung über elf Monate auf 86,8 % nach einem Tag und
 87,7 % nach dreien, bei weiterhin 1 von 2.538.
@@ -521,7 +528,8 @@ einem Stromausfall oder Plattenfehler beschädigt, holt er sie beim nächsten St
 Weboberfläche Bescheid. Der beschädigte Stand bleibt 90 Tage als `beschaedigt.db` liegen.
 
 Tests: `DOVECOT=/usr/sbin/dovecot tests/run.sh` (Dovecot 2.3, wird als normaler Nutzer in `/tmp` gestartet).
-Ohne `DOVECOT` laufen nur die Unit-Tests. `tests/lint.sh` prüft den Quelltext mit ruff, eslint und shellcheck, soweit sie da sind.
+Ohne `DOVECOT` laufen nur die Tests ohne Mailserver, ohne Node fehlen die des Spiels. `tests/lint.sh` prüft den
+Quelltext mit ruff, eslint und shellcheck, soweit sie da sind.
 
 ## Entstehung
 

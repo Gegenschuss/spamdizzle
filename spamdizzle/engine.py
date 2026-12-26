@@ -7,6 +7,7 @@ steht als Markierung (IMAP-Keyword) an der Mail selbst und gilt damit für beide
   sf-claim            eine Maschine hat sie zum Verschieben reserviert
   sf-spam             kommt im Spamordner dazu, sobald das Verschieben geklappt hat
   sf-maybe            ersetzt sf-claim im Ordner für unsichere Mails, sofern es ihn gibt (maybe_folder)
+  sf-news             im Ordner für Newsletter (news_folder): mit sf-ham hat der Filter sie hingelegt, sonst der Nutzer
 
 Daraus folgt, wer was getan hat:
 
@@ -14,6 +15,7 @@ Daraus folgt, wer was getan hat:
   im Posteingang mit sf-spam oder sf-maybe      der Nutzer hat sie zurückgeholt
   im Posteingang nur mit sf-claim               das Verschieben ist steckengeblieben
   im Posteingang mit sf-claim und sf-maybe      eine Maschine hat sie zurückgelegt, weil sie doch unverdächtig ist
+  im Posteingang mit sf-news ohne sf-claim      der Nutzer hat sie aus dem Newsletter-Ordner geholt, das gilt für den Absender
 
 Ungelesene Mails, bei denen sie schwankte, beurteilt eine Maschine noch einmal, sobald sie dazugelernt hat.
 

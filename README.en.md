@@ -68,11 +68,12 @@ and is not an invoice, appointment, code or reply and does not come from a conta
 to the right folder: from then on, this applies to that sender, on both machines. The filter learns from the folder as it does
 from the inbox, that is, only once an email has been read. This folder needs a server that stores custom flags, too.
 
-If 25 or more different strangers write within an hour, it is probably a mail bomb: fraudsters sign an address up for hundreds
-of mailing lists so that a single email gets lost. The filter then warns you in the overview and, if you like, with a message.
-While it lasts, mail from strangers counts as unsure, except when the subject is about money, orders or passwords. In three
-years of real mail, never more than nine strangers wrote within an hour, spam included. For a mailbox that always gets mail from
-many strangers, the threshold is four times the usual number.
+If mail arrives within an hour from 25 or more domains that have never sent anything wanted, it is probably a mail bomb:
+fraudsters sign an address up for hundreds of mailing lists so that a single email gets lost. The filter then warns you
+in the overview and, if you like, with a message. While it lasts, mail from strangers counts as unsure, except when the
+subject is about money, orders or passwords. In three years of real mail, never more than nine strangers wrote within an
+hour, spam included. For a mailbox that always gets mail from many strangers, the threshold is four times the usual
+number.
 
 If the filter was undecided about an email and learns something similar as spam later on, it judges the email again as long as
 it is unread. The bar is higher then, 0.95 instead of 0.9. That is how it also catches the first emails of a wave.
@@ -84,7 +85,8 @@ have been learned. A mailbox you add later therefore waits until the filter know
 
 ## Setup
 
-You need Linux, macOS or Synology DSM 7, plus Python 3.8 or later (included in DSM 7) and Git. The filter does not run on Windows.
+You need Linux, macOS or Synology DSM 7, plus Python 3.8 or later with SQLite 3.24 or later (included in DSM 7) and Git.
+The filter does not run on Windows.
 
 **Preparing a Synology:** switch on the SSH service under Control Panel > Terminal & SNMP and the user home service under Control
 Panel > User & Group > Advanced, and install “Git Server” from the Package Center. Then, from your own computer,
@@ -120,6 +122,8 @@ which change anything in the mailbox. After trial mode, set `active = yes`.
 
 Changes take effect immediately when made in the web interface, and after about ten seconds when the file was edited by
 hand. If it contains a mistake, the filter keeps running with the old values and says so.
+At startup there are no old values: it does not start then, and systemd does not try again either. `spamdizzle status` names
+the mistake; afterwards run `systemctl --user restart spamdizzle`.
 
 To update, run `git pull`, then `deploy/install.sh` again. Configuration and learned data are kept. If the new version evaluates emails
 differently, `status` and the log say so: it learns the folders again and keeps what is no longer there. Repeat an import
@@ -159,8 +163,8 @@ the same interface without the tin and without jokes. You find it in the setting
   it under “Tummy rumbles” (plain: “Doubts”). That is how you find what your provider or an earlier filter sorted wrongly.
   The “Sniff test” (plain: “Check an email”) judges a single email you drop in, without keeping it.
 - **Mailboxes:** add, check, change, remove. The switch keeps a single one in trial mode. If you like, a weekly report is
-  waiting in that inbox every Monday: figures and the closest calls. Nothing is sent for this: the filter puts the email
-  there itself, and only once, even with two machines.
+  waiting in that inbox every Monday from seven o'clock, provided the filter is active there: figures and the closest calls.
+  Nothing is sent for this: the filter puts the email there itself, and only once, even with two machines.
 - **Settings:** strictness, with a preview of what it would have changed for your recent mail, block and allow lists,
   timing, colour (seven suggestions or your own; light, dark or like the device), language, address book, moving, legal notice.
   If you like, you get a message when a mailbox is down for more than three hours: as an email in another mailbox, or on your
@@ -170,7 +174,8 @@ the same interface without the tin and without jokes. You find it in the setting
   available without signing in.
 
 The interface is only accessible with a password, loads nothing from the internet and never shows stored passwords.
-`spamdizzle password` sets a new password. Without a password in the configuration it does not start.
+You set a new password in the settings or, if you have forgotten it, with `spamdizzle password`. Without a password in the
+configuration it does not start.
 
 At first it only answers on the machine itself, at `http://127.0.0.1:8377/`. From other devices:
 
@@ -218,8 +223,9 @@ of its own that you can drag and zoom, and 36 levels. Start with whichever you l
 
 ![The first world map: islands, a lighthouse, an iceberg and a volcano in the Spam Sea, with the levels as stops in between](docs/world-map.png)
 
-There is also a dish of the day: one round from one of the three games, the same for everyone, light on Mondays and tough on
-Sundays. Only the first plate counts, and you can pass the result on to show off.
+Once you have finished twelve levels, there is also a dish of the day: one round from one of the three games, the same
+for everyone, light on Mondays and tough on Sundays. Only the first plate counts, and you can pass the result on to show
+off.
 
 Finish a chapter and you can go on playing its game endlessly. After the first and then every third round the canteen opens there: pick one of
 two side dishes, and it helps you until the run is over. Finish all three chapters and **The Big Mash** is served: Click
@@ -383,7 +389,8 @@ spamdizzle export move.zip          # old machine, even while it is running
 spamdizzle restore move.zip         # new machine, stop the filter first
 ```
 
-- **Passwords** are not included. `export --with-passwords` adds them, and the file is then as confidential as the mailboxes
+- **Passwords** are not included, and neither is the ntfy address for outage alerts: enter that again on the new machine.
+  `export --with-passwords` adds both, and the file is then as confidential as the mailboxes
   themselves. Even without them it contains senders and subjects, so delete it after moving.
 - **Loading replaces** what the new machine has learned so far. The old state is kept next to it as `vorher.db` for 90 days.
   Mailboxes already set up there remain unchanged.
@@ -415,7 +422,7 @@ without anyone being logged in, if nothing else needs it.
   your decision and learns all of it, mistakes included.
 - If the spam folder is emptied faster than `confirm_days`, the filter learns nothing from its own hits, but still learns from
   your corrections.
-- Only unread emails that are at most `max_age_days` old are touched.
+- Only unread emails that are neither flagged nor answered and at most `max_age_days` old are touched.
 - If you take back an email your provider has only just filtered out, the filter may move it once more. It stays the second time.
 - If the server can only copy and delete instead of moving (`check` shows “no” first after “MOVE / IDLE”), the same spam may be in the spam folder
   twice after a crash at the wrong moment.
@@ -450,7 +457,7 @@ kept learning, with the same waiting times as in operation (`confirm_days`, `ham
 | 0.95 | 84.9%, 0 of 955 | 79.8%, 1 of 2,538 |
 
 So few mistakes only give an upper limit: at 0.90, at most 0.19% of wanted mail is hit in the long run, calculated with 95%
-confidence from the one in 2,538. None in 955 only means: at most 0.32%.
+confidence from the one in 2,538. None in 955 only means: at most 0.31%.
 
 That is the first verdict. The second look at mail that is still unread raises detection over the eleven months to 86.8% after one
 day and 87.7% after three, still with 1 of 2,538.
@@ -513,8 +520,9 @@ Once a day the filter puts a backup next to it (`sicherung.db`, without the log)
 cut or a disk fault, the filter restores it from there the next time it starts and tells you in the web interface. The damaged
 state is kept as `beschaedigt.db` for 90 days.
 
-Tests: `DOVECOT=/usr/sbin/dovecot tests/run.sh` (Dovecot 2.3, started as a normal user in `/tmp`). Without `DOVECOT`, only the
-unit tests run. `tests/lint.sh` checks the source with ruff, eslint and shellcheck, if they are installed.
+Tests: `DOVECOT=/usr/sbin/dovecot tests/run.sh` (Dovecot 2.3, started as a normal user in `/tmp`). Without `DOVECOT`,
+only the tests that need no mail server run; without Node, those of the game are skipped. `tests/lint.sh` checks the
+source with ruff, eslint and shellcheck, if they are installed.
 
 ## How it came about
 

@@ -324,7 +324,7 @@ def cmd_export(args, cfg, store):
     say("Geschrieben: %s (%.1f MB)", args.file, os.path.getsize(args.file) / 1e6)
     say("Darin: alles Gelernte, die Einstellungen und das Protokoll mit Absendern und Betreffzeilen.")
     say("Und die Passwörter deiner Postfächer. Die Datei nach dem Umzug löschen." if args.with_passwords else
-        "Die Passwörter der Postfächer fehlen, die neue Maschine fragt danach.")
+        "Passwörter und die ntfy-Adresse fehlen: Nach den Passwörtern fragt die neue Maschine, die Adresse dort neu eintragen.")
     return 0
 
 
@@ -347,9 +347,9 @@ def main(argv=None):
     Voice.words = language.catalog(language.of_terminal())
     parser = argparse.ArgumentParser(prog="spamdizzle", description=word("Lernender Spamfilter für IMAP-Postfächer"))
     parser.add_argument("--version", action="version", version=__version__)
-    parser.add_argument("--config", default=config.default_config_path(), help=word("Konfigurationsdatei (%(default)s)"))
-    parser.add_argument("--state", default=config.default_state_dir(), help=word("Ordner für Lerndaten (%(default)s)"))
-    parser.add_argument("--log", help=word("zusätzlich in diese Datei protokollieren (rotiert bei 1 MB)"))
+    parser.add_argument("--config", default=config.default_config_path(), metavar=word("DATEI"), help=word("Konfigurationsdatei (%(default)s)"))
+    parser.add_argument("--state", default=config.default_state_dir(), metavar=word("ORDNER"), help=word("Ordner für Lerndaten (%(default)s)"))
+    parser.add_argument("--log", metavar=word("DATEI"), help=word("zusätzlich in diese Datei protokollieren (rotiert bei 1 MB)"))
     parser.add_argument("-v", "--verbose", action="store_true", help=word("auch erwünschte Mails protokollieren"))
     sub = parser.add_subparsers(dest="command", metavar=word("BEFEHL"))
     sub.required = True
@@ -358,13 +358,13 @@ def main(argv=None):
         p = sub.add_parser(name, help=word(text), description=word(text))
         p.set_defaults(func=func)
         if account:
-            p.add_argument("--account", help=word("nur dieses Konto"))
+            p.add_argument("--account", metavar="NAME", help=word("nur dieses Konto"))
         return p
 
     command("check", cmd_check, "Verbindung, Ordner und Serverfähigkeiten prüfen (ändert nichts)")
     command("learn", cmd_learn, "aus den vorhandenen Ordnern lernen (ändert nichts am Postfach)")
     p = command("evaluate", cmd_evaluate, "Trefferquote an den eigenen Mails messen (ändert nichts)")
-    p.add_argument("--max", type=int, default=1500, help=word("höchstens so viele Mails je Klasse und Konto (%(default)s)"))
+    p.add_argument("--max", type=int, default=1500, metavar="N", help=word("höchstens so viele Mails je Klasse und Konto (%(default)s)"))
     p = command("run", cmd_run, "filtern und laufend dazulernen", account=False)
     group = p.add_mutually_exclusive_group()
     group.add_argument("--once", action="store_true", help=word("ein Durchgang, dann Ende"))
@@ -377,13 +377,13 @@ def main(argv=None):
     p = command("explain", cmd_explain, "Entscheidung begründen: Nummer aus status, .eml-Datei oder - für stdin")
     p.add_argument("what", metavar=word("NR|DATEI"))
     p = command("import", cmd_import, "Rohmails als Startbestand einlernen (.eml, .emlx, mbox, Maildir)", account=False)
-    p.add_argument("--spam", action="append", default=[], metavar=word("PFAD"))
-    p.add_argument("--ham", action="append", default=[], metavar=word("PFAD"))
+    p.add_argument("--spam", action="append", default=[], metavar=word("PFAD"), help=word("Ordner oder Datei mit Spam, mehrfach möglich"))
+    p.add_argument("--ham", action="append", default=[], metavar=word("PFAD"), help=word("Ordner oder Datei mit Erwünschtem, mehrfach möglich"))
     p.add_argument("--senders", action="append", default=[], metavar=word("DATEI"),
                    help=word("Textdatei mit erwünschten Absendern, eine Adresse je Zeile"))
     p.add_argument("--replace", action="store_true", help=word("früheren Import vorher entfernen"))
     p.add_argument("--dry-run", action="store_true", help=word("nur zählen"))
-    p = command("export", cmd_export, "alles Gelernte und die Einstellungen für einen Umzug in eine Datei schreiben", account=False)
+    p = command("export", cmd_export, "alles Gelernte, die Einstellungen und das Protokoll für einen Umzug in eine Datei schreiben", account=False)
     p.add_argument("file", metavar=word("DATEI"))
     p.add_argument("--with-passwords", action="store_true", help=word("auch die Passwörter der Postfächer mitnehmen"))
     p = command("restore", cmd_restore, "eine solche Datei hier einspielen; ersetzt, was hier gelernt ist", account=False)
