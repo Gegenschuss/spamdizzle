@@ -1575,7 +1575,7 @@ function headline() {
   run.trophy.hidden = open;
   run.unit.textContent = open ? t("Spielzeit") : t("Kalorien");
   run.lid.classList.toggle("dry", run.other === "clicker" || course.apart(run.number));   // dort gibt es nichts nachzulegen
-  run.title.replaceChildren(graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M7 3v5q0 4 5 4t5 4v5"/>'), el("span", { className: "gamename", textContent: `${course.playing(run.number)}: ` }), el("span", { textContent: course.called(run.number) }));
+  run.title.replaceChildren(graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M7 3v5q0 4 5 4t5 4v5"/>'), ...course.dish(run.number) ? [] : [el("span", { className: "gamename", textContent: `${course.playing(run.number)}: ` })], el("span", { textContent: course.called(run.number) }));   // „Tagesgericht“ braucht den ganzen Platz
 }
 /** Der Zauber, den dieses Level neu bringt: Der erste geht aufs Haus, sonst probiert ihn kaum jemand */
 const taste = n => !course.apart(n) && course.fresh(saved, n) && SPELLS.find(name => SINCE[name] === course.step(n)) || "";
@@ -1710,9 +1710,11 @@ function invite(n, again = false) {
   import("./arcade.js").then(async module => {
     arcade = module;
     const { brief } = await arcade.load(here.other);
-    if (run === here && run.number === n && !run.started) (c === course.MASH ? premises : offer)(n, { basics: brief(1).how, ...brief(course.step(n)), again });
+    if (run === here && run.number === n && !run.started) (c === course.MASH ? premises : offer)(n, { basics: brief(1).how, ...brief(course.step(n)), ...old(n) && { fresh: [] }, again });
   }).catch(error => { stuck(error); if (run === here) card(el("p", { textContent: t("Das Spiel kommt gerade nicht durch die Leitung.") }), button(t("Noch einmal versuchen"), () => invite(n, again)), button(t("Zur Karte"), () => chart(), "plain")); });
 }
+/** Beim Tagesgericht steht kein „Neu“ für etwas, das man längst kennt */
+const old = n => course.dish(n) && course.step(n) <= saved.ways[course.chapter(n)];
 /** Worum es in einem Level Dreierlei geht -> [wie es geht, wie viel man hat, was man davon hat, was oben steht, was neu ist] */
 const BASICS = t("Zieh ein Teil neben zwei gleiche.");
 function recipe(n) {
@@ -1727,9 +1729,9 @@ function recipe(n) {
     solid && offers ? t("Unverdauliches, Angebote und Sülze. Der Koch hat gekündigt.") : solid ? t("Unverdauliches, etwa Ente und Schlüssel, muss nach unten hinaus. Räum darunter ab, oder schieb es: Das geht immer und kostet einen Zug.") :
     offers ? t("Nur noch heute! Angebote sind Teile mit gelbem Siegel. Friss sie, bevor ihre Zahl abläuft. Jedes verpasste kostet {0} Züge.", PRICE) :
     locks && aspic ? t("Alles auf einmal: Sülze, Ketten und Spam. Der Koch hatte schlechte Laune.") : aspic ? k < THICK ? t("Unter den Teilen klebt Sülze. Räum darüber ab, dann ist sie weg.") : t("Unter den Teilen klebt Sülze. Räum darüber ab, dann ist sie weg. Die dunkle ist doppelt so dick, da musst du zweimal ran.") : locks ? t("Kettenbriefe hängen fest. Räum daneben ab, dann springt das Schloss auf.") : t("Friss, was oben steht, bevor dir die Züge ausgehen.");
-  const fresh = [k === 2 && t("Vier in einer Reihe geben ein Zauberteil. Probier es aus."), k === LEARNS && t("Neu: Dieter lernt mit! Nach {0} Reihen derselben Sorte holt sich Dieter alle davon allein. Die Punkte auf den Teilen zählen mit.", NEED), k === DEAR && t("Neu: Omas Brief. Holt sich Dieter die Teile daneben, ist der Brief mit weg. Das kostet {0} Züge, bei der Sorte auf dem Filter {1}. Ganz unten bringt der Brief einen Zug.", SLIP, SLIP + 1),
-    match.goal.shape >= 0 && t("{0}: Dieses Postfach ist zu {1} % voll mit nichts.", FORMS[match.goal.shape], Math.round(match.goal.holes.length / CELLS * 100)) + (k === SHAPED ? " " + t("Was fällt, rutscht hinter den Lücken durch.") : ""),
-    k === SUSPECT && t("Neu: der Filter. Kreuz eine Sorte an. Von ihr reichen {0} Reihen, dann holt sich Dieter alle, und dieser Fang zählt doppelt.", NEED - 1), k === CHEATS && t("Neu: der Zeiger oben. Wer vorn liegt, bekommt schlechteren Nachschub, wer hinten liegt, besseren. Ja, das Spiel schummelt, in beide Richtungen."),
+  const now = old(n) ? 0 : k, fresh = [now === 2 && t("Vier in einer Reihe geben ein Zauberteil. Probier es aus."), now === LEARNS && t("Neu: Dieter lernt mit! Nach {0} Reihen derselben Sorte holt sich Dieter alle davon allein. Die Punkte auf den Teilen zählen mit.", NEED), now === DEAR && t("Neu: Omas Brief. Holt sich Dieter Teile direkt daneben, ist der Brief weg und kostet {0} Züge, bei der Filtersorte {1}. Ganz unten bringt der Brief einen Zug.", SLIP, SLIP + 1),
+    match.goal.shape >= 0 && t("{0}: Dieses Postfach ist zu {1} % voll mit nichts.", FORMS[match.goal.shape], Math.round(match.goal.holes.length / CELLS * 100)) + (now === SHAPED ? " " + t("Was fällt, rutscht hinter den Lücken durch.") : ""),
+    now === SUSPECT && t("Neu: der Filter. Kreuz eine Sorte an. Von ihr reichen {0} Reihen, dann holt sich Dieter alle, und dieser Fang zählt doppelt.", NEED - 1), now === CHEATS && t("Neu: der Zeiger oben. Wer vorn liegt, bekommt schlechteren Nachschub, wer hinten liegt, besseren. Ja, das Spiel schummelt, in beide Richtungen."),
     news && course.fresh(saved, n) && t("Neu: {0}", news.toUpperCase()) + ". " + MAGIC[news].does + ". " + t("Der erste geht aufs Haus.")];
   const streak = !bonus() ? "" : k === SINCE.expunge ? t("Siegesserie: Für jeden Sieg in Folge liegt ein Sprengteil bereit, höchstens drei.") : t("Siegesserie: {0}. Dafür liegt schon etwas bereit: {1}.", number.format(saved.wins), plural(bonus(), "Sprengteil", "Sprengteile"));
   return { how, keys: t("Tastatur: Pfeile wählen, Leertaste greift, ein Pfeil tauscht."), count: match.moves, aims: null, fresh, streak, basics: BASICS };

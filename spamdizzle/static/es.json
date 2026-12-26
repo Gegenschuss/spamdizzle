@@ -2192,7 +2192,7 @@
 "Neu: Kettenbriefe. Nicht fressen, nicht weiterleiten: ab in die Ablage.": "Nuevo: cartas en cadena. Ni comerlas ni reenviarlas: al estante.",
 "Neu: Newsletter. Trifft ein Klops keinen Spam, leitet sich einer weiter.": "Nuevo: boletines. Si una albóndiga no toca spam, uno se reenvía.",
 "Neu: Oma. Sie klebt Briefmarken, schreibt mit der Hand und SCHREIT IMMER. Oma darf durch.": "Nuevo: la abuela. Pega sellos, escribe a mano y SIEMPRE GRITA. La abuela pasa.",
-"Neu: Omas Brief. Holt sich Dieter die Teile daneben, ist der Brief mit weg. Das kostet {0} Züge, bei der Sorte auf dem Filter {1}. Ganz unten bringt der Brief einen Zug.": "Nuevo: la carta de la abuela. Si Dieter se lleva las piezas de al lado, se va con ellas. Eso cuesta {0} jugadas, o {1} con el tipo marcado en el filtro. Llévala hasta abajo del todo y ganas una jugada.",
+"Neu: Omas Brief. Holt sich Dieter Teile direkt daneben, ist der Brief weg und kostet {0} Züge, bei der Filtersorte {1}. Ganz unten bringt der Brief einen Zug.": "Nuevo: la carta de la abuela. Si Dieter se lleva piezas justo al lado, la pierdes y te cuesta {0} jugadas, o {1} con el tipo del filtro. Abajo del todo te da una jugada.",
 "Neu: Omas Briefe. Wer direkt darauf zielt, verliert einen Klops. Abpraller zählen nicht.": "Nuevo: cartas de la abuela. Si apuntas directamente a una, pierdes una albóndiga. Los rebotes no cuentan.",
 "Neu: Papierpost von 1978. Und ein Adressbuch, in dem jemand umblättert.": "Nuevo: correo en papel de 1978. Y una agenda en la que alguien pasa las páginas.",
 "Neu: Pillen auf Rezept. Mit ganzem Siegel dürfen sie durch. Und mittags macht die Apotheke, was sie will.": "Nuevo: pastillas con receta. Con el lacre entero pueden pasar. Y a mediodía la farmacia hace lo que quiere.",
@@ -3572,8 +3572,8 @@
 "niemand, ich merke das schon": "nadie, ya me daré cuenta",
 "noch offen": "aún sin jugar",
 "noch verschlossen": "aún bloqueado",
-"noch {0} min": "quedan {0} min",
 "noch {0} s": "quedan {0} s",
+"noch {0} min": "quedan {0} min",
 "nur Oma": "solo la abuela",
 "nur Probelauf": "solo prueba",
 "nur das Gesicht": "solo la cara",
@@ -3750,7 +3750,8 @@
 "… Ich nasche nur eine Ecke. Oben links. Unten rechts kommt der Knopf hin.": "… Solo pruebo una esquina. Arriba a la izquierda. Abajo a la derecha va el botón.",
 "… Nanu? Die Maschine ist aus, und da kommt noch eine Mail. Der fehlt eine Ecke. Und sie riecht.": "… ¿Y esto? La máquina está apagada y ahí llega otro correo. Le falta una esquina. Y huele.",
 "… Nein.": "… No.",
-"… Und ich bin Doktor. Seit fünf Minuten. Die Urkunde war im Angebot.": "… Y yo soy doctor. Desde hace cinco minutos. El título estaba de oferta."
+"… Und ich bin Doktor. Seit fünf Minuten. Die Urkunde war im Angebot.": "… Y yo soy doctor. Desde hace cinco minutos. El título estaba de oferta.",
+"−1 Klops": "−1 albóndiga"
 },
 "server": {
 "%d Postfächer sind nicht erreichbar": "%d buzones no están accesibles",

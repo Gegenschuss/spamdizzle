@@ -741,7 +741,7 @@
   .card:has(> .subject) > .go { grid-area: 1 / 2; align-self: center; top: 0; bottom: auto; padding: 6px 24px; }
   .card .subject { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; padding: 5px 14px; }
   .card .suspects { align-items: center; margin: 0; }
-  .card .suspects legend { float: left; width: auto; margin-right: 8px; }   /* nur so steht die Frage neben der Reihe statt darüber */
+  .card .suspects legend { float: left; width: auto; margin-right: 8px; white-space: nowrap; }   /* nur so steht die Frage neben der Reihe statt darüber */
   .arcade .game { --wide: calc(var(--high) * .75); }
   .arcade .table { --board: var(--wide); }
   .arcade .game:has(.clicker-root) { --wide: min(var(--high) * 1.107, 54vw); }   /* 600 breit, 542 hoch: die Bühne ohne Regal */

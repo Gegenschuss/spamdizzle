@@ -2192,7 +2192,7 @@
 "Neu: Kettenbriefe. Nicht fressen, nicht weiterleiten: ab in die Ablage.": "Novidade: correntes. Nem comer, nem encaminhar: direto para a prateleira.",
 "Neu: Newsletter. Trifft ein Klops keinen Spam, leitet sich einer weiter.": "Novo: newsletters. Se a almôndega não acertar spam, um deles se encaminha.",
 "Neu: Oma. Sie klebt Briefmarken, schreibt mit der Hand und SCHREIT IMMER. Oma darf durch.": "Novidade: a vovó. Ela cola selos, escreve à mão e SEMPRE GRITA. A vovó passa.",
-"Neu: Omas Brief. Holt sich Dieter die Teile daneben, ist der Brief mit weg. Das kostet {0} Züge, bei der Sorte auf dem Filter {1}. Ganz unten bringt der Brief einen Zug.": "Novo: a carta da vovó. Se Dieter pegar as peças ao lado, ela vai junto. Isso custa {0} jogadas, ou {1} com o tipo marcado no filtro. Leve-a até lá embaixo e ganhe uma jogada.",
+"Neu: Omas Brief. Holt sich Dieter Teile direkt daneben, ist der Brief weg und kostet {0} Züge, bei der Filtersorte {1}. Ganz unten bringt der Brief einen Zug.": "Novo: a carta da vovó. Se Dieter pegar peças bem ao lado, ela some e custa {0} jogadas, ou {1} com o tipo do filtro. Lá embaixo ela rende uma jogada.",
 "Neu: Omas Briefe. Wer direkt darauf zielt, verliert einen Klops. Abpraller zählen nicht.": "Novo: cartas da vovó. Se você mirar direto em uma, perde uma almôndega. Ricochetes não contam.",
 "Neu: Papierpost von 1978. Und ein Adressbuch, in dem jemand umblättert.": "Novidade: correio de papel de 1978. E uma agenda em que alguém vira as páginas.",
 "Neu: Pillen auf Rezept. Mit ganzem Siegel dürfen sie durch. Und mittags macht die Apotheke, was sie will.": "Novidade: pílulas com receita. Com o lacre inteiro, podem passar. E ao meio-dia a farmácia faz o que quer.",
@@ -3572,8 +3572,8 @@
 "niemand, ich merke das schon": "ninguém, eu vou perceber",
 "noch offen": "ainda não jogada",
 "noch verschlossen": "ainda bloqueada",
-"noch {0} min": "faltam {0} min",
 "noch {0} s": "faltam {0} s",
+"noch {0} min": "faltam {0} min",
 "nur Oma": "só a vovó",
 "nur Probelauf": "só teste",
 "nur das Gesicht": "só o rosto",
@@ -3750,7 +3750,8 @@
 "… Ich nasche nur eine Ecke. Oben links. Unten rechts kommt der Knopf hin.": "… Só vou beliscar um cantinho. Em cima, à esquerda. Embaixo à direita vai o botão.",
 "… Nanu? Die Maschine ist aus, und da kommt noch eine Mail. Der fehlt eine Ecke. Und sie riecht.": "… Ué? A máquina está desligada, e lá vem mais um e-mail. Sem o cantinho. E que cheiro!",
 "… Nein.": "… Não.",
-"… Und ich bin Doktor. Seit fünf Minuten. Die Urkunde war im Angebot.": "… E eu sou doutor. Há cinco minutos. O diploma estava em promoção."
+"… Und ich bin Doktor. Seit fünf Minuten. Die Urkunde war im Angebot.": "… E eu sou doutor. Há cinco minutos. O diploma estava em promoção.",
+"−1 Klops": "−1 almôndega"
 },
 "server": {
 "%d Postfächer sind nicht erreichbar": "%d contas estão inacessíveis",

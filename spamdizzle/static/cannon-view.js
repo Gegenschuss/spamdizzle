@@ -83,6 +83,8 @@ export function brief(k) {
 /** Der Phisch von der Seite und groß, sonst erkennt ihn auf einem Stift niemand */
 const FISH = [["M8 52Q32 18 62 40Q74 46 94 26Q86 52 94 78Q74 58 62 64Q32 86 8 52Z", "#9a63f0"], ["M30 46h.1", "", "#fff", 20], ["M29 47h.1", "", INK, 9], ["M50 40Q58 52 50 64", "", INK, 6]];
 const SIGN = [...ART.slice(0, 4), FISH, ART[5]];
+/** Wie weit verblasst, was gerade nicht dran ist: Zauber und roter Knopf sind ein Geschenk, Omas Brief kostet einen Klops, das alles muss man sehen */
+const FAINT = { spell: .15, quit: .15, dear: .1 };
 const LOOK = { mail: ["#557a96", "#e2f1fb"], spell: ["#3fce7c", "#d9ffe8"], quit: [RED, "#ffb1bd"], dear: ["#d5f0e2", "#7fe0a8"], rock: ["#94836f", "#cdbfac"], fire: ["#ff7a1a", GOLD], spring: ["#fff", RED],
   page: [CREAM, "#7d3f59"], 1: ["#cfe0ff", "#9cc0ff"], 2: ["#fff0ad", GOLD], 3: ["#c6f2d8", "#7fe0a8"], 4: ["#e8d9ff", "#d3b8ff"], 5: ["#ffdfbf", "#ffb27a"] };
 const look = one => LOOK[one.kind === "spam" ? one.sort : one.page ? "page" : one.kind];
@@ -606,7 +608,7 @@ export class Round {
   }
   /** Die Zielhilfe: Punkte bis zum Aufprall, ein Ring um den ersten Stift, ein Pfeil, wohin es abprallt, oder der Schatten der Fangdose */
   sight() {
-    const { ctx, preview, board: { guide, wide } } = this, color = guide ? GREEN : CREAM, { peg, hop, tin } = preview;
+    const { ctx, preview, board: { guide, wide } } = this, { peg, hop, tin } = preview, dear = peg?.kind === "dear", color = dear ? "#ff8fa8" : guide ? GREEN : CREAM;
     ctx.fillStyle = ctx.strokeStyle = color;
     ctx.globalAlpha = .85;
     preview.forEach(([x, y], i) => { if (i) { ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill(); } });
@@ -620,6 +622,10 @@ export class Round {
         ctx.beginPath(); ctx.moveTo(a + dx * 14, b + dy * 14); ctx.lineTo(...tip); ctx.moveTo(tip[0] - dx * 11 - dy * 8, tip[1] - dy * 11 + dx * 8); ctx.lineTo(...tip); ctx.lineTo(tip[0] - dx * 11 + dy * 8, tip[1] - dy * 11 - dx * 8); ctx.stroke();
       }
     }
+    if (dear) {   // was der Schuss kostet, steht da, bevor man loslässt
+      ctx.globalAlpha = 1; ctx.font = `${Math.max(28, this.fluff.least)}px Shrikhand, Barlow, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineWidth = 6; ctx.lineJoin = "round"; ctx.strokeStyle = INK;
+      const said = t("−1 Klops"), x = Math.max(80, Math.min(WIDE - 80, peg.x)); ctx.strokeText(said, x, peg.y + 46); ctx.fillText(said, x, peg.y + 46);
+    }
     if (tin !== undefined) { ctx.globalAlpha = .5; ctx.setLineDash([8, 8]); ctx.beginPath(); ctx.roundRect(tin - wide, HIGH - 36, wide * 2, 34, 6); ctx.stroke(); ctx.setLineDash([]); }
     ctx.globalAlpha = 1;
   }
@@ -632,7 +638,7 @@ export class Round {
     if (still && (few || one.mask)) { ctx.beginPath(); ctx.arc(one.x, one.y, PEG + 7, 0, 7); ctx.setLineDash(one.mask ? [6, 7] : []); ctx.lineWidth = 3; ctx.strokeStyle = CREAM; ctx.stroke(); ctx.setLineDash([]); }   // ruhig: ein fester Rand statt Zucken
     if (one.hit) { ctx.globalAlpha = .28; ctx.fillStyle = look(one)[1]; ctx.beginPath(); ctx.arc(one.x, one.y, 27 + one.half * .6, 0, 7); ctx.fill(); }
     if (one.off) { ctx.setLineDash([5, 6]); ctx.lineWidth = 2.5; ctx.strokeStyle = look(one)[1]; ctx.globalAlpha = .75; ctx.beginPath(); ctx.arc(one.x, one.y, PEG - 1, 0, 7); ctx.stroke(); ctx.setLineDash([]); }   // gerade nicht da, aber man sieht, wo es gleich wieder ist
-    const target = this.wanted(one) && !one.hit, faint = target ? 1 : 1 - this.point * (one.kind === "spell" || one.kind === "quit" ? .15 : .62);   // Zauber und roter Knopf sind keine Pflicht, aber ein Geschenk
+    const target = this.wanted(one) && !one.hit, faint = target ? 1 : 1 - this.point * (FAINT[one.kind] ?? .62);
     if (target && this.point > .02) { ctx.globalAlpha = this.point; ctx.beginPath(); ctx.arc(one.x, one.y, PEG + (still ? 6 : 6 + Math.sin(clock * 5) * 3), 0, 7); ctx.lineWidth = 4; ctx.strokeStyle = "#fff"; ctx.stroke(); }
     ctx.globalAlpha = (one.off ? .22 : 1) * faint;
     if (one.kind === "fire") this.flames(one);

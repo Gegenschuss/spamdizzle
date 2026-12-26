@@ -2192,7 +2192,7 @@
 "Neu: Kettenbriefe. Nicht fressen, nicht weiterleiten: ab in die Ablage.": "New: chain letters. Don’t eat, don’t forward: onto the shelf they go.",
 "Neu: Newsletter. Trifft ein Klops keinen Spam, leitet sich einer weiter.": "New: newsletters. If a meatball hits no spam, one forwards itself.",
 "Neu: Oma. Sie klebt Briefmarken, schreibt mit der Hand und SCHREIT IMMER. Oma darf durch.": "New: Grandma. She uses stamps, writes by hand and ALWAYS SHOUTS. Let Grandma through.",
-"Neu: Omas Brief. Holt sich Dieter die Teile daneben, ist der Brief mit weg. Das kostet {0} Züge, bei der Sorte auf dem Filter {1}. Ganz unten bringt der Brief einen Zug.": "New: Grandma’s letter. If Dieter grabs the pieces next to it, it goes with them. That costs {0} moves, or {1} for the kind on the filter. Bring it all the way down to earn a move.",
+"Neu: Omas Brief. Holt sich Dieter Teile direkt daneben, ist der Brief weg und kostet {0} Züge, bei der Filtersorte {1}. Ganz unten bringt der Brief einen Zug.": "New: Grandma’s letter. If Dieter grabs pieces right next to it, it’s gone and costs you {0} moves, or {1} for the filter kind. At the very bottom it earns you a move.",
 "Neu: Omas Briefe. Wer direkt darauf zielt, verliert einen Klops. Abpraller zählen nicht.": "New: Grandma’s letters. Aim straight at one and you lose a meatball. Bounces don’t count.",
 "Neu: Papierpost von 1978. Und ein Adressbuch, in dem jemand umblättert.": "New: paper mail from 1978. And an address book in which someone turns the pages.",
 "Neu: Pillen auf Rezept. Mit ganzem Siegel dürfen sie durch. Und mittags macht die Apotheke, was sie will.": "New: prescription pills. With a whole seal they may pass. And at noon the pharmacy does as it pleases.",
@@ -3572,8 +3572,8 @@
 "niemand, ich merke das schon": "nobody, I’ll notice",
 "noch offen": "not played yet",
 "noch verschlossen": "still locked",
-"noch {0} min": "{0} min left",
 "noch {0} s": "{0} s left",
+"noch {0} min": "{0} min left",
 "nur Oma": "only Grandma",
 "nur Probelauf": "trial mode only",
 "nur das Gesicht": "just the face",
@@ -3750,7 +3750,8 @@
 "… Ich nasche nur eine Ecke. Oben links. Unten rechts kommt der Knopf hin.": "… I’ll just nibble off one corner. Top left. The button goes bottom right.",
 "… Nanu? Die Maschine ist aus, und da kommt noch eine Mail. Der fehlt eine Ecke. Und sie riecht.": "… Hang on. The machine is off, and here comes another email. It’s missing a corner. And it smells.",
 "… Nein.": "… No.",
-"… Und ich bin Doktor. Seit fünf Minuten. Die Urkunde war im Angebot.": "… And I’m a doctor. For five minutes now. The diploma was on special offer."
+"… Und ich bin Doktor. Seit fünf Minuten. Die Urkunde war im Angebot.": "… And I’m a doctor. For five minutes now. The diploma was on special offer.",
+"−1 Klops": "−1 meatball"
 },
 "server": {
 "%d Postfächer sind nicht erreichbar": "%d mailboxes cannot be reached",

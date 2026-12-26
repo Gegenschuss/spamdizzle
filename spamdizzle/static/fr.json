@@ -2192,7 +2192,7 @@
 "Neu: Kettenbriefe. Nicht fressen, nicht weiterleiten: ab in die Ablage.": "Nouveau : les chaînes de mails. Ni dévorer, ni transférer : sur l’étagère.",
 "Neu: Newsletter. Trifft ein Klops keinen Spam, leitet sich einer weiter.": "Nouveau : les newsletters. Si une boulette ne touche aucun spam, un spam se transfère.",
 "Neu: Oma. Sie klebt Briefmarken, schreibt mit der Hand und SCHREIT IMMER. Oma darf durch.": "Nouveau : mamie. Elle colle des timbres, écrit à la main et CRIE TOUJOURS. Mamie passe.",
-"Neu: Omas Brief. Holt sich Dieter die Teile daneben, ist der Brief mit weg. Das kostet {0} Züge, bei der Sorte auf dem Filter {1}. Ganz unten bringt der Brief einen Zug.": "Nouveau : la lettre de mamie. Si Dieter emporte les pièces voisines, elle part avec. Ça coûte {0} coups, ou {1} avec la sorte cochée sur le filtre. Amène-la tout en bas pour gagner un coup.",
+"Neu: Omas Brief. Holt sich Dieter Teile direkt daneben, ist der Brief weg und kostet {0} Züge, bei der Filtersorte {1}. Ganz unten bringt der Brief einen Zug.": "Nouveau : la lettre de mamie. Si Dieter prend une pièce à côté, tu perds la lettre et {0} coups ({1} avec la sorte du filtre). Tout en bas, elle rapporte un coup.",
 "Neu: Omas Briefe. Wer direkt darauf zielt, verliert einen Klops. Abpraller zählen nicht.": "Nouveau : les lettres de mamie. Si tu en vises une directement, tu perds une boulette. Les rebonds ne comptent pas.",
 "Neu: Papierpost von 1978. Und ein Adressbuch, in dem jemand umblättert.": "Nouveau : du courrier papier de 1978. Et un carnet d’adresses dont on tourne les pages.",
 "Neu: Pillen auf Rezept. Mit ganzem Siegel dürfen sie durch. Und mittags macht die Apotheke, was sie will.": "Nouveau : pilules sur ordonnance. Avec un sceau entier, elles passent. Et à midi, la pharmacie fait ce qu’elle veut.",
@@ -3572,8 +3572,8 @@
 "niemand, ich merke das schon": "non, je m’en rendrai compte",
 "noch offen": "pas encore joué",
 "noch verschlossen": "encore verrouillé",
-"noch {0} min": "encore {0} min",
 "noch {0} s": "encore {0} s",
+"noch {0} min": "encore {0} min",
 "nur Oma": "mamie seule",
 "nur Probelauf": "mode test seulement",
 "nur das Gesicht": "juste le visage",
@@ -3750,7 +3750,8 @@
 "… Ich nasche nur eine Ecke. Oben links. Unten rechts kommt der Knopf hin.": "… Je grignote juste un coin. En haut à gauche. En bas à droite, c’est pour le bouton.",
 "… Nanu? Die Maschine ist aus, und da kommt noch eine Mail. Der fehlt eine Ecke. Und sie riecht.": "… Tiens ? La machine est éteinte, et voilà encore un mail. Il manque le coin. Et cette odeur !",
 "… Nein.": "… Non.",
-"… Und ich bin Doktor. Seit fünf Minuten. Die Urkunde war im Angebot.": "… Et moi, je suis docteur. Depuis cinq minutes. Le diplôme était en promotion."
+"… Und ich bin Doktor. Seit fünf Minuten. Die Urkunde war im Angebot.": "… Et moi, je suis docteur. Depuis cinq minutes. Le diplôme était en promotion.",
+"−1 Klops": "−1 boulette"
 },
 "server": {
 "%d Postfächer sind nicht erreichbar": "%d boîtes mail sont injoignables",

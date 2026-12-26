@@ -874,6 +874,7 @@ const tests = {
     byText("Bestellen").click();
     await run(200);
     assert.deepEqual([peek().run.number, card().querySelector("h2").textContent, peek().saved.chapter], [n, "Tagesgericht", 0]);
+    assert.equal(peek().run.title.textContent, "Tagesgericht");   // für den Namen des Spiels daneben ist auf dem Handy kein Platz
     await start(peek);
     const first = peek().match.cells.map(({ kind }) => kind).join("");
     assert.deepEqual([peek().match.moves, peek().match.cells.some(({ power }) => power), barred(spell("EXPUNGE"))], [level(course.step(n)).moves, false, true]);   // kein Sprengstoff aus der Siegesserie, keine Zauber
