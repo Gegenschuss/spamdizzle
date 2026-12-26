@@ -670,7 +670,7 @@ class Site:
                     self.store.set(*{"pick": ("tin:" + who, tin), "drop": (mascot.TINS[tin] + who, ""), "open": ("show:" + who, int(data["open"] is True) if "open" in data else 0)}[wish[0]])
             return self.game(who)
         kept = mascot.game(self.store, who, tin)
-        late = {"plain": False, "seen": 0, "wins": 0, "pig": 0, "wheel": 0, "season": 0, "meat": 0, "gold": False, "lore": [], "poems": [], "firm": None}
+        late = {"plain": False, "seen": 0, "wins": 0, "pig": 0, "wheel": 0, "season": 0, "meat": 0, "gold": False, "lore": [], "poems": [], "dish": [], "firm": None}
         data = {**{key: kept.get(key, start) for key, start in late.items()}, **data}   # nach einer Aktualisierung kennt eine offene Seite die neuesten Felder noch nicht
         try:
             data = mascot.chapters(data)   # und eine von vor den Kapiteln weiß auch davon nichts
@@ -680,6 +680,7 @@ class Site:
         row = lambda key, *most: isinstance(data.get(key), list) and len(data[key]) == len(most) and all(map(whole, data[key], most))   # je Kapitel eine Zahl
         if not (whole(level, 999) and level and isinstance(stars, str) and re.fullmatch(r"[0-3]{0,120}", stars)
                 and all(isinstance(some, list) and len(some) < 100 and all(whole(n, 99) for n in some) for some in (mails, data["lore"], data["poems"]))
+                and isinstance(data["dish"], list) and len(data["dish"]) < 13 and all(whole(n, 10 ** 7) for n in data["dish"])   # das Tagesgericht: Tag, Sterne, Kalorien, Stempel
                 and isinstance(spells, dict) and len(spells) < 20 and all(re.fullmatch(r"[a-z]{1,10}", name) and whole(n, 99) for name, n in spells.items())
                 and all(whole(data.get(key), most) for key, most in (("moves", 99), ("counted", 10 ** 9), ("spent", 10 ** 15), ("day", 10 ** 6), ("streak", 9999), ("seen", 999), ("wins", 999), ("pig", 99), ("wheel", 10 ** 6), ("season", 10 ** 5), ("meat", 9999)))
                 and row("ways", 36, 36, 36, 12) and row("told", *[999] * 5) and row("fails", *[99] * 4) and row("endless", *[999] * 4) and data.get("chapter") in (-1, 0, 1, 2, 3) and type(data["chapter"]) is int

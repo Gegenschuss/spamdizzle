@@ -5,7 +5,7 @@
 import { ART, INK, picture } from "./art.js";
 import { unroll, world } from "./atlas.js";
 export { world };
-import { CHAPTERS, chapter, done, endless, heading as called, next, place, total, unlocked } from "./chapters.js";
+import { CHAPTERS, apart, chapter, done, heading as called, next, place, total, unlocked } from "./chapters.js";
 import { $, el, graft, locale, number, svg, t } from "./core.js";
 import { calm, placeDieter } from "./dieter.js";
 import * as noise from "./noise.js";
@@ -79,7 +79,7 @@ export async function map(g, n, pick, first = "") {
   const back = () => el("button", { type: "button", className: "solid pale", textContent: t("Zurück zur Karte"), on: { click: () => { plan(); strip.querySelector(".tent:not([disabled])")?.focus({ preventScroll: true }); } } });
   const enter = view => { strip.replaceChildren(); if ($("map-dieter")?.firstChild) placeDieter("stand"); inner.replaceChildren(...view); inner.querySelector("button:not([disabled])")?.focus({ preventScroll: true }); };
   const plan = () => {
-    const { saved } = g, today = feast(), here = c === chapter(n) && !endless(n) && place(n) <= CHAPTERS[c].size ? n : next(saved, c), best = saved.endless[c];
+    const { saved } = g, today = feast(), here = c === chapter(n) && !apart(n) && place(n) <= CHAPTERS[c].size ? n : next(saved, c), best = saved.endless[c];
     const leaf = (by, name) => { const to = c + by; return el("button", { type: "button", className: "turn", "aria-label": name, title: name, textContent: by < 0 ? "‹" : "›", disabled: to < 0 || to >= CHAPTERS.length || !unlocked(saved, to), on: { click: () => {
       world(to).then(other => { if (!box.open) return; land = other; c = to; plan(); }).catch(error => { console.error(error); });
     } } }); };

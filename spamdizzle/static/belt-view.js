@@ -184,7 +184,7 @@ export class Round {
   constructor(stage, k, g) {
     Object.assign(this, { stage, k, g, calm: Boolean(g.calm?.matches), fluff: new Fluff() });
     this.fluff.calm = this.calm;
-    this.shift = new Shift(k, { seed: Math.floor(Math.random() * 1e9), help: g.help || 0, extra: Number(g.extra) || 0, sides: g.sides });
+    this.shift = new Shift(k, { seed: g.seed ?? Math.floor(Math.random() * 1e9), help: g.help || 0, extra: Number(g.extra) || 0, sides: g.sides });
     const { plan: one } = this.shift;
     this.bar = bars(k);
     this.marks = [...one.plain, ...one.lure].some(text => text.includes("#"));   // Gibt es hier Marken, sieht man auch, wo eine fehlt

@@ -1,8 +1,9 @@
 // Die Kapitelwahl: drei Plakate, jedes ein eigenes Spiel, und darunter das Püree, sobald es angerichtet ist.
 
 import { scenery, world } from "./atlas.js";
-import { CHAPTERS, MASH, done, first, heading, next, record, unlocked } from "./chapters.js";
+import { CHAPTERS, MASH, done, first, heading, menu, next, record, unlocked } from "./chapters.js";
 import { el, number, plural, t } from "./core.js";
+import * as dish from "./dish.js";
 import * as noise from "./noise.js";
 
 const CROPS = [[90, 380, 560, 420], [40, 40, 700, 525], [330, 420, 640, 480], [380, 120, 900, 400]];   // welcher Ausschnitt der Karte auf dem Plakat zu sehen ist
@@ -24,7 +25,8 @@ export async function choice(g, pick, shut = () => {}) {
         open ? el("div", { className: "actions" }, el("button", { type: "button", className: again ? "solid pale" : "solid", textContent: again ? t("Noch mal ansehen") : ways || c === MASH && saved.firm ? t("Weiter") : t("Anfangen"), "aria-label": `${land.name}: ${again ? t("Noch mal ansehen") : ways ? t("Weiter") : t("Anfangen")}`, on: { click: go(next(saved, c)) } }),
           again ? el("button", { type: "button", className: "solid", textContent: best ? t("Endlosmodus, Rekord: {0}", record(c, best)) : t("Endlosmodus"), on: { click: go((c + 1) * 1000 + 1) } }) : null) : null));
   };
-  box.append(el("h2", { id: "chapters-title", textContent: t("Was darf es sein?") }), el("p", { textContent: t("Drei Kapitel, drei Spiele, jedes für sich. Fang an, womit du willst, wechseln geht jederzeit.") }), el("ul", { className: "posters" }, ...lands.map(poster).filter(Boolean)),
+  const day = g.today(), slate = dish.board(saved, day, go(menu(day)));
+  box.append(el("h2", { id: "chapters-title", textContent: t("Was darf es sein?") }), el("p", { textContent: t("Drei Kapitel, drei Spiele, jedes für sich. Fang an, womit du willst, wechseln geht jederzeit.") }), ...slate ? [slate] : [], el("ul", { className: "posters" }, ...lands.map(poster).filter(Boolean)),
     el("div", { className: "actions" }, el("button", { type: "button", className: "plain", textContent: t("Spielstände"), on: { click: () => { taken = true; box.close(); g.rack(); } } })));   // auch in einer leeren Dose, sonst käme man nicht zurück zur vollen
   box.addEventListener("close", () => { box.remove(); if (!taken) shut(); });
   document.body.append(box);

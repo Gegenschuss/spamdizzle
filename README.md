@@ -219,6 +219,9 @@ eigenes Spiel, eine eigene gezeichnete Weltkarte zum Ziehen und Zoomen und 36 Le
 
 ![Die erste Weltkarte: Inseln, Leuchtturm, Eisberg und Vulkan im Spam-Meer, dazwischen die Level als Stationen](docs/weltkarte.png)
 
+Dazu gibt es jeden Tag ein Tagesgericht: eine Runde aus einem der drei Spiele, für alle dieselbe, montags leicht und sonntags
+zäh. Gewertet wird nur der erste Teller, und das Ergebnis lässt sich zum Angeben weiterschicken.
+
 Wer ein Kapitel schafft, spielt dessen Spiel danach endlos weiter. Nach jeder dritten Runde macht dort die Kantine auf: Zwei
 Beilagen stehen zur Wahl, eine davon hilft bis zum Ende des Laufs. Wer alle drei Kapitel schafft, bekommt **Das große Püree**
 vorgesetzt: Klickbetrug, ein einziges Level mit zwölf Spam-Firmen, die du der Reihe nach pleite klickst. Bald klicken Oma,

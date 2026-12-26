@@ -175,7 +175,7 @@ export class Round {
 
   constructor(stage, k, g) {
     Object.assign(this, { stage, k, g, calm: Boolean(g.calm?.matches), fluff: new Fluff() });
-    this.board = new Board(k, { seed: Math.floor(Math.random() * 1e9), help: g.help || 0, extra: g.extra || 0, sides: g.sides });
+    this.board = new Board(k, { seed: g.seed ?? Math.floor(Math.random() * 1e9), help: g.help || 0, extra: g.extra || 0, sides: g.sides });
     this.bar = bars(k);
     this.fluff.calm = this.calm;
     this.moving = this.board.pegs.some(one => one.way || one.blink);

@@ -218,6 +218,9 @@ of its own that you can drag and zoom, and 36 levels. Start with whichever you l
 
 ![The first world map: islands, a lighthouse, an iceberg and a volcano in the Spam Sea, with the levels as stops in between](docs/world-map.png)
 
+There is also a dish of the day: one round from one of the three games, the same for everyone, light on Mondays and tough on
+Sundays. Only the first plate counts, and you can pass the result on to show off.
+
 Finish a chapter and you can go on playing its game endlessly. After every third round the canteen opens there: pick one of
 two side dishes, and it helps you until the run is over. Finish all three chapters and **The Big Mash** is served: Click
 Fraud, one single level with twelve spam companies that you click into bankruptcy one after the other. Soon Grandma, interns

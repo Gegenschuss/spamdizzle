@@ -138,6 +138,27 @@
 .receipt th { font-weight: 400; text-align: left; }
 .receipt td { text-align: right; }
 .receipt .sum > * { border-top: 2px dashed var(--deep); font-weight: 600; }
+/* Das Tagesgericht: Stempelkarte, Text zum Weiterschicken und die Tafel in der Kapitelwahl */
+.loyal { display: grid; grid-template-columns: repeat(5, 34px); gap: 5px 7px; justify-self: center; padding: 9px 14px; border: 2px solid var(--deep); border-radius: 8px; background: #fdf3dc; }
+.loyal i { display: grid; place-items: center; width: 34px; height: 34px; border: 2px dashed #b79a72; border-radius: 50%; color: #8a6f4a; font: 700 15px/1 var(--display); }
+.loyal .inked { border: 3px solid #b8243f; color: #b8243f; font-size: 10px; letter-spacing: -1px; rotate: -14deg; }
+.loyal .inked:nth-child(3n) { rotate: 9deg; }
+.loyal .inked:nth-child(4n) { rotate: -5deg; }
+.card .loyal .wet { animation: inked .5s .5s backwards cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes inked { from { scale: 2.6; opacity: 0; } }
+.brag { display: grid; gap: 2px; justify-items: center; width: 100%; }
+.brag textarea { box-sizing: border-box; width: min(100%, 350px); padding: 7px 10px; border: 2px dashed var(--deep); border-radius: 8px; background: #fff; color: var(--deep); font: inherit; font-size: 15px; line-height: 1.35; text-align: center; resize: none; }
+.slate { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-top: 18px; padding: 14px 20px; border: 8px solid #a8693c; border-radius: 6px; background: #26352f; box-shadow: inset 0 0 0 2px #16211d; color: #f4f1e4; }
+.slate > div:first-child { flex: 1 1 320px; }
+.slate p, .slate h3 { margin: 0; color: inherit; }
+.slate h3 { margin: 2px 0 4px; font: 400 27px/1.15 var(--display); color: #ffe27a; }
+.slate .which { font-weight: 600; color: #a9d8c0; }
+.order { display: flex; align-items: center; gap: 18px; }
+.slate .loyal { grid-template-columns: repeat(5, 26px); gap: 4px 5px; padding: 7px 10px; }
+.slate .loyal i { width: 26px; height: 26px; }
+.slate .loyal .inked { border-width: 2px; font-size: 8px; }
+.slate .solid { padding: 7px 20px; border: 3px solid #16211d; border-radius: 30px; background: var(--label); color: var(--deep); font-size: 17px; font-weight: 600; cursor: pointer; }
+.slate .pale { background: #f4f1e4; }
 .gifts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }
 .gifts code { padding: 2px 10px; border: 0; border-radius: 8px; background: var(--deep); color: var(--mint); font-size: 15px; }
 
@@ -541,6 +562,12 @@
   .poster .about { padding: 9px 12px 12px; font-size: 15px; line-height: 1.25; }
   .poster h3 { font-size: 22px; }
   .poster .actions { margin-top: 4px; }
+  .slate { margin-top: 12px; padding: 10px 14px; border-width: 6px; font-size: 15px; line-height: 1.3; }
+  .slate h3 { font-size: 22px; }
+  .order { flex: 1 1 100%; justify-content: space-between; gap: 8px; }
+  .slate .loyal { grid-template-columns: repeat(5, 23px); padding: 6px 7px; }
+  .slate .loyal i { width: 23px; height: 23px; }
+  .slate .solid { padding: 6px 16px; }
 }
 @media (prefers-color-scheme: dark) {
   .playing { --wall: #5a2636; }

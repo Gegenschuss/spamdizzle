@@ -12,7 +12,7 @@ const firm = one => one === null || typeof one === "object" && !Array.isArray(on
   Object.entries(one).every(([key, n]) => /^[a-z]{1,12}$/.test(key) && (plain(n) || Array.isArray(n) && n.length <= 99 && n.every(plain)));
 const RULES = {
   ...Object.fromEntries(Object.entries(MOST).map(([name, most]) => [name, n => whole(n, most)])), ...Object.fromEntries(SWITCHES.map(name => [name, on => typeof on === "boolean"])),
-  level: n => whole(n, MOST.level) && n > 0, stars: text => typeof text === "string" && /^[0-3]{0,120}$/.test(text), mails: few, lore: few, poems: few, firm,
+  level: n => whole(n, MOST.level) && n > 0, stars: text => typeof text === "string" && /^[0-3]{0,120}$/.test(text), mails: few, lore: few, poems: few, dish: some => Array.isArray(some) && some.length < 13 && some.every(n => whole(n, 1e7)), firm,
   spells: some => some && typeof some === "object" && !Array.isArray(some) && Object.keys(some).length < 20 && Object.entries(some).every(([name, n]) => /^[a-z]{1,10}$/.test(name) && whole(n, 99)),
   chapter: n => [-1, 0, 1, 2, 3].includes(n), ways: row([36, 36, 36, 12]), told: row(Array(5).fill(999)), endless: row(Array(4).fill(999)), fails: row(Array(4).fill(99)),
   best: rows => Array.isArray(rows) && rows.length <= 10 && rows.every(row => Array.isArray(row) && row.length === 3 && row.every((n, i) => whole(n, [1e7, 120, 1e6][i])) && row[1] > 0),

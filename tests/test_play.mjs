@@ -746,6 +746,75 @@ const tests = {
     assert.deepEqual(errors, []);
   },
   /** Nach der dritten Endlosrunde macht die Kantine auf. Die Beilage gilt, bis der Lauf zu Ende ist. */
+  /** Das Tagesgericht: eine Runde am Tag, für alle dieselbe, und nur der erste Teller zählt */
+  async dish_of_the_day() {
+    while (today() % 3) time += 24 * HOUR;   // jeden dritten Tag ist Dreierlei dran
+    const { game, peek } = await load(stand({ dish: [today() - 1, 2, 4000, ...Array(8).fill(3)], wins: 2 }));
+    const course = await import("../spamdizzle/static/chapters.js"), dish = await import("../spamdizzle/static/dish.js"), { level } = await import("../spamdizzle/static/match.js"), n = course.menu(today());
+    for (let day = 20000; day < 20100; day++) {
+      const n = course.menu(day), c = course.chapter(n);
+      assert.ok(course.dish(n) && !course.endless(n) && !course.boss(n) && c < 3 && course.place(n) > 6 && course.place(n) < 36 && course.place(n) % 12 && course.step(n) === course.place(n) && dish.named(day));
+      assert.ok(c === course.chapter(course.menu(day + 3)) && c !== course.chapter(course.menu(day + 1)));
+    }
+    for (const [one, other, best] of [[[], [], 0], [[5, 1, 9], [], 0], [[], [5, 1, 9], 1], [[5, 1, 9, 1], [6, 0, 9], 1], [[6, 3, 9, 1, 2], [6, 0, 9, 1], 0], [[6, 3, 9, 1], [6, 0, 9, 1, 1], 1]]) assert.equal(dish.fresher(one, other), [one, other][best]);
+    const full = { dish: [1, 0, 0] };
+    assert.deepEqual([2, 3, 1, 0, 3, 3, 3, 3, 3, 3].map((stars, i) => dish.serve(full, i + 2, stars, 100)), Array(10).fill(false));
+    assert.deepEqual([full.dish, dish.serve(full, 12, 2, 1e9), full.dish], [[11, 3, 100, 2, 3, 1, 3, 3, 3, 3, 3, 3], true, [12, 2, 1e7]]);
+
+    assert.equal(course.game(n), "match");
+    await game.enter();
+    const board = (await chooser()).querySelector(".slate");
+    assert.ok(board.textContent.includes(dish.named(today())) && board.querySelectorAll(".inked").length === 8);
+    byText("Bestellen").click();
+    await run(200);
+    assert.deepEqual([peek().run.number, card().querySelector("h2").textContent, peek().saved.chapter], [n, "Tagesgericht", 0]);
+    await start(peek);
+    const first = peek().match.cells.map(({ kind }) => kind).join("");
+    assert.deepEqual([peek().match.moves, peek().match.cells.some(({ power }) => power), spell("EXPUNGE").disabled], [level(course.step(n)).moves, false, true]);   // kein Sprengstoff aus der Siegesserie, keine Zauber
+    peek().run.lid.click();
+    assert.ok(card().hidden);   // auch kein Vorrat
+    const before = { ...peek().saved, spells: { ...peek().saved.spells } };
+    await win(peek);
+    await meal();
+    const { saved, run: now } = peek(), { score, stars } = { score: now.booked.score, stars: now.booked.now };
+    assert.deepEqual(saved.dish, [today(), stars, score, ...Array(8).fill(3), stars]);
+    assert.deepEqual([saved.wins, saved.stars, saved.ways, saved.best, saved.level, saved.spells], [before.wins, before.stars, before.ways, before.best, before.level, before.spells]);
+    assert.ok(card().querySelector("textarea").value.includes(dish.named(today())) && card().querySelectorAll(".inked").length === 9);
+    byText("Kopieren und angeben").click();
+    await run(50);
+    byText("Nachschlag").click();
+    await run(100);
+    await start(peek);
+    assert.equal(peek().match.cells.map(({ kind }) => kind).join(""), first);   // derselbe Teller
+    peek().match.moves = 1;
+    peek().match.goal.spam = 99;
+    swap(...peek().match.possible()[0]);
+    for (let i = 0; i < 900 && peek().run.fared !== "lost"; i++) await run(33);
+    await run(100);
+    assert.deepEqual([card().querySelector("h2").textContent, card().querySelector("textarea") ?? null, saved.dish.length], ["Teller nicht leer", null, 12]);
+    byText("Andere Spiele").click();
+    assert.ok((await posters()).querySelector(".slate").textContent.includes("Heute schon verputzt"));
+    sheet().close();
+    await run(100);
+
+    time += 72 * HOUR;   // drei Tage später gibt es wieder Dreierlei, und die Karte wird voll
+    peek().saved.day = today();
+    await chooser();
+    byText("Bestellen").click();
+    await run(200);
+    await start(peek);
+    const many = Object.values(saved.spells).reduce((sum, one) => sum + one, 0);
+    await win(peek);
+    await meal();
+    assert.deepEqual([saved.dish.length, Object.values(saved.spells).reduce((sum, one) => sum + one, 0) - many, card().querySelectorAll(".inked").length], [3, 3, 10]);
+    byText("Weiter fressen").click();
+    await run(100);
+    assert.equal(peek().run.number, 33);
+    time -= 72 * HOUR;
+    game.leave();
+    await run(50);
+    assert.deepEqual(errors, []);
+  },
   async canteen() {
     const { game, peek } = await load(stand({ ways: [36, 0, 0, 0], level: 37, stars: "3".repeat(36), endless: [2, 0, 0, 0] })), { SIDES, menu } = await import("../spamdizzle/static/canteen.js"), { supply } = await import("../spamdizzle/static/match.js");
     for (const name of Object.keys(SIDES)) for (let i = 0; i < 50; i++) { const two = menu(name); assert.ok(new Set(two).size === 2 && two.every(key => SIDES[name][key].length === 3)); }

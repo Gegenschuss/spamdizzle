@@ -42,6 +42,7 @@ export class Node extends Events {
   getBoundingClientRect() { if (!this.shown()) return { left: 0, top: 0, width: 0, height: 0 }; return this.id === "field" ? { left: 100, top: 50, width: 480, height: 480 } : { left: 10, top: 10, width: 40, height: 40 }; }
   focus() { if (this.shown()) document.activeElement = this; }
   animate() {}
+  select() {}
   setPointerCapture() {}
   scrollIntoView() {}
   replaceWith(node) { const { parentNode } = this, at = parentNode.childNodes.indexOf(this); node.remove(); parentNode.childNodes[at] = node; node.parentNode = parentNode; this.parentNode = null; }
