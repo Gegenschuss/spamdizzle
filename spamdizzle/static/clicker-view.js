@@ -1,7 +1,7 @@
 // Klickbetrug auf dem Bildschirm: die Firma, die angebissen wird, das Regal mit Helfern und Ausbauten und alles, was dazwischenfunkt. Das Gewimmel macht clicker-crowd.js.
 
-import { ART, CREAM, INK, LETTER, paint, sheet } from "./art.js";
-import { FLOORS, HIGH, HOME, LAST, PACTS, PERKS, SHOWS, SINCE, SPELLS, STAFF, STARS, TIERS, WIDE, Works } from "./clicker.js";
+import { ART, BOWL, CREAM, INK, LETTER, paint, sheet } from "./art.js";
+import { FLOORS, HIGH, HOME, LAST, PACTS, PERKS, SHOWS, SINCE, SOUP, SPELLS, STAFF, STARS, TIERS, WIDE, Works } from "./clicker.js";
 import { Crowd, FLOOR } from "./clicker-crowd.js";
 import { ALL, AWAY, BROKE, BUILT, EFFECT, FAKES, GEAR, GIFT, GOLD, GOLDEN, LINES, MEMO, MISSED, NEWS, PACT, PARTY, PERK, PLEAS, SIGNS, TIN, TROUPE, WHITE, WOOD, digits, firmOf, portrait, ruleOf, short, unit } from "./clicker-firms.js";
 import { el, number, plural, t } from "./core.js";
@@ -95,6 +95,7 @@ export async function play(stage, k, g) {
 
   // --- Was fliegt und leuchtet ---
   let words = [], clock = 0, shake = 0, squash = 0, stab = 0, mouth = 0, glad = 0, sad = 0, shown = 0, chatter = -9, told = "", memoOff = 0, later = null, keyed = false, numberAt = 0, heardAt = 0, boomAt = 0, pushed = null, rain = 0, slow = 16, amount = 1;
+  let loot = "";   // der Buchstabe, der gerade weggetragen wird
   let slide = 1, gone = 0, halt = 0, stored = 0, finished = false, left = false, vote = null;   // wie weit die Firma hereingerutscht ist, wie lange noch Trümmer statt Firma, wie viele Karten und Szenen offen sind
   const say = (kind, sure = false) => { if (!sure && clock - chatter < 7) return; chatter = clock; g.say(g.some(LINES[kind])); };
   /** Viele kleine Treffer klingen wie einer, höchstens zwölf je Sekunde */
@@ -140,6 +141,12 @@ export async function play(stage, k, g) {
       if (kind === "shred") { crowd.glitter(one.x, one.y, 24); word(one.x, one.y, t("Geschreddert"), { size: 28 }); }
       if (kind === "letter") { noise.refuse(); sad = 1.6; word(one.x, one.y - 20, t("Das war Omas Brief!"), { size: 34, fill: OUCH, long: 1.4 }); say("letter", true); }
       if (kind === "post") { noise.letter(true); glad = 1; word(WIDE / 2, 200, t("Oma hat Geld beigelegt"), { size: 32, fill: HAPPY, long: 1.3 }); say("post"); }
+      if (kind === "caught") { noise.pick(); noise.magic(); glad = 1.2; g.nibble?.(w.soup); crowd.glitter(one.x, one.y, 24); word(one.x, one.y - 40, "+" + short(one.much), { size: 34, fill: HAPPY, long: 1.2 }); word(one.x, one.y - 6, t("Finderlohn!"), { size: 26, long: 1.2 }); }
+      if (kind === "soup") {
+        noise.burp();
+        if (!one.full) { word(WIDE / 2, 400, t("Ab in die Suppe: {0} von {1}", w.soup, SOUP), { size: 28, fill: GOLD, long: 1.2 }); say("soup"); }
+        else { g.nibble?.(SOUP); noise.cheer(2); glad = 2; shake = calm ? 0 : .8; crowd.glitter(WIDE / 2, 250, 70, 1.6); g.shout(t("Suppe ist fertig!"), GOLD); say("cooked", true); }
+      }
       if (kind === "show") { const [title, how, , shapes] = PARTY[one.name]; noise.alarm(); shake = calm ? 0 : 1; g.shout(title, GOLD); voice.textContent = `${title} ${how}`; note(how, 5, title); later = null; picture("prop" + one.name, 92, shapes); }
       if (kind === "prop") { noise.pick(); mouth = .18; crowd.glitter(one.x, one.y, 10, .7); if (one.got % (w.show?.way === "rush" ? 5 : 1) === 0) word(one.x, one.y - 30, `${one.got}/${SHOWS[one.name][1]}`, { size: 30, fill: GOLD }); if (w.show?.way === "rush" || one.name === "calendar") sheetsOff.push({ x: one.x, y: one.y, vx: rand(-190, 190), vy: rand(-380, -200), turn: rand(-5, 5), age: 0 }); }
       if (kind === "shown") {
@@ -147,7 +154,7 @@ export async function play(stage, k, g) {
         if (one.won) { noise.cheer(2); glad = 2; crowd.glitter(WIDE / 2, 250, 70, 1.6); shake = calm ? 0 : .8; word(WIDE / 2, 230, t("Alle erwischt!"), { size: 52, fill: GOLD, long: 1.6, rise: 20 }); word(WIDE / 2, 288, "+" + short(one.much), { size: 34, fill: HAPPY, long: 1.6, rise: 20 }); }
         voice.textContent = words; if (one.won || one.got) note(words, 4, PARTY[one.name][0]);
       }
-      if (kind === "spawn" && one.what !== "prop") { if (one.what === "letter") { noise.letter(false); voice.textContent = t("Omas Brief kommt, loslassen"); } else voice.textContent = one.what === "fake" ? t("Köder mit Sternchen: {0}", text(FAKES, one)) : t("Köder: {0}", text(GOLDEN, one)); }
+      if (kind === "spawn" && one.what !== "prop") { if (one.what === "thief") { loot = g.nibble?.(w.soup + 1) || "D"; noise.shuffle(); voice.textContent = t("Ein Praktikant klaut einen Buchstaben"); } else if (one.what === "letter") { noise.letter(false); voice.textContent = t("Omas Brief kommt, loslassen"); } else voice.textContent = one.what === "fake" ? t("Köder mit Sternchen: {0}", text(FAKES, one)) : t("Köder: {0}", text(GOLDEN, one)); }
       if (kind === "memo") { note(MEMO[one.trick].replace("{0}", GEAR[STAFF[one.who]][0]), 4); noise.letter(true); }
       if (kind === "strike") { noise.alarm(); memo.hidden = true; obstacle(one); }
       if (kind === "over") obstacle();
@@ -299,7 +306,8 @@ export async function play(stage, k, g) {
     act(() => w.bankrupt()); prices(); store();
   }
   /** Der Rahmen drosselt selbst. Sterne gibt es, sobald alle zwölf weg sind. */
-  const store = () => { stored = clock; const firm = w.save(Date.now()); if (w.won) g.store?.(firm, w.medal); else g.store?.(firm); };
+  const early = from > Date.now() && from - Date.now() < 864e5 ? from : 0;   // Wer die Uhr zurückdreht, bekommt die Zeit nicht zweimal
+  const store = () => { stored = clock; const firm = w.save(Math.max(Date.now(), early)); if (w.won) g.store?.(firm, w.medal); else g.store?.(firm); };
   /** So viele Sekunden ist das her. Uhr zurückgestellt oder Unsinn: null */
   const since = at => { const past = (Date.now() - at) / 1000; return at > 0 && past > 0 ? past : 0; };
   const span = seconds => seconds < 5400 ? plural(Math.max(1, Math.round(seconds / 60)), "Minute", "Minuten") : plural(Math.round(seconds / 3600), "Stunde", "Stunden");
@@ -395,6 +403,14 @@ export async function play(stage, k, g) {
     ctx.beginPath(); ctx.roundRect(-wide / 2, -high / 2, wide, high, 5); ctx.fillStyle = WHITE; ctx.fill(); ctx.lineWidth = 4; ctx.stroke();
     ctx.fillStyle = INK; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(words, 0, 1, wide - 12); ctx.restore();
   }
+  /** Rennt mit einem Buchstaben aus dem Titel zu Oma */
+  function thief({ x, y, vx, age }) {
+    const hop = calm ? 0 : Math.abs(Math.sin(age * 11)) * 12, mark = tag(loot, 66, GOLD);
+    ctx.save(); ctx.translate(x, y - hop);
+    ctx.beginPath(); ctx.arc(0, -14, 58, 0, 7); ctx.fillStyle = "#ffffffaa"; ctx.fill();
+    ctx.drawImage(mark, -mark.w / 2, -mark.h - 4, mark.w, mark.h);
+    ctx.scale(vx > 0 ? 1 : -1, 1); ctx.drawImage(picture("thief", 64, GEAR.intern[2]), -32, -20, 64, 64); ctx.restore();
+  }
   function draw(dt) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(backdrop, 0, 0);
@@ -424,6 +440,7 @@ export async function play(stage, k, g) {
     if (!gone && slide > .9) link();
     for (const one of w.things) {
       if (one.kind === "prop") { prop(one); continue; }
+      if (one.kind === "thief") { thief(one); continue; }
       if (one.kind !== "letter") { banner(one); continue; }
       ctx.save(); ctx.translate(one.x, one.y + (calm ? 0 : Math.sin(one.age * 4) * 7)); if (!calm) ctx.rotate(Math.sin(one.age * 5) * .12); ctx.beginPath(); ctx.arc(0, 0, 56, 0, 7); ctx.fillStyle = "#ffffffaa"; ctx.fill(); ctx.drawImage(picture("letter", 96, LETTER), -48, -48, 96, 96); ctx.restore();
     }
@@ -441,6 +458,7 @@ export async function play(stage, k, g) {
     ctx.beginPath(); ctx.arc(558, 42, 36, 0, 7); ctx.fillStyle = INK; ctx.fill(); ctx.beginPath(); ctx.arc(558, 42, 31, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, (w.firm - 1 + w.done) / LAST)); ctx.strokeStyle = GOLD; ctx.lineWidth = 6; ctx.stroke();
     write(w.won ? "✓" : `${w.firm}/${LAST}`, 558, 43, 22, WHITE, .5, 54);
     w.pact.forEach((one, i) => { if (one) { const name = PACTS[one - 1]; ctx.drawImage(picture("pact" + name, 40, PACT[name][2]), 562, 124 + i * 36, 30, 30); } });
+    if (w.soup) { ctx.drawImage(picture("bowl", 40, BOWL), 562, 232, 30, 30); write(String(w.soup), 577, 266, 17, CREAM); }
     if (w.mails) { ctx.drawImage(picture("tin", 34, [["M20 20H80V84H20Z", GOLD], ...TIN.slice(1)]), 562, 84, 34, 34); write(short(w.mails), 562, 102, 20, GOLD, 1, 90); }
     const now = !gone && slide > .9 && status();
     if (now) { ctx.fillStyle = "#3b0a18dd"; ctx.fillRect(0, BAR - 15, WIDE, 30); const size = Math.min(26, 19 * small); ctx.font = `600 ${size}px Barlow, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = now[1]; ctx.fillText(now[0], WIDE / 2, BAR + 1, WIDE - 16); }
@@ -526,6 +544,7 @@ export async function play(stage, k, g) {
     const open = async () => {
       busy = true;
       await 0;   // was der Rahmen gesammelt hat, kommt gleich nach dem Anmelden
+      if (early - Date.now() > 6e5) g.say(t("Deine Uhr läuft rückwärts. Bei Oma ist das seit 1978 so."));
       if (from || w.sum) await welcome(since(from), mails); else { await scene(); if (!left) await hello(); if (!left) say("start", true); if (mails) feed(mails); }
       mails = 0; if (!left) await scene();
       await meet();
@@ -533,6 +552,7 @@ export async function play(stage, k, g) {
       busy = false; if (!w.sum) introduce();
     };
     open();
+    g.nibble?.(w.soup);
     g.fed?.(n => { if (busy || halt) mails += n; else feed(n); return 0; });   // erst jetzt: Was schon wartet, gehört auf die Karte „Während du weg warst“
     let last = 0, seen = Date.now(), owed = 0;
     const tick = now => {
@@ -570,7 +590,7 @@ export async function play(stage, k, g) {
   });
   left = true;
   cancelAnimationFrame(frame); if (done) { show(); store(); }
-  watch?.disconnect(); for (const off of undo) off(); drawing++; root.remove(); sheets.clear(); tags.clear(); soon = null;
+  watch?.disconnect(); for (const off of undo) off(); g.nibble?.(0); drawing++; root.remove(); sheets.clear(); tags.clear(); soon = null;
   if (!done) return null;
   const minutes = Math.round(w.time / 60);
   return { won: true, stars: w.medal, score: w.score, lines: [t("Zwölf Firmen in {0} Minuten, mit {1} Helfern auf der Lohnliste.", number.format(minutes), number.format(w.many)), t("Macht zusammen {0} {1}. Der Automat nimmt nur einzeln an.", digits(w.sum), unit(w.sum)), w.runs ? t("Insolvenzen bisher: {0}. Das Gericht grüßt mit Vornamen.", number.format(w.runs)) : t("Wer jetzt weitermacht, kann Insolvenz anmelden und noch einmal schneller pleitegehen lassen.")] };

@@ -1831,6 +1831,12 @@ async function shift() {
 }
 /** Das Finale: ein einziges Level, das bleibt. Der Betrieb kommt aus dem Spielstand und geht laufend dorthin zurück, gespeichert wird alle Viertelminute,
  * bei jeder Pleite und beim Gehen. Verlieren kann hier niemand. */
+/** Im Finale holt sich Oma den Titel in die Suppe: n von neun Portionen Buchstaben fehlen -> was zuletzt wegkam */
+function nibble(n) {
+  const word = t("Dosenrausch"), mixed = i => (i * 7 + 3) % 13, order = [...word].flatMap((one, i) => one === " " ? [] : i).sort((a, b) => mixed(a) - mixed(b)), many = order.length, till = Math.ceil(many * n / 9), gone = new Set(order.slice(0, till));
+  $("view-spiel").querySelector("h1").replaceChildren(...[...word].map((one, i) => gone.has(i) ? el("span", { className: "nibbled", textContent: one }) : one));
+  return order.slice(Math.ceil(many * Math.max(0, n - 1) / 9), till).map(i => word[i].toUpperCase()).join("");
+}
 async function business() {
   harvest();   // was inzwischen gefressen wurde, zählt gleich im Betrieb, nicht noch einmal mittendrin
   const c = course.MASH, here = run, mine = saved, halt = new AbortController(), eaten = () => state.overview.total.eaten, gone = () => run !== here || here.halt !== halt, waiting = Math.max(0, eaten() - (saved.firm?.eaten ?? eaten()));
@@ -1838,7 +1844,7 @@ async function business() {
   Object.assign(run, { started: true, going: true, busy: false, few: 0, halt });
   const out = await arcade.round(run.tray, run.other, 1, {
     ...lend(gone), firm: saved.firm, stars: [...saved.stars.slice(0, course.first(c) - 1)].reduce((sum, one) => sum + Number(one), 0),
-    fed: take => { here.fed = many => { take(many); return 0; }; if (waiting) take(waiting); },
+    fed: take => { here.fed = many => { take(many); return 0; }; if (waiting) take(waiting); }, nibble,
     /** rated: Sind alle zwölf pleite, wie viele Sterne es dafür gibt */
     store: (firm, rated = 0) => {
       if (saved !== mine) return;

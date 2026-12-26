@@ -1,13 +1,13 @@
 // Die Kantine: Im Endlosmodus gibt es nach jeder dritten Runde eine Beilage. Sie gilt bis zum Ende des Laufs, und dieselbe darf mehrmals auf den Teller.
 
-import { CREAM, INK, LETTER } from "./art.js";
+import { BOWL, CREAM, INK, LETTER } from "./art.js";
 import { t } from "./core.js";
 
 const GOLD = "#ffd21f", RED = "#e0304f", STEEL = "#dfe8ec", BROWN = "#a8653a";
 /** Was es zu jedem Spiel gibt: Name, was es bringt, Zeichen. Was es bewirkt, steht in game.js (Dreierlei), belt.js und cannon.js. */
 export const SIDES = {
   match: {
-    soup: [t("Kelle Suppe"), t("Sofort sechs Züge, danach in jeder Runde einer mehr."), [["M8 44H92Q90 84 50 86Q10 84 8 44Z", RED], ["M8 44Q50 60 92 44Q50 32 8 44Z", GOLD], ["M34 28Q28 20 34 10M52 28Q46 20 52 10M70 28Q64 20 70 10", "", INK, 5]]],
+    soup: [t("Kelle Suppe"), t("Sofort sechs Züge, danach in jeder Runde einer mehr."), BOWL],
     pad: [t("Zweites Stempelkissen"), t("FILTER geht in jeder Runde einmal öfter."), [["M10 60H90V86H10Z", BROWN], ["M18 52H82V66H18Z", RED], ["M36 34H64L68 52H32Z", STEEL], ["M50 6A13 13 0 1 1 49.900 6Z", BROWN]]],
     spice: [t("Gewürzregal"), t("Zwei Zauber mehr in diesem Lauf. Einen davon gibt es gleich dazu."), [["M28 30H72V90H28Z", CREAM], ["M24 12H76V32H24Z", RED], ["M38 21h.1M50 21h.1M62 21h.1", "", INK, 7], ["M50 44L55 56L68 57L58 65L61 78L50 71L39 78L42 65L32 57L45 56Z", GOLD, INK, 4]]],
     crust: [t("Knusperkruste"), t("Jede Runde beginnt mit zwei Sprengteilen auf dem Brett."), [["M46 34A30 30 0 1 1 45.900 34Z", "#5a4a5e"], ["M62 36L72 24Q80 16 88 24", "", INK, 6], ["M88 24h.1", "", GOLD, 14], ["M32 56Q36 48 44 46", "", CREAM, 6]]],

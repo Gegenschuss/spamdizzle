@@ -7,6 +7,7 @@ import { dice } from "./match.js";
 export const SHAPE = {
   v: [1, 1, true], at: [0, 1e14, true], runs: [0, 1e6, true], sum: [0, 1e30], money: [0, 1e30],   // Fassung, wann gespeichert (Millisekunden), Insolvenzen, je verdient, Pfand
   firm: [1, 13, true], part: [0, 1], time: [0, 1e9], first: [0, 1e9], scene: [0, 12, true], auto: [0, 1, true], mails: [0, 1e9, true],   // welche Firma, wie viel davon schon weg ist, gespielte Sekunden in dieser Runde, und wie viele es beim ersten Durchspielen waren, gezeigte Szenen, Prokurist an, echter Spam
+  soup: [0, 9, true],   // so viele Buchstaben schwimmen in Omas Suppe
   ready: [0, 220, false, 3], pact: [0, 8, true, 3],   // so lange ruhen die Zauber noch, und welche Vereinbarungen gelten, siehe PACTS (0: noch keine)
   staff: [0, 1000, true, 13], tier: [0, 4, true, 13], extra: [0, 1, true, 17],   // Helfer je Sorte, ihre Ausbaustufe, sonstige Ausbauten
 };
@@ -30,13 +31,13 @@ export const GIFTS = { cannon: 9, viking: 14, three: 21 };
 export const EXTRA = [["fork", 1, 1], ["fork", 2, 4], ["fork", 3, 7], ["fork", 4, 10], ["self", 1, 2], ["self", 2, 5], ["self", 3, 9], ["gold", 1, 3], ["gold", 2, 8], ["all", 1, 2], ["all", 2, 3], ["all", 3, 5], ["all", 4, 6], ["all", 5, 8], ["all", 6, 9], ["all", 7, 11], ["all", 8, 12]];
 const DEAR = { fork: 5, self: 8, gold: 10, all: 14 }, ALL = 1.2, STALE = .15;   // so viele Stück der neuesten Sorte kostet das, so viel bringt jeder „all“, und auf so viel fällt der Preis eines Ladenhüters
 /** Die zwölf Firmen: Name, was sie aushalten, Hausregel. Der Name einer Sorte heißt, dass die hier dreimal so viel schafft. 4, 8 und 12 sind Endgegner. Danach kommt nur noch das Gericht. */
-export const FIRMS = [["box", 6e4, ""], ["boss", 3.4e6, "oma"], ["customs", 3e7, "toll"], ["return", 4e8, "shred"], ["support", 5.9e9, "call"], ["bank", 2.8e10, "course"], ["pyramid", 4.3e11, "pyramid"], ["calendar", 3.2e12, "week"], ["giant", 2.1e13, "memory"], ["copier", 5.9e13, "copies"], ["palace", 2.8e14, "sale"], ["rear", 2.4e15, "hole"], ["court", 1e18, ""]];
+export const FIRMS = [["box", 6e4, ""], ["boss", 3.4e6, "oma"], ["customs", 3e7, "toll"], ["return", 4e8, "shred"], ["support", 5.9e9, "call"], ["bank", 2.8e10, "course"], ["pyramid", 4.3e11, "pyramid"], ["calendar", 3.2e12, "week"], ["giant", 2.1e13, "memory"], ["copier", 5.9e13, "copies"], ["palace", 3.2e14, "sale"], ["rear", 2.4e15, "hole"], ["court", 1e18, ""]];
 export const FLOORS = 5, BOSS = 4, LAST = 12;
 /** In wie vielen Sekunden es zwei und drei Sterne gibt, und bei wie vielen Kalorien sie deshalb am Balken stehen */
 const QUICK = [5400, 3300], worth = seconds => 12000 - seconds * .6;
 export const STARS = QUICK.map(worth);
 /** Ab welcher Firma es was gibt */
-export const SINCE = { gold: 1, letter: 2, IDLE: 2, cookie: 3, many: 3, EXPUNGE: 5, fake: 5, captcha: 6, SEARCH: 7, price: 8, decoy: 9 };
+export const SINCE = { gold: 1, letter: 2, IDLE: 2, cookie: 3, many: 3, EXPUNGE: 5, fake: 5, captcha: 6, SEARCH: 7, price: 8, decoy: 9, soup: 10 };
 /** Was die ersten Insolvenzen freischalten */
 export const PERKS = { clerk: 1, twice: 2, card: 3 }, HARD = 6, SOONER = 8;   // Prokurist, zwei Hausregeln je Firma, eine neue Sorte, und von dieser Firma an steht jede eine Firma früher im Regal. Ab der sechsten halten die Firmen jedes Mal mehr aus
 export const SPELLS = ["IDLE", "EXPUNGE", "SEARCH"], REST = [200, 200, 220];   // so viele Sekunden, bis sie wieder gehen
@@ -45,6 +46,9 @@ export const SPELLS = ["IDLE", "EXPUNGE", "SEARCH"], REST = [200, 200, 220];   /
  * home: Weggehen bringt den vollen Ertrag, und Zauber ruhen kürzer. messy: Der Trümmerhaufen bringt mehr und hält länger. party: Ereignisse und Schikanen bringen mehr. */
 export const PACTS = ["grans", "fresh", "bulk", "hand", "front", "home", "messy", "party"], MEET = 3;
 const GRANS = [.003, 100], FRESH = 1.4, BULK = .65, HAND = 1.7, FRONT = .4, HOMELY = .4, MESSY = .45, PARTIES = 2.5;   // so gewählt, dass jede beim mittleren Testspieler ungefähr gleich viel Zeit spart
+/** Buchstabensuppe: Praktikanten tragen den Titel des Spiels Buchstabe für Buchstabe zu Oma. So viele gehen hinein, um so viel wird mit jedem alles schneller, und so viele Sekunden Ertrag ist ein erwischter Dieb wert */
+export const SOUP = 9;
+const SPOON = .02, FOUND = 8;
 const TRICKS = { cookie: 14, captcha: 16, decoy: 14, price: 18 }, WARN = 4, AGAIN = 60, PRIZE = 3;   // Schikanen und wie lange sie dauern. Jede geht von allein vorbei, keine hält die Klicks auf. Wer sie wegräumt, bekommt so viele Sekunden Ertrag
 /** Großereignisse zum Mitmachen, zweimal je Firma: was zu tun ist, wie oft. pop: taucht auf und verschwindet. fall: fliegt im Bogen heraus. swarm: rennt vorbei. rush: die Firma selbst, so schnell es geht */
 export const SHOWS = { support: ["pop", 10], bank: ["fall", 12], pyramid: ["swarm", 10], calendar: ["rush", 55], giant: ["pop", 12], copier: ["fall", 14], palace: ["swarm", 12], rear: ["fall", 14] };
@@ -59,7 +63,7 @@ export class Works {
     const { part, ...old } = sane(saved) || sane({ v: 1 });
     Object.assign(this, old, { random: dice(seed), stars: Math.max(0, Math.min(324, Number(stars) || 0)), calm, events: [] });
     this.eaten = this.whole * part;
-    Object.assign(this, { at: null, aim: [HOME[0], HOME[1] + 60], steered: -9, held: false, coast: 0, wait: 0, lick: 1, last: -1, clock: 0, spot: [...HOME], link: [...HOME], angle: this.random() * 6, things: [], ids: 0, nextGold: 14, nextFake: 70, nextLetter: 40, nextMemo: 40, nextBuy: 1, heap: 0, turbo: 0, idle: 0, leak: 0, frenzy: 0, rested: 0, hits: [], block: null, memo: null, dull: null, show: null, due: false, trick: "", waiting: null, copies: 0, bought: -99, shown: {}, gift: Object.fromEntries(Object.entries(GIFTS).map(([name, every]) => [name, every * .4])) });
+    Object.assign(this, { at: null, aim: [HOME[0], HOME[1] + 60], steered: -9, held: false, coast: 0, wait: 0, lick: 1, last: -1, clock: 0, spot: [...HOME], link: [...HOME], angle: this.random() * 6, things: [], ids: 0, nextGold: 14, nextFake: 70, nextLetter: 40, nextThief: 9, nextMemo: 40, nextBuy: 1, heap: 0, turbo: 0, idle: 0, leak: 0, frenzy: 0, rested: 0, hits: [], block: null, memo: null, dull: null, show: null, due: false, trick: "", waiting: null, copies: 0, bought: -99, shown: {}, gift: Object.fromEntries(Object.entries(GIFTS).map(([name, every]) => [name, every * .4])) });
   }
   tell(kind, more = {}) { this.events.push({ ...more, kind }); }
   /** Zum Wegspeichern */
@@ -100,7 +104,7 @@ export class Works {
   /** Wie viele sonstige Ausbauten dieser Art stehen */
   grown(kind) { return EXTRA.reduce((sum, one, id) => sum + (one[0] === kind ? this.extra[id] : 0), 0); }
   /** Was dauerhaft gilt */
-  get bonus() { return (1 + .003 * this.stars) * (1 + this.runs) * ALL ** this.grown("all") * (this.agreed("grans") ? 1 + GRANS[0] * Math.min(GRANS[1], this.staff[0]) : 1); }
+  get bonus() { return (1 + SPOON * this.soup) * (1 + .003 * this.stars) * (1 + this.runs) * ALL ** this.grown("all") * (this.agreed("grans") ? 1 + GRANS[0] * Math.min(GRANS[1], this.staff[0]) : 1); }
   /** Was nur gerade gilt */
   get boost() { return (this.turbo > 0 ? 3 : 1) * (this.idle > 0 ? 2 : 1) * (this.frenzy > 0 ? 2 : 1) * (this.last_ ? LASTFLOOR : 1) * (this.leak > 0 ? .5 : 1) * (1 + (this.agreed("messy") ? MESSY : HEAP) * this.heap); }
   /** So viele Sorten gibt es: jede Firma bringt eine neue, die zweite kommt schon nach der ersten Etage */
@@ -326,6 +330,7 @@ export class Works {
     if (one.kind === "fake") this.leak = 8;
     if (one.kind === "letter") this.pile(-.5);
     if (one.kind === "prop") { this.catch_(one); return; }
+    if (one.kind === "thief") { const much = this.flow * FOUND * this.treat; this.tell("caught", { ...one, much }); this.earn(much); return; }
     this.tell(one.kind, one);
   }
   /** Mit der Taste S: die älteste echte Schlagzeile */
@@ -346,6 +351,10 @@ export class Works {
       this.spawn("letter", { x: way > 0 ? -50 : WIDE + 50, y: HOME[1] - 40 + this.random() * 80, vx: way * 130, wide: 40, high: 36 });
       this.nextLetter = this.clock + 55 + this.random() * 30;
     }
+    if (this.clock > this.nextThief) {
+      if (this.firm >= SINCE.soup && this.soup < SOUP && !this.show) { const way = this.random() < .5 ? 1 : -1; this.spawn("thief", { x: way > 0 ? -50 : WIDE + 50, y: 446, vx: way * 125, wide: 44, high: 46 }); }
+      this.nextThief = this.clock + 22 + this.random() * 10;
+    }
     for (const one of this.things) {
       one.age += dt;
       one.x += one.vx * dt;
@@ -360,6 +369,11 @@ export class Works {
       if (one.gone || !(one.vx > 0 ? one.x > WIDE + 140 : one.x < -140)) continue;
       one.gone = true;
       if (one.kind === "letter") { const much = this.flow * PRIZE * this.treat; this.tell("post", { ...one, much }); this.earn(much); }
+      if (one.kind === "thief") {
+        this.soup++;
+        this.tell("soup", { x: one.x, full: this.soup === SOUP });
+        if (this.soup === SOUP) { this.turbo = Math.max(this.turbo, 10); this.pile(.5); }
+      }
     }
     this.things = this.things.filter(one => !one.gone);
   }

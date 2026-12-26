@@ -13,6 +13,7 @@ export const ART = [
 ];
 export const MAIL = [["M9 26H91V80H9Z", "#fff"], ["M9 26L50 60L91 26Z", "#ffd9df"], ["M27 57L42 62M73 57L58 62", "", INK, 6], ["M36 68h.1M64 68h.1", "", INK, 8]];
 /** Erwünschte Post, zum Beispiel Omas Brief */
+export const BOWL = [["M8 44H92Q90 84 50 86Q10 84 8 44Z", "#e0304f"], ["M8 44Q50 60 92 44Q50 32 8 44Z", "#ffd21f"], ["M34 28Q28 20 34 10M52 28Q46 20 52 10M70 28Q64 20 70 10", "", INK, 5]];   // Suppe, für Kantine und Finale
 export const LETTER = [["M9 26H91V80H9Z", "#fff"], ["M9 26L50 60L91 26Z", "#d5f0e2"], ["M50 80Q32 67 37 58Q44 51 50 60Q56 51 63 58Q68 67 50 80Z", "#2fb36a", INK, 4]];
 /** Unverdauliches, siehe SOLID in match.js: Gummiente, Schlüssel, Löffel, Fernbedienung */
 export const STUFF = [

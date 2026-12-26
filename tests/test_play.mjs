@@ -822,6 +822,11 @@ const tests = {
     assert.deepEqual([title(), peek().run.title.textContent, peek().run.other, document.documentElement.classList.contains("mash")], ["Firma 1 von 12", "Klickbetrug: Firma 1", "clicker", true]);
     const one = await work("Los geht’s"), firm = globalThis.act.last = { v: 1, sum: 500, firm: 1, runs: 0, staff: [3, 0] };
     assert.deepEqual([one.g.firm, one.g.stars, one.g.paused()], [null, 321, false]);
+    // Buchstabensuppe: Der Titel verschwindet Portion für Portion und kommt wieder
+    const name = document.getElementById("view-spiel").querySelector("h1"), holes = () => name.querySelectorAll(".nibbled").length, stolen = [];
+    for (let n = 1; n <= 9; n++) stolen.push(one.g.nibble(n));
+    assert.deepEqual([stolen.every(Boolean), [...stolen.join("")].sort().join(""), holes(), name.textContent], [true, [..."DOSENRAUSCH"].sort().join(""), 11, "Dosenrausch"]);
+    one.g.nibble(0); assert.deepEqual([holes(), name.textContent], [0, "Dosenrausch"]);
     // Drei Minuten Arbeit sind höchstens zwölf Speicherungen, eine Pleite zählt sofort
     const { rev = 0 } = kept();
     for (let i = 0; i < 60; i++) { one.g.store({ ...firm, sum: 500 + i }); await run(100); }

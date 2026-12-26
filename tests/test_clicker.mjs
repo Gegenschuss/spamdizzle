@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { $, clock, errors, fireWindow, load, run, waitingFrames, windowListeners } from "./stage.mjs";
 
-const { EXTRA, FIRMS, FLOORS, HARD, HOME, LAST, PACTS, SHAPE, SHOWS, SINCE, SPELLS, STAFF, TIERS, Works, sane } = await import("../spamdizzle/static/clicker.js");
+const { EXTRA, FIRMS, FLOORS, HARD, HOME, LAST, PACTS, SHAPE, SHOWS, SINCE, SOUP, SPELLS, STAFF, TIERS, Works, sane } = await import("../spamdizzle/static/clicker.js");
 const HOUR = 3600, near = (a, b, why) => assert.ok(Math.abs(a - b) <= Math.abs(b) * 1e-9 + 1e-6, `${why}: ${a} statt ${b}`);
 const minimal = n => () => (n = (n * 16807) % 2147483647) / 2147483647;
 /** Spielt, bis firms Firmen pleite sind. own: Klickt der Bot auch selbst? greedy: kauft immer das Teuerste, was gerade geht */
@@ -208,6 +208,16 @@ const TESTS = {
     const choices = () => v.card()?.querySelectorAll(".clicker-pact"); assert.equal(choices().length, 2); choices()[1].click(); await run(100);
     assert.equal(v.last().pact.filter(Boolean).length, 1); assert.equal(choices().length, 2, "die zweite Versammlung wird nachgeholt");
     await run(33000); assert.equal(v.card(), null); assert.equal(v.last().pact.filter(Boolean).length, 2); v.halt.abort(); await run(50); v.gone();
+  },
+  alphabet_soup() {   // ab Firma 10: Wer die Diebe laufen lässt, wird schneller, wer sie erwischt, bekommt Finderlohn. Neun gehen hinein, nach der Insolvenz ist der Topf leer.
+    const run = (w, seconds, grab) => { const heard = {}; for (let i = 0; i < seconds * 10; i++) { for (const { kind } of w.step(.1)) heard[kind] = (heard[kind] || 0) + 1; if (w.waiting) w.finish(1); const one = w.things.find(({ kind }) => kind === "thief"); if (grab && one?.age > 1) w.grab(one); w.eaten = Math.min(w.eaten, w.whole * .5); } return heard; };
+    const early = middle({ firm: 9, part: .1 }); assert.ok(!run(early, 200).soup && !early.soup);
+    const w = middle({ firm: 10, part: .1 }), before = w.bonus, heard = run(w, 600); assert.deepEqual([w.soup, heard.soup, heard.caught], [SOUP, SOUP, undefined]); assert.ok(Math.abs(w.bonus / before - 1.18) < .001, w.bonus / before);
+    const strict = middle({ firm: 10, part: .1 }), found = run(strict, 300, true); assert.ok(strict.soup === 0 && found.caught > 5);
+    assert.equal(new Works({ saved: JSON.parse(JSON.stringify(w.save(1))) }).soup, SOUP); w.firm = 13; assert.ok(w.bankrupt()); assert.equal(w.soup, 0);
+  },
+  async clock_turned_back() {   // Uhr vor, Uhr zurück: Die Zeit gibt es nur einmal, aber eine einmal völlig falsche Uhr sperrt nichts
+    for (const [ahead, kept] of [[7 * 36e5, true], [40 * 864e5, false]]) { const at = Date.now() + ahead, v = await visit({ firm: { ...middle({ firm: 7 }).save(at), scene: 12 } }); await run(5000); assert.equal(v.last().at === at, kept); v.halt.abort(); await run(50); v.gone(); }
   },
   link_streak() {   // fünf eigene Treffer in vier Sekunden, dann eine Pause. Gehalten zählt nicht.
     const w = middle({ firm: 6, part: .3 }), hit = auto => { w.at = [...w.link]; w.last = -9; return w.press(auto); };
