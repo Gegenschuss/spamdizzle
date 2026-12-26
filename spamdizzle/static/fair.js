@@ -111,7 +111,7 @@ export async function travel(g, from, to) {
   await new Promise(done => {
     box.addEventListener("close", done);
     box.addEventListener("click", () => box.close());
-    g.rest(380).then(() => { noise.star(1); return walk(to, 620); }).then(() => { reached(to); noise.pick(); return g.rest(420); }).then(() => box.close());
+    g.rest(200).then(() => { noise.star(1); return walk(to, 620); }).then(() => { reached(to); noise.pick(); return g.rest(200); }).then(() => box.close());
   });
 }
 
@@ -215,7 +215,7 @@ function pass(g, back) {
 
 /** Was ein Sieg eingebracht hat, für die Karte danach. Da steht nur, was sich gerade lohnt. up: Der Fleischpass ist gestiegen. */
 export function takings(g, up) {
-  const { saved } = g, news = [saved.chapter === 0 && saved.wins > 2 && [STREAK, t("Siegesserie: {0}", number.format(saved.wins))], open(g, "pig") && saved.pig >= PIG && [PIGGY, t("Sparschwein voll. Auf der Karte wartet der Dosenöffner.")], up && [PASS, t("Fleischpass: Stufe {0} erreicht!", stage(g))]].filter(Boolean);
+  const { saved } = g, news = [saved.chapter === 0 && saved.wins > 2 && [STREAK, t("Siegesserie: {0}", number.format(saved.wins))], open(g, "pig") && saved.pig >= PIG && saved.pig - g.left() < PIG && [PIGGY, t("Sparschwein voll. Auf der Karte wartet der Dosenöffner.")], up && [PASS, t("Fleischpass: Stufe {0} erreicht!", stage(g))]].filter(Boolean);
   return news.length ? el("ul", { className: "takings" }, ...news.map(([shapes, text]) => el("li", {}, picture(shapes), text))) : null;
 }
 const STREAK = [["M50 6Q58 26 74 38Q88 52 82 70Q74 92 50 92Q26 92 18 70Q14 54 26 42Q32 52 38 50Q34 26 50 6Z", "#ff8a3c"], ["M50 52Q64 62 62 74Q58 84 50 84Q40 84 38 74Q38 64 50 52Z", GOLD]];
@@ -295,14 +295,14 @@ export async function advert(g, on, reward) {
     if (over || event.detail && performance.now() - fled < 350) return;   // der Klick, vor dem es gerade weggelaufen ist
     over = true;
     noise.crunch(2, 3);
-    g.card(el("h2", { textContent: t("Weggeklickt!") }), el("p", { textContent: t("Genau so macht man das. Der große bunte Knopf wäre der falsche gewesen, auch im Postfach.") }), reward, g.button(t("Weiter"), on));
+    g.card(el("h2", { textContent: t("Weggeklickt!") }), total(g.saved) > 15 ? null : el("p", { textContent: t("Genau so macht man das. Der große bunte Knopf wäre der falsche gewesen, auch im Postfach.") }), reward, g.button(t("Weiter"), on));
   } } });
   const lure = el("button", { type: "button", className: "solid", textContent: call, on: { click: () => { noise.refuse(); told.textContent = t("Netter Versuch, aber auf Reklame klickt man nicht. Gelernt ist gelernt."); } } });
   g.card(el("div", { className: "billboard" }, el("div", { className: "fine" }, el("small", { textContent: t("Reklame") }), count), el("h2", { textContent: headline }), picture(shapes), el("p", { textContent: line }), lure, cross), told);
   lure.focus({ preventScroll: true });
   const known = total(g.saved) > 15;   // beim ersten Mal in voller Länge
   if (known) { dodged = 3; told.textContent = t("Du kennst das ja schon. Wir machen es kurz, das ist mehr, als andere tun."); }
-  for (const n of known ? [3, 2, 3, 1] : [5, 4, 3, 2, 3, 2, 1]) { count.textContent = t("Überspringen in {0}", n); noise.tick(); await g.rest(n === 3 ? 900 : 650); }
+  for (const n of known ? [2, 1] : [5, 4, 3, 2, 3, 2, 1]) { count.textContent = t("Überspringen in {0}", n); noise.tick(); await g.rest(n === 3 ? 900 : 650); }
   count.textContent = "";
   cross.hidden = false;
   told.textContent = t("Jetzt gibt es ein X. Schnapp es dir!");

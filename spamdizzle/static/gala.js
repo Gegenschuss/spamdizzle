@@ -42,10 +42,10 @@ class Gala {
     });
     // Der Ablauf: erst rattern die Kalorien, dann steigen die Raketen, dann schlagen die Sterne ein
     const plan = [];
-    let at = grand ? 1.2 : .35;
-    for (let i = 0; i < this.rockets; i++) { plan.push([at, () => this.launch(i)]); at += grand ? Math.min(.3, 2.2 / this.rockets) : .09; }
-    if (this.rockets) at += grand ? .5 : .2;
-    for (let i = 0; i < stars; i++) { plan.push([at, () => this.slam(i)]); at += grand ? .5 : .2; }
+    let at = grand ? .6 : .35;
+    for (let i = 0; i < this.rockets; i++) { plan.push([at, () => this.launch(i)]); at += grand ? Math.min(.2, 1.4 / this.rockets) : .09; }
+    if (this.rockets) at += grand ? .3 : .2;
+    for (let i = 0; i < stars; i++) { plan.push([at, () => this.slam(i)]); at += grand ? .35 : .2; }
     if (record) { plan.push([at, () => { this.stamped = this.time; this.shake = .8; noise.boom(.8); noise.cash(); this.pop(WIDE * .8, this.at.dieter - 60, 40, 260); }]); at += .5; }
     plan.push([at + (grand ? .5 : .3), () => this.finish()]);
     this.plan = plan;

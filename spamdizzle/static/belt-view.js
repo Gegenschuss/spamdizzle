@@ -55,8 +55,8 @@ const HOW = { 1: t("Links frisst Dieter den Spam, rechts geht die Post durch. Wi
 const aimsOf = ({ at, boss, goal }) => boss ? [[t("Endgegner"), foe(LEVEL + at), goal]] : [[t("Spammails"), MAIL, goal]];
 /** Für die Karte vor dem Level. per: so viele Sekunden bringt eine Hilfe aus dem Vorrat */
 export function brief(k) {
-  const one = plan(k), rules = one.notes.map(name => note(name).text);
-  return { how: HOW[k] || `${rules.length ? t("Heute gilt: {0}.", rules.join(" · ")) : t("Spam fressen, Post durchlassen.")} ${one.boss ? "" : t("Höchstens {0} Spammails dürfen dir entwischen.", one.spam - one.goal)}`.trim(), count: one.time, label: t("Sekunden"), per: 15, aims: aimsOf(one), fresh: k === LAST + 1 ? t("Neu: Der Dienstplan wechselt jeden Tag, und in jeder fünften Runde wartet ein Endgegner.") : FRESH[k] };
+  const one = plan(k), rules = one.notes.length;   // die Zettel selbst stehen gleich auf der Dienstanweisung
+  return { how: HOW[k] || `${rules && !one.boss ? "" : t("Spam fressen, Post durchlassen.")} ${one.boss ? "" : t("Höchstens {0} Spammails dürfen dir entwischen.", one.spam - one.goal)}`.trim(), count: one.time, label: t("Sekunden"), per: 15, aims: aimsOf(one), fresh: k === LAST + 1 ? t("Neu: Der Dienstplan wechselt jeden Tag, und in jeder fünften Runde wartet ein Endgegner.") : FRESH[k] };
 }
 
 // --- Bilder ---

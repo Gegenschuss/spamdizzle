@@ -625,13 +625,12 @@ const tests = {
       export const album = () => ({ face: [["M0 0h9", "#fff"]], letters: [[40, "Brief eins."], [41, "Brief zwei."], [42, "Brief drei."]] });
       export const play = (stage, k, g) => new Promise(done => { globalThis.act = { k, g, done }; g.signal.addEventListener("abort", () => done(null)); });` };
     const { game, peek } = await load(stand({ level: 5, chapter: 1, ways: [0, 4, 0, 0], stars: "0".repeat(36) + "1111", poems: [40], moves: 9 }), { instead }), kept = () => server.games[""];
-    const round = async out => { for (let i = 0; i < 500 && !byText("Los geht’s"); i++) await run(1, 1); globalThis.act = null; byText("Los geht’s").click(); for (let i = 0; i < 500 && !globalThis.act; i++) await run(1, 1); const { g } = globalThis.act; globalThis.act.done({ won: true, score: 900, stars: 1, spare: 0, ...out }); for (let i = 0; i < 900 && card().hidden; i++) await run(33); await run(50); return g; };
+    const round = async (out, go = "Los geht’s") => { for (let i = 0; i < 500 && !byText(go); i++) await run(1, 1); globalThis.act = null; byText(go).click(); for (let i = 0; i < 500 && !globalThis.act; i++) await run(1, 1); const { g } = globalThis.act; globalThis.act.done({ won: true, score: 900, stars: 1, spare: 0, ...out }); for (let i = 0; i < 900 && card().hidden; i++) await run(33); await run(50); return g; };
     await game.enter();
     const g = await round({ found: [41], post: { i: 1, text: "Brief zwei.", face: [["M0 0h9", "#fff"]] } });
     assert.deepEqual([g.album.has(40), g.album.has(41), kept().poems, kept().moves], [true, true, [40, 41], 12]);
     assert.match(card().querySelector(".gran").textContent, /Post von Oma, Brief 2Brief zwei\.Beigelegt: 3 Züge für den Vorrat/);
-    byText("Noch mal").click();
-    await round({});
+    await round({}, "Noch mal");   // ohne die Karte vor dem Level
     assert.deepEqual([card().querySelector(".gran"), kept().poems, kept().moves], [null, [40, 41], 12]);
     [...$("view-spiel").all()].find(one => one.attrs["aria-label"] === "Speisekarte und Sammelalbum").click();
     await run(50);
@@ -1038,9 +1037,44 @@ const tests = {
     await game.enter();
     for (let i = 0; i < 40 && card().querySelector("h2").textContent !== "Level 1"; i++) { card().querySelector(".turn").click(); await run(60); }
     const before = all(), { pig, meat } = peek().saved;
-    for (let i = 0; i < 5; i++) { await start(peek); await win(peek); while (card().hidden) await run(33); await run(100); byText("Noch mal").click(); await run(100); }
+    byText("Los geht’s").click();
+    for (let i = 0; i < 5; i++) { await settle(peek); await win(peek); while (card().hidden) await run(33); await run(100); byText("Noch mal").click(); await run(100); }
     assert.deepEqual([peek().saved.pig - pig, peek().saved.meat - meat, peek().saved.wins], [0, 5, 5]);
     assert.ok(all() - before <= 2);   // fünf Sterne sind eine Stufe im Fleischpass
+  },
+  /** Wer verliert, will sofort wieder rein: keine Karte mehr, die man eben erst gelesen hat. Gibt es etwas zu entscheiden, steht nur das da. */
+  async again_without_reading() {
+    for (const [level, cards] of [[3, false], [20, true]]) {
+      const { game, peek } = await load(stand({ level, stars: "3".repeat(level - 1) }));
+      await game.enter();
+      await start(peek);
+      const { match } = peek();
+      match.moves = 1;
+      match.goal.eat = match.goal.eat.map(([kind]) => [kind, 900]); match.goal.mail &&= 900;
+      while (card().hidden) { if (!peek().run.busy) swap(...match.possible()[0]); await run(33); }
+      assert.equal(card().querySelector("h2").textContent, "Teller nicht leer");
+      const all = card().querySelectorAll("button").map(one => one.textContent), first = all.findIndex(text => text === "Noch mal von vorn");
+      assert.ok(first >= 0 && first < all.findIndex(text => text === "Zum Laden"), all.join(" | "));   // erst weiterspielen, dann der Laden
+      byText("Noch mal von vorn").click();
+      assert.equal(card().hidden, !cards, String(level));
+      if (cards) { assert.ok(card().querySelector(".suspects") && !card().querySelector(".perk") && !card().querySelector(".subject")); byText("Los geht’s").click(); }
+      assert.match(peek().run.banter.textContent, /^Hier ging es schon schief, also wird jetzt für dich geschummelt\. Dafür zählen/);
+      assert.equal(await settle(peek), "frei");
+      assert.equal(peek().run.number, level);
+      game.leave();
+    }
+  },
+  /** Bei langen Ketten bleibt ein Spruch lange genug stehen, um gelesen zu werden. Was wichtig ist, kommt trotzdem sofort. */
+  async bubble_can_be_read() {
+    const { game, peek } = await load(stand());
+    await game.enter();
+    await start(peek);
+    const { run: here, chat, say } = peek(), told = [];
+    await run(2000);
+    for (const text of ["eins", "zwei", "drei", "vier"]) { chat([text]); told.push(here.banter.textContent); await run(700); }
+    assert.deepEqual(told, ["eins", "eins", "eins", "vier"]);
+    say("Wichtig!"); assert.equal(here.banter.textContent, "Wichtig!");
+    game.leave();
   },
   /** Auf jeder Karte steht der Fokus auf etwas, sonst fängt die Tastatur ganz oben an. Und Vorleser hören, wie die Karte heißt. */
   async cards_keep_the_focus() {
@@ -1503,7 +1537,7 @@ const tests = {
   },
   /** Zwischen zwei Leveln kommt höchstens eine Nummer: nach Level 5 Reklame, nach Level 7 die Bewertung. Das X läuft viermal weg. */
   async advert_and_rating() {
-    for (const level of [15, 7]) {
+    for (const level of [15, 19]) {
       const { game, peek } = await load(stand({ level, stars: "3".repeat(level - 1) }));
       await game.enter();
       await start(peek);

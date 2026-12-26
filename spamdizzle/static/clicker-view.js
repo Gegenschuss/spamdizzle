@@ -53,6 +53,7 @@ export async function play(stage, k, g) {
   const spells = Object.fromEntries([["IDLE", t("Alle schaffen eine Weile doppelt so viel (Taste I)")], ["EXPUNGE", t("Ein großer Biss, der auch aufräumt (Taste E)")], ["SEARCH", t("Findet goldene Schlagzeilen (Taste F)")]].map(([name, title]) => [name, el("button", { type: "button", className: `clicker-spell clicker-${name.toLowerCase()}`, title, hidden: true, on: { click: event => { back(event); cast(name); } } }, el("span", { textContent: name }))]));
   const door = el("button", { type: "button", className: "clicker-door", hidden: true, textContent: t("Insolvenz anmelden"), on: { click: event => { back(event); broke(); } } });
   const root = el("div", { className: "clicker-root" }, canvas, shop, ...Object.values(spells), door, memo, wall, card, voice);
+  g.pin?.(memo);   // Nachrichten hängen vor der Sprechblase, nicht vor den Leuten
   stage.append(root);
 
   // --- Bilder ---
@@ -103,7 +104,7 @@ export async function play(stage, k, g) {
   }
 
   // --- Was fliegt und leuchtet ---
-  let words = [], clock = 0, shake = 0, squash = 0, stab = 0, mouth = 0, glad = 0, sad = 0, shown = 0, chatter = -9, told = "", memoOff = 0, later = null, keyed = false, numberAt = 0, heardAt = 0, boomAt = 0, pushed = null, rain = 0, slow = 16, amount = 1;
+  let words = [], clock = 0, shake = 0, squash = 0, stab = 0, mouth = 0, glad = 0, sad = 0, shown = 0, chatter = -9, told = "", memoOff = 0, breath = 0, later = null, keyed = false, numberAt = 0, heardAt = 0, boomAt = 0, pushed = null, rain = 0, slow = 16, amount = 1;
   let loot = "";   // der Buchstabe, der gerade weggetragen wird
   let proud = "", light = false, opening = false, asked = 0, opened = 0;   // die Auflage, die gerade erfüllt wurde. Ob die Firma sich noch vorstellen muss. Seit wann eine Karte offen ist
   let dearer = false;   // eben ist alles tausendmal so teuer geworden
@@ -159,12 +160,12 @@ export async function play(stage, k, g) {
         if (!one.full) { word(WIDE / 2, 400, t("Ab in die Suppe: {0} von {1}", w.soup, SOUP), { size: 28, fill: GOLD, long: 1.2 }); say("soup"); }
         else { g.nibble?.(SOUP); noise.cheer(2); glad = 2; shake = calm ? 0 : .8; crowd.glitter(WIDE / 2, 250, 70, 1.6); g.shout(t("Suppe ist fertig!"), GOLD); say("cooked", true); }
       }
-      if (kind === "show") { const [title, how, , shapes] = PARTY[one.name]; noise.alarm(); shake = calm ? 0 : 1; g.shout(title, GOLD); voice.textContent = `${title} ${how}`; note(how, 5, title); later = null; picture("prop" + one.name, 92, shapes); }
+      if (kind === "show") { const [title, how, , shapes] = PARTY[one.name]; noise.alarm(); shake = calm ? 0 : 1; g.shout(title, GOLD); voice.textContent = `${title} ${how}`; note(how, 4, title); later = null; picture("prop" + one.name, 92, shapes); }
       if (kind === "prop") { noise.pick(); mouth = .18; crowd.glitter(one.x, one.y, 10, .7); if (one.got % (w.show?.way === "rush" ? 5 : 1) === 0) word(one.x, one.y - 30, `${one.got}/${SHOWS[one.name][1]}`, { size: 30, fill: GOLD }); if (w.show?.way === "rush" || one.name === "calendar") sheetsOff.push({ x: one.x, y: one.y, vx: rand(-190, 190), vy: rand(-380, -200), turn: rand(-5, 5), age: 0 }); }
       if (kind === "shown") {
         const words = one.won ? PARTY[one.name][2] : MISSED.replace("{0}", one.got).replace("{1}", one.want);
         if (one.won) { noise.cheer(2); glad = 2; crowd.glitter(WIDE / 2, 250, 70, 1.6); shake = calm ? 0 : .8; word(WIDE / 2, 230, t("Alle erwischt!"), { size: 52, fill: GOLD, long: 1.6, rise: 20 }); word(WIDE / 2, 288, "+" + short(one.much), { size: 34, fill: HAPPY, long: 1.6, rise: 20 }); }
-        voice.textContent = words; if (one.won || one.got) note(words, 4, PARTY[one.name][0]);
+        voice.textContent = words; if (one.won || one.got) note(words, 3, PARTY[one.name][0]);
       }
       if (kind === "spawn" && one.what !== "prop") { if (one.what === "thief") { loot = g.nibble?.(w.soup + 1) || "D"; noise.shuffle(); voice.textContent = t("Ein Praktikant klaut einen Buchstaben"); } else if (one.what === "letter") { noise.letter(false); voice.textContent = t("Omas Brief kommt, loslassen"); } else voice.textContent = one.what === "fake" ? t("Köder mit Sternchen: {0}", text(FAKES, one)) : t("Köder: {0}", text(GOLDEN, one)); }
       if (kind === "memo") { note(MEMO[one.trick].replace("{0}", GEAR[STAFF[one.who]][0]), 4); noise.letter(true); }
@@ -184,7 +185,7 @@ export async function play(stage, k, g) {
         say(one.firm === LAST ? "won" : "fall", true); g.nibble?.(w.soup); finished ||= one.firm === LAST; store();
         if (one.firm === LAST && !calm) swallow();
       }
-      if (kind === "pact") { noise.stamp(); glad = 1.5; const [name, what] = PACT[one.what]; word(WIDE / 2, 230, name, { size: 44, fill: GOLD, long: 1.8, rise: 20 }); note(what, 5, t("Beschlossen: {0}", name)); }
+      if (kind === "pact") { noise.stamp(); glad = 1.5; const [name, what] = PACT[one.what]; word(WIDE / 2, 230, name, { size: 44, fill: GOLD, long: 1.8, rise: 20 }); note(what, 4, t("Beschlossen: {0}", name)); }
       if (kind === "bankrupt") { crowd.folk = []; crowd.blast(1); noise.boom(1.5); noise.shuffle(); g.nibble?.(0); gone = calm ? .8 : 1.7; slide = 0; say(w.vow ? "oath" : "again", true); staff(); }
       if (kind === "kept") { proud = one.what; word(WIDE / 2, 360, t("Auflage erfüllt!"), { size: 40, fill: GOLD, long: 2, rise: 20 }); noise.cheer(3); say("kept", true); }
     }
@@ -196,8 +197,8 @@ export async function play(stage, k, g) {
   function hired({ who, from, to }) {
     const name = STAFF[who], passed = TIERS.filter(n => from < n && to >= n).pop();
     noise.cash(); bump(tiles[who]); crowd.hire(name, to);
-    if (!from) { noise.born(); note(GEAR[name][1], 5, GEAR[name][0]); }
-    if (from < TIERS[0] && to >= TIERS[0]) { noise.cheer(1); note(TROUPE[name], 5, `${to} × ${GEAR[name][0]}`); } else if (passed) { noise.born(); aside(GEAR[name][1], 3, `${to} × ${GEAR[name][0]}`); }
+    if (!from) { noise.born(); note(GEAR[name][1], 4, GEAR[name][0]); }
+    if (from < TIERS[0] && to >= TIERS[0]) { noise.cheer(1); note(TROUPE[name], 3.5, `${to} × ${GEAR[name][0]}`); } else if (passed) { noise.born(); aside(GEAR[name][1], 3, `${to} × ${GEAR[name][0]}`); }
   }
 
   // --- Regal, Rundmail, Schikanen ---
@@ -271,7 +272,7 @@ export async function play(stage, k, g) {
     if (!wall.hidden) return;   // beide stehen am selben Platz
     light = false;
     memo.replaceChildren(el("small", { textContent: from }), el("b", { textContent: words }));
-    memo.hidden = false; memoOff = clock + long;
+    memo.hidden = false; memoOff = clock + long; breath = memoOff + 1.5;
   }
   /** Beiwerk zum Einkauf: Verdrängt nichts, was man wissen muss */
   function aside(words, long, from) { if (memo.hidden || light) { note(words, long, from); light = true; } }
@@ -568,7 +569,7 @@ export async function play(stage, k, g) {
     /** Eine neue Firma stellt sich vor, und was es ab ihr gibt */
     const introduce = () => {
       const fresh = w.runs ? [] : Object.keys(NEWS).filter(key => SINCE[key] === w.firm).map(key => NEWS[key]);
-      if (memo.hidden) note(me.how, 6, me.name); else opening = true;   // erst steht da, was beschlossen wurde
+      if (memo.hidden) note(me.how, 4, me.name); else opening = true;   // erst steht da, was beschlossen wurde
       if (w.runs === 1 && w.firm === 1) fresh.push(t("Der Prokurist kauft jetzt von allein ein. Der Knopf mit seinem Gesicht schickt ihn in die Pause."));
       queue.push(...fresh);
       if (dearer) { dearer = false; noise.cash(); word(WIDE / 2, 300, t("Inflation!"), { size: 64, fill: GOLD, long: 2, rise: 20 }); word(WIDE / 2, 356, t("Alles mal tausend!"), { size: 34, fill: CREAM, long: 2, rise: 20 }); say("rise", true); }
@@ -616,7 +617,7 @@ export async function play(stage, k, g) {
       if (wild > .25 && !gone && (rain += dt * wild * (calm ? 2 : 14)) > 1) { rain = 0; word(rand(140, 560), rand(180, 400), "+" + short(w.flow * rand(.04, .3)), { size: g.some([18, 22, 26, 32]), fill: g.some([CREAM, GOLD, HAPPY]), rise: -70, long: .9 }); }   // Zahlenregen
       shake = Math.max(0, shake - dt * 3); squash = Math.max(0, squash - dt * 9); stab = Math.max(0, stab - dt * 8); mouth = Math.max(0, mouth - dt); glad = Math.max(0, glad - dt); sad = Math.max(0, sad - dt);
       if (!memo.hidden && clock > memoOff) memo.hidden = true;
-      if (memo.hidden && wall.hidden && !gone && !halt && !w.memo) { if (later && clock > later.at) { note(later.words, 5, later.from); later = null; } else if (!later && opening) { opening = false; note(me.how, 6, me.name); } else if (!later && queue.length) note(queue.shift(), 6, t("Gut zu wissen")); }
+      if (memo.hidden && wall.hidden && !gone && !halt && !w.memo && clock > breath) { if (later && clock > later.at) { note(later.words, 4, later.from); later = null; } else if (!later && opening) { opening = false; note(me.how, 4, me.name); } else if (!later && queue.length) note(queue.shift(), 4.5, t("Gut zu wissen")); }
       if (gone > 0) { gone -= dt; if (gone <= 0) { gone = 0; if (finished) { resolve(true); return; } slide = 0; enter(); staff(); obstacle(); scene().then(meet).then(() => { if (!left) introduce(); }); } } else if (!halt) slide = Math.min(1, slide + dt * 1.4);
       if (mails && !busy && !halt) { feed(mails); mails = 0; }
       if (backdrop) draw(dt);
@@ -628,7 +629,7 @@ export async function play(stage, k, g) {
   });
   left = true;
   cancelAnimationFrame(frame); if (done) { show(); store(); }
-  watch?.disconnect(); for (const off of undo) off(); g.nibble?.(0); drawing++; root.remove(); sheets.clear(); tags.clear(); soon = null;
+  watch?.disconnect(); for (const off of undo) off(); g.nibble?.(0); drawing++; root.remove(); memo.remove(); sheets.clear(); tags.clear(); soon = null;
   if (!done) return null;
   const minutes = Math.round(w.time / 60);
   return { won: true, stars: w.medal, score: w.score, lines: [t("Zwölf Firmen in {0} Minuten, mit {1} Helfern auf der Lohnliste.", number.format(minutes), number.format(w.many)), t("Macht zusammen {0} {1}. Der Automat nimmt nur einzeln an.", digits(w.sum), unit(w.sum)), proud ? `${t("Auflage „{0}“ erfüllt, das sind {1} von {2}.", VOW[proud][0], VOWS.filter(name => w.did(name)).length, VOWS.length)} ${VOW[proud][2]}` : w.runs ? t("Insolvenzen bisher: {0}. Das Gericht grüßt mit Vornamen.", number.format(w.runs)) : t("Wer jetzt weitermacht, kann Insolvenz anmelden und noch einmal schneller pleitegehen lassen.")] };

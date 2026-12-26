@@ -70,7 +70,7 @@ const aimsOf = ({ need, triples, titles, points, boss, spam, sorts, k }) => boss
   triples ? [[t("Dreier"), Array(3).fill(SIGN[sorts[0]]), triples]] : titles ? [[t("Betreffzeilen"), DRAFT, titles]] : points ? [[t("Fehlende Kalorien"), HUNGER, points]] : [[t("Spammails"), sorts.map(sort => SIGN[sort]), spam - YIELD]];
 /** Die gesuchte Betreffzeile als Liste von Sorten: Wer sie mit einem Klops zusammenbekommt, bekommt einen Klops und den Eintrag ins Album */
 const wishOf = ({ wish }) => Object.entries(CLASSICS[wish] || {}).flatMap(([sort, n]) => Array(n).fill(+sort));
-const BASICS = t("Ziele und lass los. Triff die Kugeln mit den Spam-Bildern, die blauen Briefe zählen nicht."), LAST_TWO = t("Die letzten zwei ergeben sich."), SPICED = 2, LOW = HIGH - 180, SHOWN = 2.4, PONDER = 6;   // LOW: Zurufe nach dem Schuss, gleich über der fertigen Mail. SPICED: ab diesem Level steht die Würze dabei, vorher sagt sie niemandem etwas
+const BASICS = t("Ziele und lass los. Triff die Kugeln mit den Spam-Bildern, die blauen Briefe zählen nicht."), LAST_TWO = t("Die letzten zwei ergeben sich."), SPICED = 2, LOW = HIGH - 110, SHOWN = 2.4, PONDER = 6;   // LOW: Zurufe nach dem Schuss, weit weg vom Rohr. SPICED: ab diesem Level steht die Würze dabei, vorher sagt sie niemandem etwas
 /** Für die Karte vor dem Level. basics: was wissen muss, wer noch nie hier war. wish: Bilder der gesuchten Betreffzeile, kann leer sein. per: so viele Klopse bringt eine Hilfe aus dem Vorrat */
 export function brief(k) {
   const one = plan(k), { need, triples, titles, points, boss } = one;
@@ -191,7 +191,7 @@ export class Round {
     this.mail = el("div", { className: "cannon-mail cannon-off", "aria-hidden": "true" }, el("span", { textContent: t("Betreff:") }), this.subject, this.sum, this.stamp);
     this.wish = wishOf(this.board.plan);
     this.slip = el("p", { className: "cannon-wish", hidden: !this.wish.length }, el("span", { textContent: t("Bonus:") }), ...this.wish.map(sort => { const one = drawing(SIGN[sort]); one.setAttribute("aria-label", NAMES[sort]); one.setAttribute("role", "img"); one.removeAttribute("aria-hidden"); return one; }));
-    stage.append(this.canvas, this.slip, this.mail);
+    stage.append(this.canvas, this.slip); (g.pin || (node => stage.append(node)))(this.mail);
     this.done = new Promise(done => { this.finish = done; });
     g.fed?.(n => { const took = this.gone ? 0 : this.board.feed(n); if (took) { this.aimed(); this.show(); } return took; });
     this.listen();
@@ -238,7 +238,7 @@ export class Round {
       if (this.clock - this.landed > .45) this.fluff.hush();
     };
     this.on(canvas, "pointermove", event => { if (!finger(event) || this.down) target(event); });
-    this.on(canvas, "pointerdown", event => { if (event.button) return; this.down = true; this.pressed = performance.now(); this.held = 0; this.early = this.board.state !== "aim"; this.keyed = false; this.touch = finger(event); canvas.setPointerCapture?.(event.pointerId); canvas.focus({ preventScroll: true }); this.mail.classList.add("cannon-off"); target(event); });
+    this.on(canvas, "pointerdown", event => { if (event.button) return; this.down = true; this.pressed = performance.now(); this.held = 0; this.early = this.board.state !== "aim"; this.keyed = false; this.touch = finger(event); canvas.setPointerCapture?.(event.pointerId); canvas.focus({ preventScroll: true }); target(event); });
     this.on(canvas, "pointerup", event => {
       if (!this.down) return;
       if (this.early && performance.now() - this.pressed < 300 && this.board.state === "fly") {   // kurz getippt, während er noch fliegt
@@ -286,7 +286,6 @@ export class Round {
     if (this.g.paused?.() || !this.board.fire(this.angle)) return;
     this.sound("spat");
     Object.assign(this, { spat: 1, trail: [], preview: null, line: [] });
-    this.mail.classList.add("cannon-off");
     this.fluff.hush();
     this.tick_off();
     this.burst(MOUTH.x + Math.sin(this.angle) * 26, MOUTH.y + Math.cos(this.angle) * 26, "#ffb27a", 7, 160);
@@ -315,7 +314,7 @@ export class Round {
     this.tick_off();
     this.word(x, y - 24, text, { size: 24, long: 1.2, fill: LOOK[sort][0] });
   }
-  /** Der Klops ist unten, und die Spam-Mail, die er zusammengeschossen hat, ist fertig: groß zeigen, Stempel drauf, vielleicht ist es ein Klassiker */
+  /** Der Klops ist unten, und die Spam-Mail, die er zusammengeschossen hat, ist fertig: vor der Sprechblase zeigen, Stempel drauf, vielleicht ist es ein Klassiker */
   judge({ worth, bonus, found, wished, again }) {
     const { length } = this.line;
     if (!length) return;
@@ -325,7 +324,7 @@ export class Round {
     this.stamp.textContent = `${t("Spam")} ${new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(1 - .58 / length ** 2.6)}`;
     this.mail.classList.remove("cannon-off");
     clearTimeout(this.away);
-    this.away = setTimeout(() => this.mail.classList.add("cannon-off"), wished ? 2000 : 1300);
+    this.away = setTimeout(() => this.mail.classList.add("cannon-off"), 2600);
     this.sound("thud");
     if (this.board.plan.titles && found >= 0 && !wished) { this.word(WIDE / 2, LOW, again ? t("Hatten wir schon!") : t("Neue Betreffzeile!"), { size: 34, fill: again ? CREAM : GREEN, long: 1.3 }); this.say(again ? "again" : "title"); if (!again) this.sound("star", 2); }
     if (!listed(found)) return;
@@ -547,10 +546,9 @@ export class Round {
     canvas.width = Math.max(1, Math.round(this.wide * sharp));
     this.scale = canvas.width / WIDE;
     this.fluff.least = LEAST * WIDE / Math.max(1, this.wide);
-    for (const one of [this.mail, this.slip]) one.style.setProperty("--u", `${this.wide / WIDE}px`);   // für cannon.css: ein Sechshundertstel der Breite
+    this.slip.style.setProperty("--u", `${this.wide / WIDE}px`);   // für cannon.css: ein Sechshundertstel der Breite
     this.slip.classList.toggle("cannon-tiny", this.wide < 300);
     canvas.height = Math.round(high * this.scale);
-    this.mail.style.bottom = `${(this.deep + 26) / high * 100}%`;   // unten: Da fällt gerade nichts mehr, und oben wird schon wieder gezielt
     this.sprites.clear();
     this.backdrop = null;
     this.painted = false;

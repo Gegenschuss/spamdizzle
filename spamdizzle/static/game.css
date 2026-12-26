@@ -33,7 +33,7 @@
 .table { --board: min(100vw - 640px, 100vh - 124px, 780px); display: grid; gap: 14px 30px; justify-content: center; align-content: center; padding: 12px 20px 20px;
   grid-template: "guest tray spells" auto "meters tray spells" auto "meters tray shell" 1fr / 250px var(--board) 250px; }
 
-.guest-box { grid-area: guest; display: grid; justify-items: center; align-content: start; }
+.guest-box { grid-area: guest; position: relative; display: grid; justify-items: center; align-content: start; }
 #stand { order: 2; width: 190px; aspect-ratio: 15 / 16; padding: 0; border: 0; background: none; cursor: pointer; }
 .banter { position: relative; display: grid; align-items: center; min-height: 84px; width: 100%; margin: 0 0 14px; padding: 10px 16px; border: 3px solid var(--deep); border-radius: 22px;
   background: #fff; font-size: 17px; font-weight: 500; line-height: 1.3; }
@@ -616,12 +616,14 @@
 .cannon-wish svg { width: clamp(17px, var(--u, 1px) * 36, 28px); height: auto; aspect-ratio: 1; padding: 1px; border-radius: 50%; opacity: .55; transition: transform .15s, opacity .15s; }
 .cannon-wish svg.cannon-got { background: #7fe0a8; opacity: 1; transform: scale(1.12); }
 .cannon-wish.cannon-done { background: #c6f2d8; }
-.cannon-mail { position: absolute; left: 50%; width: clamp(66%, 480px - 60%, 80%); padding: clamp(3px, var(--u, 1px) * 7, 6px) clamp(7px, var(--u, 1px) * 17, 14px) clamp(9px, var(--u, 1px) * 20, 15px); border: 3px solid var(--deep); border-radius: 6px; background: #fff; color: var(--deep); line-height: 1.15; pointer-events: none; transform: translateX(-50%); transition: opacity .18s, transform .18s; }
-.cannon-mail.cannon-off { opacity: 0; transform: translateX(-50%) translateY(-10px) scale(.96); }
-.cannon-mail span { font-size: clamp(10px, var(--u, 1px) * 21, 14px); }
-.cannon-mail b { display: block; padding-right: 4px; font-size: clamp(13px, var(--u, 1px) * 30, 23px); font-weight: 600; text-wrap: balance; overflow-wrap: break-word; hyphens: auto; }
-.cannon-mail em { position: absolute; right: clamp(7px, var(--u, 1px) * 17, 14px); top: clamp(2px, var(--u, 1px) * 5, 4px); font: 400 clamp(12px, var(--u, 1px) * 27, 19px)/1.1 var(--display); font-variant-numeric: tabular-nums; }
-.cannon-mail i { position: absolute; right: -10px; bottom: clamp(-22px, var(--u, 1px) * -27, -12px); padding: clamp(1px, var(--u, 1px) * 4, 3px) clamp(5px, var(--u, 1px) * 11, 9px) 2px; border: clamp(2px, var(--u, 1px) * 4, 3px) solid #e0304f; border-radius: 6px; background: #fff; color: #c41f3e; font: 400 clamp(11px, var(--u, 1px) * 25, 18px)/1.1 var(--display); white-space: nowrap; transform: rotate(-7deg); }
+/* Die fertige Mail hängt vor der Sprechblase, direkt über dem Rohr. Auf dem Brett läge sie im Weg. */
+.cannon-mail { position: absolute; z-index: 2; left: 0; right: 0; top: 0; padding: 5px 14px 15px; border: 3px solid var(--deep); border-radius: 6px; background: #fff; color: var(--deep); line-height: 1.15; pointer-events: none; transition: opacity .18s, transform .18s; }
+@media (max-width: 1040px) { .guest-box > :is(.cannon-mail, .clicker-memo) { left: 74px; } }
+.cannon-mail.cannon-off { opacity: 0; transform: translateY(-10px) scale(.96); }
+.cannon-mail span { font-size: 12px; }
+.cannon-mail b { display: block; padding-right: 4px; font-size: 17px; font-weight: 600; text-wrap: balance; overflow-wrap: break-word; hyphens: auto; }
+.cannon-mail em { position: absolute; right: 12px; top: 3px; font: 400 16px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.cannon-mail i { position: absolute; right: -4px; bottom: -11px; padding: 2px 7px; border: 3px solid #e0304f; border-radius: 6px; background: #fff; color: #c41f3e; font: 400 14px/1.1 var(--display); white-space: nowrap; transform: rotate(-7deg); }
 .cannon-mail:not(.cannon-off) i { animation: cannon-slam .24s .12s cubic-bezier(.3, 1.6, .6, 1) backwards; }
 @keyframes cannon-slam { from { transform: rotate(-20deg) scale(2.6); opacity: 0; } }
 /* Eine zweizeilige Sprechblase schob die Bühne unter den Bildrand. Gilt für alle Spiele mit dieser Bühne */
@@ -687,12 +689,10 @@
 .clicker-search { top: calc(var(--u) * 270); }
 .clicker-root .clicker-spell:disabled { opacity: .7; color: #fff6f2; cursor: default; }
 .clicker-root .clicker-door { position: absolute; left: 27%; right: 1.5%; bottom: calc(var(--u) * (var(--shop) + 8)); min-height: calc(var(--u) * 80); border: 4px solid #3b0a18; border-radius: calc(var(--u) * 18); background: #ffd21f; box-shadow: 0 0 0 4px #fff; font: 400 calc(var(--u) * 29)/1.1 Shrikhand, Barlow, sans-serif; }
-/* Unten steht, was man gerade gekauft hat. Also kommt die Nachricht über die Punkte, quer in die Kopfzeile und am Rechner daneben. */
-.clicker-memo { position: absolute; left: max(50% - 50vw + 74px, 50% - 250px); right: max(50% - 50vw + 10px, 50% - 320px); bottom: calc(100% + 24px); padding: 5px 12px 6px; border: 3px solid #3b0a18; border-radius: 5px; background: #fff; box-shadow: 0 0 0 3px #fff, 0 6px 0 #3b0a18; pointer-events: none; animation: clicker-rise .3s cubic-bezier(.2, 1.4, .5, 1); }
+/* Unten steht, was man gerade gekauft hat. Also hängt die Nachricht vor der Sprechblase, siehe pin(). Quer am Telefon gibt es keine, da steht sie in der Kopfzeile. */
+.clicker-memo { position: absolute; z-index: 2; left: 0; right: 0; top: 0; padding: 6px 14px 8px; line-height: 1.2; border: 3px solid #3b0a18; border-radius: 5px; background: #fff; box-shadow: 0 0 0 3px #fff, 0 6px 0 #3b0a18; pointer-events: none; animation: clicker-rise .3s cubic-bezier(.2, 1.4, .5, 1); }
 .clicker-memo small { display: block; color: #c41f3e; font-size: 12px; }
-.clicker-memo b { font-weight: 600; font-size: 14px; }
-@media (min-width: 1041px) { .clicker-memo { left: calc(100% + 30px); right: auto; top: 0; bottom: auto; width: 250px; padding: 8px 14px 10px; } .clicker-memo small { font-size: 14px; } .clicker-memo b { font-size: 16px; } }
-@media (max-width: 1040px) and (max-height: 800px) and (orientation: landscape) { .clicker-memo { left: calc(100% + 26px); right: calc(50% - 100vw + var(--board) / 2 + 44px); top: 0; bottom: auto; } }
+.clicker-memo b { font-weight: 600; font-size: 15px; }
 @keyframes clicker-rise { from { transform: translateY(40px); opacity: 0; } }
 .clicker-block { position: absolute; left: max(50% - 50vw + 10px, 50% - 320px); right: max(50% - 50vw + 10px, 50% - 320px); bottom: calc(100% + 22px); display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * 8); padding: calc(var(--u) * 9); border: 4px solid #3b0a18; border-radius: calc(var(--u) * 16); outline: none; background: #fff6f2; box-shadow: 0 0 0 4px #fff; font-size: 14px; text-align: center; animation: clicker-rise .25s; }
 .clicker-block p { margin: 0; }
@@ -740,9 +740,10 @@
   .arcade .table { --board: var(--wide); }
   .arcade .game:has(.clicker-root) { --wide: min(var(--high) * 1.107, 54vw); }   /* 600 breit, 542 hoch: die Bühne ohne Regal */
   .table:has(.clicker-root) .tray { aspect-ratio: 600 / 542; }
+  .guest-box > .clicker-memo { visibility: visible; position: fixed; left: calc(var(--edge) + var(--wide) + 78px); right: calc(max(14px, env(safe-area-inset-right)) + 150px); top: 5px; padding: 2px 8px 3px; line-height: 1.1; }
+  .clicker-memo small { display: inline; margin-right: 6px; } .clicker-memo b { font-size: 12px; }
   .table:has(.clicker-root) :is(.guest-box, .meters) { visibility: hidden; }
   .clicker-root { --shop: 0; }   /* das Regal liegt außerhalb der Bühne */
-  .clicker-memo { left: calc(100% + 72px); right: auto; top: -12px; width: calc(100vw - var(--wide) - var(--edge) - 72px - max(14px, env(safe-area-inset-right))); padding: 3px 10px 4px; }
   .clicker-memo small { display: inline; margin-right: 6px; } .clicker-memo b { font-size: 13px; }
   .clicker-block { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: center; left: calc(100% + 72px); right: auto; top: -12px; width: calc(100vw - var(--wide) - var(--edge) - 72px - max(14px, env(safe-area-inset-right))); padding: 3px 8px; font-size: 12px; line-height: 1.1; text-align: left; }
   .clicker-field { border-radius: 22px; object-fit: cover; object-position: top; }

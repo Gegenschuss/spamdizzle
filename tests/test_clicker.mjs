@@ -331,7 +331,7 @@ const TESTS = {
   shop_beside_the_stage() {   // Telefon quer: Das Regal steht neben der Bühne, und die Nachrichten stehen überall außerhalb. Schneidet die Bühne ab, was übersteht, kann man nichts kaufen und nichts lesen.
     const css = readFileSync(new URL("../spamdizzle/static/game.css", import.meta.url), "utf8"), [root] = css.match(/^\.clicker-root \{[^}]*/m);
     assert.ok(!root.includes("overflow") && /^\.arena:has\(\.clicker-root\) \{ overflow: visible/m.test(css) && css.includes(".clicker-shop { left: calc(100%"));
-    for (const [rule] of css.matchAll(/\.clicker-memo \{[^}]*/g)) assert.ok(/(left|bottom): calc\(100% \+/.test(rule), "über den Leuten: " + rule);
+    for (const [rule] of css.matchAll(/\.clicker-block \{[^}]*/g)) if (/left/.test(rule)) assert.ok(/(left|bottom): calc\(100% \+/.test(rule), "über den Leuten: " + rule);
   },
   sources_are_clean() {
     for (const name of ["clicker.js", "clicker-view.js", "clicker-crowd.js", "clicker-firms.js"]) {

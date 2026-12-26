@@ -564,7 +564,7 @@ export async function tell(key, home, n = key, wanted = () => true) {
       const type = now => {
         if (!shown) aloud.textContent = `${called}: ${text}`;   // erst jetzt, sonst überhören manche Vorleseprogramme den ersten Satz
         const many = calm.matches ? text.length : Math.min(text.length, Math.ceil((now - since) * .18));
-        if (many > shown) { if (many >> 3 > shown >> 3) noise.voice(pitch); shown = many; said.textContent = text.slice(0, many); rest.textContent = text.slice(many); }
+        if (many > shown) { if (many >> 4 > shown >> 4) noise.voice(pitch); shown = many; said.textContent = text.slice(0, many); rest.textContent = text.slice(many); }
         typing = many < text.length;
         if (typing) frame = requestAnimationFrame(type);
       };
