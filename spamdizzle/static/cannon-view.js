@@ -2,7 +2,7 @@
 // Jeder getroffene Spam wirft ein Stück Betreff ab. So schreibt jeder Schuss seine eigene Spammail.
 
 import { ART, CREAM, INK, LETTER, foe, foeName, paint, picture as drawing } from "./art.js";
-import { BALL, BODY, BURP, Board, CLASSICS, FIRST, HIGH, MOUTH, PEG, SLOTS, THICK, WIDE, bars, dice, plan } from "./cannon.js";
+import { BALL, BODY, BURP, Board, CLASSICS, FIRST, HIGH, MOUTH, PEG, SLOTS, THICK, WIDE, YIELD, bars, dice, plan } from "./cannon.js";
 import { el, locale, number, t } from "./core.js";
 
 const GOLD = "#ffd21f", GREEN = "#8dffb9", RED = "#e0304f", GAS = "#c9f26b", TURN = Math.PI * 2;
@@ -33,7 +33,7 @@ const SAYINGS = {
   none: [t("Knapp daneben ist auch zugestellt."), t("Der war für den Papierkorb."), t("Filter sagt: unauffällig.")],
   back: [t("Unzustellbar. Zurück an den Absender!"), t("Empfänger unbekannt. Klops kommt zurück.")],
   caught: [t("Der Mailer-Daemon schickt den Klops zurück."), t("Unzustellbar. Mein Lieblingswort.")],
-  last: [t("Einer noch. Ich halte die Luft an."), t("Letzter Spam! Niemand niesen.")],
+  last: [t("Einer noch. Ich halte die Luft an."), t("Nur noch einer, dann geben sie auf. Niemand niesen.")],
   few: [t("Noch zwei Klopse. Kein Druck. Doch, Druck.")],
   long: [t("Fernzustellung! Mit Sendungsverfolgung!")],
   triple: [t("Drei vom selben Absender. Serienbrief!"), t("Dreimal dieselbe Lüge. Bumm."), t("Kettenbrief unterbrochen!")],
@@ -63,14 +63,14 @@ const trio = (...colors) => ["M50 8A21 21 0 1 1 49.9 8Z", "M27 50A21 21 0 1 1 26
 const ANY = trio("#9cc0ff", GOLD, "#ffb27a"), TRIO = trio("#9cc0ff", "#9cc0ff", "#9cc0ff");
 
 const aimsOf = ({ need, triples, points, boss, spam, k }) => boss ? [[foeName(FIRST_LEVEL + k) || t("Endgegner"), foe(FIRST_LEVEL + k), boss.hp]] : need ? Object.entries(need).map(([sort, n]) => [NAMES[sort], SIGN[sort], n]) :
-  triples ? [[t("Dreier"), TRIO, triples]] : points ? [[t("Kalorien"), ART[0], points]] : [[t("Spammails"), ANY, spam]];
+  triples ? [[t("Dreier"), TRIO, triples]] : points ? [[t("Kalorien"), ART[0], points]] : [[t("Spammails"), ANY, spam - YIELD]];
 /** Die gesuchte Betreffzeile als Liste von Sorten: Wer sie mit einem Klops zusammenbekommt, bekommt einen Klops und den Eintrag ins Album */
 const wishOf = ({ wish }) => Object.entries(CLASSICS[wish] || {}).flatMap(([sort, n]) => Array(n).fill(+sort));
 /** Für die Karte vor dem Level. wish: Bilder der gesuchten Betreffzeile, kann leer sein. per: so viele Klopse bringt eine Hilfe aus dem Vorrat */
 export function brief(k) {
   const one = plan(k), { need, triples, points, boss } = one;
-  return { count: one.balls, label: t("Klopse"), per: 2, aims: aimsOf(one), wish: wishOf(one).map(sort => SIGN[sort]), fresh: k === BURP ? [FRESH[k], t("Neu: der Rülpser. Tippe kurz, während der Klops fällt, und Dieter pustet kräftig dagegen. Einer ist immer da, ein Dreier bringt noch einen.")] : FRESH[k], how: boss ? GUARD[k] : k === 1 ? t("Ziele und lass los. Alles Helle ist Spam und muss weg.") : need ? t("Nur die bestellten Sorten zählen. Nach jedem Klops kommt etwas nach.") :
-    triples ? t("Triff drei Gleiche mit einem einzigen Klops, so oft es oben steht.") : points ? t("Sammle Kalorien. Je mehr ein einziger Klops erwischt, desto mehr zählt jeder Treffer.") : k === 2 ? t("Friss alle Spammails. Je weniger übrig sind, desto mehr zählt jeder Treffer.") : t("Friss alle Spammails, bevor dir die Klopse ausgehen.") };
+  return { count: one.balls, label: t("Klopse"), per: 2, aims: aimsOf(one), wish: wishOf(one).map(sort => SIGN[sort]), fresh: k === BURP ? [FRESH[k], t("Neu: der Rülpser. Tippe kurz, während der Klops fällt, und Dieter pustet kräftig dagegen. Einer ist immer da, ein Dreier bringt noch einen.")] : FRESH[k], how: boss ? GUARD[k] : k === 1 ? t("Ziele und lass los. Alles Helle ist Spam. Die letzten zwei ergeben sich.") : need ? t("Nur die bestellten Sorten zählen. Nach jedem Klops kommt etwas nach.") :
+    triples ? t("Triff drei Gleiche mit einem einzigen Klops, so oft es oben steht.") : points ? t("Sammle Kalorien. Je mehr ein einziger Klops erwischt, desto mehr zählt jeder Treffer.") : k === 2 ? t("Je weniger Spam übrig ist, desto mehr zählt jeder Treffer. Die letzten zwei ergeben sich.") : t("Friss den Spam, bevor dir die Klopse ausgehen. Die letzten zwei ergeben sich.") };
 }
 
 // --- Bilder ---
@@ -380,7 +380,7 @@ export class Round {
   on_born({ peg }) { peg.pop = this.clock; }
   on_spread({ peg }) { peg.pop = this.clock; this.sound("forward"); this.rings.push({ x: peg.x, y: peg.y, age: 0, color: look(peg)[1], wide: 50 }); this.say("spread"); }
   on_caught({ x }) { this.gulp = .4; this.sound("cash"); this.word(x, HIGH - 78, t("Klops zurück!"), { size: 26, fill: GOLD, long: 1.2 }); this.say("caught"); }
-  on_again({ x }) { this.sound("beam"); this.trail = []; this.word(x, 150, "> MOVE", { size: 26, fill: GREEN }); }
+  on_again({ x, y }) { this.sound("beam"); this.trail = []; this.word(x, Math.max(150, y - 40), "> MOVE", { size: 26, fill: GREEN }); }
   on_out({ x, y, air }) { if (air) { this.sound("plop", 1, 1); this.burst(x, y, CREAM, 14, 160); this.word(x, y - 20, t("Verdaut!"), { size: 26 }); } }   // zu lange unterwegs
   on_loose({ peg }) { this.sound("plop", 1, 1); this.burst(peg.x, peg.y, look(peg)[1], 4); }
   on_fever() {
@@ -389,6 +389,9 @@ export class Round {
     this.shake = .8; this.mood = "";
     this.word(WIDE / 2, 330, t("Sülzfieber!"), { size: 84, fill: GOLD, long: 3.2, rise: 20, flat: true });
     this.fire_works = this.calm ? 0 : 9;
+    const { need, triples, points, boss } = this.board.plan;
+    this.truce = !(need || triples || points || boss);
+    if (this.truce) this.word(WIDE / 2, 392, t("Wir ergeben uns!"), { size: 34, fill: CREAM, long: 2.8, rise: 20, flat: true });
   }
   on_slot({ slot, worth }) { const x = (slot + .5) * WIDE / 5; this.sound("cash"); this.sound("cheer", 3); this.word(x, HIGH - 90, "+" + number.format(worth), { size: 32, fill: GOLD, long: 1.6 }); this.burst(x, HIGH - 50, GOLD, 30, 320); }
   on_landed({ extra, back, many, caught, ...shot }) {
@@ -506,7 +509,7 @@ export class Round {
     if (need) return t("Von der Bestellung fehlten noch {0}. Es helfen nur die gezeigten Sorten.", open);
     if (board.best < 3) return t("Kein Klops hat mehr als zwei Spammails erwischt. Such dir Grüppchen.");
     if (rest.every(one => one.lock)) return t("Übrig sind nur Kettenbriefe. Die brauchen zwei Treffer, fang früher mit ihnen an.");
-    return rest.length === 1 ? t("Ein einziger Spam ist noch übrig. Er grinst. Das war knapp, nicht schlecht.") : t("{0} Spam übrig. Oben anfangen: Was oben weg ist, lässt unten mehr durch.", open);
+    return board.left[0] === 1 ? t("Ein einziger Spam hat noch gefehlt. Er grinst. Das war knapp, nicht schlecht.") : t("Spam, der noch weg musste: {0}. Oben anfangen: Was oben weg ist, lässt unten mehr durch.", open);
   }
 
   // --- Zeichnen ---
@@ -611,6 +614,15 @@ export class Round {
     if (one.kind === "fire") this.flames(one);
     this.put(this.sprite(one), one.x, one.y, turn, size);
     ctx.globalAlpha = 1;
+    if (this.truce && one.kind === "spam" && !one.hit) this.flag(one);
+  }
+  /** Die letzten zwei hissen die weiße Fahne */
+  flag({ x, y, id }) {
+    const { ctx, clock } = this, by = this.calm ? 0 : Math.sin(clock * 7 + id) * 4, left = x + 9, top = y - 50;
+    ctx.lineWidth = 3.5; ctx.lineCap = "round"; ctx.strokeStyle = "#b98a5a";
+    ctx.beginPath(); ctx.moveTo(x + 5, y - 6); ctx.lineTo(left, top); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(left, top); ctx.quadraticCurveTo(left + 12, top - 5 + by, left + 30, top + 2 + by); ctx.lineTo(left + 29, top + 21 + by); ctx.quadraticCurveTo(left + 12, top + 15 + by, left - 2, top + 20); ctx.closePath();
+    ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = "#33202c"; ctx.stroke();
   }
   flames({ x, y, half, turn }) {
     const { ctx, clock } = this, c = Math.cos(turn), s = Math.sin(turn);

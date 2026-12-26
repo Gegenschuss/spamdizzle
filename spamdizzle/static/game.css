@@ -517,7 +517,7 @@
 .arcade #field, .arcade .spells, .arcade .cheat, .arcade .shell .help:last-child { display: none; }
 .arcade #micro { height: auto; margin: auto; aspect-ratio: 1; box-shadow: 0 0 0 5px var(--deep), 0 0 0 200px #4a122999; clip-path: inset(-200px 0 round 22px); }
 .arcade .canlid span { max-width: 84px; text-align: center; }
-.arena { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.arena { position: absolute; inset: 0; z-index: 1; border-radius: inherit; overflow: clip; }
 .arena:focus { outline: none; }
 .gala { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; border-radius: 22px; cursor: pointer; }
 @media (max-width: 1040px) {
@@ -695,6 +695,8 @@
   .top .level { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .table { --board: var(--wide); padding: 10px max(14px, env(safe-area-inset-right)) 18px var(--edge); }
   .tray { margin-top: -46px; }
+  .arcade .card { width: min(640px, 100vw - 20px); }
+  .card > .go { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 0 0 4px #fff; }   /* sonst liegt der Startknopf unter dem Rand */
   .arcade .game { --wide: calc(var(--high) * .75); }
   .arcade .table { --board: var(--wide); }
   .arcade .game:has(.clicker-root) { --wide: min(var(--high) * 1.107, 54vw); }   /* 600 breit, 542 hoch: die Bühne ohne Regal */

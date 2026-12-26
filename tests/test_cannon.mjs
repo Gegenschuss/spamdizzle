@@ -3,14 +3,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 globalThis.document = { documentElement: { lang: "de", dataset: {}, classList: { contains: () => false } } };   // cannon-view.js braucht beim Laden nur die Sprache
-const { BALL, BODY, BURP, Board, CLASSICS, FULL, HIGH, LAST, MOUTH, PEG, SINCE, SLOTS, THICK, WIDE, WISH, bars, classic, dice, plan } = await import("../spamdizzle/static/cannon.js");
+const { BALL, BODY, BURP, Board, CLASSICS, FULL, HIGH, LAST, MOUTH, PEG, SINCE, SLOTS, THICK, WIDE, WISH, YIELD, bars, classic, dice, plan } = await import("../spamdizzle/static/cannon.js");
 const { TITLES, album, brief } = await import("../spamdizzle/static/cannon-view.js");
 
 const ALL = Array.from({ length: LAST }, (_, i) => i + 1), BOSSES = [12, 24, 36];
 const named = k => `Brett ${k}`, count = (board, test) => board.pegs.filter(one => !one.gone && test(one)).length;
-/** Ein Brett nur mit diesen Stiften */
+/** Ein Brett nur mit diesen Stiften. Weit draußen liegen die zwei Spam, die sich am Ende ergeben. */
 function field(pegs, change = {}) {
   const board = new Board(1, { change: { spell: "", ...change } });
+  pegs = [...pegs, ...Array.from({ length: YIELD }, (_, i) => spam(-900, -900 * (i + 1)))];
   board.pegs = pegs.map((one, id) => ({ half: 0, turn: 0, kind: "mail", sort: 1, lock: 0, mask: false, hit: false, gone: false, off: false, vx: 0, vy: 0, when: -9, id, ...one }));
   return board;
 }
@@ -119,7 +120,7 @@ const tests = {
     board.shot = { hits: [], sorts: { 1: 2 }, triples: 0, sum: 0, spam: 2, long: 0, blasts: [], blasting: false, time: 1 };
     board.state = "fly";
     board.hit(board.pegs[0], null);
-    assert.deepEqual([board.triples, board.pegs.map(one => one.hit)], [1, [true, false, true, false]]);
+    assert.deepEqual([board.triples, board.pegs.slice(0, 4).map(one => one.hit)], [1, [true, false, true, false]]);
     assert.equal(told(board.events, "triple").length, 1);
   },
   chains_masks_and_letters() {
@@ -164,6 +165,8 @@ const tests = {
     assert.deepEqual([0, 1, 2].map(strength => cast("SEARCH", strength).guide), [2, 3, 5]);
     assert.ok(!cast("SEARCH", 0).pegs[1].mask);
     assert.deepEqual([0, 1, 2].map(strength => cast("MOVE", strength).again), [1, 1, 2]);
+    const lifted = strength => { const board = cast("MOVE", strength), said = []; board.tin = () => -900; for (let i = 0; i < 900 && !told(said, "again").length; i++) said.push(...board.step(.02)); return told(said, "again")[0].y; };
+    assert.ok(lifted(0) > HIGH / 2 && lifted(1) < 20 && lifted(2) < 20);   // schwach: nur halb hoch
     assert.ok(cast("FETCH", 0).shot.pull < cast("FETCH", 2).shot.pull);
   },
   /** Bei bestellten Sorten, Dreiern und Kalorien geht das Futter nicht aus */
@@ -175,7 +178,7 @@ const tests = {
     }
     const spread = field([{ x: 300, y: 400 }, { x: 200, y: 400 }, spam(20, 160, { lock: 9 })], { spread: true, sorts: [2] });
     shoot(spread); spread.clear();
-    assert.equal(count(spread, one => one.kind === "spam"), 2);
+    assert.equal(count(spread, one => one.kind === "spam" && one.x > 0), 2);
   },
   /** Der erste Schuss ganz daneben kommt zurück, weitere nie. Direkt gefangen ist nicht daneben */
   misses_come_back_once() {
@@ -219,6 +222,64 @@ const tests = {
     assert.equal(board.balls, balls + 3);
     const over = new Board(1); over.fever = true;
     assert.equal(over.feed(2) + Object.assign(new Board(1), { state: "lost" }).feed(2), 0);
+  },
+  /** Heißt das Ziel „aller Spam“, muss niemand die letzten zwei einzeln jagen */
+  the_last_two_surrender() {
+    const board = field([spam(300, 400), spam(60, 700)]);
+    assert.deepEqual([board.left, field([]).left], [[2], [0]]);
+    assert.ok(!told(shoot(board), "fever").length && board.left[0] === 1);
+    const easy = field([spam(300, 400)]);
+    assert.ok(told(shoot(easy), "fever").length === 1 && easy.pegs.filter(one => !one.hit).length === YIELD);
+    const { spam: many } = plan(9);
+    assert.deepEqual([new Board(9).left, new Board(9).share], [[many - YIELD], 1]);
+  },
+  /** Was gesucht wird, liegt von Anfang an oft genug da, auch wenn andere Sorten bestellt sind */
+  wishes_can_come_true() {
+    for (let k = WISH; k < 100; k++) for (const seed of [1, 2, 3]) {
+      const board = new Board(k, { seed }), { many, ...wish } = CLASSICS[board.plan.wish] || {};
+      for (const [sort, n] of Object.entries(wish)) assert.ok(count(board, one => one.kind === "spam" && one.sort === +sort) >= n, `${named(k)}: Sorte ${sort}`);
+    }
+    // Und fehlt sie zwischendurch, kommt sie wieder
+    const board = new Board(23), [sort] = Object.keys(CLASSICS[board.plan.wish]).map(Number);
+    for (const one of board.pegs) if (one.sort === sort) one.gone = true;
+    assert.ok(!board.plan.need[sort] && Array.from({ length: 60 }, () => board.wanted()).includes(sort));
+    board.wished = true;
+    assert.ok(!Array.from({ length: 60 }, () => board.wanted()).includes(sort));
+  },
+  every_spell_gets_its_turn() {
+    const seen = {};
+    for (let k = SINCE.FETCH; k <= LAST; k++) { const { spell } = plan(k); assert.notEqual(spell, plan(k - 1).spell, named(k)); seen[spell] = (seen[spell] || 0) + 1; }
+    assert.ok(Object.keys(SINCE).every(name => seen[name] >= 2), JSON.stringify(seen));
+  },
+  /** Im Sülzfieber fragt niemand mehr nach einem Minispiel, und wer erst bei der Abrechnung gewinnt, bekommt trotzdem seine Dose */
+  nothing_interrupts_the_feast() {
+    const board = field([spam(300, 400), { x: 300, y: 500, kind: "spell" }], { spell: "COPY" });
+    board.fire(0);
+    board.hit(board.pegs[0], board.flying[0]);
+    board.hit(board.pegs[1], board.flying[0]);
+    assert.ok(board.fever && !board.waiting && board.flying.length === 3);
+    const boss = new Board(12);
+    Object.assign(boss.boss, { hp: 10, x: 300 });
+    boss.auto = 1;
+    boss.fire(1.5);
+    boss.flying = [];
+    boss.shot.sum = 50; boss.shot.hits = [{ kind: "mail" }];
+    boss.landed();
+    assert.ok(boss.fever && boss.score >= SLOTS[2] && told(boss.events, "slot").length === 1);
+  },
+  /** Die Beipackzettel kreisen in der Vorschau um denselben Punkt wie im Ernst */
+  the_preview_knows_the_shield() {
+    const board = new Board(36, { seed: 3 });
+    board.boss.acts = 1;
+    board.shots = 3;
+    board.answer();
+    for (let i = 0; i < 40; i++) {
+      board.step(.37);
+      const twin = board.twin({ dry: true });
+      for (let n = 0; n < 240; n++) twin.move(1 / 300);
+      const page = twin.pegs.find(one => one.page), far = Math.hypot(page.x - twin.boss.x, page.y - twin.boss.y);
+      assert.ok(Math.abs(far - 98) < 1.5, String(far));
+    }
   },
   winning_and_losing() {
     const board = field([spam(300, 400)]), said = shoot(board);
@@ -317,7 +378,7 @@ const tests = {
     const board = field([spam(300, 400, { lock: 9 }), { x: 60, y: 200 }, { x: 540, y: 200 }], { spread: true, sorts: [2] });
     assert.ok(told(shoot(board), "clank").length);
     board.clear();
-    assert.equal(count(board, one => one.kind === "spam"), 1);
+    assert.equal(count(board, one => one.kind === "spam" && one.x > 0), 1);
   },
   /** MOVE stellt die Uhr zurück, nach der jeder Klops verschwinden muss. Verschwindet er in der Luft, wird das gemeldet */
   move_starts_over() {
@@ -331,10 +392,10 @@ const tests = {
     const plain = field([spam(20, 700, { lock: 9 })]); plain.tin = () => 80;
     assert.ok(told(shoot(plain), "out").every(one => !one.air));
   },
-  /** Übrige Klopse bringen drei Sterne, nur bei Dreiern nicht */
+  /** Allein die Kalorien zählen, übrige Klopse sind darin schon verrechnet */
   stars() {
     const at = (k, score, balls) => Object.assign(new Board(k), { state: "won", score, balls }).stars, [two, three] = bars(13);
-    assert.deepEqual([at(1, 0, 0), at(1, 0, 4), at(13, 0, 9), at(13, two, 9), at(13, three, 0), new Board(1).stars], [1, 3, 1, 2, 3, 0]);
+    assert.deepEqual([at(1, 0, 0), at(13, two - 1, 9), at(13, two, 0), at(13, three - 1, 9), at(13, three, 0), new Board(1).stars], [1, 1, 2, 2, 3, 0]);
   },
   help_helps() {
     for (const k of [5, 15, 24]) {
