@@ -42,6 +42,17 @@ const tests = {
     }
   },
   /** Nichts steht am Rand, im Mund oder in der Fangdose, und wo ein Klops hindurchpassen soll, passt er */
+  /** Was die Kantine im Endlosmodus auftischt, siehe canteen.js */
+  canteen() {
+    const count = (board, what) => board.pegs.filter(one => one[what]).length, todo = board => board.left.reduce((a, b) => a + b, 0);
+    for (let k = 37; k < 90; k++) {
+      const plain = new Board(k, { seed: k }), fed = new Board(k, { seed: k, sides: { ball: 2, pick: 1, onion: 1, kids: 1 } });
+      assert.equal(fed.balls, plain.balls + 2);
+      assert.deepEqual([count(fed, "lock"), fed.burps], [Math.floor(count(plain, "lock") / 2), 2], String(k));
+      assert.ok(todo(fed) < todo(plain) && todo(fed) > 0, `Brett ${k}: ${todo(fed)} statt ${todo(plain)}`);
+      const full = new Board(k, { seed: k, sides: { ball: 9, pick: 9, onion: 9, kids: 9 } }); assert.ok(todo(full) > 0 && full.burps <= 3);
+    }
+  },
   inside_the_frame() {
     const ends = one => one.half ? [-1, 0, 1].map(k => [one.x + Math.cos(one.turn) * one.half * k, one.y + Math.sin(one.turn) * one.half * k]) : [[one.x, one.y]];
     for (const k of ALL) {

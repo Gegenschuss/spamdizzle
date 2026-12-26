@@ -728,6 +728,31 @@ const tests = {
     await run(200);
     assert.equal(peek().run.number, 1001);
   },
+  /** Nach der dritten Endlosrunde macht die Kantine auf. Die Beilage gilt, bis der Lauf zu Ende ist. */
+  async canteen() {
+    const { game, peek } = await load(stand({ ways: [36, 0, 0, 0], level: 37, stars: "3".repeat(36), endless: [2, 0, 0, 0] })), { SIDES, menu } = await import("../spamdizzle/static/canteen.js"), { supply } = await import("../spamdizzle/static/match.js");
+    for (const name of Object.keys(SIDES)) for (let i = 0; i < 50; i++) { const two = menu(name); assert.ok(new Set(two).size === 2 && two.every(key => SIDES[name][key].length === 3)); }
+    await game.enter();
+    await chooser();
+    byText("Endlosmodus, Rekord: Runde 2").click();
+    await run(200);
+    await start(peek);
+    for (let k = 1; k < 3; k++) { await win(peek); for (let i = 0; i < 400 && peek().run.number !== 1001 + k; i++) await run(33); await settle(peek); }
+    await win(peek);
+    for (let i = 0; i < 400 && card().hidden; i++) await run(33);
+    const choices = card().querySelectorAll(".side"), key = Object.keys(SIDES.match).find(one => SIDES.match[one][0] === choices[0].querySelector("strong").textContent), { moves } = peek().match;
+    assert.deepEqual([choices.length, card().querySelector("h2").textContent, card().querySelector(".eaten-sides") ?? null], [2, "Die Kantine hat auf", null]);
+    choices[0].click();
+    for (let i = 0; i < 400 && peek().run.number !== 1004; i++) await run(33);
+    await settle(peek);
+    const { run: now, match } = peek();
+    assert.deepEqual(now.sides, { [key]: 1 });
+    assert.deepEqual([match.refilters, match.mercy, match.cells.some(({ power }) => power)], [key === "pad" ? 3 : 2, key === "bless", key === "crust"]);
+    assert.equal(match.moves - moves, supply(4) + (key === "soup" ? 6 : 0));
+    game.leave();
+    await run(50);
+    assert.deepEqual(errors, []);
+  },
   /** Ein anderes Gerät hat inzwischen gespeichert: Was hier gewonnen wurde, kommt dazu, was beide schon verbucht haben, nur einmal */
   async what_two_devices_won() {
     const { game, peek } = await load(stand({ plain: true, level: 12, ways: [11, 0, 0, 0], stars: "3".repeat(11), wins: 2 })), goods = one => Object.values(one.spells).reduce((sum, n) => sum + n, 0);

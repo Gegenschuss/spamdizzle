@@ -145,6 +145,12 @@ export function plan(k) {
   return { k, spell, wish: WISHES[base - WISH], ...one, pace: 1 + round * .025, balls: Math.max(4, one.balls + 1 - Math.floor(round / 4)), spam, locks: Math.min(12, (one.locks || 0) + more), dears: Math.min(dears, room - spam),
     ...need && { need: Object.fromEntries(Object.entries(need).map(([sort, n]) => [sort, n + Math.min(4, Math.floor(more / 2))])) }, ...triples && { triples: triples + Math.min(3, Math.floor(round / 5)) }, ...points && { points: Math.round(points * (1 + round * .05)) } };
 }
+/** Was die Kantine am Brett ändert */
+function lighter(one, { ball = 0, pick = 0, kids = 0 }) {
+  const { need, triples, points, boss, locks = 0, masks = 0 } = one, half = n => Math.floor(n / 2 ** pick);
+  return { ...one, balls: one.balls + ball, locks: half(locks), masks: half(masks), ...need && { need: Object.fromEntries(Object.entries(need).map(([sort, n]) => [sort, Math.max(2, n - kids)])) }, ...triples && { triples: Math.max(2, triples - kids) },
+    ...points && { points: Math.round(points * .88 ** kids) }, ...boss && { boss: { ...boss, hp: Math.round(boss.hp * .88 ** kids) } }, ...!need && !triples && !points && !boss && { spam: Math.max(5, one.spam - 2 * kids) } };
+}
 /** Ab wie vielen Kalorien es zwei und drei Sterne gibt, ausgemessen mit mittelguten Testspielern */
 const BARS = [[4000, 6000], [4000, 6000], [9000, 12500], [4500, 6500], [4000, 6000], [4500, 6500], [8500, 12000], [8500, 12000], [6000, 8500], [6500, 9500], [6500, 9000], [6500, 9000],
   [9500, 13000], [5500, 8000], [8500, 12000], [7500, 11000], [7500, 10500], [6500, 9000], [7500, 11000], [10000, 13500], [7500, 10500], [5500, 8000], [5500, 8000], [7500, 10500],
@@ -153,13 +159,13 @@ export const bars = k => (BARS[k - 1] || [5000, 9000]).map(least => k < BURP ? l
 const SPARE = 4;   // ab so vielen Restklopsen gibt es drei Sterne, auch mit weniger Kalorien. Bei Dreiern bleiben oft viele übrig, da zählen nur die Kalorien
 
 export class Board {
-  /** help: 0 bis 4, wie oft es hier schon schiefging. extra: so viele Klopse mehr. change: andere Vorgaben als in plan(), nur zum Prüfen */
-  constructor(k, { seed = 1, help = 0, extra = 0, change = {} } = {}) {
+  /** help: 0 bis 4, wie oft es hier schon schiefging. extra: so viele Klopse mehr. sides: wie oft welche Beilage auf dem Teller liegt, siehe canteen.js. change: andere Vorgaben als in plan(), nur zum Prüfen */
+  constructor(k, { seed = 1, help = 0, extra = 0, sides = {}, change = {} } = {}) {
     this.random = dice(seed);
-    this.plan = { ...plan(k), ...change };
+    this.plan = lighter({ ...plan(k), ...change }, sides);
     const { spam, sorts, need, tight, boss, points, triples, locks = 0, links = 1, masks = 0, dears = 0, spell } = this.plan;
     Object.assign(this, { k, help, time: 0, balls: this.plan.balls + help + extra, fed: 0, score: 0, flying: [], state: "aim", events: [], fever: false, waiting: null, auto: null, again: 0, guide: 0, shot: null, shots: 0, missed: 0, best: 0, wished: false, triples: 0, eaten: {}, boss: null, rest: 0 });
-    this.burps = k < BURP ? 0 : 1;
+    this.burps = k < BURP ? 0 : Math.min(FULL, 1 + (sides.onion || 0));
     this.goal = points ? Math.round(points * (1 - help * .08)) : 0;
     if (boss) this.boss = { x: WIDE / 2, y: boss.y, vx: 0, vy: 0, half: 0, turn: 0, hp: Math.round(boss.hp * (1 - help * .06)), full: Math.round(boss.hp * (1 - help * .06)), away: false, risen: false, sore: -9, acts: 0 };
     this.pegs = spaced(this.plan.pegs(), 1).map((one, id) => ({ ...one, id, hit: false, gone: false, off: false, vx: 0, vy: 0, lock: 0, mask: false, when: -9 }));

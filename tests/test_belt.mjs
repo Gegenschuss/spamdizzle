@@ -87,6 +87,13 @@ const tests = {
   subjects_take_turns() {
     for (const k of [6, 10, 13, 22]) { const seen = {}; for (const mail of deck(new Shift(k, { seed: k }))) { const { subject } = dress(mail); if (mail.from === "oma" || mail.wear || mail.copy || mail.tail === "clock") continue; assert.notEqual(subject, seen[mail.motif], named(k)); seen[mail.motif] = subject; } }
   },
+  /** Was die Kantine im Endlosmodus auftischt, siehe canteen.js */
+  canteen() {
+    const plain = new Shift(40, { seed: 3 }), fed = new Shift(40, { seed: 3, sides: { nap: 2, polite: 1, tea: 1, flask: 1 } });
+    assert.deepEqual([fed.time - plain.time, fed.letters - plain.letters, fed.ready, plain.ready], [12, 1, true, false]);
+    assert.equal(plain.plan.lies - fed.plan.lies, plain.plan.boss ? 0 : 3);
+    for (let k = 37; k < 90; k++) assert.ok(new Shift(k, { seed: k, sides: { nap: 9, polite: 9, tea: 9, flask: 9 } }).belt.length, String(k));
+  },
   every_deck() {
     for (const k of [...ALL, ...ENDLESS]) for (let seed = 1; seed < 9 && !plan(k).boss; seed++) {
       const shift = new Shift(k, { seed }), mails = deck(shift), { many, spam, holds, flood, lies, first } = shift.plan, name = `${named(k)}, Saat ${seed}`, count = way => mails.filter(one => one.way === way).length;

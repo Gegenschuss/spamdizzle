@@ -116,6 +116,14 @@
 .card .best-ever { padding: 3px 16px; border-radius: 16px; background: var(--label); font-weight: 600; }
 .card .score strong { font: 400 28px/1 var(--display); }
 .supplies { flex-direction: column; }
+/* Die Kantine im Endlosmodus */
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.side { display: grid; align-content: start; justify-items: center; gap: 6px; padding: 12px 7px 14px; border: 3px solid var(--deep); border-radius: 18px; background: #fff; color: var(--deep); font: inherit; font-size: 15px; line-height: 1.25; text-align: center; cursor: pointer; }
+.side:is(:hover, :focus-visible) { background: var(--label); }
+.side svg { width: 64px; height: 64px; }
+.side strong { font: 400 clamp(15px, 3.9vw, 19px)/1.1 var(--display); overflow-wrap: anywhere; }
+.eaten-sides { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; margin: 4px 0 0; }
+.eaten-sides svg { width: 28px; height: 28px; }
 .shop { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; margin-top: 10px; }
 .deal { position: relative; display: grid; justify-items: center; gap: 1px; padding: 22px 4px 8px; border: 3px solid var(--deep); border-radius: 16px; background: #fff6f2; color: var(--deep); line-height: 1.2; cursor: pointer; }
 .deal:hover { background: #fff3c4; }

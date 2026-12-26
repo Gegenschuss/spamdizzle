@@ -107,12 +107,14 @@ export function read(text) {
 }
 
 export class Shift {
-  /** help: 0 bis 4, nach Niederlagen geht es gemächlicher zu. extra: Sekunden mehr. change: zum Eichen und für die Tests */
-  constructor(k, { seed = 1, help = 0, extra = 0, change = {} } = {}) {
-    const p = this.plan = { ...plan(k), ...change };
+  /** help: 0 bis 4, nach Niederlagen geht es gemächlicher zu. extra: Sekunden mehr. sides: wie oft welche Beilage auf dem Teller liegt, siehe canteen.js. change: zum Eichen und für die Tests */
+  constructor(k, { seed = 1, help = 0, extra = 0, sides = {}, change = {} } = {}) {
+    const p = this.plan = { ...plan(k), ...change }, { nap = 0, polite = 0, tea = 0, flask = 0 } = sides;
+    p.time += nap * 6; p.letters += polite; if (tea) p.lies = Math.max(3, p.lies - tea * 3);
     Object.assign(this, { k, help, random: dice(seed), time: p.time * (1 + help * .12) + extra, state: "ready", events: [], notes: [...p.notes], ids: 0, clock: 0 });
     Object.assign(this, { streak: 0, best: 0, shaky: false, seats: p.seats, still: 0, audit: 0, flipped: false, score: 0, right: 0, eaten: 0, missed: 0, complaints: 0, letters: p.letters + (help > 1 ? 1 : 0), spare: (k < 7 ? 3 : 2) + (help > 2 ? 1 : 0), why: {}, hp: p.boss ? p.goal -= help : 0 });
     Object.assign(this, { wait: 0, span: .2, pause: 0, deaf: 0, age: 0, idle: 0, charge: 0, beam: 0, waiting: null, bulletin: null, next: null, met: new Set(), nuggets: 0, row: 0, sweep: 0, lines: {} });
+    if (flask) this.charge = CHARGE;
     this.whole = this.time;
     this.deck = p.boss ? [] : this.shuffle();
     this.belt = [];

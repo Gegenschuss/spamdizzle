@@ -201,7 +201,7 @@ The wardrobe has to be earned: each of the 20 **medals** brings a costume and ne
 made of shredded spam. Only what the filter really did counts, from the first spam eaten to 10,000 good emails let through. The
 hardest one takes all the others plus a thousand working days.
 
-[![The game Tin Frenzy: a tray of luncheon meat, pills, crowns, pumps and phishing fish, with magic commands and a terminal beside it](docs/tin-frenzy.png)](https://gegenschuss.github.io/spamdizzle/)
+[![The game Tin Frenzy: a tray of luncheon meat, crowns, pumps, casino chips and phishing fish, with magic commands and a terminal beside it](docs/tin-frenzy.png)](https://gegenschuss.github.io/spamdizzle/)
 
 **[Play Tin Frenzy in your browser](https://gegenschuss.github.io/spamdizzle/)**, with nothing to install and no account. Your game is saved in the browser.
 
@@ -218,11 +218,12 @@ of its own that you can drag and zoom, and 36 levels. Start with whichever you l
 
 ![The first world map: islands, a lighthouse, an iceberg and a volcano in the Spam Sea, with the levels as stops in between](docs/world-map.png)
 
-Finish a chapter and you can go on playing its game endlessly. Finish all three and **The Big Mash** is served: Click Fraud, one
-single level with twelve spam companies that you click into bankruptcy one after the other. Soon Grandma, interns and a whole data
-centre are clicking along. The business is yours to keep: it goes on working while you are away, and by the end there is a
-ridiculous amount going on. Between the levels, a tin, a letterbox and a prince with money troubles go looking for whoever is
-really sending all that spam. None of the three sees the answer coming.
+Finish a chapter and you can go on playing its game endlessly. After every third round the canteen opens there: pick one of
+two side dishes, and it helps you until the run is over. Finish all three chapters and **The Big Mash** is served: Click
+Fraud, one single level with twelve spam companies that you click into bankruptcy one after the other. Soon Grandma, interns
+and a whole data centre are clicking along. The business is yours to keep: it goes on working while you are away, and by the
+end there is a ridiculous amount going on. Between the levels, a tin, a letterbox and a prince with money troubles go
+looking for whoever is really sending all that spam. None of the three sees the answer coming.
 
 The magic commands have names like EXPUNGE and SEARCH, but they don't actually run anywhere and touch no mailbox. Before every
 spell comes one of fifty mini-games, three seconds long, playable with mouse, finger or keyboard. How it goes decides how strong
@@ -237,6 +238,8 @@ to wait, the shop only pretends to take money, and the prize wheel tells you its
 Every login has three saved games. They live on the server, so you can carry on where you left off on any device. If you like,
 you can compare your high score with the other logins on the same machine. The game runs in the browser only: if it gets stuck,
 the filter keeps working. If you just want the tin, turn the game off in the settings.
+
+![The finale: hundreds of helpers clicking an unsubscribe button, a black hole eating the mail, and below them the shelf with Grandma, interns, a bot farm and a time machine](docs/click-fraud.png)
 
 ![A scene from the story: Dieter and a fish wearing a headset who says: To confirm, simply click on this hook](docs/story.png)
 

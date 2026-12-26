@@ -96,6 +96,7 @@ export class Match {
     this.taught = Array(KINDS).fill(0);   // wie oft es jede Sorte schon zu üben gab
     this.suspect = -1;   // welche Sorte auf dem Filter steht
     this.refilters = REFILTERS;
+    this.mercy = false;   // Omas Segen aus der Kantine: Der Irrtum kostet nichts
     do this.lay(); while (this.count("locked") < goal.locks || this.possible().length < 3);
     this.whole = this.todo();
     this.sticky = this.left().aspic * 1.6;
@@ -264,7 +265,7 @@ export class Match {
       this.taught[kind] = 0;
       const cells = [...this.cells.keys()].filter(at => this.cells[at].kind === kind);
       if (!cells.length || this.won) continue;
-      const slip = own.has(kind) ? cells.flatMap(at => this.beside(at)).find(at => this.cells[at].dear) : undefined, sure = kind === this.suspect, lost = slip === undefined ? 0 : Math.min(SLIP + sure, Math.max(0, this.moves - 1));   // den letzten Zug frisst der Irrtum nie
+      const slip = own.has(kind) ? cells.flatMap(at => this.beside(at)).find(at => this.cells[at].dear) : undefined, sure = kind === this.suspect, lost = slip === undefined || this.mercy ? 0 : Math.min(SLIP + sure, Math.max(0, this.moves - 1));   // den letzten Zug frisst der Irrtum nie
       steps.push({ what: "learned", kind, cells, slip, sure, id: this.cells[slip]?.id, lost, taught: [...this.taught] });
       this.moves -= lost;
       if (slip !== undefined) this.cells[slip] = null;

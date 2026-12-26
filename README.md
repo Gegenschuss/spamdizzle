@@ -202,7 +202,7 @@ Die Garderobe muss sich die Dose verdienen: Jede der 20 **Medaillen** bringt ein
 mit Konfetti aus geschreddertem Spam. Gezählt wird nur, was der Filter wirklich getan hat, vom ersten gefressenen Spam bis zu
 10.000 durchgelassenen guten Mails. Die schwerste verlangt alle anderen und tausend Arbeitstage.
 
-[![Das Spiel Dosenrausch: ein Blech mit Frühstücksfleisch, Pillen, Kronen, Pumpen und Phishing-Fischen, daneben Zauberbefehle und ein Terminal](docs/dosenrausch.png)](https://gegenschuss.github.io/spamdizzle/)
+[![Das Spiel Dosenrausch: ein Blech mit Frühstücksfleisch, Kronen, Pumpen, Jetons und Phishing-Fischen, daneben Zauberbefehle und ein Terminal](docs/dosenrausch.png)](https://gegenschuss.github.io/spamdizzle/)
 
 **[Dosenrausch gleich im Browser spielen](https://gegenschuss.github.io/spamdizzle/)**, ohne Installation und Konto. Der Spielstand bleibt im Browser.
 
@@ -219,7 +219,8 @@ eigenes Spiel, eine eigene gezeichnete Weltkarte zum Ziehen und Zoomen und 36 Le
 
 ![Die erste Weltkarte: Inseln, Leuchtturm, Eisberg und Vulkan im Spam-Meer, dazwischen die Level als Stationen](docs/weltkarte.png)
 
-Wer ein Kapitel schafft, spielt dessen Spiel danach endlos weiter. Wer alle drei schafft, bekommt **Das große Püree**
+Wer ein Kapitel schafft, spielt dessen Spiel danach endlos weiter. Nach jeder dritten Runde macht dort die Kantine auf: Zwei
+Beilagen stehen zur Wahl, eine davon hilft bis zum Ende des Laufs. Wer alle drei Kapitel schafft, bekommt **Das große Püree**
 vorgesetzt: Klickbetrug, ein einziges Level mit zwölf Spam-Firmen, die du der Reihe nach pleite klickst. Bald klicken Oma,
 Praktikanten und ein Rechenzentrum mit. Der Betrieb gehört dir und bleibt: Er arbeitet weiter, wenn du gehst, und am Ende ist
 lächerlich viel los. Zwischen den Leveln suchen eine Dose, ein Briefkasten und ein Prinz mit Geldsorgen den, der den ganzen Spam eigentlich
@@ -238,6 +239,8 @@ der Laden tut nur so, als nähme er Geld, und das Glücksrad sagt selbst, dass e
 Jeder Zugang hat drei Spielstände. Sie liegen auf dem Server, also geht es auf jedem Gerät dort weiter, wo du aufgehört hast.
 Wer mag, vergleicht den Highscore mit den anderen Zugängen auf derselben Maschine. Das Spiel läuft nur im Browser: Klemmt es,
 arbeitet der Filter weiter. Wer nur die Dose will, schaltet das Spiel in den Einstellungen ab.
+
+![Das Finale: Hunderte Helfer klicken auf einen Abmeldeknopf, ein Schwarzes Loch frisst die Post, darunter die Leiste mit Oma, Praktikant, Bot-Farm und Zeitmaschine](docs/klickbetrug.png)
 
 ![Eine Szene aus der Geschichte: Dieter und ein Fisch mit Kopfhörer, der sagt: Klicken Sie zur Bestätigung einfach auf diesen Haken](docs/geschichte.png)
 

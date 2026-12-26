@@ -1028,7 +1028,7 @@ function eatMail(at, wait) {
 /** Zu sehen ist, was schon da ist, und als Vorgeschmack der nächste, versiegelt */
 function drawSpells() {
   const next = SPELLS.find(name => SINCE[name] > skill());
-  const spent = Boolean(match?.purse && run.casts >= CASTS);   // im Endloslauf sind nur ein paar Zauber erlaubt
+  const spent = Boolean(match?.purse && run.casts >= casts());   // im Endloslauf sind nur ein paar Zauber erlaubt
   if (run.refile.hidden !== !filing()) run.refile.hidden = !filing();
   run.refile.disabled = !match?.refilters;
   run.refile.classList.toggle("none", !match?.refilters);
@@ -1203,6 +1203,8 @@ async function nothing() {
   if (++run.idle === NOTHING.length && generous) { generous = false; noise.win(); rain(true); for (const name of known(skill())) gift(undefined, name); }
   act([]);
 }
+/** So viele Zauber gehen in einem Endloslauf */
+const casts = () => CASTS + 2 * (run.sides.spice || 0);
 /** Gibt es in diesem Level einen Filter? */
 const filing = () => Boolean(match && course.step(run.number) >= SUSPECT);
 /** Eine andere Sorte auf den Filter, siehe REFILTERS */
@@ -1242,7 +1244,7 @@ function choose(name) {
     aimWith(name);
     return;
   }
-  if (match.purse && run.casts >= CASTS) { noise.refuse(); say(t("Drei Zauber je Lauf. Mehr gibt die Küche nicht her.")); return; }
+  if (match.purse && run.casts >= casts()) { noise.refuse(); say(run.sides.spice ? t("Das Gewürzregal ist leer.") : t("Drei Zauber je Lauf. Mehr gibt die Küche nicht her.")); return; }
   if (!saved.spells[name] && run.free !== name) { noise.refuse(); say(SAYINGS.empty[0]); return; }
   if (!MAGIC[name].aim) return cast(name, 0);
   aimWith(name);
@@ -1459,6 +1461,7 @@ const drawTrophy = () => { run.trophy.lastChild.textContent = saved.best.length 
 const help = n => course.fresh(saved, n) ? saved.fails[course.chapter(n)] : 0;
 function begin(n, on = false) {
   if (run.fared === "lost") giveUp();
+  if (!on) run.sides = {};
   if (!on) Object.assign(run, { former: course.endless(n) ? saved.endless[course.chapter(n)] : 0, entry: course.place(n) });   // der Rekord, den es zu schlagen gilt, und wo es losging
   run.halt?.abort();   // die Runde davor, falls noch eine läuft
   run.gala?.close();
@@ -1472,6 +1475,13 @@ function begin(n, on = false) {
   match = run.other ? null : new Match(level(course.step(n)), Math.random, help(n));
   if (match && forever) match.carry(on ? rest + supply(course.place(n)) : START, base);
   if (match && on) match.suspect = match.guess();   // ohne Karte dazwischen kreuzt Dieter selbst an
+  if (match && forever) {
+    const { soup = 0, pad = 0, crust = 0, bless = 0 } = run.sides;
+    match.moves += soup;
+    match.refilters += pad;
+    match.mercy = bless > 0;
+    if (crust) match.arm(crust * 2);
+  }
   if (!on) match?.arm(bonus());
   run.pieces = new Map(match?.cells.map((cell, at) => [cell.id, make(cell.id, at, cell)]));
   run.board = match?.cells.map(({ id }) => id) || [];
@@ -1790,7 +1800,7 @@ function lend(gone) {
 async function shift() {
   let most = 0;
   const here = run, n = run.number, gone = () => run !== here || here.number !== n, lent = lend(gone), own = {
-    ...lent, help: Math.min(4, help(n)), foe: foe(n), extra: Number(run.pack), album: { has: i => saved.poems.includes(i) }, fed: take => { here.fed = take; },
+    ...lent, help: Math.min(4, help(n)), foe: foe(n), extra: Number(run.pack), sides: run.sides, album: { has: i => saved.poems.includes(i) }, fed: take => { here.fed = take; },
     show: news => {
       if (gone()) return;
       if (run.other === "belt" && news.count > 0) noise.mood(1 - news.count / (most = Math.max(most, news.count)));   // je knapper die Zeit, desto wilder die Kapelle
@@ -1981,10 +1991,37 @@ async function finish() {
     el("div", { className: "actions" }, button(course.place(n) === course.CHAPTERS[course.chapter(n)].size ? t("Weiter") : t("Nächstes Level"), () => onwards(n, first)), button(t("Noch mal"), () => invite(n), "plain")));
   run.spoken.textContent = t("{0} von {1} Sternen", now, 3);
 }
+/** Endlos macht nach jeder dritten Runde die Kantine auf: zwei Beilagen, eine kommt für den Rest des Laufs auf den Teller */
+async function canteen(n) {
+  const here = run;
+  let food;
+  try { food = await import("./canteen.js"); } catch { return; }   // ohne Kantine geht es auch weiter
+  const { EVERY, SIDES, menu } = food, game = run?.other || "match", all = SIDES[game];
+  if (run !== here || (course.place(n) - run.entry) % EVERY) return;
+  noise.star(3);
+  await new Promise(done => {
+    const plate = Object.entries(run.sides).flatMap(([key, many]) => Array(many).fill(all[key]));
+    const take = key => {
+      run.sides[key] = (run.sides[key] || 0) + 1;
+      if (key === "soup") match.moves += 5;   // dazu kommt der eine, den es ab jetzt in jeder Runde gibt
+      if (key === "spice") gift();
+      run.card.hidden = true;
+      noise.crunch(3, 4);
+      hop();
+      say(t("{0}? Immer her damit.", all[key][0]));
+      done();
+    };
+    card(el("h2", { textContent: t("Die Kantine hat auf") }), el("p", { textContent: t("Eine Beilage geht aufs Haus. Sie gilt, bis der Lauf zu Ende ist.") }),
+      el("div", { className: "sides" }, ...menu(game).map(key => { const [name, what, shapes] = all[key]; return el("button", { type: "button", className: "side", on: { click: () => take(key) } }, picture(shapes), el("strong", { textContent: name }), el("span", { textContent: what })); })),
+      plate.length ? el("p", { className: "eaten-sides" }, t("Schon auf dem Teller:"), ...plate.map(([name, , shapes]) => el("span", { title: name, role: "img", "aria-label": name }, picture(shapes)))) : null);
+  });
+}
 /** Endlos geht es ohne Karte weiter */
 async function further(n) {
   const here = run;
   await rest(900);
+  if (run !== here) return;
+  await canteen(n);
   if (run !== here) return;
   begin(n, true);
   if (match) { const { left, top, width } = run.lid.getBoundingClientRect(); floating("+" + number.format(supply(course.place(n))), left + width / 2, top, run.cell * .9, "#a5e3c4", 1300); noise.star(2); }
