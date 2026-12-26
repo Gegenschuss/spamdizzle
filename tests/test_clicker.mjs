@@ -298,6 +298,17 @@ const TESTS = {
     const soon = await visit({ firm: { ...firm, at: Date.now() - 20000 } }); assert.equal(soon.card(), null); soon.halt.abort(); await run(50); soon.gone();
     const ahead = await visit({ firm: { ...firm, at: Date.now() + 1e9 } }); assert.equal(ahead.card(), null); assert.ok(ahead.last().money < firm.money * 1.02, "Uhr zurück"); ahead.halt.abort(); await run(50); ahead.gone();
   },
+  /** Ab dem zweiten Leben hält der letzte Schlag nicht mehr auf, und von der Siegkarte geht es gleich zur Insolvenz */
+  async later_lives_are_quicker() {
+    const over = async runs => { const v = await visit({ firm: { ...middle({ runs }).save(Date.now()), firm: 12, part: .999999999, scene: 12, auto: 0 }, strength: 2 }); let waited = 0; while (!v.out && waited < 12000) { await run(100); waited += 100; } assert.ok(v.out?.won); v.gone(); return [v, waited]; };
+    const [one, long] = await over(0), [two, short] = await over(1);
+    assert.deepEqual([one.finales, two.finales], [1, 0]); assert.ok(short < long - 1200, `${short} ${long}`);
+    const third = await visit({ firm: two.last(), bust: true });
+    assert.match(third.card().textContent, /^Insolvenz anmelden\?Alles weg, wie beim letzten Mal\. .* 3-mal so viel\./);
+    third.card().querySelector(".clicker-no").click(); assert.ok(third.card().classList.contains("clicker-early"), "blass, solange es nicht zählt");
+    await run(800); assert.ok(!third.card().classList.contains("clicker-early")); third.card().querySelector(".clicker-no").click(); await run(300);
+    assert.deepEqual([third.card(), third.last().runs], [null, 1]); third.halt.abort(); await run(50); third.gone();   // man darf es sich noch anders überlegen
+  },
   async all_twelve_then_bankruptcy() {
     const v = await visit({ firm: { ...middle().save(Date.now()), firm: 12, part: .999999999, scene: 11 }, strength: 2 });
     await run(12000);
@@ -349,14 +360,14 @@ async function open() {
   return { view: await get("clicker-view.js"), firms: await get("clicker-firms.js"), art: await get("art.js") };
 }
 /** Ein Besuch im Betrieb. firm: was gespeichert war, mails: so viel echter Spam wartet schon, slow: Minispiele werden nie fertig */
-async function visit({ firm = null, mails = 0, strength = 1, slow = false, voted = true } = {}) {
+async function visit({ firm = null, mails = 0, strength = 1, slow = false, voted = true, bust = false } = {}) {
   if (firm && voted) firm.pact = [6, 7, 8];   // sonst käme erst die Betriebsversammlung
   const { view } = await open(), before = windowListeners(), stage = document.createElement("div"), halt = new AbortController(), face = document.createElement("canvas");
   Object.assign(stage, { clientWidth: 390 }); face.width = face.height = 200; $("view-spiel").append(stage);
   const quiet = new Proxy({}, { get: () => () => {} }), v = { halt, stored: [], rated: [], scenes: [], finales: 0, out: undefined };
   const wait = value => slow ? new Promise(() => {}) : Promise.resolve(value);
   view.play(stage, 1, {
-    firm, stars: 216, calm: { matches: false }, noise: quiet, some: list => list[0], say() {}, shout() {}, hurry() {}, show: ({ count, score, bar }) => assert.ok(count >= 0 && score > 0 && bar[0] < bar[1], "Der Rahmen braucht Punkte und Sternmarken"), paused: () => false, face: () => face, signal: halt.signal,
+    firm, bust, stars: 216, calm: { matches: false }, noise: quiet, some: list => list[0], say() {}, shout() {}, hurry() {}, show: ({ count, score, bar }) => assert.ok(count >= 0 && score > 0 && bar[0] < bar[1], "Der Rahmen braucht Punkte und Sternmarken"), paused: () => false, face: () => face, signal: halt.signal,
     store: (one, stars) => { assert.ok(view.sane(one)); assert.deepEqual(view.sane(one), one); v.stored.push(one); v.rated.push(stars); }, scene: async i => { v.scenes.push(i); }, fed: take => { if (mails) take(mails); }, spell: () => wait(strength), finale: () => { v.finales++; return wait(strength); },
   }).then(out => { v.out = out; }, error => errors.push(String(error.stack)));
   Object.assign(v, { root: () => stage.querySelector(".clicker-root"), field: () => stage.querySelector(".clicker-field"), tiles: () => stage.querySelectorAll(".clicker-buy"), last: () => v.stored.at(-1), count: () => Number(v.tiles()[0].children[3].hidden ? 0 : v.tiles()[0].children[3].textContent),

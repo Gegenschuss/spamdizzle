@@ -136,6 +136,8 @@
 .side { display: grid; align-content: start; justify-items: center; gap: 6px; padding: 12px 7px 14px; border: 3px solid var(--deep); border-radius: 18px; background: #fff; color: var(--deep); font: inherit; font-size: 15px; line-height: 1.25; text-align: center; cursor: pointer; }
 .side:is(:hover, :focus-visible) { background: var(--label); }
 .side svg { width: 64px; height: 64px; }
+@keyframes wake { from { opacity: .4; } }
+.side { animation: wake .6s ease-in; }   /* so lange nimmt sie noch nichts an, siehe canteen */
 .side strong { font: 400 clamp(15px, 3.9vw, 19px)/1.1 var(--display); overflow-wrap: anywhere; }
 .eaten-sides { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; margin: 4px 0 0; }
 .eaten-sides svg { width: 28px; height: 28px; }
@@ -718,6 +720,8 @@
 .clicker-card > div { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 14); justify-content: center; }
 .clicker-card:not(.clicker-meet) > div:last-child { position: sticky; bottom: calc(var(--u) * -24); justify-self: stretch; margin-bottom: calc(var(--u) * -24); padding: calc(var(--u) * 16) 0 calc(var(--u) * 24); background: linear-gradient(#3b0a1800, #3b0a18 calc(var(--u) * 16)); }   /* auf kleinen Schirmen wird gerollt, der Knopf bleibt da */
 .clicker-card .clicker-yes { color: #3b0a18; }
+.clicker-card button { transition: opacity .15s; }
+.clicker-early button { opacity: .45; }
 .clicker-card .clicker-no { color: #ffb1bd; }
 /* Telefon quer, in allen Spielen: Die Bühne nimmt die ganze Höhe, die Kopfzeile steht daneben. Bei Klickbetrug steht auch das Regal daneben statt darunter. */
 @media (max-width: 1040px) and (max-height: 500px) and (orientation: landscape) {

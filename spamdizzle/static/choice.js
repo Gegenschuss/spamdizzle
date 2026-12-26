@@ -31,6 +31,8 @@ export async function choice(g, pick, shut = () => {}) {
   box.addEventListener("close", () => { box.remove(); if (!taken) shut(); });
   document.body.append(box);
   box.showModal();
-  (box.querySelector(".latest:not(.over) .solid") || box.querySelector(".poster:not(.over):not(.shut) .solid") || box.querySelector(".solid")).focus({ preventScroll: true });
+  const begin = box.querySelector(".mash.latest .solid") || box.querySelector(".latest:not(.over) .solid") || box.querySelector(".poster:not(.over):not(.shut) .solid") || box.querySelector(".solid");
+  begin.focus({ preventScroll: true });
+  if (saved.level > 1) begin.closest?.(".poster")?.scrollIntoView({ block: "nearest" });   // wer nur weiterspielen will, soll nicht erst drei Plakate weit rollen
   return box;
 }

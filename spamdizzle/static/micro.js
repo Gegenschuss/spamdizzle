@@ -679,7 +679,7 @@ async function load(name) {
 }
 
 export const LONG = 3;
-const INTRO = 1, OUTRO = .8, SHORT = .6;   // SHORT: für die Ansage und das Urteil, wenn jemand das Spiel schon zweimal hatte
+const INTRO = .8, OUTRO = .6, SHORT = .5, GLANCE = .25;   // SHORT: für die Ansage und das Urteil, wenn jemand das Spiel schon kennt. GLANCE: So lange steht das Urteil auf jeden Fall
 const met = new Map();
 /** 0: schwach, 1: normal, 2: stark */
 export const grade = score => score > .99 ? 2 : score >= .5 ? 1 : 0;
@@ -733,13 +733,14 @@ export async function duel(tray, { name = draw(), ...more } = {}) {
   const mine = gone, game = GAMES[name] || await load(name).catch(() => GAMES[HERE[Math.floor(Math.random() * HERE.length)]]);
   if (mine !== gone) return null;
   met.set(game, (met.get(game) || 0) + 1);
-  return play(tray, game, { quick: met.get(game) > 2, fresh: met.get(game) < 3, ...more });
+  return play(tray, game, { quick: met.get(game) > 1, fresh: met.get(game) < 3, ...more });
 }
 /** Der letzte Schlag gegen einen Endgegner, siehe BLOWS in micro-boss.js. sure: Er bleibt auch dann liegen, wenn es misslingt. */
 export async function finale(tray, level, { sure = false, ...more } = {}) {
-  const mine = gone, game = (await import("./micro-boss.js")).blow(level);
+  const mine = gone, game = (await import("./micro-boss.js")).blow(level), quick = met.has(game);
+  met.set(game, 1);
   const effect = [sure ? t("Fällt trotzdem um.") : t("Rappelt sich auf!"), t("Liegt flach!"), t("Knock-out!")];
-  return mine === gone ? play(tray, { ...game, start: (random, pace) => game.start(random, pace, foe(level)) }, { ...more, effect }) : null;
+  return mine === gone ? play(tray, { ...game, start: (random, pace) => game.start(random, pace, foe(level)) }, { quick, ...more, effect }) : null;
 }
 /** say: was ein Vorleseprogramm erfährt. effect: was es bewirkt, von schwach bis stark */
 function play(tray, { order, wall, how, start }, { pace = 1, keys = false, say = () => {}, effect = EFFECT, quick = false, fresh = false }) {
@@ -821,6 +822,8 @@ function play(tray, { order, wall, how, start }, { pace = 1, keys = false, say =
           say(`${VERDICT[result]} ${effect[result]}`);
         }
       }
+      // Antippen beendet das Urteil, bei einem bekannten Spiel auch die Ansage. Der Tipper zählt dann nicht im Spiel.
+      if (hand.tap || hand.act) { if (result >= 0 && clock > LONG + GLANCE) clock = LONG + outro + 1; else if (quick && clock < 0) clock = 0; }
       if (result >= 0) game.after?.(dt);   // manche Pointe läuft unter dem Urteil zu Ende
       Object.assign(hand, { tap: null, act: false, hits: [] });   // jeder Druck zählt genau ein Bild lang
       pen.clear(wall);

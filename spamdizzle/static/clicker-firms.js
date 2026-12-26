@@ -134,7 +134,7 @@ export const LINES = {
 };
 /** Was geschah, während niemand da war */
 export const AWAY = [t("Oma hat durchgeklickt. Schlafen kann sie auch 1978."), t("Der Praktikant hat gekündigt. Es hat niemand gemerkt, auch der Praktikant nicht."), t("Ein Huhn hat einen Newsletter abonniert. Es schämt sich."), t("Das Callcenter hat dich elfmal angerufen. Es wollte wissen, ob du da bist."), t("Jemand hat das Licht angelassen. Das Schwarze Loch hat sich gekümmert."), t("Die Firma hat dir eine Abwesenheitsnotiz geschickt. Dieter hat sie gegessen.")];
-export const BROKE = t("Alle Helfer, alles Pfand und alle Ausbauten sind weg. Dafür bringt ab jetzt alles {0}-mal so viel wie am ersten Tag. Deine Sterne und die drei Leihgaben bleiben, die sind auf Oma überschrieben.");
+export const BROKEN = t("Alles weg, wie beim letzten Mal. Dafür bringt ab jetzt alles {0}-mal so viel."), BROKE = t("Alle Helfer, alles Pfand und alle Ausbauten sind weg. Dafür bringt ab jetzt alles {0}-mal so viel wie am ersten Tag. Deine Sterne und die drei Leihgaben bleiben, die sind auf Oma überschrieben.");
 
 /** Zahlwörter: Was als Zahl nicht mehr auszuhalten ist, bekommt einen Namen. Je drei Nullen eine Stufe. */
 const WORDS = [t("Pfand"), t("Kilopfand"), t("Megapfand"), t("Gigapfand"), t("Terapfand"), t("Petapfand"), t("Exapfand"), t("Zettapfand"), t("Yottapfand"), t("Dosillionen Pfand"), t("Omillionen Pfand"), t("Rülpsillionen Pfand"), t("mal mehr Pfand, als es Dosen gibt")], LETTERS = ["", " k", " M", " G", " T", " P", " E", " Z", " Y", " Do", " Om", " Rü", " ∞"];

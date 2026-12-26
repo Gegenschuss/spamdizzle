@@ -528,6 +528,30 @@ const tests = {
     micro.quit();
     assert.equal(await done, null);
   },
+  /** Das Urteil nach dem Minispiel geht mit einem Tipper weg, aber nicht mit dem letzten aus dem Spiel. Kennt man es schon, gilt das auch für die Ansage. */
+  async verdict_goes_with_a_tap() {
+    const { micro } = await load(), tray = new Node("div"), taps = [];
+    let steps = 0, over = false;
+    micro.GAMES.catch.start = () => ({ step(_, now) { steps++; if (now.tap) taps.push(steps); }, draw() {}, score: 1, get over() { return over; } });
+    document.body.append(tray);
+    const tap = () => tray.querySelector("canvas").fire("pointerdown", { clientX: 5, clientY: 5, button: 0, preventDefault() {} }), shown = () => Boolean(tray.querySelector("canvas"));
+    const round = async known => {
+      steps = 0; over = false;
+      const done = micro.duel(tray, { name: "catch" });
+      await run(100); tap(); await run(100);
+      assert.equal(steps > 0, known);   // beim ersten Mal liest man, was zu tun ist
+      if (!known) await run(1000);
+      assert.deepEqual(taps, []);   // der Tipper gegen die Ansage zählt nicht im Spiel
+      over = true;
+      await run(100); tap(); await run(50);
+      assert.ok(shown());   // gerade noch wild getippt
+      await run(200); tap(); await run(50);
+      assert.ok(!shown());
+      assert.equal(await done, 2);
+    };
+    await round(false);
+    await round(true);
+  },
   /** Jedes Kapitel steht für sich: Man fängt an, womit man will, und wer eins schafft, spielt dessen Spiel endlos weiter */
   async chapters_stand_alone() {
     const { game, peek, story } = await load(null), dealt = async () => { for (let i = 0; i < 500 && card().hidden; i++) await run(1, 1); await run(50); };
@@ -1171,11 +1195,20 @@ const tests = {
     sheet().querySelectorAll(".poster").at(-1).querySelector(".solid").click();
     const three = await work("An die Arbeit");
     assert.equal(three.g.firm.firm, 13);
-    three.g.store(globalThis.act.last = { ...firm, sum: 2e12, firm: 2, runs: 1 });
+    // Beim nächsten Mal geht es von der Siegkarte gleich zur Insolvenz
+    three.g.store({ ...firm, sum: 2e12, firm: 13, runs: 1 }, 2);
+    three.done({ won: true, stars: 2, score: 70000, lines: ["Neun Minuten."] });
+    await dealt();
+    assert.match(card().textContent, /^Alle zwölf pleite!.*Insolvenz anmeldenWeiter$/);
+    globalThis.act = null; byText("Insolvenz anmelden").click();
+    for (let i = 0; i < 500 && !globalThis.act; i++) await run(1, 1);
+    const four = globalThis.act;
+    assert.deepEqual([four.g.bust, four.g.firm.firm, three.g.bust], [true, 13, false]);
+    four.g.store(globalThis.act.last = { ...firm, sum: 2e12, firm: 2, runs: 2 });
     await run(50);
     game.leave();
     await run(50);
-    assert.deepEqual([kept().endless, kept().ways[3], errors, waitingFrames()], [[0, 0, 0, 1], 12, [], 0]);
+    assert.deepEqual([kept().endless, kept().ways[3], errors, waitingFrames()], [[0, 0, 0, 2], 12, [], 0]);
   },
   async a_mini_game_decides_how_strong_a_spell_is() {
     const { game, micro, peek } = await load(stand({ spells: { sort: 9, idle: 9 } }));
@@ -1707,7 +1740,7 @@ const tests = {
     assert.match(card().textContent, /Neu: EXPUNGE\. Sprengt ein Loch/);
     peek().run.title.click();
     await unrolled();
-    assert.deepEqual([...sheet().querySelectorAll(".tent")].map(tent => [tent.disabled, tent.children[2].textContent]), [[true, "nach 12 Leveln"], [true, "nach 8 Leveln"], [true, "nach 5 Leveln"]]);
+    assert.deepEqual([...sheet().querySelectorAll(".tent")].map(tent => [tent.disabled, tent.children[2].textContent]), [[true, "nach 13 Leveln"], [true, "nach 8 Leveln"], [true, "nach 5 Leveln"]]);
     sheet().close();
     Object.assign(peek().saved, { level: 5, ways: [4, 0, 0, 0], stars: "3333" });
     await start(peek);

@@ -238,7 +238,7 @@ export class Round {
       if (this.clock - this.landed > .45) this.fluff.hush();
     };
     this.on(canvas, "pointermove", event => { if (!finger(event) || this.down) target(event); });
-    this.on(canvas, "pointerdown", event => { if (event.button) return; this.down = true; this.pressed = performance.now(); this.held = 0; this.early = this.board.state !== "aim"; this.keyed = false; this.touch = finger(event); canvas.setPointerCapture?.(event.pointerId); canvas.focus({ preventScroll: true }); target(event); });
+    this.on(canvas, "pointerdown", event => { if (event.button) return; this.skipped = this.board.fever; this.down = true; this.pressed = performance.now(); this.held = 0; this.early = this.board.state !== "aim"; this.keyed = false; this.touch = finger(event); canvas.setPointerCapture?.(event.pointerId); canvas.focus({ preventScroll: true }); target(event); });
     this.on(canvas, "pointerup", event => {
       if (!this.down) return;
       if (this.early && performance.now() - this.pressed < 300 && this.board.state === "fly") {   // kurz getippt, während er noch fliegt
@@ -390,7 +390,7 @@ export class Round {
     this.rings.push({ x: peg.x, y: peg.y, age: 0, color: GREEN, wide: 64 + strength * 38 });
   }
   on_hurt({ much, x, y }) { this.sound("crunch", 1, 3); this.shake = .35; this.sore = this.clock; this.burst(x, y, CREAM, 12, 220); this.word(x, y - 14, "−" + number.format(much), { size: 24, fill: "#ff8fa8" }); }
-  on_down() { this.sound("alarm"); this.ask(.5, () => this.g.finale({ sure: this.board.boss.risen }), strength => this.board.beaten(strength)); }
+  on_down() { this.sound("alarm"); this.ask(.25, () => this.g.finale({ sure: this.board.boss.risen }), strength => this.board.beaten(strength)); }
   on_up() { this.g.shout?.(t("Steht wieder auf!"), "#ff8fa8"); this.shake = 1; }
   on_act({ what }) { this.g.shout?.(ACTS[what === "away" && this.k > 12 ? "unplug" : what], "#ff8fa8"); this.sound("growl"); if (what === "chain") this.sound("rattle"); }
   on_born({ peg }) { peg.pop = this.clock; }
@@ -402,7 +402,7 @@ export class Round {
   on_fever() {
     if (this.g.noise?.feast?.()) this.g.noise.music(false);   // ohne Ton spielt die Musik lieber weiter
     this.say("won");
-    this.feverAt = this.clock;
+    this.feverAt = this.clock; this.skipped = false;
     this.shake = .8; this.mood = "";
     this.word(WIDE / 2, 330, t("Sülzfieber!"), { size: 84, fill: GOLD, long: 3.2, rise: 20, flat: true });
     this.fire_works = this.calm ? 0 : 9;
@@ -451,7 +451,7 @@ export class Round {
     this.steer(dt);
     this.pointing(dt);
     const close = this.thrill();
-    const goal = close || this.refind ? .22 : board.fever && this.glow < 1 ? .45 : board.state === "fly" && board.aloft > 5 ? 2 : 1.2;   // wer lange unterwegs ist, bekommt Vorspulen
+    const goal = close || this.refind ? .22 : board.fever && this.glow < 1 ? .45 : board.fever && (this.skipped || this.clock - this.feverAt > (board.boss ? 1.5 : 2.5)) ? 3 : board.state === "fly" && board.aloft > 5 ? 2 : 1.2;   // wer lange unterwegs ist, bekommt Vorspulen, und nach dem Sieg jeder
     this.slow += (goal - this.slow) * Math.min(1, dt * 12);
     this.zoom += ((close && !this.calm ? 1.9 : 1) - this.zoom) * Math.min(1, dt * (close ? 7 : 4));
     this.heard(board.step(dt * this.slow));
@@ -503,7 +503,7 @@ export class Round {
     const state = board.clear();
     this.heard(board.events);
     this.moving = board.pegs.some(one => !one.gone && (one.way || one.blink)) || Boolean(board.boss);
-    if (state !== "aim") { this.ending = state === "won" ? Math.max(.9, 2.6 - (this.clock - (this.feverAt ?? -9))) : .5;   // Zählt das Ziel erst bei der Landung, fällt kein Klops mehr. Gefeiert wird trotzdem
+    if (state !== "aim") { this.ending = state === "won" ? Math.max(.8, 2.2 - (this.clock - (this.feverAt ?? -9))) : .5;   // Zählt das Ziel erst bei der Landung, fällt kein Klops mehr. Gefeiert wird trotzdem
       this.mood = state === "won" ? "" : "sad"; return; }
     if (board.left.length === 1 && board.left[0] === 1) this.say(special(board.plan) ? "nearly" : "last"); else if (board.balls === 2) this.say("few");
     if (this.down && this.pointer) this.target(this.pointer); else this.aimed();   // Der Finger liegt schon wieder da

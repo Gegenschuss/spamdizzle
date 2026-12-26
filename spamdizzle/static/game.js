@@ -116,7 +116,7 @@ const goods = () => { const all = [...known(skill()), ...[1, 2].filter(c => save
 /** Wie viel wovon: Jedem Spiel geht etwas anderes aus */
 const AMOUNT = { "": n => plural(n, "Zug", "Züge"), cannon: n => plural(n, "Klops", "Klopse"), belt: n => plural(n, "Sekunde", "Sekunden") }, amount = n => AMOUNT[run.other](n);
 /** So viele Züge aus dem Vorrat kostet eine Hilfe. Bei Dreierlei sind es dieselben Züge, sonst run.per Klopse oder Sekunden. */
-const CALM = 1800, HELPING = 5, exchange = moves => run.other ? Math.max(1, Math.round(moves / HELPING * run.per)) : moves;
+const CALM = 1800, BLOW = 350, HELPING = 5, exchange = moves => run.other ? Math.max(1, Math.round(moves / HELPING * run.per)) : moves;
 let saved = null, match = null, run = null, generous = true, bored = 0;   // run: alles, was gerade zu sehen ist
 const spare = { level: 1, chapter: -1, ways: [0, 0, 0, 0], told: [0, 0, 0, 0, 0], fails: [0, 0, 0, 0], endless: [0, 0, 0, 0], stars: "", mails: [], spells: { search: 0, move: 0, expunge: 0, store: 0, idle: 0, sort: 0 }, sound: true, music: true, moves: 0, counted: 0, spent: 0, day: 0, streak: 0, best: [], dish: [], open: false, plain: false,
   wins: 0, pig: 0, wheel: 0, season: 0, meat: 0, gold: false, lore: [], poems: [], firm: null, who: "", rev: 0, tin: 0 };   // von wins an gehört alles zum Jahrmarkt, siehe fair.js. lore: die Geheimnisse aus shell.js, poems: das Poesiealbum der Klopskanone, firm: der Betrieb aus dem Finale
@@ -564,10 +564,11 @@ function shout(text, color = "#ffd21f", aside = false) {
     letters(ctx, text, 0, 0, size, color, INK, size * .1);
   });
 }
+/** Wörter regnet es nur am Rand, sonst liegen sie quer über der Karte, die man gerade liest */
 function rain(golden) {
   const colors = golden ? ["#f7c232", "#f8e3a4", "#fff"] : [...COLORS, "#fff"], bits = ["%", "!!!", "€", "@", "0,–", "WOW", "SALE", "VIP"];
   if (!calm.matches) for (let i = 0; i < 110; i++) {
-    const x = Math.random() * innerWidth, long = 1700 + Math.random() * 1700, drift = Math.random() * 180 - 90, spin = Math.random() * 14 - 7, color = some(colors), text = i % 3 ? "" : some(bits), big = 6 + Math.random() * 7;
+    const edge = !(i % 3), x = (edge ? Math.random() * .16 + (i % 2 && .84) : Math.random()) * innerWidth, long = 1700 + Math.random() * 1700, drift = (Math.random() * 180 - 90) * (edge ? .2 : 1), spin = Math.random() * 14 - 7, color = some(colors), text = edge ? some(bits) : "", big = 6 + Math.random() * 7;
     show(long, (ctx, z) => {
       ctx.translate(x + drift * z, -30 + (innerHeight + 60) * z);
       ctx.rotate(spin * z);
@@ -1174,7 +1175,8 @@ async function cast(name, at) {
   run.casts++;
   dirty = true;
   drawSpells();
-  await type(`${mine} ${words(at, match.cells[at] || {})}`);
+  const line = `${mine} ${words(at, match.cells[at] || {})}`;
+  if (saved.plain) await type(line); else print(line, "typed");   // nach dem Minispiel hat man genug gewartet
   const steps = match.cast(name, at, strength), hit = steps[0].gone?.map(one => one.at + 1) || steps[0].made?.map(one => one.at + 1) || [];
   print(`* OK [STRENGTH ${strength + 1}/3]`);
   for (const line of echo(hit)) print("* " + line);
@@ -1211,7 +1213,7 @@ async function knockout() {
   here.final = true;
   shout(t("Letzter Schlag!"), "#ff5d73");
   noise.growl();
-  await rest(700);
+  await rest(BLOW);
   const how = run === here ? await contest(here, { sure }) : null;
   if (run !== here) return;
   here.final = false;
@@ -1492,10 +1494,11 @@ async function buy(more, price) {
   dirty = true;
   card(el("h2", { textContent: t("Kasse") }), lines);
   print(mine + " AUTHENTICATE CREDITCARD", "typed");
-  for (const text of CHECKOUT) { lines.append(el("p", { textContent: text })); noise.key(); noise.tick(); await rest(850); if (!run) return; }
+  // Das ganze Theater nur beim ersten Mal im Level, danach kennt man die Pointe
+  for (const text of run.bought > 1 ? CHECKOUT.slice(2) : CHECKOUT) { lines.append(el("p", { textContent: text })); noise.key(); noise.tick(); await rest(run.bought > 1 ? 450 : 650); if (!run) return; }
   print(`${mine} NO ${t("Karte abgelehnt. Wir nehmen nur Pfanddosen.")}`);
   noise.refuse();
-  await rest(500);
+  await rest(run.bought > 1 ? 150 : 400);
   if (!run) return;
   noise.cash();
   run.tied = false;
@@ -1539,7 +1542,7 @@ function begin(n, on = false) {
   run.board = match?.cells.map(({ id }) => id) || [];
   run.aspic = [...match?.aspic || []];
   run.glides = [];
-  Object.assign(run, { score: 0, started: false, going: false, renew: null, busy: true, picked: 0, from: -1, cursor: [27, 28, 35, 36, 19, 20, 26, 29, 34, 37].find(at => !match?.cells[at].wall) ?? 27, over: -1, aim: "", taught: [...match?.taught || []], worried: new Set(), wish: null, booked: null, casting: false, speed: 1, feast: false, hurry: false, idle: 0, spare: 0, number: n, bought: 0, failed: false, rigged: "", free: match && !course.dish(n) && (taste(n) || known(skill()).includes(perk()) && perk()) || "", tries: 0, tied: false, watched: false, few: 5, refills: 0, halt: null, result: null, extra: null, reason: "", again: false, spoke: -Infinity, fed: null, per: 1, pack: false, waved: false });
+  Object.assign(run, { score: 0, started: false, going: false, renew: null, busy: true, picked: 0, from: -1, cursor: [27, 28, 35, 36, 19, 20, 26, 29, 34, 37].find(at => !match?.cells[at].wall) ?? 27, over: -1, aim: "", taught: [...match?.taught || []], worried: new Set(), wish: null, booked: null, casting: false, speed: 1, feast: false, hurry: false, idle: 0, spare: 0, number: n, bought: 0, failed: false, rigged: "", free: match && !course.dish(n) && (taste(n) || known(skill()).includes(perk()) && perk()) || "", tries: 0, tied: false, watched: false, few: 5, refills: 0, halt: null, result: null, extra: null, reason: "", again: false, bust: false, spoke: -Infinity, fed: null, per: 1, pack: false, waved: false });
   run.tray.dataset.feast = fair.feast();
   run.needle.style.left = "50%";
   run.cheat.hidden = course.step(n) < CHEATS;
@@ -1768,12 +1771,13 @@ function lay(n, { count: many, label, aims, per = 1 }) {
   if (aims) { run.aims.replaceChildren(...chips(aims.map(([name, shapes, left]) => ({ left, name, shapes, boss: brute(n) })))); drawMoves(many); }
 }
 /** Die Karte vor dem Finale. Gerechnet und gekauft wird im Spiel, hier steht nur, wie weit der Betrieb ist. */
-function premises(n, { how, aims }) {
+function premises(n, { how, aims, again }) {
   const c = course.MASH, { firm } = saved, over = course.done(saved, c), left = course.FIRMS - saved.ways[c], old = scene(n) && saved.told[c] >= course.place(n);
   run.few = 0;
   noise.music(saved.music, "map");
   lay(n, { count: left, label: t("Firmen"), aims });
   if (!firm && !over) return start();   // alles Nötige steht gleich auf der ersten Karte im Betrieb
+  if (again && over) { run.bust = true; return start(); }
   card(el("h2", { textContent: over ? t("Dein Betrieb") : t("Firma {0} von {1}", number.format(course.place(n)), number.format(course.FIRMS)) }), over ? rating(stars(n)) : null, firm ? null : el("p", { textContent: how }), saved.endless[c] ? el("p", { className: "perk", textContent: t("Dein Rekord: {0}", course.record(c, saved.endless[c])) }) : null,
     button(firm ? t("An die Arbeit") : t("Los geht’s"), start), el("div", { className: "actions" }, button(t("Zur Karte"), () => chart(), "plain"), button(t("Andere Spiele"), () => pickChapter(), "plain"),
       old ? button(t("Szene noch mal ansehen"), () => watch(scene(n)).then(shown => { if (shown) invite(n); }).catch(crash), "plain") : null));
@@ -1808,7 +1812,7 @@ function stuck(error) {
 }
 /** Nach dem Sieg. Handyspiele zeigen jetzt alles auf einmal, hier kommt höchstens eine Nummer, und die nur alle paar Level. */
 function onwards(n, first) {
-  const c = course.chapter(n), last = course.place(n) === course.CHAPTERS[c].size, next = last ? n : n + 1, here = run, walk = () => fair.travel(g, n, next).catch(stuck).then(() => { if (run === here) invite(next); }).catch(crash), all = course.total(saved);
+  const c = course.chapter(n), last = course.place(n) === course.CHAPTERS[c].size, next = last ? n : n + 1, here = run, walk = () => { run.card.hidden = true; return fair.travel(g, n, next).catch(stuck).then(() => { if (run === here) invite(next); }).catch(crash); }, all = course.total(saved);
   if (!first) return last ? pickChapter() : invite(next);
   if (last) return closed(c).catch(crash);
   const spell = c === 0 && SPELLS.find(name => SINCE[name] === skill());
@@ -1905,7 +1909,7 @@ async function shift() {
       shout(t("Letzter Schlag!"), "#ff5d73");
       noise.growl();
       Object.assign(here, { final: true, result: { won: true, stars: 1, spare: 0 } });   // Fenster zu heißt gewonnen, siehe book()
-      await rest(700);
+      await rest(BLOW);
       const how = saved.plain || gone() ? 1 : await contest(here, { sure, level });
       Object.assign(here, { final: false, result: null });
       return how === null ? 1 : Math.abs(how);
@@ -1941,7 +1945,7 @@ async function business() {
   let kept = performance.now(), own = saved.firm;
   Object.assign(run, { started: true, going: true, busy: false, few: 0, halt });
   const out = await arcade.round(run.tray, run.other, 1, {
-    ...lend(gone), firm: saved.firm, stars: [...saved.stars.slice(0, course.first(c) - 1)].reduce((sum, one) => sum + Number(one), 0),
+    ...lend(gone), firm: saved.firm, bust: here.bust, stars: [...saved.stars.slice(0, course.first(c) - 1)].reduce((sum, one) => sum + Number(one), 0),
     fed: take => { here.fed = many => { take(many); return 0; }; if (waiting) take(waiting); }, nibble,
     /** rated: Sind alle zwölf pleite, wie viele Sterne es dafür gibt */
     store: (firm, rated = 0) => {
@@ -1974,7 +1978,7 @@ async function business() {
     finale: async () => {
       shout(t("Letzter Schlag!"), "#ff5d73");
       noise.growl();
-      await rest(700);
+      await rest(BLOW);
       const how = saved.plain || gone() ? 1 : await contest(here, { sure: true });
       return how === null ? 1 : Math.abs(how);
     },
@@ -1999,7 +2003,8 @@ async function triumph({ stars: now, score = 0, lines = [] }) {
   const lights = rating(now);
   lights.classList.add("big");
   card(el("h2", { textContent: title }), lights, ...lines.map(textContent => el("p", { textContent })), gifts.length ? el("p", { className: "gifts" }, el("span", { textContent: t("Dazu gibt es:") }), ...fair.codes(gifts)) : null, ...honours().map(badge),
-    button(t("Weiter"), () => invite(course.LAST)));   // ist das Ende noch nicht erzählt, kommt es jetzt
+    // Beim ersten Mal wird noch das Ende erzählt. Später weiß man, was kommt: Insolvenz anmelden und von vorn
+    !first && saved.firm?.runs ? button(t("Insolvenz anmelden"), () => invite(course.LAST, true)) : null, button(t("Weiter"), () => invite(course.LAST), !first && saved.firm?.runs ? "plain" : undefined));
 }
 function report({ count: left, score, time, aims, bar }) {
   if (bar) run.limits = bar;
@@ -2067,7 +2072,7 @@ async function finish() {
   shout(match?.moves && !match.purse ? t("Nachtisch!") : t("Aufgegessen!"));
   noise.cheer(2);
   const n = run.number, boss = course.boss(n), { steps, score, now, first, gifts, hidden, rank, old, prime, up } = run.booked ||= book();
-  await rest(match ? 800 : 200);   // die anderen Spiele hatten schon ihren eigenen Abspann
+  await rest(match && (!boss || saved.plain) ? 800 : 200);   // die anderen Spiele hatten schon ihren eigenen Abspann, ein Endgegner seinen letzten Schlag
   if (!run) return;
   run.speed = 1.5;
   run.feast = true;

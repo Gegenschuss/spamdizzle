@@ -3,7 +3,7 @@
 import { ART, BOWL, CREAM, INK, LETTER, paint, sheet } from "./art.js";
 import { FLOORS, HIGH, HOME, LAST, PACTS, PERKS, PLUG, QUICK, SHOWS, SINCE, SOUP, SPELLS, STAFF, STARS, TIERS, VOWS, WIDE, Works } from "./clicker.js";
 import { Crowd, FLOOR } from "./clicker-crowd.js";
-import { ALL, AWAY, BROKE, BUILT, EFFECT, FAKES, GEAR, GIFT, GOLD, GOLDEN, LINES, MEMO, MISSED, NEWS, PACT, PARTY, PERK, PLEAS, SIGNS, TIN, TROUPE, VOW, WHITE, WOOD, count, digits, firmOf, inflate, portrait, ruleOf, short, unit } from "./clicker-firms.js";
+import { ALL, AWAY, BROKE, BROKEN, BUILT, EFFECT, FAKES, GEAR, GIFT, GOLD, GOLDEN, LINES, MEMO, MISSED, NEWS, PACT, PARTY, PERK, PLEAS, SIGNS, TIN, TROUPE, VOW, WHITE, WOOD, count, digits, firmOf, inflate, portrait, ruleOf, short, unit } from "./clicker-firms.js";
 import { el, number, plural, t } from "./core.js";
 import { dice } from "./match.js";
 
@@ -106,7 +106,7 @@ export async function play(stage, k, g) {
   // --- Was fliegt und leuchtet ---
   let words = [], clock = 0, shake = 0, squash = 0, stab = 0, mouth = 0, glad = 0, sad = 0, shown = 0, chatter = -9, told = "", memoOff = 0, breath = 0, later = null, keyed = false, numberAt = 0, heardAt = 0, boomAt = 0, pushed = null, rain = 0, slow = 16, amount = 1;
   let loot = "";   // der Buchstabe, der gerade weggetragen wird
-  let proud = "", light = false, opening = false, asked = 0, opened = 0;   // die Auflage, die gerade erfüllt wurde. Ob die Firma sich noch vorstellen muss. Seit wann eine Karte offen ist
+  let proud = "", light = false, opening = false, ready = 0, opened = 0, asideAt = 0, fade = END;   // die Auflage, die gerade erfüllt wurde. Ob die Firma sich noch vorstellen muss. Seit wann eine Karte offen ist
   let dearer = false;   // eben ist alles tausendmal so teuer geworden
   let slide = 1, gone = 0, halt = 0, stored = 0, finished = false, left = false, vote = null;   // wie weit die Firma hereingerutscht ist, wie lange noch Trümmer statt Firma, wie viele Karten und Szenen offen sind
   const say = (kind, sure = false) => { if (!sure && clock - chatter < 7) return; chatter = clock; g.say(g.some(LINES[kind])); };
@@ -275,7 +275,7 @@ export async function play(stage, k, g) {
     memo.hidden = false; memoOff = clock + long; breath = memoOff + 1.5;
   }
   /** Beiwerk zum Einkauf: Verdrängt nichts, was man wissen muss */
-  function aside(words, long, from) { if (memo.hidden || light) { note(words, long, from); light = true; } }
+  function aside(words, long, from) { if (memo.hidden || light && (!w.auto || clock > asideAt + 1.5)) { note(words, long, from); light = true; asideAt = clock; } }   // der Prokurist kauft schneller, als jemand liest
   /** Was die Firma dazwischenschiebt, hängt da, wo sonst die Nachrichten stehen. Nichts davon hält Klicks oder Käufe auf. */
   function obstacle(news) {
     const { block } = w;
@@ -298,7 +298,7 @@ export async function play(stage, k, g) {
   }
   /** Eine Karte über dem Spiel, solange steht alles. -> welcher Knopf es war */
   /** Was sich nicht zurücknehmen lässt, soll niemand aus Versehen wählen: Klicks, die noch der Firma galten, zählen nicht, und eine gehaltene Taste auch nicht */
-  const present = first => { asked = opened = clock; card.hidden = false; card.scrollTop = 0; (first || card).focus({ preventScroll: true }); }, meant = choose => () => { if (clock - asked >= CALM) choose(); else asked = Math.min(opened + 2, Math.max(asked, clock - CALM / 2)); };   // wer noch hämmert, muss erst kurz aufhören
+  const present = first => { opened = clock; ready = clock + CALM; mark(card, "clicker-early", true); card.hidden = false; card.scrollTop = 0; (first || card).focus({ preventScroll: true }); }, meant = choose => () => { if (clock >= ready) choose(); else ready = Math.min(opened + 2 * CALM, Math.max(ready, clock + CALM / 2)); };   // wer noch hämmert, muss erst kurz aufhören. So lange sind die Knöpfe blass
   card.tabIndex = -1; on(card, "keydown", event => { if (event.repeat && (event.key === " " || event.key === "Enter")) event.preventDefault(); });
   const ask = (title, body, ...buttons) => new Promise(done => {
     halt++; drop();
@@ -323,7 +323,7 @@ export async function play(stage, k, g) {
   });
   async function broke() {
     if (!w.won || halt) return;
-    const perk = PERK[w.runs + 1], no = await ask(t("Insolvenz anmelden?"), [line(BROKE.replace("{0}", number.format(w.runs + 2))), ...perk ? [line(perk)] : []], t("Alles weg, bitte"), t("Lieber nicht"));
+    const perk = PERK[w.runs + 1], no = await ask(t("Insolvenz anmelden?"), [line((w.runs ? BROKEN : BROKE).replace("{0}", number.format(w.runs + 2))), ...perk ? [line(perk)] : []], t("Alles weg, bitte"), t("Lieber nicht"));
     if (no || left) return;
     const vow = await oath();
     if (left) return;
@@ -380,7 +380,7 @@ export async function play(stage, k, g) {
   /** Zum Schluss bestellt das Schwarze Loch alles ab: Regal, Knöpfe, alles, was am Betrieb hing */
   let hole = false;
   function swallow() {
-    hole = true; gone = END;
+    hole = true; gone = fade = w.runs ? 2 : END;   // beim ersten Mal in voller Länge
     const box = root.getBoundingClientRect(), one = box.width / WIDE;
     [...Object.values(spells), ...ups.children, ...shelf.children].forEach((node, i) => {
       const { left: x, top: y, width, height } = node.getBoundingClientRect(), far = box.left + HOME[0] * one - x - width / 2, up = box.top + HOME[1] * one - y - height / 2;
@@ -389,7 +389,7 @@ export async function play(stage, k, g) {
     shop.animate?.([{ transform: "none" }, { transform: "translateY(120%)" }], { duration: 500, delay: 2200, easing: "ease-in", fill: "forwards" });
   }
   function abyss() {
-    const z = 1 - gone / END, big = z < .82 ? 190 * Math.min(1, z / .3) ** .5 * (1 + .04 * Math.sin(clock * 14)) : Math.max(0, 1 - (z - .82) / .08) * 190, [x, y] = HOME;
+    const z = 1 - gone / fade, big = z < .82 ? 190 * Math.min(1, z / .3) ** .5 * (1 + .04 * Math.sin(clock * 14)) : Math.max(0, 1 - (z - .82) / .08) * 190, [x, y] = HOME;
     if (z > .9 && hole !== "satt") { hole = "satt"; noise.burp?.(); shake = 1; crowd.glitter(x, y, 90, 1.8); word(x, y, t("Alles abbestellt!"), { size: 56, fill: GOLD, long: 1 }); }
     if (big < 1) return;
     for (let i = 0; i < 26; i++) { const turn = i * 2.4 + clock * (3 + i % 4), far = big * (1 + (1 - (clock * .9 + i * .137) % 1) * 1.6); ctx.beginPath(); ctx.arc(x + Math.cos(turn) * far, y + Math.sin(turn) * far * .8, 3 + i % 5, 0, 7); ctx.fillStyle = [GOLD, "#9a63f0", CREAM][i % 3]; ctx.fill(); }
@@ -588,7 +588,7 @@ export async function play(stage, k, g) {
       mails = 0; if (!left) await scene();
       await meet();
       if (left) return;
-      busy = false; if (!w.sum || w.won) introduce();   // danach stellt sich nur noch das Gericht vor
+      busy = false; if (g.bust && w.won) broke(); else if (!w.sum || w.won) introduce();   // danach stellt sich nur noch das Gericht vor
     };
     open();
     g.nibble?.(w.soup);
@@ -609,7 +609,7 @@ export async function play(stage, k, g) {
       clock += dt;
       for (const key of arrows) { const [x, y] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[key] || [0, 0]; w.steer(x * 170 * dt, y * 170 * dt); }
       if (!halt && !gone) heard(w.step(dt));
-      vote?.();
+      vote?.(); if (!card.hidden) mark(card, "clicker-early", clock < ready);
       // Wie wild es zugeht, hängt an den Käufen. Bei achthundert Helfern ist es völlig durchgedreht.
       const wild = Math.min(1, (Math.log10(1 + w.many) / 2.9) ** 3), last_ = !gone && !w.won && w.floor === FLOORS - 1;
       crowd.step(dt, { spot: w.spot, wild, heap: gone ? 0 : (.12 + .88 * wild) * (.4 + .6 * w.done), still: false, asleep: false, last: last_ && w.firm > 2 || w.boss && w.firm === LAST && !gone, gold: Math.min(12, Math.ceil(Math.sqrt(w.mails) / 3)) });
@@ -618,12 +618,12 @@ export async function play(stage, k, g) {
       shake = Math.max(0, shake - dt * 3); squash = Math.max(0, squash - dt * 9); stab = Math.max(0, stab - dt * 8); mouth = Math.max(0, mouth - dt); glad = Math.max(0, glad - dt); sad = Math.max(0, sad - dt);
       if (!memo.hidden && clock > memoOff) memo.hidden = true;
       if (memo.hidden && wall.hidden && !gone && !halt && !w.memo && clock > breath) { if (later && clock > later.at) { note(later.words, 4, later.from); later = null; } else if (!later && opening) { opening = false; note(me.how, 4, me.name); } else if (!later && queue.length) note(queue.shift(), 4.5, t("Gut zu wissen")); }
-      if (gone > 0) { gone -= dt; if (gone <= 0) { gone = 0; if (finished) { resolve(true); return; } slide = 0; enter(); staff(); obstacle(); scene().then(meet).then(() => { if (!left) introduce(); }); } } else if (!halt) slide = Math.min(1, slide + dt * 1.4);
+      if (gone > 0) { gone -= dt; if (gone <= 0) { gone = 0; if (finished) { resolve(true); return; } slide = 0; enter(); staff(); obstacle(); busy = true; scene().then(meet).then(() => { busy = false; if (!left) introduce(); }); } } else if (!halt) slide = Math.min(1, slide + dt * 1.4);
       if (mails && !busy && !halt) { feed(mails); mails = 0; }
       if (backdrop) draw(dt);
       if (clock - shown > .1) { shown = clock; prices(); show(); }
       if (clock - stored > STORE && !busy) store();
-      if (w.waiting === "finale" && !busy && !halt) { busy = true; drop(); Promise.resolve(g.finale()).catch(() => 1).then(strength => { busy = false; if (!left) act(() => w.finish(strength ?? 1)); }); }
+      if (w.waiting === "finale" && !busy && !halt) { busy = true; drop(); Promise.resolve(w.runs ? 1 : g.finale()).catch(() => 1).then(strength => { busy = false; if (!left) act(() => w.finish(strength ?? 1)); }); }
     };
     frame = requestAnimationFrame(tick);
   });

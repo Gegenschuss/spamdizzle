@@ -59,7 +59,7 @@ function unfold(g, className, ...content) {
 }
 
 /** Nach wie vielen Leveln welche Bude aufmacht, egal in welchem Kapitel */
-export const SINCE = { pass: 5, pig: 8, wheel: 12 };
+export const SINCE = { pass: 5, pig: 8, wheel: 13 };
 const open = (g, what) => total(g.saved) >= SINCE[what];
 /** Eine Bude macht auf */
 export function opening(g, n, on) {
@@ -137,7 +137,7 @@ function wheel(g, back) {
     g.saved.wheel = g.today();
     g.give(prizes);
     let last = 0;
-    if (!calm.matches) await g.glide(4600, z => {
+    if (!calm.matches) await g.glide(novice ? 4600 : 2400, z => {
       const turn = z < .84 ? (STOP - .7) * (1 - (1 - z / .84) ** 3) : STOP - .7 - 9 * (1 - (1 - (z - .84) / .16) ** 2);
       disc.style.transform = `rotate(${turn}deg)`;
       if (Math.floor((turn + 22.5) / SPAN) !== last) { last = Math.floor((turn + 22.5) / SPAN); noise.tick(); }

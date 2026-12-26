@@ -401,7 +401,7 @@ export class Round {
     this.voice.textContent = `${slot < 0 ? t("Durchsage") : t("Eilmeldung")}: ${note(name).text}`;
   }
   on_redial() { this.sound("dial"); this.loud(t("Besetzt! Noch mal von vorn"), { size: 34, fill: PINK }); }
-  on_down() { this.sound("alarm"); this.shake = 1; this.ask(new Promise(done => setTimeout(done, 450)).then(() => this.gone ? 0 : this.g.finale({ sure: Boolean(this.shift.risen), level: LEVEL + this.shift.plan.at })), strength => this.shift.finish(strength)); }
+  on_down() { this.sound("alarm"); this.shake = 1; this.ask(new Promise(done => setTimeout(done, 250)).then(() => this.gone ? 0 : this.g.finale({ sure: Boolean(this.shift.risen), level: LEVEL + this.shift.plan.at })), strength => this.shift.finish(strength)); }
   on_up() { this.g.shout?.(t("Steht wieder auf!"), PINK); this.shake = 1; }
   on_won() {
     this.ending = 1.5; this.say("won", true); this.glad = 9;
