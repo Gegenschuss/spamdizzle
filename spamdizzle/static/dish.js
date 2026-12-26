@@ -2,7 +2,7 @@
 // Hier steht, wie es heißt, wie die Karten dazu aussehen und wie voll die Stempelkarte ist. Welches Level es ist, weiß chapters.js.
 
 import { CHAPTERS, chapter, menu, total } from "./chapters.js";
-import { el, number, sentences, t } from "./core.js";
+import { el, handy, number, sentences, t } from "./core.js";
 
 export const SINCE = 12;   // ab so vielen geschafften Leveln hängt die Tafel in der Kapitelwahl
 export const FULL = 10;   // so viele Stempel passen auf die Karte
@@ -42,15 +42,7 @@ export function punched(stamps) {
 }
 /** Was man weiterschicken kann. Verraten wird nichts, nur angegeben. */
 const boast = (day, stars, score) => `${t("Spamdizzle, Tagesgericht Nr. {0}", number.format(count(day)))}\n${named(day)}\n${CHAPTERS[chapter(menu(day))].play} ${rating(stars)} ${t("{0} Kalorien", number.format(score))}`;
-export function brag(day, stars, score) {
-  const area = el("textarea", { readOnly: true, rows: 3, "aria-label": t("Zum Weiterschicken"), value: boast(day, stars, score) }), copy = el("button", { type: "button", className: "plain", textContent: t("Kopieren und angeben"), on: { click: async () => {
-    area.select();
-    let done = false;
-    try { await navigator.clipboard.writeText(area.value); done = true; } catch { try { done = document.execCommand("copy"); } catch { /* dann eben von Hand */ } }   // ohne https gibt es nur den alten Weg
-    copy.textContent = done ? t("Kopiert. Einfügen musst du selbst") : t("Ging nicht. Der Text ist markiert");
-  } } });
-  return el("div", { className: "brag" }, area, copy);
-}
+export const brag = (day, stars, score) => el("div", { className: "brag" }, ...handy(boast(day, stars, score), 3, t("Zum Weiterschicken"), t("Kopieren und angeben")));
 /** Die Tafel in der Kapitelwahl. go: bestellen. null, solange noch niemand Hunger darauf haben kann */
 export function board(saved, day, go) {
   if (total(saved) < SINCE) return null;

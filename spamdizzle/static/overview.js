@@ -34,7 +34,7 @@ export function drawOverview() {
   }
   const ill = o.accounts.filter(a => a.problem);   // gehört nach oben, der Kasten mit den Postfächern steht auf dem Telefon zwei Bildschirme tiefer
   $("ill").hidden = !ill.length;
-  $("ill").textContent = !ill.length ? "" : ill.length === 1 ? tone("„{0}“ bekommt gerade nichts zu fressen: {1}", "Postfach „{0}“ wird gerade nicht gefiltert: {1}", ill[0].name, health(ill[0]).text) :
+  $("ill").textContent = !ill.length ? "" : o.who ? health(ill[0]).text : ill.length === 1 ? tone("„{0}“ bekommt gerade nichts zu fressen: {1}", "Postfach „{0}“ wird gerade nicht gefiltert: {1}", ill[0].name, health(ill[0]).text) :
     t("{0} Postfächer werden gerade nicht gefiltert. Woran es liegt, steht bei jedem dabei.", number.format(ill.length));
   $("review").hidden = Boolean(o.accounts.length) && !open;
   $("review").href = o.accounts.length ? "#mails/unsicher" : "#postfaecher/neu";
@@ -42,6 +42,7 @@ export function drawOverview() {
     open === 1 ? t("Eine unsichere Mail ansehen") : t("{0} unsichere Mails durchsehen", number.format(open));
   $("view-uebersicht").classList.toggle("bare", !o.accounts.length);
 
+  drawHello();
   if (!serious) drawYear();
   wakeDieter();
   drawDays(all);
@@ -51,6 +52,24 @@ export function drawOverview() {
   drawOrigins(all);
   drawWaiting(open);
 }
+
+/** Wer einen eigenen Zugang bekommen hat, sieht hier zum ersten Mal, was das ist und wer noch hineinsieht. */
+function drawHello() {
+  const { overview: o } = state;
+  if (!o.greet || !$("hello").hidden) return void ($("hello").hidden = !o.greet);
+  $("hello").replaceChildren(
+    el("p", { textContent: sentences(tone("Hallo! Ich bin Dieter und fresse den Spam aus deinem Postfach. Jemand anderes betreibt mich und hat dir diesen Zugang gegeben.", "Das ist der Spamfilter für dein Postfach. Jemand anderes betreibt ihn und hat dir diesen Zugang gegeben."),
+      o.active && o.accounts[0].active ? t("Spam kommt in den Spamordner, gelöscht wird nichts.") : t("Noch ist Probelauf, es wird nichts verschoben."),
+      t("Du musst nichts tun. Wenn du magst, entscheide unsichere Mails und hol unter „Mails“ zurück, was zu Unrecht aussortiert wurde."), watched(o.accounts[0])) }),
+    el("p", {}, el("button", { type: "button", className: "plain", textContent: t("Verstanden"), on: { click: () => {
+      o.greet = false;
+      $("hello").hidden = true;
+      $("headline").focus();
+      api("met", {}).catch(complain);
+    } } }), " ", el("a", { href: "/hilfe#gast", textContent: t("Mehr dazu in der Hilfe") })));
+  $("hello").hidden = false;
+}
+const watched = account => account.private ? t("Wer den Filter betreibt, sieht von diesem Postfach nur Zahlen.") : t("Wer den Filter betreibt, sieht hier auch Absender und Betreff deiner Mails.");
 
 /** Der Rückblick steht vom 20. Dezember bis Ende Januar neben Dieter, sonst bei den Medaillen. Vorher gibt es nichts zu erzählen. */
 const review = async year => (await import("./year.js")).open(year);
@@ -196,14 +215,19 @@ function drawWeeks(dots) {
   const sunday = monday(0);
   sunday.setDate(sunday.getDate() - 1);
   $("weeks").hidden = !state.overview.active || !before.length;
-  $("weeks").textContent = sentences(tone("Letzte Woche ({0} bis {1}): {2} beschnuppert, {3} verputzt, {4} rochen komisch.", "Letzte Woche ({0} bis {1}): {2} geprüft, {3} aussortiert, {4} unsicher.", shortDay.format(monday(1)), shortDay.format(sunday), ...figures(before)),
-    now.length && t("Diese Woche bisher: {0}, {1} und {2}.", ...figures(now)));
+  $("weeks").textContent = sentences(tone("Letzte Woche ({0} bis {1}): {2} beschnuppert, {3} verputzt, {4} mit komischem Geruch.", "Letzte Woche ({0} bis {1}): {2} geprüft, {3} aussortiert, {4} unsicher.", shortDay.format(monday(1)), shortDay.format(sunday), ...figures(before)),
+    now.length && tone("Diese Woche bisher: {0} beschnuppert, {1} verputzt, {2} mit komischem Geruch.", "Diese Woche bisher: {0} geprüft, {1} aussortiert, {2} unsicher.", ...figures(now)));
 }
 
 // --- Postfächer ---
 
 export function health(account) {
   const { overview: o } = state;
+  if (account.problem && o.who) {   // ändern lässt es sich nur anderswo, die Antwort des Mailservers hilft da nicht
+    return { bad: true, text: sentences(account.locked ? tone("Dein Mail-Passwort passt nicht mehr zu dem, das Dieter kennt. Hast du es geändert? Dann sag der Person Bescheid, die den Filter betreibt.",
+      "Der Filter kann sich an deinem Postfach nicht mehr anmelden, vermutlich wurde das Mail-Passwort geändert. Sag der Person Bescheid, die den Filter betreibt.") :
+      t("Dein Postfach ist gerade nicht erreichbar, der Filter versucht es von selbst weiter. Dauert das länger als einen Tag, sag der Person Bescheid, die ihn betreibt."), t("So lange bleibt neue Post unsortiert liegen, verloren geht nichts.")) };
+  }
   if (account.problem) return { bad: true, text: sentences(account.problem, account.ok && t("Zuletzt erreicht: {0}.", ago(account.ok)),
     account.locked ? !o.who && t("Trag beim Postfach das neue Passwort ein.") : t("Der Filter versucht es von selbst weiter.")) };
   if (account.wanted < o.need_wanted) {
@@ -223,13 +247,13 @@ function drawBoxes() {
       o.who ? el("b", { textContent: account.name }) : el("a", { href: "#postfaecher/" + encodeURIComponent(account.name), textContent: account.name }),
       el("span", { textContent: (o.active ? tone("{0}, {1} verputzt", "{0}, {1} aussortiert", ...figures(mine)) : t("{0}, {1} Spam", ...figures(mine))) }),
       el("p", { textContent: sentences(state_.text, o.active && !account.active && t("Bleibt im Probelauf."),
-        account.private && !o.who && tone("Gehört jemand anderem, Dieter verrät nur Zahlen.", "Gehört jemand anderem, du siehst nur Zahlen.")) }));
+        account.private && !o.who && tone("Gehört jemand anderem, Dieter verrät nur Zahlen.", "Gehört jemand anderem, du siehst nur Zahlen."), o.who && watched(account)) }));
   }));
 }
 
 function drawLearned() {
-  const { learned, total } = state.overview;
-  $("learned").textContent = t("Gelernt aus {0} Spam-Mails und {1} erwünschten. {2}.", number.format(learned.spam), number.format(learned.ham), plural(learned.contacts, "bekannter Kontakt", "bekannte Kontakte"));
+  const { learned, total, who } = state.overview;
+  $("learned").textContent = who ? t("Gelernt aus der Post aller Postfächer dieses Filters: {0} Spam-Mails, {1} erwünschte.", number.format(learned.spam), number.format(learned.ham)) : t("Gelernt aus {0} Spam-Mails und {1} erwünschten. {2}.", number.format(learned.spam), number.format(learned.ham), plural(learned.contacts, "bekannter Kontakt", "bekannte Kontakte"));
   if (total.days) $("learned").append(" ", t("Seit der Einrichtung aussortierter Spam: {0}, durchgelassene Mails: {1}, Tage im Einsatz: {2}.", number.format(total.eaten), number.format(total.kept), number.format(total.days)));
 }
 
@@ -246,9 +270,9 @@ function drawFacts(dots) {
       kind === "unsure" && foreign ? line(t("davon fremde Post"), number.format(foreign), "part") : null]).filter(Boolean),   // darüber entscheidet, wem sie gehört
     line(t("davon ohne Hilfe erkannt"), number.format(alone) + (alone ? ` (${percent.format(alone / many("spam"))})` : ""), "part"),   // der Rest: von Hand als Spam gemeldet
     line(t("Irrtümer des Filters"), number.format(dots.filter(isWrong).length), "part"),
-    line(t("Gelernter Spam"), number.format(o.learned.spam), "heavy"),
-    line(t("Gelernte erwünschte Post"), number.format(o.learned.ham)),
-    line(t("Bekannte Kontakte"), number.format(o.learned.contacts))));
+    line(o.who ? t("Gelernter Spam, alle Postfächer") : t("Gelernter Spam"), number.format(o.learned.spam), "heavy"),
+    line(o.who ? t("Gelernte erwünschte Post, alle Postfächer") : t("Gelernte erwünschte Post"), number.format(o.learned.ham)),
+    o.who ? "" : line(t("Bekannte Kontakte"), number.format(o.learned.contacts))));
 }
 
 // --- Woher der Spam kommt ---

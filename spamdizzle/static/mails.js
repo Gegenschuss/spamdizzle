@@ -1,7 +1,7 @@
 // Mails: Liste, Begründung und Korrektur
 
 import { chomp, spit } from "./dieter.js";
-import { $, api, busy, chosen, clock, complain, cover, dayName, el, isOpen, isToday, keepFocus, kindOf, narrow, NAMES, number, once, plural, refresh, score, sentences, serious, shortDay, state, t, toast, tone, uncover } from "./core.js";
+import { $, api, busy, chosen, clock, complain, cover, dayName, el, isOpen, isToday, keepFocus, kindOf, NAMES, narrow, number, once, plural, refresh, score, sentences, serious, shortDay, state, t, toast, tone, uncover } from "./core.js";
 
 const PAGE = 50;
 const known = new Map();   // id -> Mail mit Begründung
@@ -59,7 +59,7 @@ export async function drawMails(entering, id) {
     history.replaceState(null, "", "#mails");
     $("search").value = "";
     before = null;
-    select("doubt");
+    select(state.overview.who ? "all" : "doubt");   // gefragt wird nur, wer den Filter betreibt
     return load(false);
   }
   if (id) {   // ein Punkt auf der Übersicht oder ein Verweis
@@ -104,8 +104,9 @@ function select(next) {
   const wait = state.overview.ham_days;
   $("kind-help").textContent = kind === "spam" && !state.overview.active ? tone("Etwas Gutes dabei? Sag „Erwünscht“, dann merkt Dieter es sich. Im Probelauf bleibt alles liegen.", "Etwas Erwünschtes dabei? „Erwünscht“ wählen, der Filter lernt daraus. Im Probelauf bleibt alles liegen.") :
     kind === "spam" ? tone("Etwas Gutes dabei? „Erwünscht“ holt es zurück in den Posteingang, und Dieter merkt es sich.", "Etwas Erwünschtes dabei? „Erwünscht“ holt es zurück in den Posteingang.") :
-    kind !== "ham" && kind !== "all" ? "" : sentences(tone("Spam durchgerutscht? Drück bei der Mail auf „Spam“ oder zieh sie im Mailprogramm in den Spamordner.", "Spam im Posteingang? Bei der Mail „Spam“ wählen oder sie im Mailprogramm in den Spamordner ziehen."),
-      wait && tone("Bleibt sie gelesen liegen, hält Dieter sie nach {0} für erwünscht.", "Bleibt sie gelesen liegen, lernt der Filter sie nach {0} als erwünscht.", plural(wait, "Tag", "Tagen")));
+    kind !== "ham" && kind !== "all" ? "" : sentences(sealed() ? tone("Spam durchgerutscht? Im Mailprogramm in den Spamordner ziehen, Dieter lernt daraus. Deine erwünschten Mails stehen hier ohne Absender und Betreff, damit niemand mitliest.",
+      "Spam im Posteingang? Im Mailprogramm in den Spamordner ziehen, der Filter lernt daraus. Deine erwünschten Mails stehen hier ohne Absender und Betreff, damit niemand mitliest.") : tone("Spam durchgerutscht? Drück bei der Mail auf „Spam“ oder zieh sie im Mailprogramm in den Spamordner.", "Spam im Posteingang? Bei der Mail „Spam“ wählen oder sie im Mailprogramm in den Spamordner ziehen."),
+      wait && !sealed() && tone("Bleibt sie gelesen liegen, hält Dieter sie nach {0} für erwünscht.", "Bleibt sie gelesen liegen, lernt der Filter sie nach {0} als erwünscht.", plural(wait, "Tag", "Tagen")));
   $("kind-help").hidden = true;   // kommt mit der Liste
   drawDoubts();
 }
@@ -237,8 +238,11 @@ function note(mail) {
   return mail.reason === "gelernt" ? score.format(mail.score) : BRIEF[mail.reason] || mail.reason;
 }
 
+/** Das eigene Postfach, in das niemand sonst sehen soll */
+const sealed = () => Boolean(state.overview.who) && state.overview.accounts.some(a => a.private);
 /** Bei einem Postfach, das jemand anderem gehört, stehen erwünschte Mails ohne Absender und Betreff im Protokoll. */
-export const title = mail => mail.hushed ? tone("Post, die Dieter nichts angeht", "Erwünschte Mail") : mail.subject || t("(ohne Betreff)");
+export const title = mail => !mail.hushed ? mail.subject || t("(ohne Betreff)") : kindOf(mail) === "unsure" ? t("Unsichere Mail, ohne Angaben") : kindOf(mail) === "spam" ? t("Spam, ohne Angaben") :
+  state.overview.who ? tone("Deine Post, Dieter hat nicht hingesehen", "Erwünschte Mail") : tone("Post, die Dieter nichts angeht", "Erwünschte Mail");
 
 /** Wird es eng, kürzt sich der Name und nicht die Domain: An ihr sieht man, ob eine Mail echt ist. */
 function parted(sender) {
@@ -256,7 +260,7 @@ export function mailRow(mail, { dated = false, buttons = false } = {}) {
       el("span", { className: "at", textContent: dated && !isToday(date) ? shortDay.format(date) : clock.format(date) }),
       el("span", { className: "from" }, ...parted(mail.sender)),
       el("span", { className: "note", textContent: note(mail) })),
-    buttons ? el("div", { className: "quick" }, ...verdictButtons(mail)) : null);
+    buttons && !mail.hushed ? el("div", { className: "quick" }, ...verdictButtons(mail)) : null);
   row.dataset.id = mail.id;
   return row;
 }
@@ -277,7 +281,7 @@ function drawList() {
   const foreign = !state.overview.who && state.overview.accounts.find(a => a.name === state.account)?.private;
   $("empty").textContent = foreign ? tone("Dieses Postfach gehört jemand anderem. Dieter schweigt wie eine Dose.", "Dieses Postfach gehört jemand anderem. Du siehst davon nur Zahlen.") :
     $("search").value.trim() ? kind !== "all" ? t("In dieser Auswahl ist nichts dabei. Unter „Alle“ wird überall gesucht.") :
-      state.account ? t("Nichts gefunden in „{0}“. Stell oben auf „alle“, dann wird in jedem Postfach gesucht.", state.account) : sentences(tone("Nichts gefunden. So eine Mail hatte Dieter in den letzten {0} Tagen nicht auf dem Teller.", "Nichts gefunden. So eine Mail hat der Filter in den letzten {0} Tagen nicht beurteilt.", DAYS), t("Probier ein Stück der Adresse, oder sieh im Spamordner nach: Auch dein Anbieter sortiert vor.")) : EMPTY[kind];
+      sealed() ? t("Nichts gefunden. Deine erwünschten Mails lassen sich hier nicht suchen, sie stehen ohne Absender und Betreff da. Ist die Mail auch nicht im Posteingang, sieh im Spamordner nach: Auch dein Anbieter sortiert vor.") : state.account ? t("Nichts gefunden in „{0}“. Stell oben auf „alle“, dann wird in jedem Postfach gesucht.", state.account) : sentences(tone("Nichts gefunden. So eine Mail hatte Dieter in den letzten {0} Tagen nicht auf dem Teller.", "Nichts gefunden. So eine Mail hat der Filter in den letzten {0} Tagen nicht beurteilt.", DAYS), t("Probier ein Stück der Adresse, oder sieh im Spamordner nach: Auch dein Anbieter sortiert vor.")) : EMPTY[kind];
   $("kind-help").hidden = !mails.length || !$("kind-help").textContent;
 }
 
@@ -372,6 +376,11 @@ const REASONS = {
   "bekannter Spam-Absender": t("Von diesem Absender kam schon mehrfach Spam und noch nie etwas Erwünschtes."),
   "zurückgeholt": t("Du hast diese Mail aus dem Spamordner zurückgeholt. Der Filter lässt sie seitdem in Ruhe."),
 };
+const SHARED = {   // was mehrere Postfächer teilen, ist für jemanden mit eigenem Zugang nicht „dein“
+  "Sperrliste": t("Dieser Absender ist für alle Postfächer gesperrt. Passt das für dich nicht, sag der Person Bescheid, die den Filter betreibt."),
+  "Freigabeliste": t("Dieser Absender ist für alle Postfächer freigegeben. Passt das für dich nicht, sag der Person Bescheid, die den Filter betreibt."),
+  "bekannter Kontakt": t("Diese Adresse ist ein bekannter Kontakt, deshalb bleibt ihre Post im Posteingang."),
+};
 
 function result(mail) {
   const where = {
@@ -427,7 +436,7 @@ function drawStart() {
 }
 
 function senderLists(mail) {
-  if (state.overview.who) return null;   // die Listen gelten für alle Postfächer
+  if (state.overview.who) return mail.sender ? el("p", { className: "help", textContent: t("Einen Absender dauerhaft sperren oder freigeben kann nur, wer den Filter betreibt: Das gilt für alle Postfächer.") }) : null;
   const address = mail.sender.toLowerCase(), { allow, block } = state.settings.general;
   if (/^[^\s@]+(@[^\s@]*)?…$/.test(address)) return el("p", { className: "help", textContent: t("Diese Adresse ist zu lang für einen Klick auf Sperren oder Freigeben. Trag die Domain in den Einstellungen unter „Absender“ ein.") });
   if (!/^[^\s@]+@[^\s@…]+$/.test(address)) return null;
@@ -452,9 +461,10 @@ function drawDetail(mail) {
     el("button", { className: "plain close", type: "button", textContent: t("Schließen"), on: { click: close } }),
     el("h2", { textContent: title(mail) }),
     el("p", { className: "from", textContent: t("{0}, {1} {2}, Postfach {3}", mail.hushed ? t("Absender und Betreff stehen nicht im Protokoll") : mail.sender || t("ohne Absender"), day, clock.format(date), mail.account) }),
-    el("p", { className: "result", textContent: sentences(mail.reason === "gelernt" ? result(mail) : REASONS[mail.reason] || mail.reason, truth && truth !== mail.label && t("Inzwischen steht fest: {0}.", NAMES[truth])) }),
+    el("p", { className: "result", textContent: sentences(mail.reason === "gelernt" ? result(mail) : state.overview.who && SHARED[mail.reason] || REASONS[mail.reason] || mail.reason, truth && truth !== mail.label && t("Inzwischen steht fest: {0}.", NAMES[truth])) }),
     el("div", { className: "choice" }, ...verdictButtons(mail)),
     el("p", { className: "help", textContent: t("Spam kommt in den Spamordner, Erwünschtes in den Posteingang. Beides lernt der Filter.") }),
+    mail.hushed && sealed() ? el("p", { className: "help", textContent: t("Dass Absender und Betreff fehlen, ist Absicht: Wer den Filter betreibt, soll deine Post nicht lesen können. Erkennst du die Mail nicht an der Uhrzeit, zieh sie im Mailprogramm in den richtigen Ordner.") }) : null,
     senderLists(mail), ...ingredients(mail),
   ];
   open(...parts.filter(Boolean));
@@ -528,7 +538,7 @@ async function sniff(blob) {
     $("sniffed").replaceChildren(
       el("h3", { textContent: { spam: tone("Igitt, Dosenfleisch!", "Spam"), unsure: tone("Hm. Riecht komisch.", "Unsicher"), ham: tone("Duftet nach echter Post.", "Erwünscht") }[mail.label] }),
       el("p", { className: "from", textContent: t("{0} von {1}, Postfach {2}", mail.subject || t("(ohne Betreff)"), mail.sender || t("ohne Absender"), mail.account) }),
-      el("p", { className: "result", textContent: mail.reason === "gelernt" ? result(mail) : REASONS[mail.reason] || mail.reason }), ...ingredients(mail));
+      el("p", { className: "result", textContent: mail.reason === "gelernt" ? result(mail) : state.overview.who && SHARED[mail.reason] || REASONS[mail.reason] || mail.reason }), ...ingredients(mail));
     $("detail").scrollTop = $("sniffed").offsetTop - 90;
   } catch (error) {
     if (mine !== sniffing) return;

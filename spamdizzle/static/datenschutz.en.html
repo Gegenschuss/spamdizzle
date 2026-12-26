@@ -38,7 +38,7 @@
       <tr><td><b>Contacts:</b> email addresses you have written to, and those from subscribed address books</td><td>never filtering out people you know</td><td>until you delete everything,
         address books until you unsubscribe</td></tr>
       <tr><td><b>Newsletters:</b> senders whose emails you dragged into the newsletter folder, or from there to the inbox</td><td>putting future emails in the right place</td><td>until you delete everything</td></tr>
-      <tr><td><b>Login details</b> for the mailboxes and address books, in plain text in the configuration file</td><td>signing in to the mail server</td><td>until you remove the mailbox</td></tr>
+      <tr><td><b>Login details</b> for the mailboxes, address books and separate logins, in plain text in the configuration file</td><td>signing in to the mail server</td><td>until you remove the mailbox</td></tr>
     </tbody>
   </table></div>
   <p>Everything is in two folders that only the user account running the filter may read: <code>~/.config/spamdizzle</code> and <code>~/.local/state/spamdizzle</code>.
@@ -86,7 +86,7 @@
     <li><b>You only see numbers for it:</b> how much mail arrived, how much of it was spam and whether the connection is up.</li>
     <li><b>Senders and subjects of wanted emails are not logged,</b> not even by the system. What was already in the filter’s own log is deleted.</li>
     <li><b>A separate login</b> shows the person who owns the mailbox only this one. It then also lists the sender and subject of spam and unsure emails, so that they can correct
-      the filter. Without a separate login, those are not logged either.</li>
+      the filter. Without a separate login, those are not logged either. If you untick the box again, you will also see what had been listed there until then.</li>
   </ul>
   <p>This has two limits. Learning is shared: the clues of every learned email are in the database, in its backup and in every transfer file. The interface doesn’t show them, but anyone who has these files can piece sender and subject back together. And whoever runs the machine can always technically get into the mailboxes,
     because their passwords are stored there. If you want to rule that out too, you need a separate installation on a separate machine.</p>

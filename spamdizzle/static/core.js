@@ -201,6 +201,17 @@ export function toast(text, bad = false, offer = null) {
 export const complain = error => { if (error.status !== 401) toast(error.message, true); };
 
 /** careful: Hier ginge etwas verloren, also steht die Tastatur zuerst auf „Abbrechen“ */
+/** Ein Text zum Weitergeben, mit einem Knopf, der ihn kopiert */
+export function handy(value, rows, label, name, fixed = true) {
+  const area = el("textarea", { readOnly: fixed, rows, "aria-label": label, value }), copy = el("button", { type: "button", className: "plain", textContent: name, on: { click: async () => {
+    area.select();
+    let done = false;
+    try { await navigator.clipboard.writeText(area.value); done = true; } catch { try { done = document.execCommand("copy"); } catch { /* dann eben von Hand */ } }   // ohne https gibt es nur den alten Weg
+    copy.textContent = done ? t("Kopiert. Einfügen musst du selbst") : t("Ging nicht. Der Text ist markiert");
+  } } });
+  return [area, copy];
+}
+
 export function ask(title, text, yes, careful = false) {
   $("confirm-title").textContent = title;
   $("confirm-text").textContent = text;

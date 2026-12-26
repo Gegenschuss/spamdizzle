@@ -1,6 +1,6 @@
 // Postfächer: anlegen, prüfen, ändern, entfernen
 
-import { $, api, ask, busy, complain, cover, el, fill, once, plural, refresh, state, t, toast, tone, uncover } from "./core.js";
+import { $, api, ask, busy, complain, cover, el, fill, handy, once, plural, refresh, sentences, state, t, toast, tone, uncover } from "./core.js";
 import { health } from "./overview.js";
 
 let editing = null;   // Bezeichnung des geöffneten Postfachs, "" für ein neues
@@ -253,7 +253,8 @@ function drawAccess() {
   const account = byName(editing), password = account?.access && handed;
   if (!account) return $("access").replaceChildren();
   const give = (on, text) => el("button", { className: "plain", type: "button", textContent: text, on: { click: async () => {
-    if (account.access && !await ask(on ? t("Neues Passwort erzeugen?") : t("Zugang entziehen?"), t("Wer mit dem bisherigen Passwort für {0} angemeldet ist, wird abgemeldet.", account.name),
+    if (account.access && !await ask(on ? t("Neues Passwort erzeugen?") : t("Zugang entziehen?"), sentences(t("Wer mit dem bisherigen Passwort für {0} angemeldet ist, wird abgemeldet.", account.name),
+      !on && account.private && t("Absender und Betreff von Spam und unsicheren Mails werden dann aus dem Protokoll gelöscht, denn ohne eigenen Zugang darf sie niemand sehen. Ist nur das Passwort vergessen, reicht „Neues Passwort“.")),
       on ? t("Erzeugen") : t("Entziehen"))) return;
     try {
       const { password: fresh, ...settings } = await api("accounts/access", { name: account.name, on });
@@ -267,7 +268,9 @@ function drawAccess() {
     }
   } } });
   $("access").replaceChildren(el("div", { className: "access" }, el("strong", { textContent: t("Eigener Zugang") }),
-    password ? el("p", {}, t("Passwort:"), " ", el("code", { textContent: password }), " ", t("Es steht nur jetzt hier, also gleich weitergeben."), " ", t("Angemeldet wird damit unter derselben Adresse wie hier.")) :
+    password ? el("div", { className: "pass-on" }, el("p", { textContent: sentences(t("Das Passwort steht nur jetzt hier, also gleich weitergeben."),
+      /^(localhost|127\..*|\[?::1\]?)$/.test(location.hostname) && t("Die Adresse gilt so nur auf dieser Maschine. Setz die ein, unter der andere Geräte sie erreichen.")) }),
+    ...handy([t("Dein Spamfilter: {0}", location.origin), t("Passwort: {0}", password), t("Du siehst dort nur dein eigenes Postfach. Unter „Einstellungen“ kannst du das Passwort ändern.")].join("\n"), 5, t("Zum Weitergeben"), t("Kopieren"), false)) :
       el("p", { textContent: account.access ? t("Eingerichtet. Wer sich damit anmeldet, sieht nur dieses Postfach.") :
         t("Mit einem eigenen Passwort sieht, wem das Postfach gehört, nur dieses eine und kann den Filter dort korrigieren.") }),
     account.access ? give(true, t("Neues Passwort")) : give(true, t("Zugang anlegen")), account.access ? give(false, t("Zugang entziehen")) : ""));
@@ -328,6 +331,8 @@ async function submit(event) {
   event.preventDefault();
   const form = event.currentTarget, before = editing, fresh = !byName(editing), access = byName(editing)?.access, data = { ...values(form), new: fresh };
   trouble();
+  if (byName(before)?.private && !data.private && !await ask(t("Absender und Betreff zeigen?"), sentences(t("Dann siehst du, von wem die Mails in {0} kommen und worum es geht.", data.name),
+    access && t("Bei Spam und unsicheren Mails gilt das auch für die bisherigen."), t("Wem das Postfach gehört, sollte davon wissen.")), t("Zeigen"))) return;
   try {
     await busy($("account-save"), async () => {
       if (fresh && !found) {   // erst ansehen, was da ist: vielleicht muss ein Ordner ausgewählt werden

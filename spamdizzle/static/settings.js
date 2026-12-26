@@ -40,7 +40,10 @@ function dress(href) {
 }
 
 function drawSettings() {
-  if (state.overview.who) return drawSecret();
+  if (state.overview.who) {
+    drawSecret();
+    return drawWeekly();
+  }
   const g = state.settings.general;
   const count = ([key, before, after, help]) => el("label", { className: "line" }, el("span", { textContent: before }),
     el("input", { type: "number", name: key, value: g[key], min: 1, required: true }), el("span", { textContent: after }),
@@ -77,6 +80,7 @@ function drawSettings() {
     el("div", { className: "save", hidden: true }, el("button", { className: "solid", textContent: t("Speichern"), "data-busy": t("Wird gespeichert …") }),
       el("button", { className: "plain", type: "button", textContent: t("Verwerfen"), on: { click: drawSettings } })));
   drawSecret();
+  $("weekly").hidden = true;
   $("about").textContent = t("Version {0}. Erreichbar unter {1}, Konfiguration in {2}.", state.overview.version, state.settings.address, state.settings.file);
   drawBooks();
   // Regler runden. Als geändert gilt nur, was danach anders dasteht.
@@ -89,17 +93,34 @@ function drawSecret() {
   const { who } = state.overview, password = (id, label, complete) => el("label", { className: "field" }, el("span", { textContent: label }),
     el("input", { id, type: "password", autocomplete: complete, required: true, minLength: id === "secret-new" ? 8 : undefined }));
   $("secret").replaceChildren(el("h2", { textContent: tone("Dosenöffner", "Passwort dieser Oberfläche") }),
-    who ? el("p", { className: "help", textContent: t("Dein Zugang zu {0}. Er zeigt nur dieses Postfach. Das Passwort deines Mailkontos bleibt, wie es ist.", who) }) :
+    who ? el("p", { className: "help", textContent: t("Dein Zugang zu {0}. Er zeigt nur dieses Postfach. Das Passwort deines Mailkontos bleibt, wie es ist.", who) + " " + t("Nimm keins, das du anderswo benutzt: Wer den Filter betreibt, kann es in der Konfiguration lesen.") }) :
     serious ? "" : el("p", { className: "help", textContent: t("Das Passwort dieser Oberfläche.") }),
     el("input", { type: "text", autocomplete: "username", value: "spamdizzle", hidden: true }),   // für Passwortverwalter
     el("div", { className: "pair" }, password("secret-old", t("Bisheriges"), "current-password"), password("secret-new", t("Neues, mindestens 8 Zeichen"), "new-password")),
     el("button", { className: "verdict", textContent: t("Passwort ändern") }));
 }
 
+/** Mit eigenem Zugang gibt es das Formular fürs Postfach nicht, den Wochenbericht aber schon. */
+function drawWeekly() {
+  const box = el("input", { type: "checkbox", checked: Boolean(state.settings.report), on: { change: async () => {
+    try {
+      state.settings = await api("report", { report: box.checked ? document.documentElement.lang : "" });
+      toast(box.checked ? t("Der nächste Bericht kommt am Montag.") : t("Es kommt kein Bericht mehr."));
+    } catch (error) {
+      box.checked = !box.checked;
+      complain(error);
+    }
+  } } });
+  $("weekly").hidden = false;
+  $("weekly").replaceChildren(el("h2", { textContent: t("Wochenbericht") }), el("label", { className: "line whose" }, box, el("span", { textContent: t("Montags in mein Postfach") }),
+    el("small", { textContent: tone("Montags legt Dieter eine kurze Mail in dieses Postfach: was verputzt wurde und was nur knapp auf dem Teller gelandet ist. Nur, solange auch wirklich aussortiert wird.",
+      "Montags liegt eine kurze Mail in diesem Postfach: Zahlen der Woche und die knappsten Urteile. Nur, solange der Filter aktiv ist.") })));
+}
+
 /** Wohin die Nachricht geht, wenn ein Postfach streikt. Gespeichert wird beides in einem Feld: Name eines Postfachs oder Adresse. */
 function drawAlert(g) {
   const pushed = g.alert.includes("://"), result = el("input", { type: "hidden", name: "alert", value: g.alert }), all = state.settings.accounts;
-  const names = all.filter(a => a.name === g.alert || all.length > 1 && !a.private).map(a => a.name);   // ein einziges kann seinen eigenen Ausfall nicht melden
+  const names = all.filter(a => a.name === g.alert || all.length > 1 && !a.private && !a.access).map(a => a.name);   // ein einziges kann seinen eigenen Ausfall nicht melden
   if (g.alert && !pushed && !names.includes(g.alert)) names.push(g.alert);   // von Hand eingetragen und inzwischen weg: zeigen, sonst bliebe es unbemerkt so
   const where = el("select", {}, ...[["", tone("niemand, ich merke das schon", "keine Nachricht")], ...names.map(name => [name, t("Mail ins Postfach {0}", name)]), ["://", t("aufs Handy, über ntfy")]].map(([value, label]) =>
     el("option", { value, textContent: label, selected: pushed ? value === "://" : value === g.alert })));

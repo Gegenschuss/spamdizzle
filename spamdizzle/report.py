@@ -91,7 +91,9 @@ def write(account, words, serious, monday, rows, name="Dieter", photo=b"", medal
         parts.append((tell("Die hier liegen mir noch quer. Ist etwas davon Spam, zieh es in den Spamordner.",
                            "Diese Mails blieben unsicher im Posteingang. Ist etwas davon Spam, zieh es in den Spamordner."), waiting))
     foot = tell("Diese Mail hat niemand verschickt. Dieter hat sie hier hingelegt, und zwar nur hier. Abbestellen: in der Weboberfläche beim Postfach.",
-                "Diese Mail wurde nicht verschickt, spamdizzle hat sie direkt in dieses Postfach gelegt. Abbestellen: in der Weboberfläche beim Postfach.")
+                "Diese Mail wurde nicht verschickt, spamdizzle hat sie direkt in dieses Postfach gelegt. Abbestellen: in der Weboberfläche beim Postfach.") if not account.web_password else \
+        tell("Diese Mail hat niemand verschickt. Dieter hat sie hier hingelegt, und zwar nur hier. Abbestellen: in der Weboberfläche unter „Einstellungen“.",
+             "Diese Mail wurde nicht verschickt, spamdizzle hat sie direkt in dieses Postfach gelegt. Abbestellen: in der Weboberfläche unter „Einstellungen“.")
     nothing = tell("(ohne Betreff)", "(ohne Betreff)")
     lists = [(text, [(_defused(r[4]) or "?", _defused(r[5]) or nothing) for r in some]) for text, some in parts]
 

@@ -22,7 +22,7 @@ KEPT, BROKEN, BEFORE = "sicherung.db", "beschaedigt.db", "vorher.db"   # neben d
 KEEP_SECONDS, JOURNAL_SECONDS = 86400, 90 * 86400
 
 LIVE = 0     # aus den eigenen Postfächern gelernt
-PERSONAL = ("dieter:", "dieter-photo:", "game:", "game2:", "game3:", "tin:", "show:")   # was in meta nur dem Menschen hinter einem Postfach gehört
+PERSONAL = ("dieter:", "dieter-photo:", "game:", "game2:", "game3:", "tin:", "show:", "met:")   # was in meta nur dem Menschen hinter einem Postfach gehört
 CORPUS = 1   # importierter Fremdbestand, einzeln ersetz- und löschbar
 FORMER = 2   # aus den eigenen Postfächern, aber noch mit den Merkmalen einer früheren Version
 

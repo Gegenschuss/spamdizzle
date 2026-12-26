@@ -38,7 +38,7 @@
       <tr><td><b>Kontakte:</b> Mailadressen, an die du geschrieben hast, und die aus abonnierten Adressbüchern</td><td>Bekannte nie aussortieren</td><td>bis du alles löschst,
         Adressbücher bis zum Abbestellen</td></tr>
       <tr><td><b>Newsletter:</b> Absender, deren Mails du in den Ordner für Newsletter gezogen hast oder von dort in den Posteingang</td><td>künftige Mails richtig ablegen</td><td>bis du alles löschst</td></tr>
-      <tr><td><b>Zugangsdaten</b> der Postfächer und Adressbücher, im Klartext in der Konfigurationsdatei</td><td>beim Mailserver anmelden</td><td>bis du das Postfach entfernst</td></tr>
+      <tr><td><b>Zugangsdaten</b> der Postfächer, Adressbücher und eigenen Zugänge, im Klartext in der Konfigurationsdatei</td><td>beim Mailserver anmelden</td><td>bis du das Postfach entfernst</td></tr>
     </tbody>
   </table></div>
   <p>Alles liegt in zwei Ordnern, die nur der Benutzer lesen darf, unter dem der Filter läuft: <code>~/.config/spamdizzle</code> und <code>~/.local/state/spamdizzle</code>.
@@ -86,7 +86,7 @@
     <li><b>Du siehst davon nur Zahlen:</b> wie viel Post kam, wie viel Spam dabei war und ob die Verbindung steht.</li>
     <li><b>Absender und Betreff erwünschter Mails kommen in kein Protokoll,</b> auch nicht in das des Systems. Was im Protokoll des Filters davon schon steht, wird gelöscht.</li>
     <li><b>Ein eigener Zugang</b> zeigt dem Menschen, dem das Postfach gehört, nur dieses eine. Dann stehen dort auch Absender und Betreff von Spam und unsicheren Mails, damit er oder sie den
-      Filter korrigieren kann. Ohne eigenen Zugang kommen auch die in kein Protokoll.</li>
+      Filter korrigieren kann. Ohne eigenen Zugang kommen auch die in kein Protokoll. Nimmst du den Haken wieder weg, siehst du auch, was bis dahin dort stand.</li>
   </ul>
   <p>Zwei Grenzen hat das. Gelernt wird gemeinsam: Von jeder gelernten Mail liegen die Merkmale in der Datenbank, in ihrer Sicherung und in jeder Umzugsdatei. Die Oberfläche zeigt sie nicht, aber wer diese Dateien hat, kann daraus Absender und Betreff wieder zusammensetzen. Und wer die Maschine betreibt, kommt technisch immer an die Postfächer,
     denn ihre Passwörter liegen dort. Wer auch das ausschließen will, braucht eine eigene Installation auf einer eigenen Maschine.</p>

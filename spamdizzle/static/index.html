@@ -25,7 +25,7 @@
   <input id="password" type="password" autocomplete="current-password" required>
   <p id="login-error" class="login-error" role="alert"></p>
   <button class="solid" data-busy="Wird geprüft …">Anmelden</button>
-  <p class="help">Vergessen? „spamdizzle password“ setzt auf dieser Maschine ein neues.</p>
+  <p class="help">Vergessen? Wer dir den Zugang gegeben hat, kann ein neues Passwort erzeugen. Betreibst du den Filter selbst, setzt „spamdizzle password“ auf dieser Maschine ein neues.</p>
 </form></main>
 
 <div id="app" hidden>
@@ -50,6 +50,7 @@
       <div id="flood" class="trouble" role="alert" hidden></div>
       <div id="hero">
         <div class="lead">
+          <div id="hello" class="alert hello" hidden></div>
           <p id="ill" class="alert" hidden></p>
           <h1 id="headline" tabindex="-1"></h1>
           <p id="subline"></p>
@@ -194,6 +195,7 @@
         <input id="restore-file" type="file" accept=".zip,application/zip" aria-label="Umzugsdatei" hidden>
       </div>
     </section>
+    <section id="weekly" class="group" hidden></section>
     <form id="secret" class="group"></form>
     <p class="help admin" id="about"></p>
     <button id="logout" class="plain" type="button">Abmelden</button>

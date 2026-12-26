@@ -4345,6 +4345,16 @@ class WebTest(TempCase):
         self.assertEqual(self.ask("/api/restore", b"PK", "application/zip")[0].status, 401)
         self.assertEqual(config.load(self.config), before)
 
+        # Vorgestellt wird der Filter einmal, und den Wochenbericht bestellt auch, wer das Formular fürs Postfach nicht sieht
+        seen = self.ask("/api/overview")[1]
+        self.assertEqual((seen["greet"], seen["machine"], seen["learned"]["contacts"]), (True, "", None))
+        self.assertEqual((self.ask("/api/met", {})[0].status, self.ask("/api/overview")[1]["greet"]), (200, False))
+        self.assertEqual(self.ask("/api/report", {"report": "xx"})[0].status, 400)
+        self.assertEqual((self.ask("/api/report", {"report": "fr"})[1]["report"], self.site.account("t").report, self.site.account("u").report), ("fr", "fr", ""))
+        self.assertEqual((self.ask("/api/report", {"report": ""})[1]["report"], self.site.account("t").report), ("", ""))
+        with mock.patch.object(web.Site, "_move", side_effect=web.Problem(502, "Nicht umsortiert. Anmeldung abgelehnt (AUTH)")):
+            self.assertIn("im Mailprogramm", self.ask("/api/mails/%d" % ids["t-spam"], {"spam": False})[1]["error"])
+
         # Ein neues Passwort gilt nur für ihn, und fremde lassen sich hier nicht erraten
         with mock.patch.object(web.time, "sleep"):
             self.assertEqual(self.ask("/api/password", {"old": self.PASSWORD, "new": "ganz-neu-9"})[0].status, 403)
@@ -4361,8 +4371,18 @@ class WebTest(TempCase):
         self.reload()
         self.db.hush("t", self.site.account("t").hushed())
         self.assertEqual([self.db.mail(ids[k])["subject"] for k in ("t-unsure", "t-spam", "u-ham")], ["", "", "Betreff u-ham"])
+        self.assertEqual((self.ask("/api/overview")[1]["greet"], self.ask("/api/report", {"report": "de"})[0].status), (False, 400))   # wer den Filter betreibt, hat das Formular
+        self.assertTrue(self.ask("/api/accounts/access", {"name": "t", "on": True})[1]["password"])
+        self.assertEqual(self.db.get("met:t"), "0")   # vielleicht ein neuer Mensch
         self.cookie = guest
         self.assertEqual(self.ask("/api/overview")[0].status, 401)
+
+    def test_a_mistyped_address_leads_somewhere(self):
+        page = {"Accept": "text/html,*/*"}
+        for path, there in (("/hilfe/", "/hilfe"), ("/Datenschutz", "/datenschutz"), ("/index.html", "/"), ("/login", "/"), ("//example.org/", "/")):
+            answer = self.ask(path, headers=page)[0]
+            self.assertEqual((answer.status, answer.getheader("Location")), (303, there), path)
+        self.assertEqual((self.ask("/login")[0].status, self.ask("/api/nichts", headers=page)[0].status), (404, 401))
 
     def test_doubts_in_the_browser(self):
         def learn(key, kind, label, layer=LIVE):

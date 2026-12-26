@@ -417,10 +417,11 @@ class Site:
                              "flood": self._flood(account.name), "ok": float(last) if last else None, "wanted": store.wanted(account.name),
                              "problem": worker.problem if worker else "", "locked": bool(worker and worker.problem.startswith("Anmeldung abgelehnt")), "healthy": bool(worker and worker.healthy)})
         return {
-            "who": who, "version": __version__, "build": self.build, "machine": socket.gethostname().partition(".")[0], "days": DAYS,
+            "who": who, "version": __version__, "build": self.build, "machine": "" if who else socket.gethostname().partition(".")[0], "days": DAYS,
+            "greet": bool(who) and store.get("met:" + who) != "1",
             "active": cfg.active, "spam_from": cfg.spam_threshold, "unsure_from": cfg.unsure_threshold,
             "need": cfg.min_trained, "need_wanted": cfg.min_wanted, "ham_days": cfg.ham_days, "error": "" if who else self.service.watch.error, "repaired": None if who else self._repaired(),
-            "learned": {"spam": spam, "ham": ham, "contacts": store.contact_count()}, "accounts": accounts,
+            "learned": {"spam": spam, "ham": ham, "contacts": None if who else store.contact_count()}, "accounts": accounts,
             "total": {what: tally.get(what, 0) for what in ("eaten", "kept", "days")},   # über das Protokoll hinaus, siehe store.py
             "years": store.years(who),
             "doubts": 0 if who else len(self._doubts()), "medals": [] if cfg.web.serious else self.medals(who),
@@ -516,7 +517,7 @@ class Site:
         cfg = self.cfg
         if who:   # nur, was zum Anzeigen nötig ist
             return {"general": {"allow": [], "block": [], "serious": cfg.web.serious, "theme": cfg.web.theme, "color": cfg.web.color}, "accounts": [], "books": [],
-                    "moving": {"accounts": [], "books": []}, "dieter": self.wardrobe(who)}
+                    "moving": {"accounts": [], "books": []}, "dieter": self.wardrobe(who), "report": self.account(who).report}
         return {
             "general": dict({key: getattr(cfg, key) for key in GENERAL}, serious=cfg.web.serious, game=cfg.web.game, theme=cfg.web.theme,
                             language=cfg.web.language, color=cfg.web.color, imprint="\n".join(line.strip() for line in cfg.web.imprint.split("|"))),
@@ -537,7 +538,12 @@ class Site:
 
     def correct(self, id_, spam, who=""):
         mail = self._mail(id_, who)
-        result = self._move(self.account(mail["account"]), mail["key"], mail["received"], spam)
+        try:
+            result = self._move(self.account(mail["account"]), mail["key"], mail["received"], spam)
+        except Problem as e:
+            if not who or e.status != 502:
+                raise
+            raise Problem(502, "Nicht umsortiert, dein Postfach ist gerade nicht erreichbar. Zieh die Mail solange im Mailprogramm in den richtigen Ordner.") from None
         self.store.fix(id_, "spam" if spam else "ham")
         LOG.info("Weboberfläche: Mail %d ist %s (%s)", id_, "Spam" if spam else "erwünscht", result)
         return {"result": result}
@@ -837,9 +843,26 @@ class Site:
         with self.saving:
             account = self.account(data.get("name"))
             password = secrets.token_urlsafe(9) if data.get("on") is True else None
+            if password and not account.web_password:
+                self.store.set("met:" + account.name, 0)   # ein neuer Mensch, dem sich der Filter erst vorstellt
             self.save({account.section: {"web_password": password}})
         LOG.info("Weboberfläche: eigener Zugang zu %s %s", account.name, "angelegt" if password else "entzogen")
         return dict(self.settings(), password=password)
+
+    def met(self, who):
+        """Die Begrüßung ist gelesen"""
+        if who:
+            self.store.set("met:" + who, 1)
+        return {}
+
+    def weekly(self, data, who):
+        """Den Wochenbericht bestellt und kündigt auch, wer nur das eine Postfach sieht"""
+        report = data.get("report")
+        if report not in ("",) + language.LANGUAGES:
+            raise Problem(400, "Ungültiger Wert für %s." % "report")
+        with self.saving:
+            self.save({self.account(who).section: {"report": report or None}})
+        return self.settings(who)
 
     # --- Adressbücher ---
 
@@ -1036,6 +1059,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(304 if fresh else 200, b"" if fresh else body, kind, not kind.startswith(("font", "image/png")), ETag=tag, Cache_Control="no-cache",
                               Vary="Accept-Language, Accept-Encoding, Cookie")
         if not url.path.startswith("/api/"):
+            if "text/html" in self.headers.get("Accept", ""):   # vertippt: lieber zur nächsten richtigen Seite als vor eine Zeile JSON
+                near = url.path.rstrip("/").lower()
+                return self.reply(303, b"", "text/plain", Location=near if near[1:] in PAGES and near != "/index" else "/")
             return self.reply(404, {"error": "Diese Seite gibt es nicht."})
         who = site.known(self.session())
         if who is None:
@@ -1122,6 +1148,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(lambda: site.dress(data, who))
         if self.path == "/api/game":
             return self.answer(lambda: site.play(data, who))
+        if self.path == "/api/met":
+            return self.answer(lambda: site.met(who))
+        if self.path == "/api/report" and who:
+            return self.answer(lambda: site.weekly(data, who))
         one = re.fullmatch(r"/api/mails/([0-9]{1,15})(/sender)?", self.path)
         if one and not one.group(2) and isinstance(data.get("spam"), bool):
             return self.answer(lambda: site.correct(int(one.group(1)), data["spam"], who))

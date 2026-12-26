@@ -15,6 +15,7 @@
   <a href="#pflege">What you should do</a>
   <a href="#oberflaeche">What is where</a>
   <a href="#andere">Mailboxes for others</a>
+  <a href="#gast">With your own login</a>
   <a href="#fragen">What to do if…</a>
   <a href="#vergleich">How it differs from others</a>
   <a href="#grenzen">What it cannot do</a>
@@ -149,6 +150,16 @@
     is explained <a href="/datenschutz#andere">here</a>.</p>
 </section>
 
+<section id="gast">
+  <h2>Have you been given your own login?</h2>
+  <p>Then somebody else runs this filter, and you only see your own mailbox here. There is nothing you have to do: spam goes to the spam folder, and none of your emails are deleted.</p>
+  <ul class="points">
+    <li><b>What you can do:</b> decide on unsure emails, bring back under Emails what was filtered out by mistake, order the weekly report and change your password{{, dress Dieter and play|}}.</li>
+    <li><b>What only the person running the filter can do:</b> block or allow senders for good, change strictness and folders, enter the new password when you have changed the one of your mail account.</li>
+    <li><b>Whoever runs the filter</b> can also look into your mailbox here, unless it is marked as “Belongs to someone else”. In that case your wanted emails are listed without sender and subject, for you too. If spam slips through, drag it to the spam folder in your mail app. The overview tells you next to the mailbox which it is.</li>
+  </ul>
+</section>
+
 <section id="fragen">
   <h2>What to do if…</h2>
   <details><summary>a wanted email is in the spam folder?</summary>
@@ -169,7 +180,7 @@
   <details><summary>I move to a new machine?</summary>
     <p>Under Settings choose “{{Pack the box|Export}}”, on the new machine “{{Unpack the box|Import}}”, then enter the mailbox passwords. Done.</p></details>
   <details><summary>I have forgotten the password for this interface?</summary>
-    <p>Run <code>spamdizzle password</code> on the machine. This sets a new one.</p></details>
+    <p>Run <code>spamdizzle password</code> on the machine. This sets a new one. If you were given your own login, the person running the filter can create a new password for you. Your emails and everything learned stay as they are.</p></details>
   <details><summary>there is a power cut?</summary>
     <p>Afterwards the filter simply carries on. If its learned data was damaged, it restores it from the backup it makes every day and tells you on the overview.
       Your emails are on the mail server, so nothing happens to them.</p></details>
