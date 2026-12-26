@@ -268,13 +268,14 @@ export async function play(stage, k, g) {
     set(door, "hidden", !w.won || gone > 0); mark(root, "clicker-won", w.won);
   }
   function note(words, long = 4, from = t("An: alle. Cc: du (versehentlich)")) {
+    if (!wall.hidden) return;   // beide stehen am selben Platz
     light = false;
     memo.replaceChildren(el("small", { textContent: from }), el("b", { textContent: words }));
     memo.hidden = false; memoOff = clock + long;
   }
   /** Beiwerk zum Einkauf: Verdrängt nichts, was man wissen muss */
   function aside(words, long, from) { if (memo.hidden || light) { note(words, long, from); light = true; } }
-  /** Was die Firma dazwischenschiebt, liegt unten vor den Leuten. Nichts davon hält Klicks oder Käufe auf. */
+  /** Was die Firma dazwischenschiebt, hängt da, wo sonst die Nachrichten stehen. Nichts davon hält Klicks oder Käufe auf. */
   function obstacle(news) {
     const { block } = w;
     if (news && !block) g.shout({ price: t("Preiserhöhung!") }[news.trick] || "", OUCH);

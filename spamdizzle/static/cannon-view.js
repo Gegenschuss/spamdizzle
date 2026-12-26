@@ -72,7 +72,7 @@ const aimsOf = ({ need, triples, titles, points, boss, spam, k }) => boss ? [[fo
   triples ? [[t("Dreier"), TRIO, triples]] : titles ? [[t("Betreffzeilen"), DRAFT, titles]] : points ? [[t("Fehlende Kalorien"), HUNGER, points]] : [[t("Spammails"), ANY, spam - YIELD]];
 /** Die gesuchte Betreffzeile als Liste von Sorten: Wer sie mit einem Klops zusammenbekommt, bekommt einen Klops und den Eintrag ins Album */
 const wishOf = ({ wish }) => Object.entries(CLASSICS[wish] || {}).flatMap(([sort, n]) => Array(n).fill(+sort));
-const BASICS = t("Ziele und lass los. Alles Helle ist Spam."), LAST_TWO = t("Die letzten zwei ergeben sich."), SPICED = 2;   // ab diesem Level steht die Würze dabei, vorher sagt sie niemandem etwas
+const BASICS = t("Ziele und lass los. Alles Helle ist Spam."), LAST_TWO = t("Die letzten zwei ergeben sich."), SPICED = 2, LOW = HIGH - 180;   // LOW: Zurufe nach dem Schuss, gleich über der fertigen Mail. SPICED: ab diesem Level steht die Würze dabei, vorher sagt sie niemandem etwas
 /** Für die Karte vor dem Level. basics: was wissen muss, wer noch nie hier war. wish: Bilder der gesuchten Betreffzeile, kann leer sein. per: so viele Klopse bringt eine Hilfe aus dem Vorrat */
 export function brief(k) {
   const one = plan(k), { need, triples, titles, points, boss } = one;
@@ -320,12 +320,12 @@ export class Round {
     clearTimeout(this.away);
     this.away = setTimeout(() => this.mail.classList.add("cannon-off"), wished ? 2000 : 1300);
     this.sound("thud");
-    if (this.board.plan.titles && found >= 0 && !wished) { this.word(WIDE / 2, 470, again ? t("Hatten wir schon!") : t("Neue Betreffzeile!"), { size: 34, fill: again ? CREAM : GREEN, long: 1.5 }); this.say(again ? "again" : "title"); if (!again) this.sound("star", 2); }
+    if (this.board.plan.titles && found >= 0 && !wished) { this.word(WIDE / 2, LOW, again ? t("Hatten wir schon!") : t("Neue Betreffzeile!"), { size: 34, fill: again ? CREAM : GREEN, long: 1.3 }); this.say(again ? "again" : "title"); if (!again) this.sound("star", 2); }
     if (!listed(found)) return;
     const isNew = !this.found.includes(found) && !this.g.album?.has?.(found);
     if (!this.found.includes(found)) this.found.push(found);
     if (isNew || wished) this.sound("star", 4);
-    if (wished) this.word(WIDE / 2, 470, t("Gesucht und gefunden!"), { size: 38, fill: GREEN, long: 1.8 }); else if (isNew) this.word(WIDE / 2, this.board.plan.titles ? 510 : 470, t("Neu im Poesiealbum!"), { size: 34, fill: GREEN, long: 1.5 });
+    if (wished) this.word(WIDE / 2, LOW, t("Gesucht und gefunden!"), { size: 38, fill: GREEN, long: 1.6 }); else if (isNew) this.word(WIDE / 2, this.board.plan.titles ? LOW - 40 : LOW, t("Neu im Poesiealbum!"), { size: 34, fill: GREEN, long: 1.3 });
   }
 
   // --- Was die Regeln melden ---
@@ -389,7 +389,7 @@ export class Round {
   on_act({ what }) { this.g.shout?.(ACTS[what === "away" && this.k > 12 ? "unplug" : what], "#ff8fa8"); this.sound("growl"); if (what === "chain") this.sound("rattle"); }
   on_born({ peg }) { peg.pop = this.clock; }
   on_spread({ peg }) { peg.pop = this.clock; this.sound("forward"); this.rings.push({ x: peg.x, y: peg.y, age: 0, color: look(peg)[1], wide: 50 }); this.say("spread"); }
-  on_caught({ x }) { this.gulp = .4; this.sound("cash"); this.word(x, HIGH - 78, t("Klops zurück!"), { size: 26, fill: GOLD, long: 1.2 }); this.say("caught"); }
+  on_caught({ x }) { this.gulp = .4; this.sound("cash"); this.word(x, LOW - 126, t("Klops zurück!"), { size: 26, fill: GOLD, long: 1.2 }); this.say("caught"); }
   on_again({ x, y }) { this.sound("beam"); this.trail = []; this.word(x, Math.max(150, y - 40), "> MOVE", { size: 26, fill: GREEN }); }
   on_out({ x, y, air }) { if (air) { this.sound("plop", 1, 1); this.burst(x, y, CREAM, 14, 160); this.word(x, y - 20, t("Verdaut!"), { size: 26 }); } }   // zu lange unterwegs
   on_loose({ peg }) { this.sound("plop", 1, 1); this.burst(peg.x, peg.y, look(peg)[1], 4); }
@@ -410,9 +410,9 @@ export class Round {
     this.landed = this.clock;
     this.judge(shot);
     this.tick_off();
-    if (extra) { this.word(WIDE / 2, 560, extra > 1 ? t("+{0} Klopse!", extra) : t("+1 Klops!"), { size: 34, fill: GOLD, long: 1.6 }); this.sound("born"); }
+    if (extra) { this.word(WIDE / 2, LOW - 84, extra > 1 ? t("+{0} Klopse!", extra) : t("+1 Klops!"), { size: 34, fill: GOLD, long: 1.6 }); this.sound("born"); }
     if (back || !many) this.g.log?.(`* ${back ? "551 5.1.6 Returned to sender" : caught ? "250 2.0.0 Queued again" : "550 5.1.1 User unknown"}`);
-    if (back) { this.say("back"); this.sound("letter", true); this.word(WIDE / 2, 540, t("Zurück an den Absender"), { size: 30, fill: GOLD, long: 1.5 }); }
+    if (back) { this.say("back"); this.sound("letter", true); this.word(WIDE / 2, LOW, t("Zurück an den Absender"), { size: 30, fill: GOLD, long: 1.5 }); }
     else if (!many && !caught) { this.say("none"); this.sound("refuse"); }
   }
   /** Fragt den Rahmen (Minispiel, letzter Schlag) und spielt mit der Antwort weiter. So lange hängt der Klops in der Luft */
@@ -541,7 +541,7 @@ export class Round {
     for (const one of [this.mail, this.slip]) one.style.setProperty("--u", `${this.wide / WIDE}px`);   // für cannon.css: ein Sechshundertstel der Breite
     this.slip.classList.toggle("cannon-tiny", this.wide < 300);
     canvas.height = Math.round(high * this.scale);
-    this.mail.style.top = `${(this.top + 116) / high * 100}%`;
+    this.mail.style.bottom = `${(this.deep + 26) / high * 100}%`;   // unten: Da fällt gerade nichts mehr, und oben wird schon wieder gezielt
     this.sprites.clear();
     this.backdrop = null;
     this.painted = false;

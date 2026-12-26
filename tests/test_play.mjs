@@ -272,6 +272,7 @@ const tests = {
         peek().eatMail(5, 0);
         await run(60);
         seen.add(peek().run.letter.querySelector("strong").textContent);
+        assert.ok(peek().run.desk.children.includes(peek().run.letter) && !peek().run.tray.children.includes(peek().run.letter), "Die Mail liegt über dem Spielfeld");
         await run(2500, 100);
       }
       return seen;

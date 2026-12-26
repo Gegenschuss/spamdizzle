@@ -254,6 +254,14 @@ const tests = {
     assert.ok([EAT, PASS, HOLD].every(way => Array.isArray(target(way)))); assert.ok(Object.keys(WEAR).length === 2 && ALL.every(k => !SPOT[plan(k).name] || SPOT[plan(k).name].length));
   },
   /** Dumme Strategien gewinnen nicht. Ab Level 6 reicht das Motiv allein nicht mehr, ab Level 10 auch das Bauchgefühl nicht */
+  /** Eine Eilmeldung lässt sich wegwischen, sobald man sie lesen konnte, und der Wisch entscheidet noch nichts */
+  news_can_be_skipped() {
+    const shift = new Shift(7, { seed: 3 }), [[at]] = shift.plan.news; shift.begin();
+    for (let i = 0; i < 4000 && !(shift.pause > 0); i++) { if (shift.front && shift.wait <= 0) shift.decide(shift.front.way); shift.step(.05); }
+    assert.ok(shift.pause > 1 && shift.front.id === at, "Eilmeldung"); const { time, front } = shift, age = more => { const view = { shift, g: {}, bulletin: { age: more }, heard() {} }; Round.prototype.decide.call(view, front.way); return view.bulletin.age; };
+    assert.equal(age(.3), .3); assert.ok(shift.pause > 1, "zu früh");
+    assert.ok(age(.7) > 1 && shift.pause <= .15); assert.deepEqual([shift.time, shift.front.id], [time, front.id]);
+  },
   /** Die Schlusskarte nennt den Grund, an dem es wirklich lag */
   blames_the_right_thing() {
     const why = shift => Round.prototype.why.call({ shift: { notes: ["pills"], complaints: 0, letters: 3, missed: 0, spare: 2, time: 9, why: {}, ...shift } });

@@ -927,7 +927,7 @@ function gain(points) {
 /** Mitten im Spiel am alten Rekord vorbei */
 function brag(from, to) {
   const { record } = run;
-  if (record && !run.bought && from <= record && to > record) { shout(t("Rekord!"), "#f7c232"); say(quip(SAYINGS.record)); noise.star(3); run.trophy.classList.add("lit"); bump(run.trophy); }
+  if (record && !run.bought && from <= record && to > record) { shout(t("Rekord!"), "#f7c232", true); say(quip(SAYINGS.record)); noise.star(3); run.trophy.classList.add("lit"); bump(run.trophy); }
 }
 function drawMoves(n) {
   run.tally.textContent = number.format(n);
@@ -1051,7 +1051,7 @@ function eatMail(at, wait) {
     if (run.letter && !special) return;   // eine wird schon gezeigt, neue und echte gehen vor
     run.letter?.remove();
     const box = run.letter = el("div", { className: "letter" + (special ? " new" : ""), "aria-hidden": "true" }, el("span", {}, el("b", { textContent: from }), isNew ? el("em", { textContent: t("Neu im Album") }) : null), el("strong", { textContent: subject }), el("i", { textContent: t("Gefressen") }));
-    run.tray.append(box);
+    run.desk.append(box);   // über dem Terminal stört sie weder das Feld noch die Zauber
     if (real) say(quip(SAYINGS.real)); else if (Math.random() < .3) say(quip(SAYINGS.mail));
     setTimeout(() => { box.remove(); if (run?.letter === box) run.letter = null; }, special ? 2300 : 1500);
   });
@@ -2455,6 +2455,8 @@ export async function enter() {
     trophy = el("button", { type: "button", className: "trophy", title: t("Highscore"), on: { click: highscore } }, graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.500q0 5 4 5M17 6h3.500q0 5-4 5M12 15v4M8 20h8"/>'), el("span", { className: "unseen", textContent: t("Highscore") + ": " }), el("b", { textContent: "–" })),
     marks = [part("em", "mark"), part("em", "mark")], panel = part("div", "card", { hidden: true, tabIndex: -1, role: "group", "aria-labelledby": "card-title" }), tray = el("div", { className: "tray" }, field, panel), terminal = part("div", "terminal", { role: "log", "aria-live": "off", "aria-label": t("Terminal"), tabIndex: 0 }), sky = el("canvas", { id: "sky", "aria-hidden": "true" }),
     cli = el("input", { type: "text", maxLength: 60, placeholder: t("HELP eintippen"), "aria-label": t("Befehl ans Terminal"), autocomplete: "off", autocapitalize: "none", spellcheck: false, enterKeyHint: "send", on: { keydown: event => { if (event.key === "Escape") run.field.focus({ preventScroll: true }); } } }), spoken = part("p", "unseen", { role: "status" });
+  const desk = el("div", { className: "shell" }, terminal, el("form", { className: "cli", autocomplete: "off", on: { submit: command } }, el("span", { "aria-hidden": "true", textContent: ">" }), cli), el("p", { className: "help", textContent: t("Alles nur Theater: Diese Befehle laufen nirgends, kein Postfach wird angefasst.") }),
+    el("p", { className: "help", textContent: t("Und ja, das Spiel schummelt: Wer vorn liegt, bekommt schlechteren Nachschub, wer zurückliegt, besseren.") }));
   $("view-spiel").replaceChildren(
     el("header", { className: "top" }, el("a", { className: "round", href: "#uebersicht", "aria-label": t("Zurück zur Übersicht"), title: t("Zurück zur Übersicht") }, graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M15 5l-7 7 7 7"/>')),
       el("div", { className: "name" }, el("h1", { textContent: t("Dosenrausch") }), title),
@@ -2466,11 +2468,10 @@ export async function enter() {
         cheat)),
       tray,
       el("div", { className: "spells", role: "group", "aria-label": t("Zauberbefehle") }, ...Object.values(spells), refile, spell("noop", t("Tut nichts. Kostet auch nichts."), '<circle cx="50" cy="50" r="32" stroke-dasharray="10 14"/>')),
-      el("div", { className: "shell" }, terminal, el("form", { className: "cli", autocomplete: "off", on: { submit: command } }, el("span", { "aria-hidden": "true", textContent: ">" }), cli), el("p", { className: "help", textContent: t("Alles nur Theater: Diese Befehle laufen nirgends, kein Postfach wird angefasst.") }),
-        el("p", { className: "help", textContent: t("Und ja, das Spiel schummelt: Wer vorn liegt, bekommt schlechteren Nachschub, wer zurückliegt, besseren.") }))),
+      desk),
     sky, spoken);
   document.documentElement.classList.add("playing");
-  run = { refile, field, sky, tray, title, banter, aims, tally: left, lid, figure, unit, trophy, bar, marks, needle, cheat, card: panel, terminal, cli, spells, spoken, tag: 0, pieces: new Map(), board: [], aspic: [], glides: [], sparks: [], shake: 0, stop: 0, speed: 1, clock: 0, now: performance.now(), left: 0, top: 0, cursor: 27, over: -1, aim: "", earned: earned([haul(saved)]) };
+  run = { refile, field, sky, tray, desk, title, banter, aims, tally: left, lid, figure, unit, trophy, bar, marks, needle, cheat, card: panel, terminal, cli, spells, spoken, tag: 0, pieces: new Map(), board: [], aspic: [], glides: [], sparks: [], shake: 0, stop: 0, speed: 1, clock: 0, now: performance.now(), left: 0, top: 0, cursor: 27, over: -1, aim: "", earned: earned([haul(saved)]) };
   noise.mute(!saved.sound);
   placeDieter("stand");
   print("* OK [CAPABILITY IMAP4rev1 IDLE MOVE RUELPS] " + t("Dosenserver bereit"));

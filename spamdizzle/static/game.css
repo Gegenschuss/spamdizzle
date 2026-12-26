@@ -84,12 +84,16 @@
 .card .perk { justify-self: center; padding: 2px 14px 3px; border: 3px solid var(--deep); border-radius: 20px; background: var(--label); font-weight: 600; }
 .card .wanted { display: flex; justify-content: center; align-items: center; gap: 4px; }
 .card .wanted span { font-weight: 600; } .card .wanted svg { width: 30px; height: 30px; }
-.letter { position: absolute; left: 50%; top: calc(100% - 20px); width: min(330px, 88%); padding: 10px 14px; border: 3px solid var(--deep); border-radius: 12px; background: #fff; pointer-events: none;
+.letter { position: absolute; z-index: 1; left: 50%; top: 2px; width: min(330px, 94%); padding: 10px 14px; border: 3px solid var(--deep); border-radius: 12px; background: #fff; pointer-events: none;
   transform: translateX(-50%) rotate(-2deg); animation: arrive .3s cubic-bezier(.2, 1.6, .4, 1); }
 .letter span { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
 .letter span b { font-weight: 500; color: var(--band-ink-2); }
 .letter strong { display: block; font-size: 18px; line-height: 1.2; padding-right: 96px; overflow-wrap: anywhere; }
 .letter em { padding: 0 8px; border-radius: 10px; background: var(--label); font-style: normal; font-weight: 600; white-space: nowrap; }
+/* Auf niedrigen Schirmen liegt das Terminal unter dem Rand. Dann hängt die Mail kurz vor der Sprechblase */
+@media (max-width: 1040px) and (max-height: 760px) { .letter { position: fixed; top: 54px; width: min(330px, 94vw); padding: 5px 12px 6px; } .letter strong { font-size: 16px; } .shell .letter i { bottom: 0; } }
+@media (max-width: 1040px) and (max-height: 760px) and (orientation: landscape) { .letter { left: calc(50vw + var(--board) / 2 + 18px); width: min(330px, 100vw - var(--board) - 64px); } }
+@media (min-width: 1041px) { .letter { top: 14px; padding-bottom: 36px; } .letter strong { padding-right: 0; } }   /* die Spalte ist schmal */
 .letter i { position: absolute; right: 8px; bottom: 6px; padding: 1px 8px; border: 3px solid #d01440; border-radius: 6px; color: #d01440; font: 400 14px/1.3 var(--display); transform: rotate(-9deg); }
 @keyframes arrive { from { transform: translate(-50%, 60px) rotate(8deg) scale(.6); opacity: 0; } }
 
@@ -187,7 +191,7 @@
 .spell.none svg { opacity: .45; }
 .spell.none b { background: #7d4452; }
 
-.shell { grid-area: shell; display: grid; grid-template-rows: minmax(110px, 1fr) auto auto; min-height: 0; }
+.shell { grid-area: shell; position: relative; display: grid; grid-template-rows: minmax(110px, 1fr) auto auto; min-height: 0; }
 .cli { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; padding: 0 12px; border-radius: 0 0 16px 16px; background: var(--deep); color: var(--label); font: 700 16px/1 ui-monospace, Menlo, Consolas, monospace; }
 .cli input { flex: 1; min-width: 0; height: 38px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; }
 .cli input::placeholder { color: #d79aa8; opacity: 1; font-weight: 400; }
@@ -678,13 +682,12 @@
 .clicker-root .clicker-door { position: absolute; left: 27%; right: 1.5%; bottom: calc(var(--u) * (var(--shop) + 8)); min-height: calc(var(--u) * 80); border: 4px solid #3b0a18; border-radius: calc(var(--u) * 18); background: #ffd21f; box-shadow: 0 0 0 4px #fff; font: 400 calc(var(--u) * 29)/1.1 Shrikhand, Barlow, sans-serif; }
 /* Unten steht, was man gerade gekauft hat. Also kommt die Nachricht über die Punkte, quer in die Kopfzeile und am Rechner daneben. */
 .clicker-memo { position: absolute; left: max(50% - 50vw + 74px, 50% - 250px); right: max(50% - 50vw + 10px, 50% - 320px); bottom: calc(100% + 24px); padding: 5px 12px 6px; border: 3px solid #3b0a18; border-radius: 5px; background: #fff; box-shadow: 0 0 0 3px #fff, 0 6px 0 #3b0a18; pointer-events: none; animation: clicker-rise .3s cubic-bezier(.2, 1.4, .5, 1); }
-.clicker-won .clicker-block { bottom: calc(var(--u) * (var(--shop) + 102)); }
 .clicker-memo small { display: block; color: #c41f3e; font-size: 12px; }
 .clicker-memo b { font-weight: 600; font-size: 14px; }
 @media (min-width: 1041px) { .clicker-memo { left: calc(100% + 30px); right: auto; top: 0; bottom: auto; width: 250px; padding: 8px 14px 10px; } .clicker-memo small { font-size: 14px; } .clicker-memo b { font-size: 16px; } }
 @media (max-width: 1040px) and (max-height: 800px) and (orientation: landscape) { .clicker-memo { left: calc(100% + 26px); right: calc(50% - 100vw + var(--board) / 2 + 44px); top: 0; bottom: auto; } }
 @keyframes clicker-rise { from { transform: translateY(40px); opacity: 0; } }
-.clicker-block { position: absolute; left: 27%; right: 1.5%; bottom: calc(var(--u) * (var(--shop) + 8)); display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * 8); padding: calc(var(--u) * 9); border: 4px solid #3b0a18; border-radius: calc(var(--u) * 16); outline: none; background: #fff6f2; box-shadow: 0 0 0 4px #fff; font-size: max(calc(var(--u) * 20), 11px); text-align: center; animation: clicker-rise .25s; }
+.clicker-block { position: absolute; left: max(50% - 50vw + 10px, 50% - 320px); right: max(50% - 50vw + 10px, 50% - 320px); bottom: calc(100% + 22px); display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * 8); padding: calc(var(--u) * 9); border: 4px solid #3b0a18; border-radius: calc(var(--u) * 16); outline: none; background: #fff6f2; box-shadow: 0 0 0 4px #fff; font-size: 14px; text-align: center; animation: clicker-rise .25s; }
 .clicker-block p { margin: 0; }
 .clicker-block > div { display: flex; gap: calc(var(--u) * 10); align-items: center; justify-content: center; }
 .clicker-root .clicker-yes { position: relative; min-height: calc(var(--u) * 76); padding: 0 calc(var(--u) * 20); border: 3px solid #3b0a18; border-radius: calc(var(--u) * 14); background: #ffd21f; font: 400 calc(var(--u) * 26)/1 Shrikhand, Barlow, sans-serif; }
@@ -695,6 +698,8 @@
 .clicker-six .clicker-done { background: #7fe0a8; }
 .clicker-four button { flex: 1; min-width: 0; padding: 0 !important; font-size: calc(var(--u) * 21 * var(--z, 1)) !important; }
 .clicker-four button:disabled { opacity: .3; }
+@media (min-width: 1041px) { .clicker-block { left: calc(100% + 30px); right: auto; top: 0; bottom: auto; width: 250px; } .clicker-six { flex-wrap: wrap; } .clicker-six button { flex: 0 0 30%; } .clicker-six button { height: 56px; } .clicker-root .clicker-block :is(.clicker-yes, .clicker-no) { flex: 1; min-width: 0; min-height: 52px; font-size: calc(17px * var(--z, 1)); } .clicker-four { flex-wrap: wrap; } .clicker-root .clicker-four .clicker-yes { flex: 0 0 46%; } }
+@media (max-width: 1040px) and (max-height: 800px) and (orientation: landscape) { .clicker-block { left: calc(100% + 26px); right: calc(50% - 100vw + var(--board) / 2 + 44px); top: 0; bottom: auto; } }
 .clicker-card { position: absolute; inset: 0; display: grid; align-content: safe center; justify-items: center; gap: calc(var(--u) * 14); padding: calc(var(--u) * 24); overflow: auto; background: #3b0a18ee; color: #fff6f2; font-size: max(calc(var(--u) * 25), 13px); line-height: 1.25; text-align: center; }
 .clicker-card h3 { margin: 0; color: #ffd21f; font: 400 calc(var(--u) * 48)/1.1 Shrikhand, Barlow, sans-serif; }
 .clicker-card p { max-width: 30em; margin: 0; }
@@ -732,6 +737,7 @@
   .clicker-root { --shop: 0; }   /* das Regal liegt außerhalb der Bühne */
   .clicker-memo { left: calc(100% + 72px); right: auto; top: -12px; width: calc(100vw - var(--wide) - var(--edge) - 72px - max(14px, env(safe-area-inset-right))); padding: 3px 10px 4px; }
   .clicker-memo small { display: inline; margin-right: 6px; } .clicker-memo b { font-size: 13px; }
+  .clicker-block { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: center; left: calc(100% + 72px); right: auto; top: -12px; width: calc(100vw - var(--wide) - var(--edge) - 72px - max(14px, env(safe-area-inset-right))); padding: 3px 8px; font-size: 12px; line-height: 1.1; text-align: left; }
   .clicker-field { border-radius: 22px; object-fit: cover; object-position: top; }
   .clicker-shop { left: calc(100% + 26px); right: auto; top: 56px; bottom: -10px; grid-template-rows: minmax(0, 1fr) minmax(0, 3.4fr); width: calc(100vw - var(--wide) - var(--edge) - 26px - max(14px, env(safe-area-inset-right))); height: auto; border: 4px solid #3b0a18; border-radius: 16px; }
   .clicker-buy span { display: block; font-size: max(var(--u) * 13 * var(--z, 1), 8px); }

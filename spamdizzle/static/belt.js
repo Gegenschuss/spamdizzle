@@ -204,6 +204,8 @@ export class Shift {
   get left() { return this.plan.boss ? Math.max(0, this.hp) : Math.max(0, this.plan.goal - this.eaten); }
   /** Zählt gerade alles doppelt? Am Schluss des Schlussverkaufs und solange der Betriebsprüfer zusieht */
   get twice() { return this.audit > 0 || Boolean(this.plan.double) && this.open <= this.plan.double; }
+  /** Eilmeldung gelesen: Weiter geht es gleich und nicht erst nach der ganzen Pause. Die Uhr steht so lange, geschenkt gibt es also nichts. */
+  skip() { this.pause = Math.min(this.pause, .15); }
   /** Fressen, durchlassen oder zur Seite legen. Wer schneller ist als das Band, dessen Entscheidung gilt für die nächste Mail. */
   decide(to) {
     const { front } = this;

@@ -34,6 +34,7 @@ const SAYINGS = {
   flip: [t("Ich sitze jetzt drüben. Die Aussicht ist dieselbe.")], coffee: [t("Kaffee! Danach kommt immer alles auf einmal.")], audit: [t("Der Prüfer schaut zu. Bitte schön kauen.")], park: [t("Leg hin. Das klärt sich oder schimmelt.")],
   unsure: [t("Unsicher? Leg es nach oben. Da ist noch Platz."), t("Wenn du so lange guckst, gehört es in die Ablage."), t("Im Zweifel: Ablage. So macht das der Chef auch.")],
 };
+const READ = .6;    // so lange steht eine Eilmeldung mindestens. Danach räumt sie jeder Wisch weg
 const DOUBT = 2.6;   // so viele Sekunden darf man gucken, bevor sich die Ablage meldet
 const HAPS = t("HAPS!"), FREE = t("DURCH!"), ASIDE = t("ABLAGE"), RETOUR = t("RETOUR"), HEATS = [t("Läuft!"), t("Akkord!"), t("Fließband!"), t("Dosenrausch!")];
 /** Was in einem Level zum ersten Mal vorkommt */
@@ -309,7 +310,12 @@ export class Round {
   /** Das Fenster hat wieder die Aufmerksamkeit */
   back() { this.away = false; }
   get foe() { const { at, round } = this.shift.plan; return !round && this.g.foe || foe(LEVEL + at); }
-  decide(to) { if (this.shift.state !== "play" || this.g.paused?.()) return; if (this.shift.decide(to)) this.heard(this.shift.step(0)); }
+  decide(to) {
+    const { bulletin, shift } = this;
+    if (shift.state !== "play" || this.g.paused?.()) return;
+    if (bulletin && shift.pause > 0) { if (bulletin.age > READ) { shift.skip(); bulletin.age = Math.max(bulletin.age, NEWS - .15); } return; }
+    if (shift.decide(to)) this.heard(shift.step(0));
+  }
   cast() {
     if (this.g.paused?.() || !this.shift.cast()) return;
     this.sound("letter", true);
@@ -700,8 +706,8 @@ export class Round {
       if (to) { line(p, "→", wide / 2 - 108, 0, 64, 90); icon(p, target(to), wide / 2, 0, 114); }
       line(p, text, 0, 114, 40, 490);
     });
-    c.globalAlpha = .45 * (1 - off) * pop; c.fillStyle = INK; c.fillRect(-this.left, 203, WIDE + this.left * 2, 387); c.globalAlpha = 1;
-    this.put(big, 300 + (px - 300) * far, 380 + (py - 380) * far, this.calm ? 0 : Math.sin(age * 9) * .02 * (1 - off), (1.5 - pop * .5) * (1 - far * .7));
+    c.globalAlpha = .45 * (1 - off) * pop; c.fillStyle = INK; c.fillRect(-this.left, 236, WIDE + this.left * 2, 288); c.globalAlpha = 1;
+    this.put(big, 300 + (px - 300) * far, 380 + (py - 380) * far, this.calm ? 0 : Math.sin(age * 9) * .02 * (1 - off), (1.2 - pop * .4) * (1 - far * .62));
   }
   /** Der Wikingerchor singt quer durchs Bild. Das Motiv in der Mitte bleibt dabei immer zu sehen */
   sing() {
