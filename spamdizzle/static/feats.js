@@ -4,9 +4,10 @@
 import { ART, BOSS, INK, MAIL } from "./art.js";
 import { el, graft, number, svg, t } from "./core.js";
 
-/** Was in einem Spielstand steckt: [Level, Sterne, Tag, Level mit drei Sternen, Geheimnisse, gekostete Mails, Rekord, geschaffte Level je Kapitel, Endlosrunden je Kapitel].
+/** Was in einem Spielstand steckt: [Level, Sterne, Tag, Level mit drei Sternen, Geheimnisse, gekostete Mails, Rekord, geschaffte Level je Kapitel, Endlosrunden je Kapitel,
+ * Briefe von Oma, gedichtete Betreffzeilen, Insolvenzen].
  * Dasselbe rechnen web.py (game) und demo/saves.js. */
-export const haul = ({ level, stars, day, lore, mails, best, ways, endless }) => [level, [...stars].reduce((sum, n) => sum + Number(n), 0), day, [...stars].filter(n => n === "3").length, lore.length, mails.length, best[0]?.[0] || 0, ways, endless];
+export const haul = ({ level, stars, day, lore, mails, best, ways, endless, poems, firm }) => [level, [...stars].reduce((sum, n) => sum + Number(n), 0), day, [...stars].filter(n => n === "3").length, lore.length, mails.length, best[0]?.[0] || 0, ways, endless, poems.filter(n => n > 39).length, poems.filter(n => n > 9 && n < 40).length, firm?.runs || 0];
 
 const COPPER = ["#e08a4f", "#f3b98d"], SILVER = ["#c3cfd6", "#eef3f5"], GOLD = ["#f7c232", "#ffe9a0"], done = ([level]) => level - 1, way = c => row => row[7][c];
 const WAVES = [["M8 62Q22 48 36 62T64 62T92 62V84Q50 98 8 84Z", "#5cc3d0"], ["M50 12V54M50 14L78 48H50Z", "#fff"], ["M24 52H76L68 66H32Z", "#b97a48"]], STAR = [["M50 10L62 38L92 40L69 60L77 90L50 73L23 90L31 60L8 40L38 38Z", "#ffd21f"]];
@@ -22,6 +23,9 @@ const FEATS = [   // [Name, wofür, wie weit, nötig, Metall, Bild]
   [t("Einmal quer durchs Postfach"), t("Jede Spammail im Sammelalbum gekostet"), row => row[5], 24, SILVER, MAIL],
   [t("Kalorienbombe"), t("{0} Kalorien in einem Level", number.format(50000)), row => row[6], 50000, SILVER, [["M46 34A30 30 0 1 1 45.900 34Z", "#7d4452"], ["M62 38L72 24Q82 14 90 24", "", INK, 7], ["M30 58Q34 46 46 46", "", "#fff", 7]]],
   [t("Kein Ende in Sicht"), t("In einem Endlosmodus Runde {0} geschafft", 10), row => Math.max(...row[8]), 10, GOLD, [["M50 50Q30 20 16 34Q4 50 16 66Q30 80 50 50Q70 20 84 34Q96 50 84 66Q70 80 50 50Z", "#fff"], ["M50 50Q30 20 16 34Q4 50 16 66Q30 80 50 50Q70 20 84 34Q96 50 84 66Q70 80 50 50Z", "", "#23c4c0", 5]]],
+  [t("Omas Liebling"), t("Alle {0} Briefe von Oma bekommen", 16), row => row[9], 16, SILVER, [["M8 26H92V80H8Z", "#fffbe8"], ["M8 26L50 58L92 26", "", INK, 6], ["M50 82Q28 66 34 54Q42 46 50 56Q58 46 66 54Q72 66 50 82Z", "#e0304f", INK, 5]]],
+  [t("Literaturpreis"), t("Alle {0} Betreffzeilen gedichtet", 11), row => row[10], 11, SILVER, [["M20 86Q20 40 82 12Q88 52 54 66L34 68Z", "#9cc0ff"], ["M14 92L58 40", "", INK, 6]]],
+  [t("Serienpleite"), t("Dreimal Insolvenz angemeldet und wieder aufgemacht"), row => row[11], 3, GOLD, [["M14 12H86V88H14Z", "#fff"], ["M24 28L42 44L52 36L76 70", "", "#e0304f", 8], ["M76 50V70H56", "", "#e0304f", 8]]],
   [t("Root"), t("Alle {0} Geheimnisse im Terminal gefunden", 52), row => row[4], 52, GOLD, [["M10 18H90V82H10Z", "#2a0713"], ["M24 36L40 50L24 64M48 66H72", "", "#ffd21f", 8]]],
 ];
 export const COUNT = FEATS.length;

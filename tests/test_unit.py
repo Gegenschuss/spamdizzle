@@ -3538,8 +3538,8 @@ class WebTest(TempCase):
 
     def test_game(self):
         """Jeder Zugang hat seinen eigenen Spielstand. Gemerkt wird nur, was die Form hat, und nur, was dazugehört"""
-        stand = dict(level=7, stars="321303", mails=[0, 23, 5, 5], spells={"search": 2, "idle": 0}, sound=True, music=False, ways=[6, 0, 0, 0], told=[4, 0, 0, 0, 0], fails=[2, 0, 0, 0], endless=[0, 0, 0, 0], chapter=0, moves=99, counted=1234, spent=999999, day=20812, streak=3, plain=True, seen=6, wins=4, pig=30, wheel=20812, season=24323, meat=49, gold=True, lore=[0, 5], poems=[2, 7], dish=[20812, 2, 5400, 3, 1], firm={"v": 1, "sum": 2.5e9, "have": [1, 2]}, best=[[12340, 7, 20812], [9000, 3, 20800]], open=False, who="", rev=0)
-        kept = dict(stand, mails=[0, 5, 23], rev=1, tin=0, tins=[[7, 12, 20812, 3, 2, 3, stand["best"][0][0], stand["ways"], stand["endless"]], None, None])
+        stand = dict(level=7, stars="321303", mails=[0, 23, 5, 5], spells={"search": 2, "idle": 0}, sound=True, music=False, ways=[6, 0, 0, 0], told=[4, 0, 0, 0, 0], fails=[2, 0, 0, 0], endless=[0, 0, 0, 0], chapter=0, moves=99, counted=1234, spent=999999, day=20812, streak=3, plain=True, seen=6, wins=4, pig=30, wheel=20812, season=24323, meat=49, gold=True, lore=[0, 5], poems=[2, 7, 12, 40, 55], dish=[20812, 2, 5400, 3, 1], firm={"v": 1, "sum": 2.5e9, "have": [1, 2], "runs": 2}, best=[[12340, 7, 20812], [9000, 3, 20800]], open=False, who="", rev=0)
+        kept = dict(stand, mails=[0, 5, 23], rev=1, tin=0, tins=[[7, 12, 20812, 3, 2, 3, stand["best"][0][0], stand["ways"], stand["endless"], 2, 1, 2], None, None])
         self.assertEqual([self.ask("/api/game")[0].status, self.ask("/api/game", stand)[0].status], [401, 401])
         self.login()
         self.assertEqual(self.ask("/api/game")[1], {"who": "", "open": False, "tin": 0, "tins": [None] * 3})
@@ -3574,6 +3574,7 @@ class WebTest(TempCase):
         self.db.settle("t", "jemand anderes")   # neuer Besitzer, neues Spiel
         self.db.settle("t", "und noch jemand")
         self.assertEqual((mascot.game(self.db, "t"), dict(mascot.game(self.db), who="", open=False, tin=0, tins=kept["tins"])), ({}, dict(kept, rev=3)))
+        self.assertEqual((self.ask("/api/game", dict(stand, rev=3, firm={"v": 1, "sum": 1, "runs": [3]}))[1], self.ask("/api/game")[1]["tins"][0][-1]), ({"rev": 4}, 0))   # Unsinn im Betrieb hält die Übersicht nicht auf
         self.assertFalse(self.site.game("t")["open"])
 
     def test_a_page_recognises_its_own_save(self):
@@ -3597,7 +3598,7 @@ class WebTest(TempCase):
                               (dict(old, level=1, stars="", fails=0, best=[]), dict(level=1, stars="", fails=[0] * 4, best=[], ways=[0] * 4, endless=[0] * 4, told=[0] * 5, chapter=-1))):
             self.db.set("game:", json.dumps(before))
             self.assertEqual(mascot.game(self.db), dict(before, **after))
-        self.assertEqual(self.site.game()["tins"][0], (1, 0, 20812, 0, 0, 0, 0, [0] * 4, [0] * 4))
+        self.assertEqual(self.site.game()["tins"][0], (1, 0, 20812, 0, 0, 0, 0, [0] * 4, [0] * 4, 0, 0, 0))
         # Beim Umzug steht noch eine Seite offen und speichert, wie sie es kennt
         page = dict(old, spells={}, sound=True, music=False, moves=9, counted=5, spent=0, streak=1, open=False, who="", rev=0)
         self.assertEqual((self.site.play(page), mascot.game(self.db)["ways"], mascot.game(self.db)["moves"]), ({"rev": 1}, [36, 0, 0, 0], 9))
@@ -3620,10 +3621,10 @@ class WebTest(TempCase):
         self.login()
         self.assertEqual([self.ask("/api/game", stand())[1], self.ask("/api/game", stand(tin=1, level=2, ways=[1, 0, 0, 0], stars="3", best=[[9000, 1, 20812]], counted=9))[1]], [{"rev": 1}, {"rev": 1}])   # jede zählt für sich
         shown = self.ask("/api/game")[1]
-        self.assertEqual((shown["tin"], shown["level"], shown["tins"], mascot.belly(self.db, "", 12)), (1, 2, [[7, 12, 20812, 3, 0, 0, 700, [6, 0, 0, 0], [0] * 4], [2, 3, 20812, 1, 0, 0, 9000, [1, 0, 0, 0], [0] * 4], None], 3))
+        self.assertEqual((shown["tin"], shown["level"], shown["tins"], mascot.belly(self.db, "", 12)), (1, 2, [[7, 12, 20812, 3, 0, 0, 700, [6, 0, 0, 0], [0] * 4, 0, 0, 0], [2, 3, 20812, 1, 0, 0, 9000, [1, 0, 0, 0], [0] * 4, 0, 0, 0], None], 3))
         self.assertEqual(self.ask("/api/game", {"pick": 0, "who": ""})[1], dict(shown, tin=0, level=7, ways=[6, 0, 0, 0], stars="321303", best=[[700, 7, 20812]], counted=5))
         self.assertEqual(self.ask("/api/game", {"pick": 1, "who": "t"})[1]["tin"], 0)   # für jemand anderen gemeint
-        self.assertEqual(self.ask("/api/game", {"drop": 0, "who": "t"})[1]["tins"][0], [7, 12, 20812, 3, 0, 0, 700, [6, 0, 0, 0], [0] * 4])
+        self.assertEqual(self.ask("/api/game", {"drop": 0, "who": "t"})[1]["tins"][0], [7, 12, 20812, 3, 0, 0, 700, [6, 0, 0, 0], [0] * 4, 0, 0, 0])
         self.assertEqual(self.ask("/api/game", {"pick": 2, "who": ""})[1], {"who": "", "open": False, "tin": 2, "tins": shown["tins"]})
         for wrong in (3, -1, True, "1", None, 1.0, [0]):
             self.assertEqual([self.ask("/api/game", dict(more, who=""))[0].status for more in ({"pick": wrong}, {"drop": wrong}, stand(tin=wrong, rev=1))], [400] * 3, wrong)
@@ -3632,7 +3633,7 @@ class WebTest(TempCase):
         self.ask("/api/game", {"open": True, "who": ""})
         self.assertEqual(self.ask("/api/game")[1]["table"], [["Dieter", 9000, 7, 12, True]])
         shown = self.ask("/api/game", {"drop": 0, "who": ""})[1]
-        self.assertEqual(shown, {"who": "", "open": True, "rev": 10 ** 6, "tin": 0, "tins": [None, [2, 3, 20812, 1, 0, 0, 9000, [1, 0, 0, 0], [0] * 4], None], "table": [["Dieter", 9000, 2, 3, True]]})
+        self.assertEqual(shown, {"who": "", "open": True, "rev": 10 ** 6, "tin": 0, "tins": [None, [2, 3, 20812, 1, 0, 0, 9000, [1, 0, 0, 0], [0] * 4, 0, 0, 0], None], "table": [["Dieter", 9000, 2, 3, True]]})
         # Weggeworfen ist weggeworfen: Auch wenn die neue Dose schon so oft gespeichert wurde wie damals die alte, überschreibt ein alter Tab sie nicht
         self.assertEqual([self.ask("/api/game", stand(rev=2))[0].status, self.ask("/api/game", stand(rev=10 ** 6))[1], self.ask("/api/game", stand(rev=1))[0].status], [409, {"rev": 10 ** 6 + 1}, 409])
         self.assertEqual([self.ask("/api/game", {"drop": 0, "who": ""})[1]["rev"], self.ask("/api/game", {"drop": 0, "who": ""})[1]["rev"]], [2 * 10 ** 6, 3 * 10 ** 6])

@@ -586,7 +586,7 @@ const tests = {
     [...$("view-spiel").all()].find(one => one.attrs["aria-label"] === "Speisekarte und Sammelalbum").click();
     await run(50);
     const pages = globalThis.document.querySelector("dialog.album").querySelectorAll(".gran").map(one => one.textContent);
-    assert.deepEqual(pages, ["Post von Oma, Brief 1Brief eins.", "Post von Oma, Brief 2Brief zwei."]);
+    assert.deepEqual(pages, ["Post von Oma, Brief 2Brief zwei.", "Post von Oma, Brief 1Brief eins."]);   // der neueste liegt obenauf
     game.leave();
   },
   /** Was die anderen Spiele melden, landet da, wo es bei Dreierlei auch landet. Das Spiel selbst ist hier nur ein Statist. */
@@ -1660,9 +1660,9 @@ const tests = {
   /** Die Medaillen aus dem Spiel stehen im Spielstand, ohne dass sie eigens gemerkt würden */
   async medals_from_the_game() {
     const { folder, game, peek } = await load(stand({ level: 12, stars: "3".repeat(11), plain: true, best: [], mails: [...Array(23).keys()], lore: [...Array(51).keys()] })), { COUNT, cabinet, earned, haul } = await import(pathToFileURL(join(folder, "feats.js")));
-    assert.deepEqual(haul(stand({ level: 7, stars: "321303", day: 20812, lore: [0, 5], mails: [0, 5, 23], best: [[700, 7, 20812]] })), [7, 12, 20812, 3, 2, 3, 700, [6, 0, 0, 0], [0, 0, 0, 0]]);   // dieselben Zahlen wie in test_unit.py
-    const row = (level, threes = 0, ways = [0, 0, 0, 0], ...rest) => [level, 0, 0, threes, rest[0] || 0, rest[1] || 0, rest[2] || 0, ways, rest[3] || [0, 0, 0, 0]];
-    assert.deepEqual([earned([]), earned([row(1)]), earned([row(121, 120, [36, 36, 36, 12], 52, 24, 50000, [0, 0, 0, 10])]).length], [[], [], COUNT]);
+    assert.deepEqual(haul(stand({ level: 7, stars: "321303", day: 20812, lore: [0, 5], mails: [0, 5, 23], best: [[700, 7, 20812]], poems: [2, 12, 40, 41], firm: { runs: 2 } })), [7, 12, 20812, 3, 2, 3, 700, [6, 0, 0, 0], [0, 0, 0, 0], 2, 1, 2]);   // dieselben Zahlen wie in test_unit.py
+    const row = (level, threes = 0, ways = [0, 0, 0, 0], ...rest) => [level, 0, 0, threes, rest[0] || 0, rest[1] || 0, rest[2] || 0, ways, rest[3] || [0, 0, 0, 0], rest[4] || 0, rest[5] || 0, rest[6] || 0];
+    assert.deepEqual([earned([]), earned([row(1)]), earned([row(121, 120, [36, 36, 36, 12], 52, 24, 50000, [0, 0, 0, 10], 16, 11, 3)]).length], [[], [], COUNT]);
     assert.deepEqual(earned([row(37, 0, [0, 36, 0, 0]), row(2, 0, [1, 0, 0, 0], 52)]).length, 4);   // der beste der drei Spielstände zählt
     assert.deepEqual([...cabinet([row(13, 9, [12, 0, 0, 0])]).children].filter(one => one.className === "missing").length, COUNT - 2);
     await game.enter();

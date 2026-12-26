@@ -2174,9 +2174,10 @@ async function poems(shelf) {
 }
 /** Omas Briefe zum Nachlesen */
 async function mailbag(shelf) {
-  const { album: all } = await (await import("./arcade.js")).load("belt"), { face, letters } = all(), have = letters.filter(([n]) => saved.poems.includes(n));
-  shelf.append(el("h3", { textContent: t("Post von Oma") }), el("p", { textContent: t("{0} von {1} Briefen sind da. Oma schreibt nach einer Schicht, in der keiner von ihr gefressen wurde.", number.format(have.length), number.format(letters.length)) }),
-    ...have.map(([, text], i) => letter({ i, text, face })));
+  const { album } = await (await import("./arcade.js")).load("belt"), { face, letters } = album(), all = letters.flatMap(([n, text], i) => saved.poems.includes(n) ? [{ i, text, face }] : []);
+  if (!all.length) return;
+  shelf.append(el("h3", { textContent: t("Post von Oma") }), el("p", { textContent: t("{0} von {1} Briefen sind da. Oma schreibt nach einer Schicht, in der keiner von ihr gefressen wurde.", number.format(all.length), number.format(letters.length)) }),
+    letter(all.at(-1)), ...all.length > 1 ? [el("details", {}, el("summary", { textContent: t("Von Anfang an lesen") }), ...all.slice(0, -1).map(one => letter(one)))] : []);
 }
 /** Das Sammelalbum: jede Spammail, die schon einmal gefressen wurde */
 function album() {

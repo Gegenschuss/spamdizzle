@@ -640,7 +640,9 @@ class Site:
         Wer seinen Rekord zeigt, sieht auch die der anderen, die das tun: [[Name, Kalorien, Level, Sterne, ist es der eigene?]]"""
         far = lambda game: (game["level"], sum(map(int, game["stars"])))
         shelf = lambda one: [mascot.game(self.store, one, tin) for tin in range(len(mascot.TINS))]
-        haul = lambda game: (*far(game), game["day"], game["stars"].count("3"), len(game.get("lore", ())), len(game["mails"]), max([row[0] for row in game["best"]] or [0]), game["ways"], game["endless"])
+        runs = lambda firm: int(firm["runs"]) if isinstance(firm.get("runs"), (int, float)) else 0   # geprüft ist nur, dass es Zahlen oder Listen davon sind
+        haul = lambda game: (*far(game), game["day"], game["stars"].count("3"), len(game.get("lore", ())), len(game["mails"]), max([row[0] for row in game["best"]] or [0]), game["ways"], game["endless"],
+                             *(sum(low < n < high for n in game.get("poems", ())) for low, high in ((39, 100), (9, 40))), runs(game.get("firm") or {}))
         shows = lambda one: self.store.get("show:" + one) == "1"   # gilt für den ganzen Zugang, nicht je Spielstand
         tins, tin = shelf(who), mascot.playing(self.store, who)
         left = mascot.version(self.store, who, tin)

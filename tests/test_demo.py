@@ -22,7 +22,7 @@ demo = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(demo)
 
 STAND = dict(level=7, stars="321303", mails=[0, 5, 23], spells={"search": 2, "idle": 0}, sound=True, music=False, ways=[6, 0, 0, 0], told=[4, 0, 0, 0, 0], fails=[2, 0, 0, 0], endless=[0, 0, 0, 0], chapter=0, moves=99, counted=1234, spent=999999, day=20812, streak=3, plain=True, seen=6,
-             wins=4, pig=30, wheel=20812, season=24323, meat=17, gold=True, lore=[0, 5], firm=None, best=[[12340, 5, 20812]])
+             wins=4, pig=30, wheel=20812, season=24323, meat=17, gold=True, lore=[0, 5], poems=[2, 12, 40, 41], firm=None, best=[[12340, 5, 20812]])
 
 
 class DemoTest(unittest.TestCase):

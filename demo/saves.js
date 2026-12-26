@@ -69,7 +69,7 @@ export function wipe(tin = playing()) {
   if (level) keep(tin, { rev: reborn(tin) }); else if (!rev) { memory.delete(TINS[tin]); try { localStorage.removeItem(TINS[tin]); } catch { /* dann stand dort auch nichts */ } }   // auch Unlesbares kommt weg
 }
 /** Das Regal: je Dose das, was auch haul() in feats.js ausrechnet, oder null */
-export const tins = () => TINS.map((_, tin) => { const { level, stars = "", day = 0, lore = [], mails = [], best = [], ways, endless } = kept(tin); return level ? [level, [...stars].reduce((all, n) => all + Number(n), 0), day, [...stars].filter(n => n === "3").length, lore.length, mails.length, best[0]?.[0] || 0, ways, endless] : null; });
+export const tins = () => TINS.map((_, tin) => { const { level, stars = "", day = 0, lore = [], mails = [], best = [], ways, endless, poems = [], firm } = kept(tin); return level ? [level, [...stars].reduce((all, n) => all + Number(n), 0), day, [...stars].filter(n => n === "3").length, lore.length, mails.length, best[0]?.[0] || 0, ways, endless, poems.filter(n => n > 39).length, poems.filter(n => n > 9 && n < 40).length, Number.isFinite(firm?.runs) ? Math.floor(firm.runs) : 0] : null; });
 const shown = () => ({ ...kept(), who: "", tin: playing(), tins: tins() });
 
 /** Was sonst der Server antwortet. -> [Status, Inhalt] */
