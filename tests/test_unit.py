@@ -2214,7 +2214,7 @@ class InstallTest(TempCase):
         with open(os.path.join(here, "deploy", "install.sh"), encoding="utf-8") as f, open(script, "w", encoding="utf-8") as g:
             g.write(f.read().replace("/etc/synoinfo.conf", there))   # so etwas gibt es
         home, out = self.install(script=script)
-        run, log = "'%s/.local/bin/spamdizzle'" % home, os.path.join(home, ".local/state/spamdizzle/filter.log")
+        run, log = ("python3 " if "python3 '" in out else "") + "'%s/.local/bin/spamdizzle'" % home, os.path.join(home, ".local/state/spamdizzle/filter.log")
         self.assertIn("  Skript:\n    %s --log '%s' run --for 895\n" % (run, log), out)
         self.assertRegex(out, r"Tailscale läuft auf dem NAS:  http://\S+:8377/\n")
         self.assertIn("ganzem Pfad: %s status\n" % run, out)
