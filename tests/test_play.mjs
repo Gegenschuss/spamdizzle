@@ -434,7 +434,7 @@ const tests = {
     const speaker = () => stage().querySelector(".dots").children.filter(dot => dot.classList.contains("lit")).length, held = [];
     onward();   // der zweite Klick eines Doppelklicks
     assert.equal(speaker(), 1);
-    await run(400);
+    await run(360, 10);
     onward();   // der erste Tipp schreibt den Satz zu Ende, der zweite blättert um
     assert.equal(speaker(), 1);
     onward();
@@ -998,10 +998,11 @@ const tests = {
     const through = async key => { await opened(); assert.equal(stage().querySelector(".talk").querySelector("p").textContent, story.SCENES[key][1][1]); onward(true); await run(50); };
     const work = async name => { await ready(); globalThis.act = null; byText(name).click(); for (let i = 0; i < 500 && !globalThis.act; i++) await run(1, 1); return globalThis.act; };
     await game.enter();
-    await through(109);
-    await ready();
-    assert.deepEqual([title(), peek().run.title.textContent, peek().run.other, document.documentElement.classList.contains("mash")], ["Firma 1 von 12", "Klickbetrug: Firma 1", "clicker", true]);
-    const one = await work("Los geht’s"), firm = globalThis.act.last = { v: 1, sum: 500, firm: 1, runs: 0, staff: [3, 0] };
+    globalThis.act = null;
+    await through(109);   // beim ersten Mal geht es ohne weitere Karte in den Betrieb, dort steht alles Nötige
+    for (let i = 0; i < 500 && !globalThis.act; i++) await run(1, 1);
+    assert.deepEqual([card().hidden, peek().run.title.textContent, peek().run.other, document.documentElement.classList.contains("mash")], [true, "Klickbetrug: Firma 1", "clicker", true]);
+    const one = globalThis.act, firm = globalThis.act.last = { v: 1, sum: 500, firm: 1, runs: 0, staff: [3, 0] };
     assert.deepEqual([one.g.firm, one.g.stars, one.g.paused()], [null, 321, false]);
     // Buchstabensuppe: Der Titel verschwindet Portion für Portion und kommt wieder
     const name = document.getElementById("view-spiel").querySelector("h1"), holes = () => name.querySelectorAll(".nibbled").length, stolen = [];
@@ -1272,6 +1273,21 @@ const tests = {
     assert.equal(server.games[""].wins, 0);
   },
   /** Sparschwein, Fleischpass und Dose: Eingetragen ist alles, bevor gefeiert wird, und ein gekaufter Sieg bringt nichts davon */
+  /** Jedes neue Level sagt nur einen Satz mehr. Der neue Zauber geht aufs Haus und winkt, bis er einmal benutzt ist. */
+  async first_steps() {
+    const { game, peek } = await load(stand({ level: 4, ways: [3, 0, 0, 0], stars: "111", wins: 0, spells: { expunge: 3 } }));
+    await game.enter();
+    const cheat = () => $("view-spiel").querySelector(".cheat").hidden;
+    const match = await start(peek), { run: mine } = peek();
+    assert.deepEqual([mine.free, cheat(), mine.spells.expunge.classList.contains("beckons")], ["expunge", true, false]);
+    match.goal.eat = match.goal.eat.map(([kind]) => [kind, 900]);
+    for (let i = 0; i < 3; i++) { swap(...match.possible()[0]); for (let j = 0; j < 400 && peek().run.busy; j++) await run(33); await run(50); }
+    assert.deepEqual([mine.spells.expunge.classList.contains("beckons"), mine.banter.textContent], [true, "Tipp auf EXPUNGE, dann aufs Feld. Kostet nichts."]);
+    const { quip } = await import("../spamdizzle/static/core.js"), all = ["a", "b", "c"], said = Array.from({ length: 60 }, () => quip(all));
+    for (let i = 0; i < 60; i += 3) assert.equal(new Set(said.slice(i, i + 3)).size, 3);
+    assert.ok(said.every((one, i) => one !== said[i + 1]) && quip(["x"]) === "x", said.join(""));
+    game.leave();
+  },
   async takings() {
     const month = () => { const now = new Date(); return now.getFullYear() * 12 + now.getMonth(); }, spells = saved => Object.values(saved.spells).reduce((a, b) => a + b);
     const { game, peek } = await load(stand({ wins: 4, pig: 26, season: month(), meat: 4, moves: 80 }));

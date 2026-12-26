@@ -1,10 +1,10 @@
 // Fleischbeschau auf dem Bildschirm: Tresen, Band, Dieter und die Klappe. Die Regeln stehen in belt.js, was auf den Karten steht, in belt-mails.js.
 // Alles hängt an der Uhr der Regeln: Wo eine Karte gerade liegt, folgt aus shift.wait, shift.pause und shift.age.
 
-import { foe, paint, picture as drawing } from "./art.js";
+import { MAIL, foe, paint, picture as drawing } from "./art.js";
 import { CHARGE, EAT, GOLD as GAIN, HOLD, LAST, NEWS, NOTES, PASS, SPAM, Shift, bars, grade, plan } from "./belt.js";
 import { COAL, CREAM, DOOR, EATS, FACE, GOLD, GREEN, GREY, INK, MARKS, MOTIF, PINK, RED, SPOT, STEEL, TAIL, WEAR, WHITE, because, describe, dress, note, target } from "./belt-mails.js";
-import { el, graft, number, svg, t } from "./core.js";
+import { el, graft, number, quip, svg, t } from "./core.js";
 import { FIRST, LETTERS, next as answer } from "./granny.js";
 import { WORLD } from "./town.js";
 
@@ -21,16 +21,16 @@ const SWIPE = 74, FLICK = .42, FAR = 132;   // so weit muss man wischen, so schn
 // --- Worte ---
 
 const SAYINGS = {
-  start: [t("Ich habe Hunger. Du hast das Band."), t("Mund auf, Klappe zu. Los geht’s."), t("Schicht ist Schicht. Mahlzeit.")],
-  gain: [t("Läuft wie geschmiert. Mit Schmalz."), t("Nicht nachdenken! Weiter!"), t("Ich kaue auf beiden Seiten.")],
+  start: [t("Ich habe Hunger. Du hast das Band."), t("Mund auf, Klappe zu. Los geht’s."), t("Schicht ist Schicht. Mahlzeit."), t("Stempel nass, Magen leer. Es kann losgehen."), t("Heute wird geprüft, bis einer weint. Vermutlich Norbert.")],
+  gain: [t("Läuft wie geschmiert. Mit Schmalz."), t("Nicht nachdenken! Weiter!"), t("Ich kaue auf beiden Seiten."), t("Der Stempel glüht schon."), t("So schnell war hier noch niemand. Hier war auch noch niemand."), t("Weiter so. Ich schlucke schon im Takt.")],
   oma: [t("Das war Omas Brief! Sie weint in Großbuchstaben."), t("Oma schreibt nie wieder. Bis Dienstag.")],
   letter: [t("Das war echte Post. Schmeckte auch so: nach nichts."), t("Hoppla. Da stand mein Name drauf.")],
   spam: [t("Mir ist schlecht. Wer hat das durchgelassen?"), t("Im Posteingang gärt was. Danke dafür.")],
   news: [t("Neue Vorschrift! Die alte war erst drei Minuten alt."), t("Eilmeldung vom Chef. Er ist im Urlaub.")],
   gold: [t("Echter Spam, frisch aus deinem Postfach!")],
   back: [t("Retour! Die hatten wir schon mal."), t("Der Brief will nicht aufgeben. Zweite Chance.")],
-  few: [t("Gleich Feierabend. Nur noch die paar.")], late: [t("Schneller! Der Pförtner schließt ab.")],
-  won: [t("Feierabend! Ich rolle nach Hause."), t("Band leer, Bauch voll.")], lost: [t("Die Schicht ist um. Der Spam macht Überstunden."), t("Das Amt schließt. Aus Gründen.")],
+  few: [t("Gleich Feierabend. Nur noch die paar."), t("Nur noch eine Handvoll. Danach gibt es Kuchen von Elfriede."), t("Fast geschafft. Jetzt bloß nichts Falsches schlucken.")], late: [t("Schneller! Der Pförtner schließt ab."), t("Die Uhr tickt. Oder ist das mein Magen?")],
+  won: [t("Feierabend! Ich rolle nach Hause."), t("Band leer, Bauch voll."), t("Schicht aus. Stempel trocken."), t("Alles geprüft. Das meiste sogar richtig."), t("Der Chef hat nichts gemerkt. Er merkt nie etwas.")], lost: [t("Die Schicht ist um. Der Spam macht Überstunden."), t("Das Amt schließt. Aus Gründen."), t("Zu langsam gestempelt. Der Spam hat schon Feierabend.")],
   SEARCH: [t("Jetzt sieht man, wo es stinkt. Sagt man. Ich nicht.")], EXPUNGE: [t("Einmal alles, bitte. Ich habe nicht gekaut.")], IDLE: [t("Psst. Die Uhr schläft.")],
   flip: [t("Ich sitze jetzt drüben. Die Aussicht ist dieselbe.")], coffee: [t("Kaffee! Danach kommt immer alles auf einmal.")], audit: [t("Der Prüfer schaut zu. Bitte schön kauen.")], park: [t("Leg hin. Das klärt sich oder schimmelt.")],
 };
@@ -50,7 +50,7 @@ const FRESH = {
 };
 const HOW = { 1: t("Links frisst Dieter den Spam, rechts geht die Post durch. Wischen, Pfeiltasten oder unten antippen.") };
 
-const aimsOf = ({ at, boss, goal }) => boss ? [[t("Endgegner"), foe(LEVEL + at), goal]] : [[t("Spammails"), MOTIF.pill, goal]];
+const aimsOf = ({ at, boss, goal }) => boss ? [[t("Endgegner"), foe(LEVEL + at), goal]] : [[t("Spammails"), MAIL, goal]];
 /** Für die Karte vor dem Level. per: so viele Sekunden bringt eine Hilfe aus dem Vorrat */
 export function brief(k) {
   const one = plan(k), rules = one.notes.map(name => note(name).text);
@@ -59,7 +59,7 @@ export function brief(k) {
 
 // --- Bilder ---
 
-const ease = part => 1 - (1 - part) ** 3, clamp = (n, low = 0, high = 1) => Math.max(low, Math.min(high, n)), some = list => list[Math.floor(Math.random() * list.length)], rand = (a, b) => a + Math.random() * (b - a);
+const ease = part => 1 - (1 - part) ** 3, clamp = (n, low = 0, high = 1) => Math.max(low, Math.min(high, n)), rand = (a, b) => a + Math.random() * (b - a);
 const HAND = '"Bradley Hand", "Segoe Print", "Dancing Script", cursive', SOLID = "Shrikhand, Barlow, sans-serif";
 /** Eine Leinwand mit der Mitte als Nullpunkt */
 function canvas2(wide, high, scale, draw) {
@@ -218,7 +218,7 @@ export class Round {
   on(node, name, handler) { node.addEventListener(name, handler); this.undo.push(() => node.removeEventListener(name, handler)); }
   /** Ein Klang, wenn es ihn gibt */
   sound(name, ...rest) { this.g.noise?.[name]?.(...rest); }
-  say(kind, sure = false) { if (!sure && this.clock - this.chatter < 5) return; this.chatter = this.clock; this.g.say?.(some(SAYINGS[kind])); }
+  say(kind, sure = false) { if (!sure && this.clock - this.chatter < 5) return; this.chatter = this.clock; this.g.say?.(quip(SAYINGS[kind])); }
   word(...all) { this.fluff.word(...all); }
   /** Alles Laute steht in einer Zeile über dem Betreff, denn der entscheidet nie. Gesicht, Marke und Motiv bleiben frei. */
   loud(text, { size = 44, fill = GOLD, long = 1 } = {}) { const { words } = this.fluff; this.fluff.words = words.filter(one => !one.lane); this.word(300, this.bulletin ? 568 : 536, text, { size, fill, long, rise: 8 }); this.fluff.words.at(-1).lane = true; }

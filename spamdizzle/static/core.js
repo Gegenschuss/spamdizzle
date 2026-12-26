@@ -90,6 +90,19 @@ export function svg(tag, attributes, text) {
 }
 
 /** Setzt eine Zeichnung ein, die als Text vorliegt. Nur für eigene, aus parts.js, snacks.js, story.js und game.js: Nichts Fremdes darf je hier ankommen. */
+const bags = new WeakMap();
+/** Ein Spruch aus der Liste. Erst wenn alle dran waren, geht es von vorn los, und derselbe kommt nie zweimal hintereinander. */
+export function quip(list) {
+  const bag = bags.get(list) || { left: [], last: null };
+  if (!bag.left.length) {
+    bag.left = [...list];
+    for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag.left[i], bag.left[j]] = [bag.left[j], bag.left[i]]; }
+    if (bag.left.length > 1 && bag.left.at(-1) === bag.last) bag.left.unshift(bag.left.pop());
+  }
+  bag.last = bag.left.pop();
+  bags.set(list, bag);
+  return bag.last;
+}
 export function graft(node, drawing) {
   const parsed = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${drawing}</svg>`, "image/svg+xml").documentElement;
   node.replaceChildren(...[...parsed.childNodes].map(child => document.importNode(child, true)));

@@ -299,7 +299,6 @@ export const SCENES = {
     ["giant", t("KARTE GELESEN. GUTHABEN: EIN LOCH.")]],
   61: ["past",
     ["post", t("Da liegt sie. Die allererste Spammail. An 400 Leute. Das Adressfeld lief über, der Rest steht mitten im Text.")],
-    ["dieter", t("Und was steht drin?")],
     ["fish", t("Jemand will Computer verkaufen. ALLES IN GROSSBUCHSTABEN. Und nicht einmal gelogen. Anfänger.")],
     ["post", t("Und wo meldet man sich ab?")],
     ["dieter", t("Nirgends. Unten rechts wäre noch Platz.")]],
@@ -564,8 +563,8 @@ export async function tell(key, home, n = key, wanted = () => true) {
       typing = true;
       const type = now => {
         if (!shown) aloud.textContent = `${called}: ${text}`;   // erst jetzt, sonst überhören manche Vorleseprogramme den ersten Satz
-        const many = calm.matches ? text.length : Math.min(text.length, Math.ceil((now - since) * .09));
-        if (many > shown) { if (many >> 2 > shown >> 2) noise.voice(pitch); shown = many; said.textContent = text.slice(0, many); rest.textContent = text.slice(many); }
+        const many = calm.matches ? text.length : Math.min(text.length, Math.ceil((now - since) * .18));
+        if (many > shown) { if (many >> 3 > shown >> 3) noise.voice(pitch); shown = many; said.textContent = text.slice(0, many); rest.textContent = text.slice(many); }
         typing = many < text.length;
         if (typing) frame = requestAnimationFrame(type);
       };

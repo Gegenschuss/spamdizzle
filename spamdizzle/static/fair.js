@@ -120,6 +120,8 @@ export async function travel(g, from, to) {
 const WHEEL = [["M50 10A40 40 0 1 1 49.900 10Z", GOLD], ["M50 10V90M10 50H90M22 22L78 78M78 22L22 78", "", INK, 5], ["M50 42A8 8 0 1 1 49.900 42Z", RED], ["M42 2H58L50 18Z", RED]];
 const ready = g => { const gap = g.saved.wheel - g.today(); return gap !== 0 && gap !== 1; };   // wie bei der Tagesration: Wer nach Westen fliegt, dreht nicht zweimal
 const SPAN = 45, STOP = 360 * 7 - SPAN * .5;
+/** Es hält jeden Tag an derselben Stelle. Nur die Ausrede wechselt, sonntags fängt es an. */
+const LAME = [t("Sonntag. Das Rad schämt sich und legt einen zweiten Trostpreis dazu."), t("Der Hauptgewinn hat montags Ruhetag."), t("Knapp daneben. Das Rad sagt, es lag an dir."), t("So nah war noch niemand. Seit gestern."), t("Der Zeiger hat gezuckt. Wir haben es alle gesehen."), t("Der Hauptgewinn ist schon im Wochenende."), t("Daneben. Das Feld daneben hätte auch nichts gebracht.")];
 function wheel(g, back) {
   const slices = [GOLD, "#ff8fa8", "#cfe4ff", "#a5e3c4", "#ffd9df", "#cfe4ff", "#a5e3c4", "#ff8fa8"], point = (at, r) => [100 + r * Math.sin(at * Math.PI / 180), 100 - r * Math.cos(at * Math.PI / 180)].map(one => one.toFixed(1)).join(" ");
   const what = ["★", "?", ART[2], "0", ART[3], "0", ART[5], "?"];
@@ -131,9 +133,9 @@ function wheel(g, back) {
     if (!ready(g)) return;
     go.disabled = true;
     // Erst eintragen, dann drehen: Wer mittendrin geht, hat seinen Trostpreis trotzdem
-    const prize = some(g.goods());
+    const day = new Date().getDay(), novice = !g.saved.wheel, prizes = Array.from({ length: day || novice ? 1 : 2 }, () => some(g.goods()));
     g.saved.wheel = g.today();
-    g.give([prize]);
+    g.give(prizes);
     let last = 0;
     if (!calm.matches) await g.glide(4600, z => {
       const turn = z < .84 ? (STOP - .7) * (1 - (1 - z / .84) ** 3) : STOP - .7 - 9 * (1 - (1 - (z - .84) / .16) ** 2);
@@ -144,8 +146,8 @@ function wheel(g, back) {
     noise.lose();
     await g.rest(calm.matches ? 0 : 500);
     noise.magic();
-    said.replaceChildren(el("p", {}, el("strong", { textContent: t("Fast! Nur ein Haar daneben!") })), el("p", { textContent: t("Das war geschoben. Dieses Rad hält jeden Tag genau hier. Andere Glücksräder machen das auch, sie sagen es nur nicht.") }),
-      el("p", { className: "gifts" }, el("span", { textContent: t("Trostpreis:") }), ...codes([prize])));
+    said.replaceChildren(el("p", {}, el("strong", { textContent: t("Fast! Nur ein Haar daneben!") })), el("p", { textContent: novice ? t("Das war geschoben. Dieses Rad hält jeden Tag genau hier. Andere Glücksräder machen das auch, sie sagen es nur nicht.") : LAME[day] }),
+      el("p", { className: "gifts" }, el("span", { textContent: t("Trostpreis:") }), ...codes(prizes)));
     home.focus({ preventScroll: true });
   } } });
   return [el("h3", { textContent: t("Glücksrad") }), el("div", { className: "wheel" }, disc), said, el("div", { className: "actions" }, go, home)];
@@ -208,11 +210,14 @@ function pass(g, back) {
     home.focus({ preventScroll: true });
     buy.replaceWith(el("p", { className: "help", role: "status", textContent: t("Bitte sehr. Es ist genau dasselbe drin, nur in Gold.") }));
   } } });
-  return [el("h3", { textContent: t("Fleischpass, {0}", name) }), el("p", { textContent: now === STAGES ? t("Alles verputzt. Nächsten Monat gibt es frisches Fleisch.") : t("Jeder Stern aus einem Sieg zählt. Noch {0} bis zur nächsten Stufe.", number.format(left)) }), rows, el("div", { className: "actions" }, buy, home)];
+  return [el("h3", { textContent: t("Fleischpass, {0}", name) }), el("p", { textContent: now === STAGES ? t("Alles verputzt. Nächsten Monat gibt es frisches Fleisch.") : t("Jeder Stern aus einem Sieg zählt. Noch {0} bis zur nächsten Stufe.", number.format(left)) + " " + t("Und im Finale zählt jeder Stern noch einmal.") }), rows, el("div", { className: "actions" }, buy, home)];
 }
 
-/** Was ein Sieg eingebracht hat, für die Karte danach */
-export const takings = g => el("ul", { className: "takings" }, ...[[STREAK, t("Siegesserie: {0}", number.format(g.saved.wins))], open(g, "pig") && [PIGGY, t("Sparschwein: {0} von {1}", number.format(g.saved.pig), PIG)], open(g, "pass") && [PASS, t("Fleischpass: Stufe {0}", stage(g))]].filter(Boolean).map(([shapes, text]) => el("li", {}, picture(shapes), text)));
+/** Was ein Sieg eingebracht hat, für die Karte danach. Da steht nur, was sich gerade lohnt. up: Der Fleischpass ist gestiegen. */
+export function takings(g, up) {
+  const { saved } = g, news = [saved.chapter === 0 && saved.wins > 2 && [STREAK, t("Siegesserie: {0}", number.format(saved.wins))], open(g, "pig") && saved.pig >= PIG && [PIGGY, t("Sparschwein voll. Auf der Karte wartet der Dosenöffner.")], up && [PASS, t("Fleischpass: Stufe {0} erreicht!", stage(g))]].filter(Boolean);
+  return news.length ? el("ul", { className: "takings" }, ...news.map(([shapes, text]) => el("li", {}, picture(shapes), text))) : null;
+}
 const STREAK = [["M50 6Q58 26 74 38Q88 52 82 70Q74 92 50 92Q26 92 18 70Q14 54 26 42Q32 52 38 50Q34 26 50 6Z", "#ff8a3c"], ["M50 52Q64 62 62 74Q58 84 50 84Q40 84 38 74Q38 64 50 52Z", GOLD]];
 
 // --- Die Überraschungsdose ---

@@ -3,7 +3,7 @@
 
 import { ART, CREAM, INK, LETTER, foe, foeName, paint, picture as drawing } from "./art.js";
 import { BALL, BODY, BURP, Board, CLASSICS, FIRST, HIGH, MOUTH, PEG, SLOTS, THICK, WIDE, YIELD, bars, dice, plan } from "./cannon.js";
-import { el, locale, number, t } from "./core.js";
+import { el, locale, number, quip, t } from "./core.js";
 
 const GOLD = "#ffd21f", GREEN = "#8dffb9", RED = "#e0304f", GAS = "#c9f26b", TURN = Math.PI * 2;
 
@@ -28,13 +28,13 @@ const EFFECTS = {
   MOVE: [t("Einmal zurück nach oben"), t("Einmal zurück nach oben"), t("Zweimal zurück nach oben")], FETCH: [t("Zieht ein bisschen"), t("Zieht ordentlich"), t("Zieht wie ein Staubsauger")],
 };
 const SAYINGS = {
-  start: [t("Elfriede lädt. Du zielst. Schuld ist der Absender."), t("Hier liegt ja noch alles herum. Feuer frei."), t("Drei Gleiche mit einem Klops, dann knallt’s.")],
+  start: [t("Elfriede lädt. Du zielst. Schuld ist der Absender."), t("Hier liegt ja noch alles herum. Feuer frei."), t("Drei Gleiche mit einem Klops, dann knallt’s."), t("Das Rohr ist geputzt. Mit Soße."), t("Elfriede hat nachgewürzt. Bitte Abstand halten.")],
   many: [t("Das nenne ich Massenversand!"), t("So viele Empfänger. Alle in Kopie."), t("Das war kein Klops, das war ein Newsletter.")],
   none: [t("Knapp daneben ist auch zugestellt."), t("Der war für den Papierkorb."), t("Filter sagt: unauffällig.")],
   back: [t("Unzustellbar. Zurück an den Absender!"), t("Empfänger unbekannt. Klops kommt zurück.")],
-  caught: [t("Der Mailer-Daemon schickt den Klops zurück."), t("Unzustellbar. Mein Lieblingswort.")],
+  caught: [t("Der Mailer-Daemon schickt den Klops zurück."), t("Unzustellbar. Mein Lieblingswort."), t("Annahme verweigert. Klops kommt zurück.")],
   last: [t("Einer noch. Ich halte die Luft an."), t("Nur noch einer, dann geben sie auf. Niemand niesen.")],
-  few: [t("Noch zwei Klopse. Kein Druck. Doch, Druck.")],
+  few: [t("Zwei Klopse. Elfriede schaut schon streng."), t("Noch zwei. Zielen wäre jetzt eine Idee."), t("Zwei Klopse noch. Der Topf ist fast leer.")],
   long: [t("Fernzustellung! Mit Sendungsverfolgung!")],
   triple: [t("Drei vom selben Absender. Serienbrief!"), t("Dreimal dieselbe Lüge. Bumm."), t("Kettenbrief unterbrochen!")],
   quit: [t("Abbestellt! Bis morgen, dann kommt es wieder."), t("Der Knopf hat funktioniert? Das ist verdächtig.")],
@@ -43,7 +43,8 @@ const SAYINGS = {
   spread: [t("Kein Spam erwischt, also leitet sich einer weiter."), t("Schon wieder ein Newsletter. Den hat niemand bestellt.")],
   burnt: [t("Gut durch. Etwas zu gut."), t("Die Firewall hat ihn als Grillgut eingestuft.")],
   burp: [t("Zurück an den Absender. Also an mich."), t("Das war kein Rülpser, das war ein zweiter Zustellversuch."), t("Mahlzeit, Teil zwei.")],
-  lost: [t("Klopse alle. Der Spam lacht.")], won: [t("Alles verdaut! Ich glänze von innen!")],
+  lost: [t("Klopse alle. Der Spam lacht."), t("Klopse alle. Elfriede sucht noch in der Tasche."), t("Der Spam bleibt liegen. Der hat Zeit.")],
+  won: [t("Alles verdaut! Ich glänze von innen!"), t("Brett leer, Bauch ruhig. Kurz."), t("Zugestellt. An mich."), t("Kein einziger Rückläufer!"), t("So sauber war es hier seit dem Sommer nicht.")],
 };
 /** Was in einem Brett zum ersten Mal vorkommt */
 const FRESH = {
@@ -211,7 +212,7 @@ export class Round {
   on(node, name, handler) { node.addEventListener(name, handler); this.undo.push(() => node.removeEventListener(name, handler)); }
   /** Ein Klang, wenn es ihn gibt */
   sound(name, ...rest) { this.g.noise?.[name]?.(...rest); }
-  say(kind) { if (SAYINGS[kind]) this.g.say?.(some(SAYINGS[kind])); }
+  say(kind) { if (SAYINGS[kind]) this.g.say?.(quip(SAYINGS[kind])); }
   word(...all) { this.fluff.word(...all); }
   burst(...all) { this.fluff.burst(...all); }
 

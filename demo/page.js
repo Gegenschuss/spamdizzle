@@ -1,7 +1,7 @@
 // Die Seite um das Spiel herum: Dose, Schild, Hüte und der Spielstand
 
 import { $, ask, complain, el, lang, number, plural, state, t, toast } from "./core.js";
-import { dress, hop, placeDieter, surface, wakeDieter } from "./dieter.js";
+import { dress, hop, placeDieter, surface, swallow, wakeDieter } from "./dieter.js";
 import { chapters, checked, kept, lasting, news, playing, replace, tins, wipe } from "./saves.js";
 
 const HATS = ["", "pot#a9b4bd", "captain#ffffff", "viking#a9b4bd", "crown#f7c232", "straw#f0cf7a", "party#e23f83", "cap#2f6fde", "propeller#d8342f", "halo#f7c232"];
@@ -92,6 +92,10 @@ $("wipe").addEventListener("click", async () => {
 });
 addEventListener("storage", () => { if (!$("hero").hidden) describe(); });   // in einem anderen Tab gespielt
 
+// Das Schild versteht nicht jeder als Knopf. Hartnäckiges Anstupsen führt auch hinein.
+let pokes = 0;
+$("reach").addEventListener("click", () => swallow());
+$("poke").addEventListener("click", () => { if (++pokes % 3 === 0) swallow(t("Na gut. Komm rein, aber wisch dir die Finger ab.")); });
 wear();
 $("app").hidden = false;
 placeDieter("poke");

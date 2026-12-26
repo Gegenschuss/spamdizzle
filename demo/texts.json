@@ -11,6 +11,8 @@
  },
  "en": {
   "Anderer Hut": "Another hat",
+  "Trotzdem hineinfassen": "Reach in anyway",
+  "Na gut. Komm rein, aber wisch dir die Finger ab.": "Fine. Come on in, but wipe your fingers first.",
   "Dein Spielstand": "Your saved game",
   "Als Datei sichern": "Save as a file",
   "Aus Datei laden": "Load from a file",
@@ -43,6 +45,8 @@
  },
  "es": {
   "Anderer Hut": "Otro sombrero",
+  "Trotzdem hineinfassen": "Meter la mano igualmente",
+  "Na gut. Komm rein, aber wisch dir die Finger ab.": "Bueno, vale. Pasa, pero límpiate los dedos.",
   "Dein Spielstand": "Tu partida guardada",
   "Als Datei sichern": "Guardar en un archivo",
   "Aus Datei laden": "Cargar de un archivo",
@@ -75,6 +79,8 @@
  },
  "fr": {
   "Anderer Hut": "Autre chapeau",
+  "Trotzdem hineinfassen": "Y mettre la main quand même",
+  "Na gut. Komm rein, aber wisch dir die Finger ab.": "Bon, d’accord. Entre, mais essuie-toi les doigts.",
   "Dein Spielstand": "Ta partie sauvegardée",
   "Als Datei sichern": "Enregistrer dans un fichier",
   "Aus Datei laden": "Charger un fichier",
@@ -107,6 +113,8 @@
  },
  "pt": {
   "Anderer Hut": "Outro chapéu",
+  "Trotzdem hineinfassen": "Pôr a mão mesmo assim",
+  "Na gut. Komm rein, aber wisch dir die Finger ab.": "Está bem. Entre, mas limpe os dedos.",
   "Dein Spielstand": "Seu jogo salvo",
   "Als Datei sichern": "Salvar em arquivo",
   "Aus Datei laden": "Carregar de arquivo",
