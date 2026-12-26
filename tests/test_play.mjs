@@ -745,13 +745,14 @@ const tests = {
     await run(200);
     await start(peek);
     const heard = [];
-    for (let k = 1; k < 3; k++) { await onwards(peek, k); heard.push(peek().run.banter.textContent); }
+    for (let k = 1; k < 4; k++) { await onwards(peek, k); heard.push(peek().run.banter.textContent); }
     assert.match(heard[0], /Noch eine Runde bis zum Rekord/);
-    assert.match(heard[1], /So weit warst du noch nie/);
+    assert.match(heard[1], /Genau hier war beim Rekord Schluss/);   // in Runde 3 war man schon, nur geschafft hat man sie nicht
+    assert.match(heard[2], /So weit warst du noch nie/);
     peek().match.moves = 1;
     peek().match.goal.eat = peek().match.goal.eat.map(([kind]) => [kind, 900]);
     while (card().hidden) { if (!peek().run.busy) swap(...peek().match.possible()[0]); await run(33); }
-    assert.match(card().textContent, /^Endstation2 Runden geschafft/);
+    assert.match(card().textContent, /^Endstation3 Runden geschafft/);
     byText("Andere Spiele").click();
     (await chooser()).close();
     await run(200);
@@ -1711,6 +1712,20 @@ const tests = {
       }
       game.leave();
     }
+  },
+  /** Mitten im Zug ist der Endgegner nie leerer als hinterher, sonst sieht er besiegt aus und steht wieder auf */
+  async bosses_lose_calories_once() {
+    const { game, peek } = await load(stand({ level: 24, stars: "3".repeat(23) }));
+    await game.enter();
+    const match = await start(peek), { run: now } = peek(), chip = now.aims.firstChild;
+    for (let k = 0; k < 7 && match.moves > 1 && !match.won; k++) {
+      const { back = 0 } = match, seen = [];
+      swap(...match.possible()[0]);
+      while (seen.length < 6 || now.busy) { await run(33); seen.push(Number(chip.dataset.left)); if (seen.length > 900) break; }
+      if ((match.back || 0) === back && !now.terminal.textContent.includes("CONSENT")) assert.ok(Math.min(...seen) >= match.left().boss, `Zug ${k}: ${Math.min(...seen)} statt ${match.left().boss}`);
+      assert.equal(seen.at(-1), match.left().boss);
+    }
+    assert.deepEqual(errors, []);
   },
   /** Der Datenschutz bekommt Kalorien zurück, wenn eine Einwilligung liegen bleibt, und Noreply antwortet allen */
   async bosses_play_dirty() {

@@ -650,7 +650,7 @@ const SHOW = {
     }
     for (const at of aspic) { run.aspic[at]--; const [x, y] = spot(at); crumbs(x, y, "#ffb52e", 7, .8); ring(x, y, run.cell * .6, "#ffe3a6", 300, .12); }
     for (const at of opened) { const piece = pieces.get(board[at]); piece.locked = false; noise.rattle(); const [x, y] = spot(at); crumbs(x, y, "#c9d4da", 12, 1.3); glide(240, z => { piece.turn = Math.sin(z * 18) * .25 * (1 - z); }); }
-    if (aspic.length || opened.length || gone.some(({ timer }) => timer)) count();
+    if (!match.goal.boss && (aspic.length || opened.length || gone.some(({ timer }) => timer))) count();   // der Endgegner verliert seine Kalorien einzeln, siehe wound()
     for (const { at, timer } of gone) if (timer) { const [x, y] = spot(at); ring(x, y, run.cell * 1.1, "#ffd21f", 420, .25); noise.cash(); if (Math.random() < .5) say(quip(match.goal.trick ? SAYINGS.declined : SAYINGS.caught)); }
     if (hurt) wound(hurt);
     const middle = gone.length ? gone.map(({ at }) => spot(at)).reduce(([a, b], [x, y]) => [a + x / gone.length, b + y / gone.length], [0, 0]) : null;
@@ -920,7 +920,7 @@ function gain(points) {
     run.bar.style.width = Math.min(100, (now - base) / full * 100) + "%";
   });
   brag(from, to);
-  if (match.goal.calories) { const chip = run.aims.firstChild; chalk(chip, Math.max(match.left().calories, Number(chip.dataset.left) - Math.round(points * (1 + match.patience * .1)))); }
+  if (match.goal.calories) { const chip = run.aims.firstChild; chalk(chip, Math.max(match.left().calories, Number(chip.dataset.left) - match.raw(points))); }
   stars.forEach((least, i) => { if (from - base < least && to - base >= least) { run.marks[i].classList.add("lit"); noise.star(i); } });
 }
 /** Mitten im Spiel am alten Rekord vorbei */
@@ -1358,7 +1358,7 @@ function keys(event) {
     if (picked) { run.picked = 0; draw(cursor, to); return; }
     if (run.aim) run.over = to;
     const { id, kind, power, locked, spam, timer, solid, dear, wall } = match.cells[to];
-    run.spoken.textContent = [wall ? t("Lücke") : spam ? t("Spammail") : dear ? t("Omas Brief") : solid ? STUFF_NAMES[id % STUFF.length] : NAMES[dishes[kind]], power && POWERS[power], locked && t("Kettenbrief"), match.taught[kind] && t("{0} von {1} gelernt", match.taught[kind], match.need(kind)), timer && (match.goal.trick ? t("Einwilligung, gilt in {0} Zügen als erteilt", timer) : t("Angebot, läuft in {0} Zügen ab", timer)), run.aspic[to] && t("Sülze"), t("Zeile {0}, Spalte {1}", rows(to) + 1, to % SIZE + 1)].filter(Boolean).join(", ");
+    run.spoken.textContent = [wall ? t("Lücke") : spam ? t("Spammail") : dear ? t("Omas Brief") : solid ? STUFF_NAMES[id % STUFF.length] : NAMES[dishes[kind]], power && POWERS[power], locked && t("Kettenbrief"), match.taught[kind] && t("{0} von {1} gelernt", match.taught[kind], match.need(kind)), timer && (match.goal.trick ? t("Einwilligung, gilt in {0} als erteilt", plural(timer, "Zug", "Zügen")) : t("Angebot, läuft in {0} ab", plural(timer, "Zug", "Zügen"))), run.aspic[to] && t("Sülze"), t("Zeile {0}, Spalte {1}", rows(to) + 1, to % SIZE + 1)].filter(Boolean).join(", ");
   } else if (event.key === " " || event.key === "Enter") {
     event.preventDefault();
     if (event.repeat) return;   // wer die Taste hält, greift nicht zehnmal zu
@@ -1813,7 +1813,7 @@ function unseal(name, on) {
 function landmark() {
   const n = run.number, past = run.former && course.endless(n) && course.chapter(n) !== course.MASH ? course.place(n) - run.former : 9;
   if (past === 1) { shout(t("Rekordrunde!"), "#a5e3c4"); noise.star(3); }
-  return [t("Noch eine Runde bis zum Rekord. Ich sage nichts. Ich schwitze nur."), t("So weit warst du noch nie. Ich schon, ich wohne hier."), t("Alter Rekord verdaut. Ab jetzt ist alles Zugabe.")][past];
+  return [t("Noch eine Runde bis zum Rekord. Ich sage nichts. Ich schwitze nur."), t("Genau hier war beim Rekord Schluss. Die Stelle riecht noch nach dir."), t("So weit warst du noch nie. Ich schon, ich wohne hier."), t("Alter Rekord verdaut. Ab jetzt ist alles Zugabe.")][past];
 }
 /** Die Musik zum Level. Der Marsch im Finale legt von Mal zu Mal zu. */
 function tune() {
@@ -2048,7 +2048,7 @@ async function finish() {
   await play(steps);
   if (!run) return;
   if (course.endless(n) && course.place(n) < 999) { shout(t("{0} geschafft!", course.called(n)), "#ffd21f"); return further(n + 1); }
-  if (course.endless(n)) return terminus();   // Runde 999. Irgendwann ist auch gut.
+  if (course.endless(n)) return terminus(1);   // Runde 999. Irgendwann ist auch gut.
   run.speed = 1;
   run.feast = run.hurry = false;
   run.sparks = [];   // ein Wort aus der letzten Kette stünde sonst quer über der Karte
@@ -2191,9 +2191,9 @@ function wave() {
   noise.cash();
   card(el("h2", { textContent: t("Durchgewunken") }), rating(1), el("p", { textContent: t("Ein Stern, kein Highscore, und niemand hat etwas gesehen.") }), button(t("Weiter"), () => onwards(n, first)));
 }
-/** Endlos ist auch nur ein Wort: Hier ist Schluss */
-function terminus() {
-  const n = run.number, c = course.chapter(n), far = course.place(n) - run.entry, best = run.former, reached = far && course.place(n) - 1;   // wer später einsteigt, hat die Runden davor schon einmal geschafft
+/** Endlos ist auch nur ein Wort: Hier ist Schluss. won: 1, wenn sogar die letzte Runde geschafft ist */
+function terminus(won = 0) {
+  const n = run.number, c = course.chapter(n), far = course.place(n) - run.entry + won, best = run.former, reached = far && course.place(n) - 1 + won;   // wer später einsteigt, hat die Runden davor schon einmal geschafft
   card(el("h2", { textContent: t("Endstation") }), ...honours().map(badge), el("p", { className: "score" }, el("strong", { textContent: far ? t("{0} geschafft", plural(far, "Runde", "Runden")) : t("Gleich in Runde {0}", run.entry) })),
     match ? el("p", { textContent: t("Verhungert vor vollem Teller. {0} Kalorien, und der Magen ist trotzdem leer.", number.format(match.score)) }) : null,
     reached > best ? el("p", { className: "best-ever", textContent: t("So weit bist du noch nie gekommen.") }) : reached && reached === best ? el("p", { textContent: t("Genau so weit wie dein Rekord. Die Dose ist beeindruckt, aber nur höflich.") }) : best ? el("p", { textContent: t("Dein Rekord: Runde {0}", number.format(best)) }) : null,

@@ -226,7 +226,8 @@ export class Works {
     this.sum = Math.min(1e30, this.sum + much);
     const { floor } = this;
     this.eaten += much;
-    if (this.eaten < this.whole) { if (this.floor > floor && (this.sale || SHOWN.includes(this.floor))) this.due = true; if (this.floor > floor) this.tell("floor", { floor: this.floor, last: this.floor === FLOORS - 1 }); return; }
+    if (this.eaten < this.whole) { if (this.floor > floor && (this.sale ? this.floor < FLOORS - 1 : SHOWN.includes(this.floor))) this.due = true;   // ganz unten käme das Finale dazwischen
+      if (this.floor > floor) this.tell("floor", { floor: this.floor, last: this.floor === FLOORS - 1 }); return; }
     if (this.boss) { this.eaten = this.whole; this.waiting = "finale"; this.tell("finale"); } else this.fall(1);
   }
   /** Eine Firma ist pleite, die nächste rutscht nach. strength 0 bis 2 bestimmt nur, wie laut es wird. */

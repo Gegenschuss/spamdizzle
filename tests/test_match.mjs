@@ -309,6 +309,7 @@ const tests = {
     assert.deepEqual([before - match.left().calories, match.score], [1000, 710]);
     match.earn(before);
     assert.ok(match.won);
+    for (let patience = 0; patience < 5; patience++) for (let points = 20; points < 9000; points += 20) { const one = new Match(level(23), dice(3), patience); assert.equal(one.raw(one.earn(points)), points, "die Marke zeigt sonst bis zum Zugende etwas anderes"); }
   },
   /** Der Datenschutz: Was liegen bleibt, gilt als Zustimmung und heilt ihn, kostet aber keinen Zug. Nie über das hinaus, was er am Anfang hatte. */
   consent_heals_the_boss() {

@@ -555,6 +555,8 @@ export class Match {
     this.full += points;
     return counts;
   }
+  /** Umkehrung von earn(), für die Anzeige. Ungekürzt sind es immer volle Zwanziger. */
+  raw(points) { return Math.round(points * (1 + this.patience * .1) / 20) * 20; }
   get stars() { return this.won ? 1 + this.goal.stars.filter(least => this.score >= least).length : 0; }
 
   /** Gewonnen: Aus übrigen Zügen werden Sprengsätze, dann fliegt alles in die Luft, was noch zünden kann. */

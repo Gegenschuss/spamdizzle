@@ -45,6 +45,7 @@ function scenery(ctx, look, seed) {
 /** Ein Besuch im Betrieb, bis zwölf Firmen pleite sind oder jemand geht (dann null). Räumt am Ende alles wieder weg. */
 export async function play(stage, k, g) {
   const calm = Boolean(g.calm?.matches), w = new Works({ saved: g.firm, stars: g.stars, seed: Math.floor(Math.random() * 1e9), calm }), from = Number(g.firm?.at) || 0;
+  inflate(w.firm, w.runs);   // „Während du weg warst“ rechnet schon, bevor die Kulisse steht
   const { noise } = g, undo = [], on = (node, kind, handler) => { node.addEventListener(kind, handler); undo.push(() => node.removeEventListener(kind, handler)); };
   const canvas = el("canvas", { className: "clicker-field", tabIndex: 0 }), ctx = canvas.getContext("2d");
   const shelf = el("div", { className: "clicker-shelf", role: "group", "aria-label": t("Helfer kaufen") }), ups = el("div", { className: "clicker-ups", role: "group", "aria-label": t("Ausbauten") }), shop = el("div", { className: "clicker-shop" }, ups, shelf);
@@ -319,7 +320,7 @@ export async function play(stage, k, g) {
     if (no || left) return;
     const vow = await oath();
     if (left) return;
-    act(() => w.bankrupt(vow)); prices(); store();
+    act(() => w.bankrupt(vow)); inflate(w.firm, w.runs); prices(); store();
   }
   /** Auflage für das nächste Leben, freiwillig -> ihr Name oder "" */
   const oath = () => new Promise(done => {

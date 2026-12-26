@@ -1,4 +1,4 @@
-// Die Kantine: Im Endlosmodus gibt es nach jeder dritten Runde eine Beilage. Sie gilt bis zum Ende des Laufs, und dieselbe darf mehrmals auf den Teller.
+// Die Kantine: Im Endlosmodus gibt es nach der ersten und dann nach jeder dritten Runde eine Beilage. Sie gilt bis zum Ende des Laufs, und dieselbe darf mehrmals auf den Teller.
 
 import { BOWL, CREAM, INK, LETTER } from "./art.js";
 import { t } from "./core.js";

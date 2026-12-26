@@ -221,7 +221,7 @@ of its own that you can drag and zoom, and 36 levels. Start with whichever you l
 There is also a dish of the day: one round from one of the three games, the same for everyone, light on Mondays and tough on
 Sundays. Only the first plate counts, and you can pass the result on to show off.
 
-Finish a chapter and you can go on playing its game endlessly. After every third round the canteen opens there: pick one of
+Finish a chapter and you can go on playing its game endlessly. After the first and then every third round the canteen opens there: pick one of
 two side dishes, and it helps you until the run is over. Finish all three chapters and **The Big Mash** is served: Click
 Fraud, one single level with twelve spam companies that you click into bankruptcy one after the other. Soon Grandma, interns
 and a whole data centre are clicking along. The business is yours to keep: it goes on working while you are away, and by the
