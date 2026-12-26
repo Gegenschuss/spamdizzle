@@ -27,12 +27,13 @@ const SAYINGS = {
   spam: [t("Mir ist schlecht. Wer hat das durchgelassen?"), t("Im Posteingang gärt was. Danke dafür.")],
   news: [t("Neue Vorschrift! Die alte war erst drei Minuten alt."), t("Eilmeldung vom Chef. Er ist im Urlaub.")],
   gold: [t("Echter Spam, frisch aus deinem Postfach!")],
+  back: [t("Retour! Die hatten wir schon mal."), t("Der Brief will nicht aufgeben. Zweite Chance.")],
   few: [t("Gleich Feierabend. Nur noch die paar.")], late: [t("Schneller! Der Pförtner schließt ab.")],
   won: [t("Feierabend! Ich rolle nach Hause."), t("Band leer, Bauch voll.")], lost: [t("Die Schicht ist um. Der Spam macht Überstunden."), t("Das Amt schließt. Aus Gründen.")],
   SEARCH: [t("Jetzt sieht man, wo es stinkt. Sagt man. Ich nicht.")], EXPUNGE: [t("Einmal alles, bitte. Ich habe nicht gekaut.")], IDLE: [t("Psst. Die Uhr schläft.")],
   flip: [t("Ich sitze jetzt drüben. Die Aussicht ist dieselbe.")], coffee: [t("Kaffee! Danach kommt immer alles auf einmal.")], audit: [t("Der Prüfer schaut zu. Bitte schön kauen.")], park: [t("Leg hin. Das klärt sich oder schimmelt.")],
 };
-const HAPS = t("HAPS!"), FREE = t("DURCH!"), ASIDE = t("ABLAGE"), HEATS = [t("Läuft!"), t("Akkord!"), t("Fließband!"), t("Dosenrausch!")];
+const HAPS = t("HAPS!"), FREE = t("DURCH!"), ASIDE = t("ABLAGE"), RETOUR = t("RETOUR"), HEATS = [t("Läuft!"), t("Akkord!"), t("Fließband!"), t("Dosenrausch!")];
 /** Was in einem Level zum ersten Mal vorkommt */
 const FRESH = {
   2: t("Neu: Oma. Sie klebt Briefmarken, schreibt mit der Hand und SCHREIT IMMER. Oma darf immer durch."), 3: t("Neu: Dienstanweisungen. Was auf dem Zettel steht, geht vor. Nur Oma steht über jedem Zettel."),
@@ -114,6 +115,7 @@ function card(c, mail, { marks, small, shift: { plan: { old, choir, look, boss }
   icon(c, MOTIF[mail.motif], pull, low, small ? 186 : 160, true);
   if (mail.tail) { c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.moveTo(-x - 8, low - 66); c.quadraticCurveTo(-x - 30, low - 70, -x - 66, low - 44); c.stroke(); icon(c, TAIL[mail.tail], -x - 76, low + 8, 120, true, mail.tail === "to" ? 0 : .1); if (mail.tail === "to") icon(c, MOTIF[mail.link], -x - 86, low - 10, 62); }
   if (!small) write(c, subject, -y - 47, hand);
+  if (mail.back) seal(c, "back", x + 58, 22, .62, -1.35);
   if (look === "stamps" && !mail.gold) seal(c, mail.hint, -10, -y - 50, .62, -.12);
   if (mail.copy) { c.save(); paper(-3); c.clip(); c.globalCompositeOperation = "saturation"; c.fillStyle = "#888"; c.fillRect(x, y, W, H); c.globalCompositeOperation = "source-over"; c.fillStyle = "#ffffff8c"; c.fillRect(x, y, W, H); c.fillStyle = "#9aa3a8"; for (let i = 0; i < 9; i++) { c.globalAlpha = .16 + (mail.n >> i & 1) * .16; c.fillRect(x, y + 16 + i * 40 + mail.n % (i + 7), W, 5); } c.restore(); }
 }
@@ -123,9 +125,9 @@ function write(c, text, y, hand) {
   if (alone > 37) { line(c, text, 0, y, Math.min(46, alone), most, { font, fill }); return; }
   wrap(c, text, most, 37, 2, font).forEach((row, i) => line(c, row, 0, y + (i - .5) * 36, 37, most, { font, fill }));
 }
-/** Ein Stempel: gefressen, durchgelassen oder abgelegt */
+/** Ein Stempel: gefressen, durchgelassen, abgelegt oder zurückgekommen */
 function seal(c, to, x, y, size, turn) {
-  const [color, text] = { [EAT]: ["#c41f3e", HAPS], [PASS]: ["#14803f", FREE], [HOLD]: ["#8a5200", ASIDE] }[to];
+  const [color, text] = { [EAT]: ["#c41f3e", HAPS], [PASS]: ["#14803f", FREE], [HOLD]: ["#8a5200", ASIDE], back: ["#7a3fd0", RETOUR] }[to];
   c.save(); c.translate(x, y); c.rotate(turn); c.scale(size, size); c.beginPath(); c.roundRect(-138, -44, 276, 88, 14); c.fillStyle = "#ffffffe8"; c.fill(); c.strokeStyle = color; c.lineWidth = 9; c.stroke(); line(c, text, 0, 3, 62, 250, { font: `{0}px ${SOLID}`, fill: color }); c.restore();
 }
 /** Was auf einem Zettel zu sehen ist: Motive, Marken und Schilder nebeneinander */
@@ -332,7 +334,7 @@ export class Round {
   speak() {
     const { shift } = this, { front } = shift;
     if (!front || shift.state !== "play") return;
-    this.voice.textContent = this.slip + describe(front, this.marks) + (shift.plan.choir || shift.plan.look ? "" : `. ${dress(front, shift.plan).subject}`);
+    this.voice.textContent = this.slip + (front.back ? `${RETOUR}. ` : "") + describe(front, this.marks) + (shift.plan.choir || shift.plan.look ? "" : `. ${dress(front, shift.plan).subject}`);
     this.slip = "";
   }
 
@@ -365,6 +367,8 @@ export class Round {
     this.fluff.burst(...BADGE, [GOLD, PINK, MINT, WHITE], 12 + gain * 8, 460, 240);
     this.say("gain");
   }
+  on_back() { this.sound("letter"); this.say("back"); }
+  on_mercy() { this.word(HOME[0], HOME[1] - 40, t("Fehler vergeben!"), { size: 48, fill: MINT, long: 1.4, rise: 50 }); this.sound("star", 2); this.glad = 1; this.fluff.burst(...HOME, [MINT, WHITE], 30, 380); }
   on_wrong({ mail, to }) { this.launch(mail, to, false); }
   on_ready() { this.sound("born"); if (!this.fluff.words.some(one => one.lane)) this.loud(t("Zauber bereit!"), { size: 36, fill: MINT, long: 1.2 }); }
   on_spurt() { this.loud(t("Schlussspurt! Alles ×2"), { size: 46, fill: PINK, long: 1.4 }); this.sound("star", 2); }

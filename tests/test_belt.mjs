@@ -142,6 +142,21 @@ const tests = {
     const spam = stack(8, Array(9).fill("pill"), { goal: 7 }); for (let i = 0; i < 3; i++) put(spam, PASS); spam.step(.02);
     assert.equal(spam.state, "lost", "zu viel Spam durch");
   },
+  /** Was falsch lag, kommt noch einmal. Liegt es dann richtig, ist der Fehler vergeben. */
+  returns() {
+    const texts = ["pill", "cake", "cat", "pill", "cake", "pill", "cat", "cake", "pill", "cake", "pill"], shift = stack(5, texts), all = shift.open, seen = [];
+    assert.deepEqual(told(put(shift, PASS), "wrong").length, 1); assert.deepEqual([shift.missed, shift.open, shift.returns], [1, all, 1]);
+    assert.equal(told(put(shift, EAT), "wrong").length, 1); assert.deepEqual([shift.complaints, shift.open, shift.returns], [1, all, 2]);
+    put(shift, EAT); assert.deepEqual([shift.complaints, shift.open], [2, all - 1], "nur zweimal je Schicht");
+    while (shift.state === "play" && shift.front) { const { front } = shift, before = shift.missed + shift.complaints, said = put(shift, front.way); if (front.back) { seen.push(front.motif); assert.equal(told(said, "mercy").length, 1); assert.equal(shift.missed + shift.complaints, before - 1); } }
+    assert.deepEqual([seen, shift.missed, shift.complaints, shift.state], [["pill", "cake"], 0, 1, "won"]);
+    // Wer denselben Fehler noch einmal macht, hat ihn doppelt, und ein dritter Versuch kommt nicht
+    const again = stack(5, texts); put(again, PASS); while (!again.front.back) put(again, again.front.way); put(again, PASS); assert.deepEqual([again.missed, again.returns], [2, 1]);
+    // In den ersten Leveln und beim Endgegner gibt es das nicht
+    for (const k of [2, 12]) { const one = new Shift(k, { seed: 3 }); one.begin(); wait(one); put(one, other(one.front.way)); assert.equal(one.returns, 0); }
+    // Hat sich der Zettel inzwischen geändert, gilt der neue
+    const news = stack(7, ["rocket", ...texts], { notes: ["rise"], news: [[2, 0, "fall"]] }); assert.equal(news.front.way, PASS); put(news, EAT); const { way } = news.belt.find(({ back }) => back); assert.equal(way, EAT);
+  },
   clock() {
     const shift = stack(1, ["pill", "pill", "pill"], { goal: 2 }); shift.time = .5; for (let i = 0; i < 60; i++) shift.step(.02); assert.equal(shift.state, "lost");
     const full = stack(1, ["pill", "pill", "pill"], { goal: 1 }); put(full, EAT); full.time = .5; for (let i = 0; i < 60; i++) full.step(.02); assert.equal(full.state, "won", "Soll geschafft, Zeit um");

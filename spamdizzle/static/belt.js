@@ -6,6 +6,7 @@ import { dice } from "./match.js";
 export const LAST = 36, EAT = "eat", PASS = "pass", HOLD = "hold", LETTERS = 3;   // LETTERS: so viele Beschwerden steckt die Dienststelle weg, ab Level 25 eine weniger, und die nächste ist eine zu viel
 export const STEPS = [4, 8, 13, 19], CHARGE = 7, QUEUE = 5;   // ab so vielen Richtigen in Folge zählt alles doppelt, dreifach …; so viele laden den Zauber; so viele Mails liegen auf dem Band
 export const GAP = [.2, .18, .16, .14, .12], OOPS = .42, NEWS = 1.5, SICK = 2.5, GOLD = 5, NUGGETS = 3, SEATS = 2, BREAK = 4, SPURT = 5, RISE = 5;   // Weg der nächsten Mail, Schreck nach einem Fehler, Stillstand bei einer Eilmeldung, was Bauchweh kostet, was echter Spam bringt und wie oft, freie Plätze in der Ablage, was eine Kaffeepause bringt
+const RETURNS = 2, BACK = 4;   // Rückläufer: Was falsch lag, kommt nach so vielen Mails noch einmal, so oft je Schicht. Liegt es dann richtig, ist der Fehler vergeben.
 const POINT = 50, REST = 60, BRISK = 2.4, EARLY = .4, HEAL = 3;   // BRISK: Wer schneller ist, bekommt mehr. EARLY: So wenig darf vom Modem erst da sein, dann trifft es doppelt
 
 /** Ohne Anweisung zählt das Motiv: Das hier ist Spam, alles andere kommt durch */
@@ -113,7 +114,7 @@ export class Shift {
     p.time += nap * 6; p.letters += polite; if (tea) p.lies = Math.max(3, p.lies - tea * 3);
     Object.assign(this, { k, help, random: dice(seed), time: p.time * (1 + help * .12) + extra, state: "ready", events: [], notes: [...p.notes], ids: 0, clock: 0 });
     Object.assign(this, { streak: 0, best: 0, shaky: false, seats: p.seats, still: 0, audit: 0, flipped: false, score: 0, right: 0, eaten: 0, missed: 0, complaints: 0, letters: p.letters + (help > 1 ? 1 : 0), spare: (k < 7 ? 3 : 2) + (help > 2 ? 1 : 0), why: {}, hp: p.boss ? p.goal -= help : 0 });
-    Object.assign(this, { wait: 0, span: .2, pause: 0, deaf: 0, age: 0, idle: 0, charge: 0, beam: 0, waiting: null, bulletin: null, next: null, met: new Set(), nuggets: 0, row: 0, sweep: 0, lines: {} });
+    Object.assign(this, { wait: 0, span: .2, pause: 0, deaf: 0, age: 0, idle: 0, charge: 0, beam: 0, waiting: null, bulletin: null, next: null, met: new Set(), nuggets: 0, returns: 0, row: 0, sweep: 0, lines: {} });
     if (flask) this.charge = CHARGE;
     this.whole = this.time;
     this.deck = p.boss ? [] : this.shuffle();
@@ -223,6 +224,7 @@ export class Shift {
     if (mail.gold) this.eaten += Number(!this.plan.boss);
     this.settle(mail, to, points, early ? 2 : 1);
     this.tell("right", { mail, to, points, streak: this.streak, quick, early, times });
+    if (mail.back) { this[mail.back]--; this.tell("mercy"); }
     if (this.gain > before) this.tell("gain", { gain: this.gain });
     if (this.plan.spell && this.charge === CHARGE && !this.told) { this.told = true; this.tell("ready"); }
     this.roll();
@@ -245,9 +247,17 @@ export class Shift {
     if (to === PASS && mail.way === EAT) { this.missed++; this.time -= SICK; } else this.complaints++;
     if (this.plan.boss) { this.complaints = this.complaints + this.missed; this.missed = 0; }   // Endgegner merken sich alles
     if (this.plan.boss) this.hp = Math.min(this.plan.goal, this.hp + HEAL);
+    else if (this.k > 3 && !mail.back && this.returns < RETURNS) this.send(mail, mail.way === EAT ? "missed" : "complaints");
     this.tell("wrong", { mail, to, field: mail.field, over: this.complaints > this.letters || !this.plan.boss && this.missed > this.spare });
     this.roll();
     this.wait = this.span = OOPS; this.deaf = OOPS * .6;   // ein Wisch im Schreck zählt nicht
+  }
+  /** Der Rückläufer reiht sich weiter hinten wieder ein. Es gilt, was dort an den Zetteln steht. */
+  send(mail, back) {
+    this.returns++;
+    const at = Math.min(this.belt.length, BACK), one = { ...mail, id: -9 - this.returns, back, torn: false, rush: false };
+    [one.way, one.field, one.note] = judge(one, this.valid(Math.max(...this.belt.slice(0, at).map(({ id }) => id))));
+    this.belt.splice(at, 0, one);
   }
   /** Das Band rückt nach */
   roll() {
@@ -256,6 +266,7 @@ export class Shift {
     this.wait = this.span = this.front?.rush ? .1 : GAP[this.gain - 1]; this.age = 0; this.row++;
     if (this.open === this.plan.double) this.tell("spurt");
     if (this.plan.choir && this.row % this.plan.choir === 0) this.tell("choir");
+    if (this.front?.back) this.tell("back");
     if (this.beam > 0) this.beam--;
     if (this.audit > 0) this.audit--;
     if (this.front) this.bulletin = this.plan.news.find(([at, , note]) => note && at === this.front.id) || null;
