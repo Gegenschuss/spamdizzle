@@ -103,6 +103,10 @@ def free_port():
                 pass
 
 
+# Wartet auf eine Zeile. Kommt stattdessen das Ende der Leitung, ist der Test tot, und Dovecot liefe sonst für immer weiter
+GUARD = 'read -r done || { kill "$1" 2>/dev/null; sleep 1; rm -rf "$2"; }'
+
+
 class Dovecot:
     def __init__(self, capability="", special_use=True):
         self.root = tempfile.mkdtemp(prefix="dc", dir="/tmp")   # kurzer Pfad wegen der Unix-Sockets
@@ -119,6 +123,8 @@ class Dovecot:
                                 uid=os.getuid(), gid=os.getgid(), port=self.port, plain=self.plain,
                                 capability=capability, junk="special_use = \\Junk" if special_use else ""))
         self.process = subprocess.Popen([os.environ["DOVECOT"], "-F", "-c", conf])
+        self.guard = subprocess.Popen(["/bin/sh", "-c", GUARD, "sh", str(self.process.pid), self.root], stdin=subprocess.PIPE,
+                                      start_new_session=True)
         for _ in range(30):
             try:
                 self.client("probe").logout()
@@ -147,3 +153,4 @@ class Dovecot:
         self.process.terminate()
         self.process.wait(10)
         shutil.rmtree(self.root, ignore_errors=True)
+        self.guard.communicate(b"done\n")
