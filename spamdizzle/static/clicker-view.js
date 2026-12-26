@@ -1,9 +1,9 @@
 // Klickbetrug auf dem Bildschirm: die Firma, die angebissen wird, das Regal mit Helfern und Ausbauten und alles, was dazwischenfunkt. Das Gewimmel macht clicker-crowd.js.
 
 import { ART, BOWL, CREAM, INK, LETTER, paint, sheet } from "./art.js";
-import { FLOORS, HIGH, HOME, LAST, PACTS, PERKS, SHOWS, SINCE, SOUP, SPELLS, STAFF, STARS, TIERS, WIDE, Works } from "./clicker.js";
+import { FLOORS, HIGH, HOME, LAST, PACTS, PERKS, PLUG, SHOWS, SINCE, SOUP, SPELLS, STAFF, STARS, TIERS, VOWS, WIDE, Works } from "./clicker.js";
 import { Crowd, FLOOR } from "./clicker-crowd.js";
-import { ALL, AWAY, BROKE, BUILT, EFFECT, FAKES, GEAR, GIFT, GOLD, GOLDEN, LINES, MEMO, MISSED, NEWS, PACT, PARTY, PERK, PLEAS, SIGNS, TIN, TROUPE, WHITE, WOOD, count, digits, firmOf, inflate, portrait, ruleOf, short, unit } from "./clicker-firms.js";
+import { ALL, AWAY, BROKE, BUILT, EFFECT, FAKES, GEAR, GIFT, GOLD, GOLDEN, LINES, MEMO, MISSED, NEWS, PACT, PARTY, PERK, PLEAS, SIGNS, TIN, TROUPE, VOW, WHITE, WOOD, count, digits, firmOf, inflate, portrait, ruleOf, short, unit } from "./clicker-firms.js";
 import { el, number, plural, t } from "./core.js";
 import { dice } from "./match.js";
 
@@ -104,6 +104,7 @@ export async function play(stage, k, g) {
   // --- Was fliegt und leuchtet ---
   let words = [], clock = 0, shake = 0, squash = 0, stab = 0, mouth = 0, glad = 0, sad = 0, shown = 0, chatter = -9, told = "", memoOff = 0, later = null, keyed = false, numberAt = 0, heardAt = 0, boomAt = 0, pushed = null, rain = 0, slow = 16, amount = 1;
   let loot = "";   // der Buchstabe, der gerade weggetragen wird
+  let proud = "";   // die Auflage, die gerade erfüllt wurde
   let dearer = false;   // eben ist alles tausendmal so teuer geworden
   let slide = 1, gone = 0, halt = 0, stored = 0, finished = false, left = false, vote = null;   // wie weit die Firma hereingerutscht ist, wie lange noch Trümmer statt Firma, wie viele Karten und Szenen offen sind
   const say = (kind, sure = false) => { if (!sure && clock - chatter < 7) return; chatter = clock; g.say(g.some(LINES[kind])); };
@@ -138,7 +139,7 @@ export async function play(stage, k, g) {
   function heard(events) {
     for (const { kind, ...one } of events) {
       if (LOG[kind]) g.log?.(LOG[kind](me?.name), kind === "fall" ? "good" : "");
-      if (kind === "bite") { squash = stab = 1; crowd.stab([one.x, one.y], 1 + 2 * w.grown("fork"), one.spot); if (clock > numberAt) { numberAt = clock + .26; word(one.x + rand(-95, 95), one.y - rand(30, 70), "+" + short(one.much), one.spot ? { size: 34, fill: GOLD } : { size: 22 }); } if (one.spot) noise.pick(); else knock(.3); }
+      if (kind === "bite") { squash = stab = 1; crowd.stab([one.x, one.y], 1 + 2 * w.grown("fork"), one.spot); if (clock > numberAt) { numberAt = clock + .26; word(one.x + rand(-95, 95), one.y - rand(30, 70), one.much > 0 ? "+" + short(one.much) : t("Haps!"), one.spot ? { size: 34, fill: GOLD } : { size: 22 }); } if (one.spot) noise.pick(); else knock(.3); }
       if (kind === "lick") { mouth = .2; if (!calm || Math.random() < .3) crowd.shoot("fork", 126, FLOOR - 92, [w.spot[0] + rand(-70, 70), w.spot[1] + rand(-20, 100)], .34, 30, 5); }
       if (kind === "gift") { crowd.gift(one.name); if (one.name === "viking") word(w.spot[0] + rand(-50, 50), w.spot[1] + rand(10, 70), t("DOSE!"), { size: 46, fill: OUCH, rise: 0, stamp: true }); else word(one.name === "cannon" ? 540 : 470, FLOOR - 96, "+" + short(one.much), { size: 24, fill: GOLD }); if (one.name !== "three") noise.boom(.4); }
       if (kind === "floor") { shake = calm ? 0 : 1; crowd.crash(16 + 80 * crowd.wild); noise.boom(.6); noise.star(Math.min(3, one.floor)); word(HOME[0], 250, one.last ? w.sale ? t("Alles muss rein!") : w.last_ ? t("Letzte Etage: ×2!") : t("Letzte Etage!") : t("Etage leer!"), { size: 46, fill: GOLD, long: 1.1 }); say(one.last ? w.sale ? "sale" : "last" : "floor", one.last && w.sale); if (one.last && !w.memo && !w.block) note(MEMO.last); }
@@ -183,7 +184,8 @@ export async function play(stage, k, g) {
         if (one.firm === LAST && !calm) swallow();
       }
       if (kind === "pact") { noise.stamp(); glad = 1.5; const [name, what] = PACT[one.what]; word(WIDE / 2, 230, name, { size: 44, fill: GOLD, long: 1.8, rise: 20 }); note(what, 5, t("Beschlossen: {0}", name)); }
-      if (kind === "bankrupt") { crowd.folk = []; crowd.blast(1); noise.boom(1.5); noise.shuffle(); g.nibble?.(0); gone = calm ? .8 : 1.7; slide = 0; say("again", true); staff(); }
+      if (kind === "bankrupt") { crowd.folk = []; crowd.blast(1); noise.boom(1.5); noise.shuffle(); g.nibble?.(0); gone = calm ? .8 : 1.7; slide = 0; say(w.vow ? "oath" : "again", true); staff(); }
+      if (kind === "kept") { proud = VOW[one.what][0]; word(WIDE / 2, 360, t("Auflage erfüllt!"), { size: 40, fill: GOLD, long: 2, rise: 20 }); noise.cheer(3); say("kept", true); }
     }
   }
   const bump = node => { if (!node) return; node.classList.remove("clicker-bought"); void node.offsetWidth; node.classList.add("clicker-bought"); };
@@ -217,10 +219,12 @@ export async function play(stage, k, g) {
   function buy(i, quiet = false) {
     if (halt || !(i < w.known)) return;
     const n = amount === Infinity ? Math.max(1, w.most(i)) : amount;
+    if (!w.room(i)) { if (!quiet) { noise.refuse(); note(shut(i), 4, GEAR[STAFF[i]][0]); } return; }
     if (act(() => w.buy(i, n))) { prices(); store(); return; }
     if (quiet) return;
     noise.refuse(); note(`${GEAR[STAFF[i]][1]} ${t("Fehlt noch: {0}", short(w.price(i, n) - w.money))}`, 4, GEAR[STAFF[i]][0]);
   }
+  const shut = i => w.sworn("power") && PLUG.includes(STAFF[i]) ? t("Bleibt aus, laut Auflage. Der Insolvenzverwalter hat den Stecker.") : t("Voll. Mehr passen nicht ins Haus.");
   function build(id) {
     const one = w.offers.find(offer => offer.id === id);
     if (halt || !one) return;
@@ -237,14 +241,14 @@ export async function play(stage, k, g) {
       const [name, what, shapes] = GEAR[STAFF[known]], tile = tiles[known], c = tile.firstChild.getContext("2d");
       tile.hidden = false; mark(shelf, "clicker-wide", known >= 12);
       c.scale(.96, .96); c.translate(7, 7); c.scale(.86, .86); paint(c, shapes); tile.disabled = false; tile.title = `${what} ${t("Taste {0}", KEYS[known].toUpperCase())}`; label(tile.children[1], name);
-      if (clock && known) { bump(tile); noise.born(); later = { at: Math.max(clock + .5, memo.hidden ? 0 : memoOff + .2), words: what, from: t("Neu im Regal: {0}", name) }; }
+      if (clock && known) { bump(tile); noise.born(); later = { at: Math.max(clock + .5, memo.hidden ? 0 : memoOff + .2), words: w.room(known) ? what : shut(known), from: t("Neu im Regal: {0}", name) }; }
     }
     for (; known > now; known--) { const tile = tiles[known - 1]; tile.firstChild.width = 96; tile.disabled = true; tile.title = tile.children[1].textContent = ""; tile.children[2].textContent = "?"; tile.children[3].hidden = true; name_(tile, t("Noch unbekannt")); mark(tile, "clicker-poor", false); }   // nach einer Insolvenz
     for (let i = 0; i < now; i++) {
-      const many = amount === Infinity ? Math.max(1, w.most(i)) : amount, price = w.price(i, many), n = w.staff[i], [, , cost, badge] = tiles[i].children, tag = short(price);
+      const many = amount === Infinity ? Math.max(1, w.most(i)) : amount, price = w.price(i, many), n = w.staff[i], [, , cost, badge] = tiles[i].children, room = w.room(i), tag = room ? short(price) : n ? t("voll") : t("aus");
       label(cost, tag); set(badge, "textContent", String(n)); set(badge, "hidden", !n);
-      mark(tiles[i], "clicker-poor", w.money < price); mark(tiles[i], "clicker-dull", w.dull?.who === i || w.block?.who === i);
-      name_(tiles[i], t("{0}, kostet {1}, schon {2}", (many > 1 ? many + " × " : "") + GEAR[STAFF[i]][0], tag, n));
+      mark(tiles[i], "clicker-poor", w.money < price || !room); mark(tiles[i], "clicker-dull", w.dull?.who === i || w.block?.who === i);
+      name_(tiles[i], room < 1 ? `${GEAR[STAFF[i]][0]}. ${shut(i)}` : t("{0}, kostet {1}, schon {2}", (many > 1 ? many + " × " : "") + GEAR[STAFF[i]][0], tag, n));
     }
     for (const slot of slots) if (slot.id && !offers.some(({ id }) => id === slot.id)) slot.id = "";
     for (const slot of slots) {
@@ -256,7 +260,7 @@ export async function play(stage, k, g) {
       }
       const tag = short(one.price); label(node.lastChild, tag); name_(node, `${titleOf(one)}. ${effectOf(one)}. ${tag}`); mark(node, "clicker-poor", w.money < one.price);
     }
-    SPELLS.forEach((name, i) => { const button = spells[name], rest = Math.ceil(w.ready?.[i] || 0); set(button, "hidden", !w.has(name)); set(button, "disabled", rest > 0 || Boolean(w.waiting)); if (button.rest !== rest) { button.rest = rest; button.style.setProperty("--rest", `${rest / 2.2}%`); } });
+    SPELLS.forEach((name, i) => { const button = spells[name], rest = Math.ceil(w.ready?.[i] || 0); set(button, "hidden", !w.able(name)); set(button, "disabled", rest > 0 || Boolean(w.waiting)); if (button.rest !== rest) { button.rest = rest; button.style.setProperty("--rest", `${rest / 2.2}%`); } });
     mark(spells.IDLE, "clicker-away", w.things.some(({ kind, x }) => kind === "gold" && x > -90 && x < 230));   // zieht eine goldene Schlagzeile darüber, lässt der Knopf sie durch
     set(bulk, "hidden", !w.has("many")); set(bulk, "textContent", amount === Infinity ? t("alles") : "×" + amount);
     set(clerk, "hidden", w.runs < PERKS.clerk); set(clerk.lastChild, "textContent", w.auto ? t("an") : t("aus")); clerk.setAttribute("aria-pressed", Boolean(w.auto)); mark(clerk, "clicker-on", Boolean(w.auto));
@@ -313,8 +317,20 @@ export async function play(stage, k, g) {
     if (!w.won || halt) return;
     const perk = PERK[w.runs + 1], no = await ask(t("Insolvenz anmelden?"), [line(BROKE.replace("{0}", number.format(w.runs + 2))), ...perk ? [line(perk)] : []], t("Alles weg, bitte"), t("Lieber nicht"));
     if (no || left) return;
-    act(() => w.bankrupt()); prices(); store();
+    const vow = await oath();
+    if (left) return;
+    act(() => w.bankrupt(vow)); prices(); store();
   }
+  /** Auflage für das nächste Leben, freiwillig -> ihr Name oder "" */
+  const oath = () => new Promise(done => {
+    const { terms } = w;
+    if (!terms.length) { done(""); return; }
+    halt++; drop();
+    const end = what => { halt--; card.hidden = true; card.replaceChildren(); mark(card, "clicker-meet", false); canvas.focus({ preventScroll: true }); done(what); };
+    const nodes = terms.map(one => el("button", { type: "button", className: "clicker-pact", on: { click: () => end(one) } }, icon(VOW[one][3], 96), el("b", { textContent: VOW[one][0] }), el("span", { textContent: VOW[one][1] }), el("em", { textContent: VOW[one][2] })));
+    mark(card, "clicker-meet", true); card.setAttribute("aria-label", t("Auflage vom Insolvenzverwalter"));
+    card.replaceChildren(el("h3", { textContent: t("Auflage vom Insolvenzverwalter") }), line(t("Wer freiwillig verzichtet, hat hinterher für immer mehr davon. Es gilt, bis alle zwölf Firmen weg sind.")), el("div", {}, ...nodes), el("button", { type: "button", className: "clicker-no", textContent: t("Ohne Auflage"), on: { click: () => end("") } })); card.hidden = false; nodes[0].focus({ preventScroll: true });
+  });
   /** Der Rahmen drosselt selbst. Sterne gibt es, sobald alle zwölf weg sind. */
   const early = from > Date.now() && from - Date.now() < 864e5 ? from : 0;   // Wer die Uhr zurückdreht, bekommt die Zeit nicht zweimal
   const store = () => { stored = clock; const firm = w.save(Math.max(Date.now(), early)); if (w.won) g.store?.(firm, w.medal); else g.store?.(firm); };
@@ -447,7 +463,7 @@ export async function play(stage, k, g) {
     }
     ctx.globalAlpha = 1;
     // Ab hier liegt alles vorn, was man treffen oder lesen soll
-    if (!gone && slide > .9) link();
+    if (!gone && slide > .9 && !w.sworn("hands")) link();
     for (const one of w.things) {
       if (one.kind === "prop") { prop(one); continue; }
       if (one.kind === "thief") { thief(one); continue; }
@@ -469,6 +485,7 @@ export async function play(stage, k, g) {
     write(w.won ? "✓" : `${w.firm}/${LAST}`, 558, 43, 22, WHITE, .5, 54);
     w.pact.forEach((one, i) => { if (one) { const name = PACTS[one - 1]; ctx.drawImage(picture("pact" + name, 40, PACT[name][2]), 562, 124 + i * 36, 30, 30); } });
     if (w.soup) { ctx.drawImage(picture("bowl", 40, BOWL), 562, 232, 30, 30); write(String(w.soup), 577, 266, 17, CREAM); }
+    if (w.vow) { ctx.drawImage(picture("vow" + VOWS[w.vow - 1], 48, VOW[VOWS[w.vow - 1]][3]), 556, 286, 40, 40); write("§", 577, 340, 22, GOLD); }   // die Auflage
     if (w.mails) { ctx.drawImage(picture("tin", 34, [["M20 20H80V84H20Z", GOLD], ...TIN.slice(1)]), 562, 84, 34, 34); write(count(w.mails), 562, 102, 20, GOLD, 1, 90); }
     const now = !gone && slide > .9 && status();
     if (now) { ctx.fillStyle = "#3b0a18dd"; ctx.fillRect(0, BAR - 15, WIDE, 30); const size = Math.min(26, 19 * small); ctx.font = `600 ${size}px Barlow, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = now[1]; ctx.fillText(now[0], WIDE / 2, BAR + 1, WIDE - 16); }
@@ -485,7 +502,7 @@ export async function play(stage, k, g) {
   on(canvas, "pointerdown", event => {
     if (event.button || halt) return;
     event.preventDefault(); canvas.focus({ preventScroll: true }); canvas.setPointerCapture?.(event.pointerId); noise.open(); keyed = false;
-    w.at = place(event); act(() => w.press()); hands.set(event.pointerId, w.at); point();
+    w.at = place(event); if (!act(() => w.press()) && w.sworn("hands") && !w.show && memo.hidden) note(t("Finger weg, laut Auflage. Dieter kommt zurecht."), 3, VOW.hands[0]); hands.set(event.pointerId, w.at); point();
   });
   on(canvas, "pointermove", event => { if (hands.has(event.pointerId)) { hands.set(event.pointerId, place(event)); point(); } });
   for (const kind of ["pointerup", "pointercancel"]) on(canvas, kind, event => { hands.delete(event.pointerId); point(); });
@@ -509,7 +526,7 @@ export async function play(stage, k, g) {
       else if (low === "s") act(() => w.snatch());
       else if (low === "m") more();
       else if (low === "k") toggle();
-      else if (spell && w.has(spell)) cast(spell);
+      else if (spell && w.able(spell)) cast(spell);
       else return;
     }
     event.preventDefault();
@@ -605,5 +622,5 @@ export async function play(stage, k, g) {
   watch?.disconnect(); for (const off of undo) off(); g.nibble?.(0); drawing++; root.remove(); sheets.clear(); tags.clear(); soon = null;
   if (!done) return null;
   const minutes = Math.round(w.time / 60);
-  return { won: true, stars: w.medal, score: w.score, lines: [t("Zwölf Firmen in {0} Minuten, mit {1} Helfern auf der Lohnliste.", number.format(minutes), number.format(w.many)), t("Macht zusammen {0} {1}. Der Automat nimmt nur einzeln an.", digits(w.sum), unit(w.sum)), w.runs ? t("Insolvenzen bisher: {0}. Das Gericht grüßt mit Vornamen.", number.format(w.runs)) : t("Wer jetzt weitermacht, kann Insolvenz anmelden und noch einmal schneller pleitegehen lassen.")] };
+  return { won: true, stars: w.medal, score: w.score, lines: [t("Zwölf Firmen in {0} Minuten, mit {1} Helfern auf der Lohnliste.", number.format(minutes), number.format(w.many)), t("Macht zusammen {0} {1}. Der Automat nimmt nur einzeln an.", digits(w.sum), unit(w.sum)), proud ? t("Auflage „{0}“ erfüllt, das sind {1} von {2}. Ab dem nächsten Betrieb hast du für immer etwas davon.", proud, VOWS.filter(name => w.did(name)).length, VOWS.length) : w.runs ? t("Insolvenzen bisher: {0}. Das Gericht grüßt mit Vornamen.", number.format(w.runs)) : t("Wer jetzt weitermacht, kann Insolvenz anmelden und noch einmal schneller pleitegehen lassen.")] };
 }

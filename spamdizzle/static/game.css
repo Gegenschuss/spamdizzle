@@ -717,6 +717,7 @@
   .table:has(.clicker-root) .tray { aspect-ratio: 600 / 542; }
   .table:has(.clicker-root) :is(.guest-box, .meters) { visibility: hidden; }
   .clicker-root { --shop: 0; overflow: visible; }
+  .arena:has(.clicker-root) { overflow: visible; }   /* das Regal liegt außerhalb der Bühne */
   .clicker-field { border-radius: 22px; object-fit: cover; object-position: top; }
   .clicker-shop { left: calc(100% + 26px); right: auto; top: 56px; bottom: -10px; grid-template-rows: minmax(0, 1fr) minmax(0, 3.4fr); width: calc(100vw - var(--wide) - var(--edge) - 26px - max(14px, env(safe-area-inset-right))); height: auto; border: 4px solid #3b0a18; border-radius: 16px; }
   .clicker-buy span { display: block; font-size: max(var(--u) * 13 * var(--z, 1), 8px); }
@@ -732,6 +733,7 @@
 .clicker-root .clicker-pact:is(:hover, :focus-visible) { background: #ffd21f; outline-offset: 3px; }
 .clicker-pact canvas { width: calc(var(--u) * 92); height: calc(var(--u) * 92); }
 .clicker-pact b { font: 400 max(calc(var(--u) * 27), 13px)/1.1 Shrikhand, Barlow, sans-serif; hyphens: auto; }
+.clicker-pact em { align-self: end; color: #8a2338; font-size: max(calc(var(--u) * 21), 12px); font-style: normal; font-weight: 700; }
 .clicker-pact span { font-size: max(calc(var(--u) * 22), 12px); }
 .clicker-clock { width: 60%; height: calc(var(--u) * 14); overflow: hidden; border-radius: 9px; background: #ffffff33; }
 .clicker-clock i { display: block; height: 100%; background: #ffd21f; }

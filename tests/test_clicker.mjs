@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { $, clock, errors, fireWindow, load, run, waitingFrames, windowListeners } from "./stage.mjs";
 
-const { EXTRA, FIRMS, FLOORS, HARD, HOME, LAST, PACTS, SHAPE, SHOWS, SINCE, SOUP, SPELLS, STAFF, TIERS, Works, sane } = await import("../spamdizzle/static/clicker.js");
+const { EXTRA, FIRMS, FLOORS, HARD, HOME, LAST, PACTS, SHAPE, SHOWS, SINCE, SOUP, SPELLS, STAFF, TIERS, VOWS, Works, sane } = await import("../spamdizzle/static/clicker.js");
 const HOUR = 3600, near = (a, b, why) => assert.ok(Math.abs(a - b) <= Math.abs(b) * 1e-9 + 1e-6, `${why}: ${a} statt ${b}`);
 const minimal = n => () => (n = (n * 16807) % 2147483647) / 2147483647;
 /** Spielt, bis firms Firmen pleite sind. own: Klickt der Bot auch selbst? greedy: kauft immer das Teuerste, was gerade geht */
@@ -125,6 +125,19 @@ const TESTS = {
     assert.deepEqual([2, 3].map(runs => new Works({ saved: { v: 1, runs, firm: 12 } }).known), [12, 13]);
     assert.ok(at(HARD).whole > at(HARD - 1).whole && at(1).whole === at(0).whole);
     assert.ok(Number.isFinite(at(1e6).whole) && at(1e6).whole <= 1e28);
+  },
+  orders_from_the_liquidator() {   // ab der zweiten Insolvenz: ein Leben lang auf etwas verzichten, hinterher für immer mehr davon
+    const at = (what, more = {}) => new Works({ saved: { ...middle({ runs: 2, firm: 9, money: 1e30, soup: 0 }).save(1), vow: VOWS.indexOf(what) + 1, ...more } }), paid = (...names) => at("", { vows: names.reduce((bits, name) => bits | 1 << VOWS.indexOf(name), 0) }), free = at(""), i = STAFF.indexOf("bots");
+    assert.deepEqual(new Works({ saved: { v: 1, firm: 13, runs: 0 } }).terms, []); assert.deepEqual(new Works({ saved: { v: 1, firm: 12, runs: 3 } }).terms, []);
+    let w = new Works({ saved: { v: 1, firm: 13, runs: 1 } }); const seen = [];
+    while (w.terms.length) { const [what] = w.terms; seen.push(what); assert.ok(w.bankrupt(what)); assert.equal(VOWS[w.vow - 1], what); w = new Works({ saved: { ...w.save(1), firm: 12, part: .5 } }); assert.ok(!w.did(what)); w.eaten = w.whole; w.fall(1); assert.ok(w.did(what)); }
+    assert.deepEqual(seen, VOWS); assert.equal(w.vows, 2 ** VOWS.length - 1); assert.ok(w.bankrupt("bare")); assert.equal(w.vow, 0, "nur was zur Wahl steht"); assert.equal(w.vows, 2 ** VOWS.length - 1);
+    const strict = at("power"), had = strict.staff[i]; assert.ok(!strict.buy(i) && !strict.buy(i, Infinity) && strict.staff[i] === had && strict.buy(0)); near(paid("power").strength(i), 3 * free.strength(i), "Maschinen"); assert.equal(paid("power").strength(0), free.strength(0));
+    const idle = at("hands"), { sum } = idle; idle.at = [...idle.spot]; assert.ok(!idle.press() && idle.hand === 0 && !idle.cast("IDLE")); assert.equal(idle.sum, sum); near(paid("hands").hand, 3 * free.hand, "Klicks"); assert.ok(free.cast("IDLE"));
+    assert.ok(!idle.offers.some(({ kind }) => kind === "fork")); idle.show = null; for (let n = 0; n < 900; n++) idle.step(.1); assert.ok(!idle.things.some(({ kind }) => kind === "gold"));
+    const rare = at("scarce"); assert.ok(rare.price(0) > free.price(0)); const n = rare.most(9); rare.money = rare.price(9, n || 1); assert.equal(rare.most(9), n || 1); const fresh = new Works({ saved: { v: 1, runs: 3, vows: 4 } }); fresh.step(.1); assert.equal(fresh.staff[0], 10);
+    assert.ok(at("bare").offers.every(({ kind }) => kind === "staff")); near(paid("bare").offers.find(({ kind }) => kind === "all").price * 2, free.offers.find(({ kind }) => kind === "all").price + 1, "halber Preis");
+    const life = vow => works({ own: true, saved: { v: 1, runs: 2, vow } }).t, bare = life(0); for (const vow of VOWS.map((_, n) => n + 1)) { const t = life(vow); assert.ok(t > bare * 1.05 && t < bare * 3, `${VOWS[vow - 1]}: ${Math.round(t)} statt ${Math.round(bare)} s`); }
   },
   clerk_buys_alone() {
     const saved = { v: 1, runs: 1, auto: 1 }, w = new Works({ saved }), off = new Works({ saved: { ...saved, auto: 0 } });
@@ -279,6 +292,10 @@ const TESTS = {
     const again = await visit({ firm: v.last() });
     await run(500); again.root().querySelector(".clicker-door").click(); assert.ok(again.card()); again.yes(); await run(3000);
     assert.equal(again.last().runs, 1); assert.equal(again.last().firm, 1); assert.ok(again.last().sum >= v.last().sum); again.halt.abort(); await run(50); again.gone();
+    // Ab der zweiten Insolvenz gibt es eine Auflage zur Wahl, und sie steht hinterher auf der Schlusskarte
+    const third = await visit({ firm: { ...v.last(), runs: 1 } }); await run(500); third.root().querySelector(".clicker-door").click(); third.yes(); await run(100);
+    const choice = third.root().querySelectorAll(".clicker-pact"); assert.equal(choice.length, 2); choice[1].click(); await run(3000); assert.equal(VOWS[third.last().vow - 1], "power"); third.halt.abort(); await run(50); third.gone();
+    const kept = await visit({ firm: { ...middle({ runs: 2 }).save(Date.now()), firm: 12, part: .999999999, scene: 12, vow: 2 }, strength: 1 }); await run(12000); assert.ok(kept.out.lines.length <= 3 && kept.out.lines[2].includes("Stromausfall"), JSON.stringify(kept.out)); assert.equal(kept.last().vows, 2); kept.gone();
   },
   async leaving_any_time() {   // auch während einer Karte, eines Zaubers und des letzten Schlags
     for (const [firm, act] of [[undefined, () => {}], [middle().save(Date.now()), v => v.root().querySelector(".clicker-idle").click()], [{ ...middle().save(Date.now()), firm: 4, part: .999999, scene: 4 }, () => run(2000)]]) {
@@ -295,6 +312,10 @@ const TESTS = {
     const had = v.last().money; let ahead = 1200000; document.hidden = true; await run(200); Date.now = () => real() + ahead; document.hidden = false; await run(200);
     ahead += 3600000; await run(200); v.yes(); await run(300); Date.now = real;
     assert.ok(v.card()?.textContent.includes("70 Minuten"), v.card()?.textContent); assert.ok(v.last().money > had * 1.0001); v.halt.abort(); await run(50); v.gone();
+  },
+  shop_beside_the_stage() {   // Telefon quer: Das Regal steht neben der Bühne. Schneidet die ab, was übersteht, kann man nichts kaufen.
+    const css = readFileSync(new URL("../spamdizzle/static/game.css", import.meta.url), "utf8"), side = css.split("@media").find(part => part.includes(".clicker-shop { left: calc(100%"));
+    assert.ok(/\.clicker-root \{[^}]*overflow: visible/.test(side) && /\.arena:has\(\.clicker-root\) \{[^}]*overflow: visible/.test(side));
   },
   sources_are_clean() {
     for (const name of ["clicker.js", "clicker-view.js", "clicker-crowd.js", "clicker-firms.js"]) {

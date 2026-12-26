@@ -7,7 +7,7 @@ import { dice } from "./match.js";
 export const SHAPE = {
   v: [1, 1, true], at: [0, 1e14, true], runs: [0, 1e6, true], sum: [0, 1e30], money: [0, 1e30],   // Fassung, wann gespeichert (Millisekunden), Insolvenzen, je verdient, Pfand
   firm: [1, 13, true], part: [0, 1], time: [0, 1e9], first: [0, 1e9], scene: [0, 12, true], auto: [0, 1, true], mails: [0, 1e9, true],   // welche Firma, wie viel davon schon weg ist, gespielte Sekunden in dieser Runde, und wie viele es beim ersten Durchspielen waren, gezeigte Szenen, Prokurist an, echter Spam
-  soup: [0, 9, true],   // so viele Buchstaben schwimmen in Omas Suppe
+  soup: [0, 9, true], vow: [0, 4, true], vows: [0, 15, true],   // so viele Buchstaben schwimmen in Omas Suppe, die Auflage, die gerade gilt, und welche schon erfüllt sind, je ein Bit, siehe VOWS
   ready: [0, 220, false, 3], pact: [0, 8, true, 3],   // so lange ruhen die Zauber noch, und welche Vereinbarungen gelten, siehe PACTS (0: noch keine)
   staff: [0, 1000, true, 13], tier: [0, 4, true, 13], extra: [0, 1, true, 17],   // Helfer je Sorte, ihre Ausbaustufe, sonstige Ausbauten
 };
@@ -47,6 +47,11 @@ export const SPELLS = ["IDLE", "EXPUNGE", "SEARCH"], REST = [200, 200, 220];   /
  * home: Weggehen bringt den vollen Ertrag, und Zauber ruhen kürzer. messy: Der Trümmerhaufen bringt mehr und hält länger. party: Ereignisse und Schikanen bringen mehr. */
 export const PACTS = ["grans", "fresh", "bulk", "hand", "front", "home", "messy", "party"], MEET = 3;
 const GRANS = [.003, 100], FRESH = 1.4, BULK = .65, HAND = 1.7, FRONT = .4, HOMELY = .4, MESSY = .45, PARTIES = 2.5;   // so gewählt, dass jede beim mittleren Testspieler ungefähr gleich viel Zeit spart
+/** Auflagen des Insolvenzverwalters: Ab der zweiten Insolvenz darf man auf etwas verzichten, bis alle zwölf Firmen weg sind. Danach gibt es davon für immer mehr.
+ * power: keine Maschinen. hands: Nur Einkaufen zählt, keine eigenen Klicks, keine Zauber, keine goldenen Schlagzeilen. scarce: Jeder weitere Helfer einer Sorte wird schneller teurer. bare: keine sonstigen Ausbauten. */
+export const VOWS = ["hands", "power", "scarce", "bare"], CREW = 10;   // CREW: so viele bringt jede Sorte mit, wenn „scarce“ erfüllt ist
+const PAID = { power: 3, hands: 3, bare: .5 }, RESTED = .6, SCARCE = 1.25;
+export const PLUG = ["shred", "bots", "cloud", "data"];   // was einen Stecker hat
 /** Buchstabensuppe: Praktikanten tragen den Titel des Spiels Buchstabe für Buchstabe zu Oma. So viele gehen hinein, um so viel wird mit jedem alles schneller, und so viele Sekunden Ertrag ist ein erwischter Dieb wert */
 export const SOUP = 9;
 const SPOON = .02, FOUND = 25;
@@ -84,6 +89,16 @@ export class Works {
     const left = PACTS.filter((_, i) => !pact.includes(i + 1)), random = dice(1 + meeting + this.runs * 3 + this.stars * 1000), [first] = left.splice(Math.floor(random() * left.length), 1);
     return [first, left[Math.floor(random() * left.length)]];
   }
+  /** Gilt diese Auflage gerade? */
+  sworn(name) { return this.vow > 0 && VOWS[this.vow - 1] === name; }
+  /** So viel mal so viel bringt eine erfüllte Auflage für immer, ohne sie 1 */
+  paid(name) { return this.did(name) ? PAID[name] : 1; }
+  /** Ist diese Auflage schon erfüllt? */
+  did(name) { return Boolean(this.vows >> VOWS.indexOf(name) & 1); }
+  /** Zwei Auflagen zur Wahl für das nächste Leben, die leichten zuerst */
+  get terms() { return this.won && this.runs ? VOWS.filter(name => !this.did(name)).slice(0, 2) : []; }
+  /** So viele passen von dieser Sorte noch ins Haus */
+  room(i) { return this.sworn("power") && PLUG.includes(STAFF[i]) ? 0 : 1000 - this.staff[i]; }
   agreed(name) { return this.pact.includes(PACTS.indexOf(name) + 1); }
   vote(i) {
     const { meeting, agenda } = this, what = agenda[i];
@@ -101,6 +116,8 @@ export class Works {
   /** Alle zwölf sind pleite, jetzt läuft der Betrieb zum Spaß */
   get won() { return this.firm > LAST; }
   get sale() { return this.firm === LAST; }
+  /** Geht dieser Zauber hier überhaupt? */
+  able(spell) { return this.has(spell) && !this.sworn("hands"); }
   has(what) { return this.firm >= SINCE[what] || this.runs > 0; }
   get many() { return this.staff.reduce((sum, n) => sum + n, 0); }
   /** Wie viele sonstige Ausbauten dieser Art stehen */
@@ -114,15 +131,18 @@ export class Works {
   /** Bei der Bank schwanken die Preise, im Palast fallen sie, solange niemand kauft, und der Zoll nimmt von der häufigsten Sorte doppelt */
   get course() { return (this.is("course") ? 1.5 ** Math.sin(this.clock * .3) : 1) * (this.is("sale") ? 1.3 * Math.max(.45, .97 ** (this.clock - this.bought)) : 1) * (this.agreed("bulk") ? BULK : 1); }
   get top() { return this.staff.reduce((top, n, i) => n > this.staff[top] ? i : top, 0); }
+  /** Um so viel teurer wird jeder weitere */
+  get more() { return this.sworn("scarce") ? SCARCE : MORE; }
   /** Was so viele Stück auf einmal kosten */
-  price(i, many = 1) { return Math.ceil(COST(i) * MORE ** this.staff[i] * (MORE ** many - 1) / (MORE - 1) * this.course * (this.is("toll") && this.top === i ? 2 : 1)); }
+  price(i, many = 1) { const { more } = this; return Math.ceil(COST(i) * more ** this.staff[i] * (more ** many - 1) / (more - 1) * this.course * (this.is("toll") && this.top === i ? 2 : 1)); }
   /** So viele gehen sich gerade aus */
-  most(i) { return Math.max(0, Math.min(1000 - this.staff[i], Math.floor(Math.log(1 + this.money / this.price(i) * (MORE - 1)) / Math.log(MORE) + 1e-9))); }
+  most(i) { return Math.max(0, Math.min(this.room(i), Math.floor(Math.log(1 + this.money / this.price(i) * (this.more - 1)) / Math.log(this.more) + 1e-9))); }
   /** Was eine Sorte je Sekunde schafft, ohne Hausregeln, die mehrere Sorten betreffen */
   strength(i) {
     if (!this.staff[i]) return 0;
     let rate = this.staff[i] * RATE(i) * 2 ** this.tier[i] * this.bonus;
     if (this.is(STAFF[i])) rate *= 3;
+    if (PLUG.includes(STAFF[i])) rate *= this.paid("power");
     if (this.is("pyramid") && i) rate *= 1 + Math.min(1, this.staff[i - 1] / 50);
     if (this.is("week") && this.today === i) rate *= 4;
     if (this.known - 1 === i && this.agreed("fresh")) rate *= FRESH;
@@ -140,7 +160,7 @@ export class Works {
   /** Ein Biss des Maskottchens */
   get lap() { return (this.bonus + BITE * this.work) * (this.agreed("hand") ? HAND : 1); }
   /** Ein eigener Klick */
-  get hand() { return (this.bonus + SHARE * this.work) * (1 + .1 * this.grown("fork")) * (this.agreed("hand") ? HAND : 1); }
+  get hand() { return this.sworn("hands") ? 0 : this.paid("hands") * (this.bonus + SHARE * this.work) * (1 + .1 * this.grown("fork")) * (this.agreed("hand") ? HAND : 1); }
   get self() { return 1 + this.grown("self"); }
   /** Eine Ladung der Leihgaben, auf eine Sekunde gerechnet */
   get lent() { return this.bonus + .02 * this.work; }
@@ -154,14 +174,14 @@ export class Works {
   get offers() {
     const all = [];
     for (let i = 0; i < this.known; i++) if (this.tier[i] < TIERS.length && this.staff[i] >= TIERS[this.tier[i]]) all.push({ id: STAFF[i] + this.tier[i], kind: "staff", of: i, level: this.tier[i] + 1, price: this.price(i) * TRIPLE });
-    EXTRA.forEach(([kind, level, since], i) => { if (!this.extra[i] && (this.firm >= since) && this.grown(kind) === level - 1) all.push({ id: kind + level, kind, of: i, level, price: Math.ceil(COST(since) * DEAR[kind] * (since === 1 ? .2 : 1) * (this.agreed("bulk") ? BULK : 1)) }); });
-    for (const one of all) one.price = Math.ceil(one.price * Math.max(STALE, .984 ** Math.max(0, this.clock - (this.shown[one.id] ??= this.clock) - 20)));
+    EXTRA.forEach(([kind, level, since], i) => { if (!this.extra[i] && this.firm >= since && this.grown(kind) === level - 1 && !this.sworn("bare") && !(kind === "fork" && this.sworn("hands"))) all.push({ id: kind + level, kind, of: i, level, price: Math.ceil(COST(since) * DEAR[kind] * (since === 1 ? .2 : 1) * (this.agreed("bulk") ? BULK : 1)) }); });
+    for (const one of all) one.price = Math.ceil(one.price * this.paid("bare") * Math.max(STALE, .984 ** Math.max(0, this.clock - (this.shown[one.id] ??= this.clock) - 20)));
     return all.sort((a, b) => a.price - b.price);
   }
   /** Was sich am schnellsten lohnt -> [Wartezeit bis es sich bezahlt gemacht hat, Preis, kaufen], das Beste zuerst. Daran hält sich der Prokurist. */
   get advice() {
     const { flow, known, offers } = this, all = [], add = (more, price, act) => all.push([price / Math.max(1e-9, more) + Math.max(0, price - this.money) / flow, price, act]);
-    for (let i = 0; i < known; i++) { const price = this.price(i); this.staff[i]++; const more = this.flow - flow; this.staff[i]--; add(more, price, () => this.buy(i)); }
+    for (let i = 0; i < known; i++) if (this.room(i) > 0) { const price = this.price(i); this.staff[i]++; const more = this.flow - flow; this.staff[i]--; add(more, price, () => this.buy(i)); }
     for (const one of offers) add(one.kind === "staff" ? this.rates[one.of] * 1.1 : flow * { fork: .02, self: .08, gold: .03, all: ALL - 1 }[one.kind], one.price, () => this.build(one.id));
     return all.sort((a, b) => a[0] - b[0]);
   }
@@ -178,10 +198,11 @@ export class Works {
     if (!this.won) this.time = Math.min(1e9, this.time + dt);
     for (const name of ["turbo", "idle", "leak", "coast", "frenzy", "rested"]) this[name] = Math.max(0, this[name] - dt);
     if (!this.ready) this.ready = [0, 0, 0];
-    this.ready = this.ready.map((left, i) => { if (left > 0 && left <= dt && this.has(SPELLS[i])) this.tell("ready", { spell: SPELLS[i] }); return Math.max(0, left - dt); });
+    this.ready = this.ready.map((left, i) => { if (left > 0 && left <= dt && this.able(SPELLS[i])) this.tell("ready", { spell: SPELLS[i] }); return Math.max(0, left - dt); });
     this.move(dt);
     this.fly(dt);
     this.learn();
+    if (this.did("scarce")) for (let i = 0; i < this.known; i++) if (!this.staff[i]) this.staff[i] = Math.min(CREW, this.room(i));
     this.heap = Math.max(0, this.heap - (this.agreed("messy") ? .01 : .02) * dt);
     const { boost } = this;
     this.earn(this.work * boost * dt);
@@ -221,18 +242,18 @@ export class Works {
     this.tell("fall", { firm, loot, strength });
     this.cash(loot);
     this.sum = Math.min(1e30, this.sum + loot);
-    if (firm === LAST) { if (!this.runs) this.first = this.time; this.tell("won"); }
+    if (firm === LAST) { if (!this.runs) this.first = this.time; if (this.vow) { this.vows |= 1 << this.vow - 1; this.tell("kept", { what: VOWS[this.vow - 1] }); } this.tell("won"); }
   }
   /** Der letzte Schlag gelingt immer */
   finish(strength) { if (this.waiting === "finale") this.fall(Math.max(0, Math.min(2, Math.floor(strength) || 0))); }
   /** Drei Sterne unter 55 Minuten, zwei unter 90. Es zählt nur Zeit, in der gespielt wird. */
   get medal() { return this.time < QUICK[1] ? 3 : this.time < QUICK[0] ? 2 : 1; }
   get score() { return Math.max(1000, Math.round((12000 * (Math.min(LAST, this.firm - 1) + (this.won ? 0 : this.done)) / LAST - this.time * .6) / 10) * 10); }
-  /** Von vorn, aber mit dauerhaft mehr Ertrag. Was je verdient wurde, bleibt stehen. */
-  bankrupt() {
+  /** Von vorn, aber mit dauerhaft mehr Ertrag. Was je verdient wurde, bleibt stehen. what: die Auflage für das nächste Leben, eine aus terms */
+  bankrupt(what = "") {
     if (!this.won) return false;
-    const { stars, calm, sum, runs, first, scene, mails } = this;
-    Object.assign(this, new Works({ saved: { v: 1, sum, runs: runs + 1, first, scene, mails, auto: runs ? this.auto : 1 }, stars, seed: Math.floor(this.random() * 1e9), calm }));
+    const { stars, calm, sum, runs, first, scene, mails, vows, terms } = this, vow = terms.includes(what) ? VOWS.indexOf(what) + 1 : 0;
+    Object.assign(this, new Works({ saved: { v: 1, sum, runs: runs + 1, first, scene, mails, vow, vows, auto: runs ? this.auto : 1 }, stars, seed: Math.floor(this.random() * 1e9), calm }));
     this.tell("bankrupt", { runs: this.runs });
     return true;
   }
@@ -256,11 +277,11 @@ export class Works {
   buy(i, many = 1) {
     if (!(i >= 0 && i < this.known)) return false;
     const n = many === Infinity ? this.most(i) : many, price = this.price(i, n), old = this.staff[i];
-    if (n < 1 || this.money < price || old + n > 1000) return false;
+    if (n < 1 || this.money < price || n > this.room(i)) return false;
     this.money -= price;
     this.staff[i] += n;
     this.bought = this.clock;
-    if (this.is("copies")) { this.copies += n; const free = Math.min(1000 - this.staff[i], Math.floor(this.copies / 5)); this.copies %= 5; if (free) { this.staff[i] += free; this.tell("copy", { who: i, free }); } }
+    if (this.is("copies")) { this.copies += n; const free = Math.min(this.room(i), Math.floor(this.copies / 5)); this.copies %= 5; if (free) { this.staff[i] += free; this.tell("copy", { who: i, free }); } }
     this.tell("buy", { who: i, from: old, to: this.staff[i] });
     return true;
   }
@@ -274,7 +295,7 @@ export class Works {
   }
   cast(spell) {
     const i = SPELLS.indexOf(spell);
-    if (i < 0 || this.waiting || !this.has(spell) || this.ready?.[i] > 0) return false;
+    if (i < 0 || this.waiting || !this.able(spell) || this.ready?.[i] > 0) return false;
     this.waiting = spell;
     return true;
   }
@@ -283,7 +304,7 @@ export class Works {
     const spell = this.waiting, i = SPELLS.indexOf(spell);
     if (i < 0) return;
     this.waiting = null;
-    this.ready[i] = REST[i] * (this.agreed("home") ? HOMELY : 1);
+    this.ready[i] = REST[i] * (this.did("hands") ? RESTED : 1) * (this.agreed("home") ? HOMELY : 1);
     this.tell("cast", { spell, strength });
     if (spell === "IDLE") this.idle = [8, 12, 16][strength];
     if (spell === "SEARCH") for (let n = 0; n < 1 + strength; n++) this.bait(false, n);
@@ -307,6 +328,7 @@ export class Works {
       if (one) { this.grab(one); return true; }
     }
     this.last = this.clock;
+    if (this.sworn("hands") && this.show?.way !== "rush") return false;
     if (!this.over(point, this.spot, BIG + 14)) return false;
     const spot = this.onLink, much = this.hand * this.boost * (spot ? 3 : 1);
     if (spot) { this.pile(.03); if (!auto) this.rave(); }
@@ -346,7 +368,7 @@ export class Works {
   spawn(kind, more) { const one = { id: ++this.ids, kind, age: 0, gone: false, n: Math.floor(this.random() * 1e6), ...more }; this.things.push(one); this.tell("spawn", { ...one, what: kind }); return one; }
   bait(fake, late = 0) { const way = this.random() < .5 ? 1 : -1, fast = this.calm ? 80 : 90 + this.random() * 25; this.spawn(fake ? "fake" : "gold", { x: way > 0 ? -130 - late * 280 : WIDE + 130 + late * 280, y: 116 + this.random() * 18, vx: way * fast, wide: 128, high: 40 }); }
   fly(dt) {
-    if (this.clock > this.nextGold) { this.bait(false); this.nextGold = this.clock + (21 + this.random() * 8) * (this.agreed("front") ? FRONT : 1) * (this.sale ? SALE[+(this.floor === FLOORS - 1)] : 1); }
+    if (this.clock > this.nextGold) { if (!this.sworn("hands")) this.bait(false); this.nextGold = this.clock + (21 + this.random() * 8) * (this.agreed("front") ? FRONT : 1) * (this.sale ? SALE[+(this.floor === FLOORS - 1)] : 1); }
     if (this.clock > this.nextFake) { if (this.has("fake")) this.bait(true); this.nextFake = this.clock + 60 + this.random() * 40; }
     if (this.clock > this.nextLetter && this.has("letter")) {
       const way = this.random() < .5 ? 1 : -1;
