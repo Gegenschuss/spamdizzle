@@ -118,6 +118,8 @@ export const MEMO = {
 export const LINES = {
   start: [t("Mein eigener Betrieb! Ich beiß schon mal an."), t("Klick, klick, haps. Du kaufst, ich kaue.")], back: [t("Da bist du ja. Ich hab schon mal ohne dich weitergegessen."), t("Der Betrieb lief. Ich auch, zweimal zum Kühlschrank.")],
   floor: [t("Eine Etage weniger. Schmeckte nach Teppich."), t("Mmh, Buchhaltung. Knusprig."), t("Der Aufzug hatte Gräten."), t("Die Personalabteilung war zäh. Wie immer.")], last: [t("Letzte Etage! Alle an die Gabeln!"), t("Gleich fällt sie um. Mund auf!")],
+  rise: [t("Tausendmal so viel Pfand! Das Huhn kostet jetzt leider auch tausendmal so viel."), t("Ich bin reich. Alle anderen auch, das ist das Problem."), t("Schon wieder drei Nullen. Oma zählt nicht mehr mit, Oma wiegt."), t("Die Preise haben zugenommen. Ich sage nichts. Ich auch.")],
+  sale: [t("Alles auf einmal? Endlich fragt mal jemand."), t("Mund auf, Augen zu. Das ist das Finale.")],
   gold: [t("Eine Schlagzeile! Die gehen direkt in die Hüfte."), t("Turbo! Mein Deckel klappert!")], fake: [t("Bäh, Werbung. Und jetzt läuft ein Abo."), t("Reingefallen. Da stand doch „Anzeige“ dran.")],
   soup: [t("Fehlt da oben nicht was?"), t("Oma, das war mein Name! Also, der vom Spiel."), t("Schmeckt nach Großbuchstaben.")], cooked: [t("Der ganze Titel ist aufgegessen. Er schmeckte nach Werbung.")],
   letter: [t("Halt, das war Omas Brief! Den isst man nicht."), t("Oma schreibt nie wieder. Bis Dienstag.")], post: [t("Post von Oma! Mit zehn Euro drin."), t("Der Brief ist durch. Oma hat Geld beigelegt.")],
@@ -129,14 +131,22 @@ export const BROKE = t("Alle Helfer, alles Pfand und alle Ausbauten sind weg. Da
 
 /** Zahlwörter: Was als Zahl nicht mehr auszuhalten ist, bekommt einen Namen. Je drei Nullen eine Stufe. */
 const WORDS = [t("Pfand"), t("Kilopfand"), t("Megapfand"), t("Gigapfand"), t("Terapfand"), t("Petapfand"), t("Exapfand"), t("Zettapfand"), t("Yottapfand"), t("Dosillionen Pfand"), t("Omillionen Pfand"), t("Rülpsillionen Pfand"), t("mal mehr Pfand, als es Dosen gibt")], LETTERS = ["", " k", " M", " G", " T", " P", " E", " Z", " Y", " Do", " Om", " Rü", " ∞"];
+let rise = 1;
+/** Inflation: Gerechnet wird wie immer, aber ab der neunten Firma steht überall tausendmal so viel, mit jeder Firma noch einmal. Nach einer Insolvenz eine Stufe mehr.
+ * Sonst sähe die besten Zahlwörter nie jemand. -> ob es gerade teurer geworden ist */
+export function inflate(firm, runs) {
+  const now = 1000 ** (Math.max(0, Math.min(LAST + 1, firm) - 8) + Math.min(1, runs)), more = now > rise;
+  rise = now;
+  return more;
+}
 /** Stufe und gerundete Zahl davor. Aus 999.999 wird 1 M, aus Unsinn 0. */
 function step(n) {
   if (!(n > 0)) return [0, 0];
   if (n < 9999.5) return [0, Math.floor(n + 1e-6)];
-  const top = WORDS.length - 1, i = Math.min(top, Math.floor(Math.log10(n) / 3 + 1e-9)), m = Number((Math.min(n, 1e39) / 1000 ** i).toPrecision(3));
+  const top = WORDS.length - 1, i = Math.min(top, Math.floor(Math.log10(n) / 3 + 1e-9)), m = Number((Math.min(n, 1e45) / 1000 ** i).toPrecision(3));
   return m >= 1000 && i < top ? [i + 1, m / 1000] : [i, m];
 }
-export const digits = n => number.format(step(n)[1]), short = n => digits(n) + LETTERS[step(n)[0]], unit = n => WORDS[step(n)[0]];
+export const digits = n => number.format(step(n * rise)[1]), short = n => digits(n) + LETTERS[step(n * rise)[0]], unit = n => WORDS[step(n * rise)[0]], count = n => number.format(step(n)[1]) + LETTERS[step(n)[0]];   // count: für alles, was kein Geld ist
 
 /** Die i-te Firma (1 bis 13), nach so vielen Insolvenzen: Kulisse, Name, worum es geht, Bild */
 export function firmOf(i, runs = 0) {

@@ -172,12 +172,12 @@ const TESTS = {
       assert.ok(!w.dull || w.dull.until > w.clock); assert.ok(!w.block || w.block.until > w.clock, trick);
     }
   },
-  big_events() {   // zweimal je Firma, nie neben einer Schikane, und wer nur zusieht, verliert nichts
+  big_events() {   // zweimal je Firma, in der letzten auf jeder Etage, nie neben einer Schikane, und wer nur zusieht, verliert nichts
     const seen = {}, idle = works({ firms: LAST, watch: (w, events) => {
       assert.ok(!w.show || !w.block && !w.memo);
       for (const { kind, name, won, much } of events) { if (kind === "show") (seen[w.firm] ??= []).push(name); if (kind === "shown") assert.ok(!won && much === 0); }
     } });
-    assert.deepEqual(Object.keys(seen).map(Number), Object.keys(SHOWS).map(name => FIRMS.findIndex(([one]) => one === name) + 1)); assert.ok(Object.values(seen).every(names => names.length <= 2 && names.every(name => name === names[0])), JSON.stringify(seen));
+    assert.deepEqual(Object.keys(seen).map(Number), Object.keys(SHOWS).map(name => FIRMS.findIndex(([one]) => one === name) + 1)); assert.ok(Object.values(seen).every((names, i, { length }) => names.length <= (i === length - 1 ? FLOORS - 1 : 2) && names.every(name => name === names[0])), JSON.stringify(seen));
     assert.ok(Object.values(seen).filter(names => names.length === 2).length >= 5, JSON.stringify(seen)); assert.ok(!("show" in idle.w.save(1)) && !("due" in idle.w.save(1)));
     for (const name of Object.keys(SHOWS)) for (const eager of [true, false]) {
       const firm = FIRMS.findIndex(([one]) => one === name) + 1, w = middle({ firm, part: .3 }), all = []; w.due = true; w.nextMemo = 1e9; w.at = [...HOME];
@@ -239,11 +239,18 @@ const TESTS = {
 
   // --- Auf der Bühne ---
   async numbers_never_nan() {
-    const { firms: { digits, short, unit } } = await open();
+    const { firms: { count, digits, inflate, short, unit } } = await open();
     for (const junk of [NaN, undefined, null, -5, -Infinity, "x", 0]) { assert.equal(digits(junk), "0"); assert.equal(short(junk), "0"); }
     for (let e = -2; e < 40; e += .01) { const text = short(10 ** e) + unit(10 ** e); assert.ok(!/NaN|undefined|∞.*∞|1\.000 [kMGTPEZY]|Infinity/.test(text), `1e${e.toFixed(2)}: ${text}`); }
     assert.ok(short(Infinity) && unit(Infinity)); assert.equal(short(999999), "1 M"); assert.equal(short(9999), "9.999");
     for (const n of [1e21, 1e24, 1e27, 1e30, 1e33]) assert.ok(short(n).length < 8 && unit(n));
+    // Inflation: nur die Anzeige, ab der neunten Firma je eine Stufe, nach einer Insolvenz eine mehr
+    assert.deepEqual([inflate(8, 0), short(5)], [false, "5"]);
+    assert.deepEqual([inflate(9, 0), short(5), count(5), inflate(9, 0)], [true, "5.000", "5", false]);
+    inflate(LAST, 0); assert.match(unit(FIRMS[LAST - 1][1]), /Dosillionen/);
+    inflate(LAST + 1, 0); assert.match(unit(FIRMS[LAST][1]), /Rülpsillionen/);
+    inflate(LAST + 1, 7); assert.match(short(FIRMS[LAST][1]), /^1 ∞$/); assert.ok(short(FIRMS[LAST][1] * 40).length < 8);
+    assert.deepEqual([inflate(1, 0), short(5)], [false, "5"]);
   },
   async first_visit() {
     const v = await visit();

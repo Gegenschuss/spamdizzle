@@ -3,12 +3,18 @@
 import { ART, BOWL, CREAM, INK, LETTER, paint, sheet } from "./art.js";
 import { FLOORS, HIGH, HOME, LAST, PACTS, PERKS, SHOWS, SINCE, SOUP, SPELLS, STAFF, STARS, TIERS, WIDE, Works } from "./clicker.js";
 import { Crowd, FLOOR } from "./clicker-crowd.js";
-import { ALL, AWAY, BROKE, BUILT, EFFECT, FAKES, GEAR, GIFT, GOLD, GOLDEN, LINES, MEMO, MISSED, NEWS, PACT, PARTY, PERK, PLEAS, SIGNS, TIN, TROUPE, WHITE, WOOD, digits, firmOf, portrait, ruleOf, short, unit } from "./clicker-firms.js";
+import { ALL, AWAY, BROKE, BUILT, EFFECT, FAKES, GEAR, GIFT, GOLD, GOLDEN, LINES, MEMO, MISSED, NEWS, PACT, PARTY, PERK, PLEAS, SIGNS, TIN, TROUPE, WHITE, WOOD, count, digits, firmOf, inflate, portrait, ruleOf, short, unit } from "./clicker-firms.js";
 import { el, number, plural, t } from "./core.js";
 import { dice } from "./match.js";
 
 export { sane } from "./clicker.js";
 export { brief } from "./clicker-firms.js";
+
+/** Was der Mailserver nebenan im Terminal dazu sagt */
+const LOG = {
+  floor: () => "* 452 4.3.1 Insufficient system storage", gold: () => "X-Spam-Level: ************", fake: () => "* 550 5.7.1 Unsubscribe failed. Welcome to Premium", letter: () => "* 554 5.6.0 Personal mail damaged",
+  caught: () => "* 250 2.0.0 Letter recovered", show: () => "* 421 4.7.0 Too many connections", bankrupt: () => "* 410 Gone", fall: name => `* 221 2.0.0 "${name}" closing connection`,
+};
 const HAPPY = "#7fe0a8", OUCH = "#ff8fa8", TAR = "#5a4a5e", LAWN = "#7fce8a", ROAD = 420, BAR = 527;
 const KEYS = "1234567890opl", CASTS = { IDLE: "i", EXPUNGE: "e", SEARCH: "f" }, AMOUNTS = [1, 10, Infinity];
 const NAP = 5, CARD = 120, STORE = 2, THINK = 30, END = 3.6;   // ab so vielen Sekunden zählt ein verdeckter Tab als Abwesenheit, ab so vielen gibt es dazu eine Karte, so oft wird gespeichert, so lange dauert die Bedenkzeit der Betriebsversammlung und so lange der Schluss
@@ -84,6 +90,8 @@ export async function play(stage, k, g) {
   async function enter(mine = ++drawing) {
     const { firm, runs } = w, ready = soon?.key === firm + "/" + runs ? soon.made : draft(firm);
     me = firmOf(firm, runs);
+    const up = inflate(firm, runs);
+    dearer = firm > 8 && (up || dearer);
     canvas.setAttribute("aria-label", t("{0}: anklicken oder die Leertaste halten", me.name));
     backdrop = el("canvas", { width: canvas.width, height: canvas.height });
     const c = backdrop.getContext("2d"); c.scale(scale, scale); scenery(c, me.look, firm * 13 + 5);
@@ -96,6 +104,7 @@ export async function play(stage, k, g) {
   // --- Was fliegt und leuchtet ---
   let words = [], clock = 0, shake = 0, squash = 0, stab = 0, mouth = 0, glad = 0, sad = 0, shown = 0, chatter = -9, told = "", memoOff = 0, later = null, keyed = false, numberAt = 0, heardAt = 0, boomAt = 0, pushed = null, rain = 0, slow = 16, amount = 1;
   let loot = "";   // der Buchstabe, der gerade weggetragen wird
+  let dearer = false;   // eben ist alles tausendmal so teuer geworden
   let slide = 1, gone = 0, halt = 0, stored = 0, finished = false, left = false, vote = null;   // wie weit die Firma hereingerutscht ist, wie lange noch Trümmer statt Firma, wie viele Karten und Szenen offen sind
   const say = (kind, sure = false) => { if (!sure && clock - chatter < 7) return; chatter = clock; g.say(g.some(LINES[kind])); };
   /** Viele kleine Treffer klingen wie einer, höchstens zwölf je Sekunde */
@@ -128,10 +137,11 @@ export async function play(stage, k, g) {
   const titleOf = ({ kind, of, level }) => BUILT[kind === "staff" ? STAFF[of] : kind][level - 1] ?? ALL, effectOf = ({ kind, of }) => EFFECT[kind].replace("{0}", kind === "staff" ? GEAR[STAFF[of]][0] : ""), signOf = ({ kind, of }) => kind === "staff" ? GEAR[STAFF[of]][2] : kind === "fork" ? GEAR.fork[2] : SIGNS[kind];
   function heard(events) {
     for (const { kind, ...one } of events) {
+      if (LOG[kind]) g.log?.(LOG[kind](me?.name), kind === "fall" ? "good" : "");
       if (kind === "bite") { squash = stab = 1; crowd.stab([one.x, one.y], 1 + 2 * w.grown("fork"), one.spot); if (clock > numberAt) { numberAt = clock + .26; word(one.x + rand(-95, 95), one.y - rand(30, 70), "+" + short(one.much), one.spot ? { size: 34, fill: GOLD } : { size: 22 }); } if (one.spot) noise.pick(); else knock(.3); }
       if (kind === "lick") { mouth = .2; if (!calm || Math.random() < .3) crowd.shoot("fork", 126, FLOOR - 92, [w.spot[0] + rand(-70, 70), w.spot[1] + rand(-20, 100)], .34, 30, 5); }
       if (kind === "gift") { crowd.gift(one.name); if (one.name === "viking") word(w.spot[0] + rand(-50, 50), w.spot[1] + rand(10, 70), t("DOSE!"), { size: 46, fill: OUCH, rise: 0, stamp: true }); else word(one.name === "cannon" ? 540 : 470, FLOOR - 96, "+" + short(one.much), { size: 24, fill: GOLD }); if (one.name !== "three") noise.boom(.4); }
-      if (kind === "floor") { shake = calm ? 0 : 1; crowd.crash(16 + 80 * crowd.wild); noise.boom(.6); noise.star(Math.min(3, one.floor)); word(HOME[0], 250, one.last ? w.last_ ? t("Letzte Etage: ×2!") : t("Letzte Etage!") : t("Etage leer!"), { size: 46, fill: GOLD, long: 1.1 }); say(one.last ? "last" : "floor"); if (one.last && !w.memo && !w.block) note(MEMO.last); }
+      if (kind === "floor") { shake = calm ? 0 : 1; crowd.crash(16 + 80 * crowd.wild); noise.boom(.6); noise.star(Math.min(3, one.floor)); word(HOME[0], 250, one.last ? w.sale ? t("Alles muss rein!") : w.last_ ? t("Letzte Etage: ×2!") : t("Letzte Etage!") : t("Etage leer!"), { size: 46, fill: GOLD, long: 1.1 }); say(one.last ? w.sale ? "sale" : "last" : "floor", one.last && w.sale); if (one.last && !w.memo && !w.block) note(MEMO.last); }
       if (kind === "buy") hired(one);
       if (kind === "copy") word(WIDE / 2, 400, t("{0} gratis dazu", one.free), { size: 28, fill: HAPPY });
       if (kind === "build") { one.kind = one.what; noise.magic(); glad = 1; crowd.glitter(WIDE / 2, 380, 30, 1.2); word(WIDE / 2, 376, titleOf(one), { size: 36, fill: GOLD, long: 1.6, rise: 30 }); word(WIDE / 2, 410, effectOf(one), { size: 24, long: 1.6, rise: 30 }); }
@@ -459,7 +469,7 @@ export async function play(stage, k, g) {
     write(w.won ? "✓" : `${w.firm}/${LAST}`, 558, 43, 22, WHITE, .5, 54);
     w.pact.forEach((one, i) => { if (one) { const name = PACTS[one - 1]; ctx.drawImage(picture("pact" + name, 40, PACT[name][2]), 562, 124 + i * 36, 30, 30); } });
     if (w.soup) { ctx.drawImage(picture("bowl", 40, BOWL), 562, 232, 30, 30); write(String(w.soup), 577, 266, 17, CREAM); }
-    if (w.mails) { ctx.drawImage(picture("tin", 34, [["M20 20H80V84H20Z", GOLD], ...TIN.slice(1)]), 562, 84, 34, 34); write(short(w.mails), 562, 102, 20, GOLD, 1, 90); }
+    if (w.mails) { ctx.drawImage(picture("tin", 34, [["M20 20H80V84H20Z", GOLD], ...TIN.slice(1)]), 562, 84, 34, 34); write(count(w.mails), 562, 102, 20, GOLD, 1, 90); }
     const now = !gone && slide > .9 && status();
     if (now) { ctx.fillStyle = "#3b0a18dd"; ctx.fillRect(0, BAR - 15, WIDE, 30); const size = Math.min(26, 19 * small); ctx.font = `600 ${size}px Barlow, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = now[1]; ctx.fillText(now[0], WIDE / 2, BAR + 1, WIDE - 16); }
   }
@@ -535,6 +545,8 @@ export async function play(stage, k, g) {
       const fresh = w.runs ? [] : Object.keys(NEWS).filter(key => SINCE[key] === w.firm).map(key => NEWS[key]);
       note(me.how, 6, me.name);
       queue.push(...fresh);
+      if (dearer) { dearer = false; noise.cash(); word(WIDE / 2, 300, t("Inflation!"), { size: 64, fill: GOLD, long: 2, rise: 20 }); word(WIDE / 2, 356, t("Alles mal tausend!"), { size: 34, fill: CREAM, long: 2, rise: 20 }); say("rise", true); }
+      if (w.sale) { queue.push(t("Räumungsverkauf im Hintern! Schlagzeilen im Dutzend, und auf jeder Etage ist etwas los.")); }
     };
     const queue = [], feed = n => {
       const { took, much } = w.feed(n);

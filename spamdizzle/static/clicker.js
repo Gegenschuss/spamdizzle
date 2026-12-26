@@ -31,8 +31,9 @@ export const GIFTS = { cannon: 9, viking: 14, three: 21 };
 export const EXTRA = [["fork", 1, 1], ["fork", 2, 4], ["fork", 3, 7], ["fork", 4, 10], ["self", 1, 2], ["self", 2, 5], ["self", 3, 9], ["gold", 1, 3], ["gold", 2, 8], ["all", 1, 2], ["all", 2, 3], ["all", 3, 5], ["all", 4, 6], ["all", 5, 8], ["all", 6, 9], ["all", 7, 11], ["all", 8, 12]];
 const DEAR = { fork: 5, self: 8, gold: 10, all: 14 }, ALL = 1.2, STALE = .15;   // so viele Stück der neuesten Sorte kostet das, so viel bringt jeder „all“, und auf so viel fällt der Preis eines Ladenhüters
 /** Die zwölf Firmen: Name, was sie aushalten, Hausregel. Der Name einer Sorte heißt, dass die hier dreimal so viel schafft. 4, 8 und 12 sind Endgegner. Danach kommt nur noch das Gericht. */
-export const FIRMS = [["box", 6e4, ""], ["boss", 3.4e6, "oma"], ["customs", 3e7, "toll"], ["return", 4e8, "shred"], ["support", 5.9e9, "call"], ["bank", 2.8e10, "course"], ["pyramid", 4.3e11, "pyramid"], ["calendar", 3.2e12, "week"], ["giant", 2.1e13, "memory"], ["copier", 5.9e13, "copies"], ["palace", 3.2e14, "sale"], ["rear", 2.4e15, "hole"], ["court", 1e18, ""]];
+export const FIRMS = [["box", 6e4, ""], ["boss", 3.4e6, "oma"], ["customs", 3e7, "toll"], ["return", 4e8, "shred"], ["support", 5.9e9, "call"], ["bank", 2.8e10, "course"], ["pyramid", 4.3e11, "pyramid"], ["calendar", 3.2e12, "week"], ["giant", 2.1e13, "memory"], ["copier", 5.9e13, "copies"], ["palace", 3.2e14, "sale"], ["rear", 4.5e15, "hole"], ["court", 1e18, ""]];
 export const FLOORS = 5, BOSS = 4, LAST = 12;
+const SALE = [.5, .12];   // Räumungsverkauf in der letzten Firma: So viel schneller kommen die Schlagzeilen, erst überall, dann auf der letzten Etage
 /** In wie vielen Sekunden es zwei und drei Sterne gibt, und bei wie vielen Kalorien sie deshalb am Balken stehen */
 const QUICK = [5400, 3300], worth = seconds => 12000 - seconds * .6;
 export const STARS = QUICK.map(worth);
@@ -99,6 +100,7 @@ export class Works {
   get floor() { return Math.min(FLOORS - 1, Math.floor(this.done * FLOORS)); }
   /** Alle zwölf sind pleite, jetzt läuft der Betrieb zum Spaß */
   get won() { return this.firm > LAST; }
+  get sale() { return this.firm === LAST; }
   has(what) { return this.firm >= SINCE[what] || this.runs > 0; }
   get many() { return this.staff.reduce((sum, n) => sum + n, 0); }
   /** Wie viele sonstige Ausbauten dieser Art stehen */
@@ -203,7 +205,7 @@ export class Works {
     this.sum = Math.min(1e30, this.sum + much);
     const { floor } = this;
     this.eaten += much;
-    if (this.eaten < this.whole) { if (this.floor > floor && SHOWN.includes(this.floor)) this.due = true; if (this.floor > floor) this.tell("floor", { floor: this.floor, last: this.floor === FLOORS - 1 }); return; }
+    if (this.eaten < this.whole) { if (this.floor > floor && (this.sale || SHOWN.includes(this.floor))) this.due = true; if (this.floor > floor) this.tell("floor", { floor: this.floor, last: this.floor === FLOORS - 1 }); return; }
     if (this.boss) { this.eaten = this.whole; this.waiting = "finale"; this.tell("finale"); } else this.fall(1);
   }
   /** Eine Firma ist pleite, die nächste rutscht nach. strength 0 bis 2 bestimmt nur, wie laut es wird. */
@@ -344,7 +346,7 @@ export class Works {
   spawn(kind, more) { const one = { id: ++this.ids, kind, age: 0, gone: false, n: Math.floor(this.random() * 1e6), ...more }; this.things.push(one); this.tell("spawn", { ...one, what: kind }); return one; }
   bait(fake, late = 0) { const way = this.random() < .5 ? 1 : -1, fast = this.calm ? 80 : 90 + this.random() * 25; this.spawn(fake ? "fake" : "gold", { x: way > 0 ? -130 - late * 280 : WIDE + 130 + late * 280, y: 116 + this.random() * 18, vx: way * fast, wide: 128, high: 40 }); }
   fly(dt) {
-    if (this.clock > this.nextGold) { this.bait(false); this.nextGold = this.clock + (21 + this.random() * 8) * (this.agreed("front") ? FRONT : 1); }
+    if (this.clock > this.nextGold) { this.bait(false); this.nextGold = this.clock + (21 + this.random() * 8) * (this.agreed("front") ? FRONT : 1) * (this.sale ? SALE[+(this.floor === FLOORS - 1)] : 1); }
     if (this.clock > this.nextFake) { if (this.has("fake")) this.bait(true); this.nextFake = this.clock + 60 + this.random() * 40; }
     if (this.clock > this.nextLetter && this.has("letter")) {
       const way = this.random() < .5 ? 1 : -1;
