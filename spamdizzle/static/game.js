@@ -116,7 +116,7 @@ const goods = () => { const all = [...known(skill()), ...[1, 2].filter(c => save
 /** Wie viel wovon: Jedem Spiel geht etwas anderes aus */
 const AMOUNT = { "": n => plural(n, "Zug", "Züge"), cannon: n => plural(n, "Klops", "Klopse"), belt: n => plural(n, "Sekunde", "Sekunden") }, amount = n => AMOUNT[run.other](n);
 /** So viele Züge aus dem Vorrat kostet eine Hilfe. Bei Dreierlei sind es dieselben Züge, sonst run.per Klopse oder Sekunden. */
-const CALM = 1800, BLOW = 350, HELPING = 5, exchange = moves => run.other ? Math.max(1, Math.round(moves / HELPING * run.per)) : moves;
+const CALM = 1800, BLOW = 450, HELPING = 5, exchange = moves => run.other ? Math.max(1, Math.round(moves / HELPING * run.per)) : moves;
 let saved = null, match = null, run = null, generous = true, bored = 0;   // run: alles, was gerade zu sehen ist
 const spare = { level: 1, chapter: -1, ways: [0, 0, 0, 0], told: [0, 0, 0, 0, 0], fails: [0, 0, 0, 0], endless: [0, 0, 0, 0], stars: "", mails: [], spells: { search: 0, move: 0, expunge: 0, store: 0, idle: 0, sort: 0 }, sound: true, music: true, moves: 0, counted: 0, spent: 0, day: 0, streak: 0, best: [], dish: [], open: false, plain: false,
   wins: 0, pig: 0, wheel: 0, season: 0, meat: 0, gold: false, lore: [], poems: [], firm: null, who: "", rev: 0, tin: 0 };   // von wins an gehört alles zum Jahrmarkt, siehe fair.js. lore: die Geheimnisse aus shell.js, poems: das Poesiealbum der Klopskanone, firm: der Betrieb aus dem Finale
@@ -556,12 +556,12 @@ function floating(text, x, y, size, color = "#fff", long = 900, wait = 0) {
 /** Zum Auftakt. Von drei Gleichen redet nur, wer sie auch sortiert. */
 const opener = () => quip(run.other ? SAYINGS.begin : SAYINGS.start);
 /** Ein Wort quer über das ganze Feld. aside: am oberen Rand und kleiner, weil darunter schon weitergespielt wird */
-function shout(text, color = "#ffd21f", aside = false) {
+function shout(text, color = "#ffd21f", aside = false, long = 1050) {
   if (run.other) locate();   // deren Bild kommt erst nach dem Start und wächst mit
   const x = run.left + run.cell * SIZE / 2, y = run.top + run.cell * SIZE * (aside ? .08 : .42), ctx = run.air || run.sky.getContext("2d");
   ctx.font = "100px Shrikhand, Barlow, sans-serif";
   const size = Math.min(run.cell * (aside ? .95 : 1.35), run.cell * SIZE * .92 / ctx.measureText(text).width * 100);
-  show(1050, (ctx, z) => {
+  show(long, (ctx, z) => {
     ctx.translate(x, y);
     ctx.rotate(-.07);
     const s = z < .25 ? over(z / .25) : 1 + Math.max(0, z - .75) * .8;
@@ -1211,6 +1211,8 @@ async function contest(here, last, more = {}) {
     return last ? -1 : 1;
   }
 }
+/** Kündigt das Minispiel zum Schluss an und ist weg, bevor dessen Ansage kommt */
+const announce = () => { shout(t("Letzter Schlag!"), "#ff5d73", false, BLOW + 100); noise.growl(); };
 /** Der letzte Schlag: Ist der Balken eines Endgegners leer, kommt vor der Feier sein eigenes Minispiel (micro-boss.js). Gelingt es, gibt
  * es Kalorien dazu. Misslingt es, rappelt er sich einmal mit einem kleinen Rest auf. Beim zweiten Mal, ohne Züge oder wenn etwas klemmt,
  * bleibt er so oder so liegen. Wer mittendrin geht, hat gewonnen, siehe leave. */
@@ -1218,8 +1220,7 @@ async function knockout() {
   if (saved.plain) return;
   const here = run, { boss } = match.goal, sure = Boolean(match.risen) || !match.moves;
   here.final = true;
-  shout(t("Letzter Schlag!"), "#ff5d73");
-  noise.growl();
+  announce();
   await rest(BLOW);
   const how = run === here ? await contest(here, { sure }) : null;
   if (run !== here) return;
@@ -1777,14 +1778,14 @@ const patience = () => t("Hier ging es schon schief, also wird jetzt für dich g
 function lay(n, { count: many, label, aims, per = 1 }) {
   run.per = per;
   run.lid.children[1].textContent = label;
-  if (aims) { run.aims.replaceChildren(...chips(aims.map(([name, shapes, left]) => ({ left, name, shapes, boss: brute(n) })))); drawMoves(many); }
+  if (aims) { run.aims.replaceChildren(...chips(aims.map(([name, shapes, left, text]) => ({ left, name, shapes, text, boss: brute(n) })))); drawMoves(many); }
 }
 /** Die Karte vor dem Finale. Gerechnet und gekauft wird im Spiel, hier steht nur, wie weit der Betrieb ist. */
 function premises(n, { how, aims, again }) {
   const c = course.MASH, { firm } = saved, over = course.done(saved, c), left = course.FIRMS - saved.ways[c], old = scene(n) && saved.told[c] >= course.place(n);
   run.few = 0;
   noise.music(saved.music, "map");
-  lay(n, { count: left, label: t("Firmen"), aims });
+  lay(n, { count: left, label: t("Firmen"), aims: aims.map(([name, shapes]) => [name, shapes, left, left ? undefined : "✓"]) });
   if (!firm && !over) return start();   // alles Nötige steht gleich auf der ersten Karte im Betrieb
   if (again && over) { run.bust = true; return start(); }
   card(el("h2", { textContent: over ? t("Dein Betrieb") : t("Firma {0} von {1}", number.format(course.place(n)), number.format(course.FIRMS)) }), over ? rating(stars(n)) : null, firm ? null : el("p", { textContent: how }), saved.endless[c] ? el("p", { className: "perk", textContent: t("Dein Rekord: {0}", course.record(c, saved.endless[c])) }) : null,
@@ -1915,11 +1916,11 @@ async function shift() {
     },
     /** sure: Diesmal bleibt der Endgegner auf jeden Fall liegen */
     finale: async ({ sure = false, level } = {}) => {
-      shout(t("Letzter Schlag!"), "#ff5d73");
-      noise.growl();
+      if (saved.plain) return 1;   // ohne Minispiele gibt es auch nichts anzukündigen
+      announce();
       Object.assign(here, { final: true, result: { won: true, stars: 1, spare: 0 } });   // Fenster zu heißt gewonnen, siehe book()
       await rest(BLOW);
-      const how = saved.plain || gone() ? 1 : await contest(here, { sure, level });
+      const how = gone() ? 1 : await contest(here, { sure, level });
       Object.assign(here, { final: false, result: null });
       return how === null ? 1 : Math.abs(how);
     },
@@ -1985,10 +1986,10 @@ async function business() {
       here.tray.querySelector(".arena")?.focus({ preventScroll: true });
     },
     finale: async () => {
-      shout(t("Letzter Schlag!"), "#ff5d73");
-      noise.growl();
+      if (saved.plain) return 1;
+      announce();
       await rest(BLOW);
-      const how = saved.plain || gone() ? 1 : await contest(here, { sure: true });
+      const how = gone() ? 1 : await contest(here, { sure: true });
       return how === null ? 1 : Math.abs(how);
     },
   }, halt.signal);
@@ -2235,7 +2236,7 @@ function lose(back = false) {
   if (course.dish(run.number)) return digest(run.number, false);
   const fails = course.fresh(saved, run.number) ? saved.fails[c] : 0, left = match ? goals().filter(({ left }) => left) : [...run.aims.children].map(chip => ({ left: Number(chip.dataset.left), name: chip.title, chip })).filter(({ left }) => left);
   const told = !match && run.reason, why = fault(), again = () => invite(run.number, true);   // told: Nachlegen gab es eben schon
-  card(el("h2", { textContent: t("Teller nicht leer") }), ...honours().map(badge), why ? el("p", { className: "why", textContent: why }) : null, left.length ? el("p", { textContent: t("Das ist übrig geblieben:") }) : null, el("ul", { className: "aims" }, ...match ? chips(left) : left.map(({ chip }) => chip.cloneNode(true))),
+  card(el("h2", { textContent: t("Teller nicht leer") }), ...honours().map(badge), why ? el("p", { className: "why", textContent: why }) : null, left.length ? el("p", { className: "leftover", textContent: t("Das ist übrig geblieben:") }) : null, el("ul", { className: "aims" }, ...match ? chips(left) : left.map(({ chip }) => chip.cloneNode(true))),
     saved.wins ? el("p", { className: "perk", textContent: t("Deine Siegesserie ({0}) ist in Gefahr!", number.format(saved.wins)) }) : null,
     button(t("Noch mal von vorn"), () => { if (fails === 3) fair.lives(g, again); else again(); }), match ? supplies() : null, told ? null : larder(),
     fails >= TIRED ? el("p", { className: "help", textContent: t("{0} Versuche, dasselbe Level. Nebenan gibt es zwei andere Spiele, die dich noch nicht kennen.", number.format(fails)) }) : null,

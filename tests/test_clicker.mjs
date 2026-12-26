@@ -306,6 +306,13 @@ const TESTS = {
     assert.ok(tile().classList.contains("clicker-first")); assert.match(document.querySelector(".clicker-memo").textContent, /^OmaKostet 12 Pfand\./);
     tile().click(); await run(300); assert.ok(!tile().classList.contains("clicker-first")); v.halt.abort(); await run(50); v.gone();
   },
+  /** Der erste Buchstabendieb wird erklärt */
+  async the_thief_is_explained() {
+    const v = await visit({ firm: { ...works({ firms: 8 }).w.save(Date.now()), firm: 9, runs: 0, scene: 12, soup: 0, part: .985 } }), said = [], memo = document.querySelector(".clicker-memo");
+    for (let i = 0; i < 1500 && !said.some(text => text.includes("Omas Suppe")); i++) { await run(100); if (!memo.hidden && said.at(-1) !== memo.textContent) said.push(memo.textContent); }
+    v.halt.abort(); await run(50); v.gone();
+    assert.match(said.at(-1), /^Gut zu wissenPraktikanten klauen Buchstaben/);
+  },
   /** Ab dem zweiten Leben hält der letzte Schlag nicht mehr auf, und von der Siegkarte geht es gleich zur Insolvenz */
   async later_lives_are_quicker() {
     const over = async runs => { const v = await visit({ firm: { ...middle({ runs }).save(Date.now()), firm: 12, part: .999999999, scene: 12, auto: 0 }, strength: 2 }); let waited = 0; while (!v.out && waited < 12000) { await run(100); waited += 100; } assert.ok(v.out?.won); v.gone(); return [v, waited]; };

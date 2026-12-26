@@ -104,6 +104,7 @@ export async function play(stage, k, g) {
   }
 
   // --- Was fliegt und leuchtet ---
+  const queue = [];   // was es noch zu erklären gibt
   let words = [], clock = 0, shake = 0, squash = 0, stab = 0, mouth = 0, glad = 0, sad = 0, shown = 0, chatter = -9, told = "", memoOff = 0, breath = 0, later = null, keyed = false, numberAt = 0, heardAt = 0, boomAt = 0, pushed = null, rain = 0, slow = 16, amount = 1;
   let loot = "";   // der Buchstabe, der gerade weggetragen wird
   let proud = "", light = false, opening = false, ready = 0, opened = 0, asideAt = 0, fade = END;   // die Auflage, die gerade erfüllt wurde. Ob die Firma sich noch vorstellen muss. Seit wann eine Karte offen ist
@@ -167,6 +168,7 @@ export async function play(stage, k, g) {
         if (one.won) { noise.cheer(2); glad = 2; crowd.glitter(WIDE / 2, 250, 70, 1.6); shake = calm ? 0 : .8; word(WIDE / 2, 230, t("Alle erwischt!"), { size: 52, fill: GOLD, long: 1.6, rise: 20 }); word(WIDE / 2, 288, "+" + short(one.much), { size: 34, fill: HAPPY, long: 1.6, rise: 20 }); }
         voice.textContent = words; if (one.won || one.got) note(words, 3, PARTY[one.name][0]);
       }
+      if (kind === "spawn" && one.what === "thief" && queue.includes(NEWS.soup) && memo.hidden && wall.hidden) note(queue.splice(queue.indexOf(NEWS.soup), 1)[0], 4.5, t("Gut zu wissen"));   // erklärt wird der Dieb, wenn er kommt, nicht danach
       if (kind === "spawn" && one.what !== "prop") { if (one.what === "thief") { loot = g.nibble?.(w.soup + 1) || "D"; noise.shuffle(); voice.textContent = t("Ein Praktikant klaut einen Buchstaben"); } else if (one.what === "letter") { noise.letter(false); voice.textContent = t("Omas Brief kommt, loslassen"); } else voice.textContent = one.what === "fake" ? t("Köder mit Sternchen: {0}", text(FAKES, one)) : t("Köder: {0}", text(GOLDEN, one)); }
       if (kind === "memo") { note(MEMO[one.trick].replace("{0}", GEAR[STAFF[one.who]][0]), 4); noise.letter(true); }
       if (kind === "strike") { noise.alarm(); memo.hidden = true; obstacle(one); }
@@ -582,7 +584,7 @@ export async function play(stage, k, g) {
       if (dearer) { dearer = false; noise.cash(); word(WIDE / 2, 300, t("Inflation!"), { size: 64, fill: GOLD, long: 2, rise: 20 }); word(WIDE / 2, 356, t("Alles mal tausend!"), { size: 34, fill: CREAM, long: 2, rise: 20 }); say("rise", true); }
       if (w.sale) { queue.push(t("Räumungsverkauf im Hintern! Schlagzeilen im Dutzend, und auf jeder Etage ist etwas los.")); }
     };
-    const queue = [], feed = n => {
+    const feed = n => {
       const { took, much } = w.feed(n);
       if (!took) return;
       noise.growl(); glad = 1.4; crowd.treat(Math.min(6, took)); word(WIDE / 2, 150, t("Echter Spam ×{0}: +{1}", took, short(much)), { size: 32, fill: HAPPY, long: 2 }); say("fed", true); prices();

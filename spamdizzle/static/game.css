@@ -115,6 +115,9 @@
 .card .pale { background: #fff; }
 .card .plain { color: var(--deep); }
 .card .actions { display: flex; flex-wrap: wrap; gap: 8px 14px; justify-content: center; align-items: center; margin-top: 4px; }
+.card .supplies { flex-direction: row; width: 100%; gap: 6px 8px; margin-top: 0; }   /* vier Auswege unter dem großen Knopf: kleiner, dann passen zwei nebeneinander */
+.card .supplies .solid { min-height: 44px; padding: 4px 16px; font-size: 16px; }
+@media (max-height: 700px) { .card .leftover { display: none; } .card .boss svg { width: 48px; height: 48px; } .card .supplies ~ .help { font-size: 14px; } }   /* die Bilder mit den Zahlen sagen es auch */
 @keyframes serve { from { transform: translateY(40px) scale(.8); opacity: 0; } }
 .pager { display: flex; align-items: center; gap: 14px; }
 .turn { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--deep); font: 400 34px/1 var(--display); cursor: pointer; }
@@ -489,7 +492,7 @@
   .spell b { right: -4px; top: -8px; min-width: 22px; height: 22px; font-size: 13px; line-height: 22px; }
   .shell { width: min(100%, 640px); grid-template-rows: 82px auto auto; }
   .terminal { padding: 6px 10px; font-size: 12px; }
-  .card { inset: -90px 0; max-height: none; gap: 7px; padding: 12px 14px 14px; }
+  .card { inset: -90px -20px; width: min(430px, 100% + 24px); max-height: none; gap: 7px; padding: 12px 14px 14px; }   /* darf breiter sein als das Feld, dann wird sie nicht so lang */
   .shop { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .deal { grid-template: "name old" auto "moves price" auto / 1fr auto; justify-items: start; padding: 12px 12px 6px; }
   .deal strong { grid-area: name; }
@@ -500,6 +503,7 @@
   .rating.big i { width: 46px; height: 46px; }
   .billboard svg { width: 104px; height: 104px; }
 }
+@media (max-width: 720px) and (max-height: 700px) and (orientation: portrait) { .card { inset: -155px -20px -25px; } }   /* kleines Telefon: über dem Feld ist noch Platz, darunter nicht */
 @media (max-width: 760px) {
   .atlas > .pager { flex-wrap: wrap; padding: 0 12px 8px; }
   .atlas .strip { order: 3; flex: none; width: 100%; justify-content: center; }
@@ -734,6 +738,8 @@
   .table { --board: var(--wide); padding: 10px max(14px, env(safe-area-inset-right)) 18px var(--edge); }
   .tray { margin-top: -46px; }
   .arcade .card { width: min(640px, 100vw - 20px); }
+  .card { gap: 5px 10px; padding: 7px 16px 8px; }
+  .card .solid { min-height: 44px; padding: 4px 22px; font-size: 17px; }   /* flacher, damit auf der Karte nach einer Niederlage alles Platz hat */
   .card > .go { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 0 0 4px #fff; }   /* sonst liegt der Startknopf unter dem Rand */
   .card:has(> .subject) { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; padding: 10px 16px 12px; }   /* vor dem Level steht er neben der Überschrift, da verdeckt er nichts */
   .card:has(> .subject) > * { grid-column: 1 / -1; }
