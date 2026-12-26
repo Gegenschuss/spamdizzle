@@ -47,6 +47,7 @@ export const isOpen = dot => dot.label === "unsure" && !dot.truth && !dot.hidden
 // Die Farbe sagt, was die Mail ist, der Ort, wofür der Filter sie hielt. Ein Ring heißt: Beides passt nicht zusammen.
 export const isWrong = dot => dot.label !== "unsure" && Boolean(dot.truth) && dot.truth !== dot.label;
 export const kindOf = mail => mail.fixed || mail.truth || mail.label;
+export const grown = facts => facts?.eaten >= 10 && facts.days >= 7;   // ob ein Jahr schon genug hergibt für einen Rückblick, siehe year.js
 export const NAMES = { spam: t("Spam"), unsure: t("unsicher"), ham: t("erwünscht") };
 
 export function el(tag, props = {}, ...children) {

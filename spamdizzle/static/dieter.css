@@ -300,6 +300,41 @@ details.rack input { width: min(100%, 560px); }
 .medals .meter { width: 116px; height: 9px; margin: 6px 0 2px; border-radius: 5px; background: var(--line); overflow: hidden; }
 .meter i { display: block; height: 100%; border-radius: 5px; background: var(--ink); }
 
+/* --- Das Dosenjahr --- */
+button.dress { font: inherit; font-weight: 600; cursor: pointer; }
+.years { display: flex; flex-wrap: wrap; gap: 8px; }
+.year { --wall: #ffb1bd; width: min(420px, calc(100vw - 24px)); height: min(690px, calc(100dvh - 24px)); padding: 14px 20px 20px; overflow: hidden; background: var(--wall); color: #3b0a18; text-align: center; transition: background .3s; }
+.year[open] { display: flex; flex-direction: column; }
+.year.night { color: #fff; }
+.dashes { display: flex; gap: 5px; margin-right: 34px; }
+.dashes i { flex: 1; height: 5px; border-radius: 3px; background: color-mix(in srgb, currentColor 25%, transparent); }
+.dashes i.on { background: currentColor; }
+.away { position: absolute; top: 2px; right: 8px; width: 40px; height: 40px; padding: 0; border: 0; background: none; color: inherit; font-size: 28px; line-height: 1; }
+.recap { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; cursor: pointer; }
+.recap > * { animation: rise .45s cubic-bezier(.2, .8, .3, 1) backwards; }
+.recap > :nth-child(2) { animation-delay: .1s; }
+.recap > :nth-child(3) { animation-delay: .2s; }
+.recap > :nth-child(4) { animation-delay: .3s; }
+.pose { flex: 0 1 270px; min-height: 90px; display: flex; flex-direction: column; align-items: center; }
+.pose > svg { flex: 1; min-height: 0; width: auto; max-width: 100%; }
+.pose .pile { flex: 0 1 110px; margin-top: -16%; animation: grow .9s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+.huge { max-width: 100%; font: 400 76px/1 var(--display); overflow-wrap: anywhere; }
+.huge.long { font-size: 42px; line-height: 1.1; }
+.year h2 { font-size: 25px; }
+.year p { margin: 0; max-width: 32ch; color: inherit; text-wrap: balance; }
+.year .actions { justify-content: space-between; margin-top: 12px; }
+.year .actions .solid { margin-left: auto; border: 3px solid #3b0a18; border-radius: 30px; background: #fff; color: #3b0a18; }
+.year .plain { color: inherit; }
+@media (max-height: 480px) {
+  .recap { display: grid; grid-template-columns: 34% 1fr; grid-auto-rows: min-content; align-content: center; justify-items: center; gap: 6px 20px; }
+  .recap .pose { grid-row: 1 / span 3; height: 210px; align-self: center; }
+  .year { width: min(620px, calc(100vw - 24px)); }
+  .huge { font-size: 54px; }
+  .year .actions { margin-top: 4px; }
+}
+@keyframes rise { from { transform: translateY(26px); opacity: 0; } }
+@keyframes grow { from { flex-basis: 0; } }
+
 /* --- Die Siegesfeier --- */
 .party { width: min(540px, calc(100vw - 32px)); text-align: center; }
 .party h2 { font-size: 34px; }
@@ -367,5 +402,5 @@ details.rack input { width: min(100%, 560px); }
   .party h2 { font-size: 28px; }
 }
 @media (max-width: 420px) { .opening { grid-template-columns: minmax(0, 1fr) 84px; gap: 12px; } }
-@media (prefers-reduced-motion: reduce) { .sieve.fresh *, .dieter, .dieter *, .hung, .medal, .beware, .advert, .advert * { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .sieve.fresh *, .dieter, .dieter *, .recap *, .hung, .medal, .beware, .advert, .advert * { animation: none !important; transition: none !important; } }
 @media (forced-colors: active) { .dieter, .medal, .sieve use { forced-color-adjust: none; } }

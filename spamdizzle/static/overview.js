@@ -1,6 +1,6 @@
 // Übersicht: das Sieb, die Post pro Tag, der Zustand der Postfächer und woher der Spam kommt
 
-import { $, ago, api, chosen, el, fill, hideTip, isOpen, isWrong, keepFocus, kindOf, lang, longDay, number, percent, plural, score, sentences, serious, short, shortDay, state, svg, t, tip, tone } from "./core.js";
+import { $, ago, api, chosen, complain, el, fill, grown, hideTip, isOpen, isWrong, keepFocus, kindOf, lang, longDay, number, once, percent, plural, score, sentences, serious, short, shortDay, state, svg, t, tip, tone } from "./core.js";
 import { mailRow, title } from "./mails.js";
 import { wakeDieter } from "./dieter.js";
 
@@ -42,6 +42,7 @@ export function drawOverview() {
     open === 1 ? t("Eine unsichere Mail ansehen") : t("{0} unsichere Mails durchsehen", number.format(open));
   $("view-uebersicht").classList.toggle("bare", !o.accounts.length);
 
+  if (!serious) drawYear();
   wakeDieter();
   drawDays(all);
   drawWeeks(all);
@@ -49,6 +50,15 @@ export function drawOverview() {
   if (serious) drawLearned(); else drawFacts(all);
   drawOrigins(all);
   drawWaiting(open);
+}
+
+/** Der Rückblick steht vom 20. Dezember bis Ende Januar neben Dieter, sonst bei den Medaillen. Vorher gibt es nichts zu erzählen. */
+const review = async year => (await import("./year.js")).open(year);
+function drawYear() {
+  const now = new Date(), year = now.getMonth() ? now.getFullYear() : now.getFullYear() - 1, due = !now.getMonth() || now.getMonth() === 11 && now.getDate() >= 20;
+  $("year").hidden = !due || !grown(state.overview.years[year]);
+  $("year").textContent = t("Dosenjahr {0}", String(year));
+  $("year").onclick = event => once(event.currentTarget, () => review(year).catch(complain));
 }
 
 // --- Das Sieb: jede Mail ein Punkt auf der Skala von erwünscht bis Spam ---

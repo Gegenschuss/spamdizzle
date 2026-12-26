@@ -887,13 +887,13 @@ const tests = {
     assert.deepEqual([there.day, there.streak, peek().saved.day], [today(), mine.streak, today()]);   // sonst gäbe es die Tagesration noch einmal
     assert.deepEqual([there.ways, there.wins, there.moves >= 25, goods(there) > before, goods(there) - goods(peek().saved)], [[12, 0, 1, 0], 3, true, true, 0]);
     // Zwei Betriebe lassen sich nicht mischen: Es gilt der, der weiter ist
-    for (const [mine, theirs, best] of [[{ v: 1, sum: 5 }, null, 5], [{ v: 1, sum: 5 }, { v: 1, sum: 9 }, 9], [{ v: 1, sum: 5, runs: 1 }, { v: 1, sum: 9 }, 5], [null, { v: 1, sum: 9 }, 9]]) {
+    for (const [mine, theirs, best, vows] of [[{ v: 1, sum: 5 }, null, 5], [{ v: 1, sum: 5 }, { v: 1, sum: 9 }, 9], [{ v: 1, sum: 5, runs: 1 }, { v: 1, sum: 9 }, 5], [null, { v: 1, sum: 9 }, 9], [{ v: 1, sum: 5, vows: 1 }, { v: 1, sum: 9, vows: 4 }, 9, 5], [{ v: 1, sum: 5, runs: 1 }, { v: 1, sum: 9, vows: 2 }, 5, 2]]) {
       peek().saved.firm = mine;
       Object.assign(server.games[""], { firm: theirs, rev: server.games[""].rev + 1 });
       [...$("view-spiel").all()].find(node => node.attrs["aria-label"] === "Musik").click();
       await hide();
       await run(300);
-      assert.deepEqual([server.games[""].firm.sum, peek().saved.firm.sum], [best, best]);
+      assert.deepEqual([server.games[""].firm.sum, peek().saved.firm.sum, server.games[""].firm.vows], [best, best, vows]);   // erfüllte Auflagen gelten aus beiden
     }
     // Anderswo weggeworfen: Sie kommt nicht zurück
     delete server.games[""];
@@ -1033,6 +1033,10 @@ const tests = {
     server.games[""] = { ...structuredClone(server.games[""]), firm: { ...firm, sum: 9400, firm: 3, staff: [30, 9], eaten: 100 }, rev: server.games[""].rev + 1 };
     const before = globalThis.act; one.g.store({ ...firm, sum: 9100, firm: 3 }); await peek().keep?.(); for (let i = 0; i < 40 && globalThis.act === before; i++) { one.g.store({ ...firm, sum: 9100 + i, firm: 3 }); await run(2000); }
     assert.notEqual(globalThis.act, before, "die Runde fängt mit dem neueren Betrieb neu an"); assert.deepEqual([globalThis.act.g.firm.sum, globalThis.act.g.firm.staff], [9400, [30, 9]]); assert.equal(kept().firm.sum, 9400);
+    // Erfüllte Auflagen gelten von beiden Geräten, egal welcher Betrieb weiter ist
+    server.games[""] = { ...structuredClone(server.games[""]), firm: { ...firm, sum: 9000, firm: 3, vows: 2 }, rev: server.games[""].rev + 1 };
+    const { g } = globalThis.act; for (let i = 0; i < 20; i++) { g.store({ ...firm, sum: 9450 + i, firm: 3, vows: 1 }); await run(2000); }
+    assert.ok(kept().firm.sum >= 9450); assert.equal(kept().firm.vows, 3);
     globalThis.act.last = before.last;
     // Gehen und wiederkommen: Es geht weiter, wo der Betrieb steht, und was inzwischen gefressen wurde, zählt dort
     globalThis.act.last = { ...firm, sum: 9500, firm: 3 };

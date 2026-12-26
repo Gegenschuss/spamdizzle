@@ -1236,6 +1236,21 @@ class TallyTest(TempCase):
             self.assertEqual((have["eaten"], have.get("night", 0), have["feast"], have["days"]), (eaten, night, feast, days))
         self.assertEqual(have["today"], 1)
 
+    def test_every_year_counts_for_itself(self):
+        """Für den Rückblick, siehe year.js"""
+        self.judge("spam", "verschoben", count=3, key="alt")
+        self.judge("ham", "behalten")
+        self.now = time.mktime((2027, 1, 1, 0, 30, 0, 0, 0, -1))
+        self.db.forget_verdicts("t", [("weg", "")])   # am neuen Tag war noch nichts, das alte Heute gilt nicht als Rekord im neuen Jahr
+        self.assertEqual(self.db.years("t").get(2027, {}).get("feast", 0), 0)
+        self.judge("spam", "verschoben", count=2, key="neu")
+        have = {year: {what: n for what, n in facts.items() if n} for year, facts in self.db.years("t").items()}
+        self.assertEqual(have, {2026: {"days": 1, "eaten": 3, "kept": 1, "feast": 3, "feastday": 20261201}, 2027: {"days": 1, "eaten": 2, "night": 2, "feast": 2, "feastday": 20270101}})
+        self.assertEqual((self.db.years(""), self.db.years("b")), (self.db.years("t"), {}))
+        self.assertEqual(self.have(), {"eaten": 5, "today": 2, "kept": 1, "night": 2, "feast": 3, "days": 2})   # insgesamt zählt es wie immer
+        self.db.forget_verdicts("t", [("neu", "")])
+        self.assertEqual(self.db.years("t")[2027]["eaten"], 0)
+
     def test_second_look(self):
         """Ein neues Urteil über dieselbe Mail ersetzt das alte auch hier"""
         self.judge("ham", "behalten", key="a")
@@ -3498,7 +3513,7 @@ class WebTest(TempCase):
         self.assertNotRegex(plain, r"(?i)dieter|dose|schnupper|fressen")
         ids = [set(re.findall(r'\bid="(?!d1[a-z]")([^"]+)"', page)) for page in (funny, plain)]   # d1b und so weiter gehören zur Zeichnung
         self.assertEqual((ids[0] - ids[1], ids[1] - ids[0]),
-                         ({"door", "dieter", "say", "poke", "beware", "view-umkleide", "view-medaillen", "view-spiel", "facts-box", "facts-per", "facts", "m-ham", "m-unsure", "m-spam"}, {"learned"}))
+                         ({"door", "dieter", "say", "poke", "beware", "view-umkleide", "view-medaillen", "view-spiel", "facts-box", "facts-per", "facts", "m-ham", "m-unsure", "m-spam", "year"}, {"learned"}))
         self.assertEqual(self.ask("/")[1].decode(), funny)
         self.login()
         tag = self.ask("/")[0].getheader("ETag")
@@ -3731,7 +3746,7 @@ class WebTest(TempCase):
 
     @unittest.skipUnless(shutil.which("node"), "node fehlt")
     def test_game_rules(self):
-        for part in ("test_match.mjs", "test_micro.mjs", "test_noise.mjs", "test_cannon.mjs", "test_clicker.mjs", "test_belt.mjs", "test_play.mjs"):
+        for part in ("test_match.mjs", "test_micro.mjs", "test_noise.mjs", "test_cannon.mjs", "test_clicker.mjs", "test_belt.mjs", "test_year.mjs", "test_play.mjs"):
             done = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), part)], capture_output=True, text=True, encoding="utf-8", timeout=120)
             self.assertEqual((done.returncode, done.stdout + done.stderr), (0, ""))
 

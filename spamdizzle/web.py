@@ -422,6 +422,7 @@ class Site:
             "need": cfg.min_trained, "need_wanted": cfg.min_wanted, "ham_days": cfg.ham_days, "error": "" if who else self.service.watch.error, "repaired": None if who else self._repaired(),
             "learned": {"spam": spam, "ham": ham, "contacts": store.contact_count()}, "accounts": accounts,
             "total": {what: tally.get(what, 0) for what in ("eaten", "kept", "days")},   # über das Protokoll hinaus, siehe store.py
+            "years": store.years(who),
             "doubts": 0 if who else len(self._doubts()), "medals": [] if cfg.web.serious else self.medals(who),
             "belly": 0 if cfg.web.serious or not cfg.web.game else mascot.belly(store, who, tally.get("eaten", 0)),
             # Ändert sich dieser Wert, holt der Browser Punkte und Liste neu.

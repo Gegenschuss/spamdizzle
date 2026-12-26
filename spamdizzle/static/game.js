@@ -1930,7 +1930,7 @@ async function business() {
         return;
       }
       const far = rated ? course.FIRMS : Math.min(course.FIRMS - 1, firm.firm - 1), more = far > mine.ways[c], at = course.first(c) + Math.min(course.FIRMS, firm.firm) - 1;
-      own = mine.firm = { ...firm, eaten: eaten() };
+      own = mine.firm = { ...pledged(firm, mine.firm), eaten: eaten() };
       if (more) { mine.ways[c] = far; mine.level = course.total(mine) + 1; }
       if (rated) mine.stars = mine.stars.padEnd(course.LAST, "0").slice(0, course.first(c) - 1) + String(Math.max(rated, stars(course.LAST))).repeat(course.FIRMS);
       if (course.done(mine, c)) mine.endless[c] = Math.max(mine.endless[c], Math.min(999, firm.runs || 0));
@@ -2280,11 +2280,14 @@ function pooled(newer, mine, was) {
 }
 /** Welcher Betrieb weiter ist: mehr Insolvenzen, sonst mehr verdient. Zusammenlegen lassen sich zwei nicht. */
 const ahead = (one, other) => !one || other && ((other.runs || 0) - (one.runs || 0) || other.sum - one.sum) > 0 ? other : one;
+/** Nur die erfüllten Auflagen gelten aus beiden */
+const pledged = (firm, other) => { const vows = (firm?.vows || 0) | (other?.vows || 0); return vows > (firm?.vows || 0) ? { ...firm, vows } : firm; };
+const joint = (one, other) => { const best = ahead(one, other); return pledged(best, best === one ? other : one); };
 /** Zwei Geräte haben gespielt: Der Fortschritt zählt von beiden, der Vorrat vom neueren Stand plus dem, was hier dazukam, und der Rest
  * vom neueren, außer was hier gerade umgestellt wurde. */
 const unite = (newer, mine, was) => ({
   ...newer, ...pooled(newer, mine, was), day: Math.max(newer.day, mine.day), streak: mine.day > newer.day ? mine.streak : mine.day === newer.day ? Math.max(newer.streak, mine.streak) : newer.streak, ...Object.fromEntries([...decided].map(what => [what, mine[what]])), ...(([ways, told, endless]) => ({ ways, told, endless, level: ways.reduce((sum, one) => sum + one, 1), fails: newer.fails.map((one, c) => mine.ways[c] > newer.ways[c] ? mine.fails[c] : one) }))(["ways", "told", "endless"].map(what => newer[what].map((one, i) => Math.max(one, mine[what][i])))), mails: [...new Set([...newer.mails, ...mine.mails])], gold: newer.gold || mine.gold, lore: [...new Set([...newer.lore, ...mine.lore])], poems: [...new Set([...newer.poems, ...mine.poems])],
-  firm: ahead(newer.firm, mine.firm), dish: dish.fresher(newer.dish, mine.dish), stars: Array.from({ length: Math.max(newer.stars.length, mine.stars.length) }, (_, i) => Math.max(newer.stars[i] || 0, mine.stars[i] || 0)).join(""),
+  firm: joint(newer.firm, mine.firm), dish: dish.fresher(newer.dish, mine.dish), stars: Array.from({ length: Math.max(newer.stars.length, mine.stars.length) }, (_, i) => Math.max(newer.stars[i] || 0, mine.stars[i] || 0)).join(""),
   best: [...newer.best, ...mine.best.filter(one => !newer.best.some(other => String(other) === String(one)))].sort((a, b) => b[0] - a[0]).slice(0, 10),
 });
 /** Der Stand vom Server kommt zu dem hier dazu. Danach gilt der vom Server als vereinbart, und was hier dazukam, ist noch zu speichern.

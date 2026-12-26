@@ -732,17 +732,31 @@ class Store:
         """days: an wie vielen Tagen er gearbeitet hat, feast: das meiste an einem Tag"""
         day = int(time.strftime("%Y%m%d", time.localtime(time.time())))
         for who in (account, ""):
-            have = collections.Counter(self.tally(who))
+            have, year = collections.Counter(self.tally(who)), collections.Counter(self.years(who).get(day // 10000))
             if by > 0 and have["day"] != day and (found["kept"] or found["eaten"]):
                 have.update({"days": 1, "day": day - have["day"], "today": -have["today"]})
+                year["days"] += 1
             for what, n in found.items():
                 have[what] = max(0, have[what] + by * n)
+                if what != "today":
+                    year[what] = max(0, year[what] + by * n)
             have["feast"] = max(have["feast"], have["today"])
+            if have["day"] == day and have["today"] > year["feast"]:
+                year.update({"feast": have["today"] - year["feast"], "feastday": day - year["feastday"]})
+            have.update({"%d:%s" % (day // 10000, what): n for what, n in year.items()})
             db.executemany("INSERT OR REPLACE INTO tally VALUES(?,?,?)", [(who, what, n) for what, n in have.items()])
 
     def tally(self, account):
         """{was: Anzahl}"""
-        return dict(self._rows("SELECT what, CAST(n AS INT) FROM tally WHERE account=?", (account,)))
+        return dict(self._rows("SELECT what, CAST(n AS INT) FROM tally WHERE account=? AND what NOT GLOB '[0-9]*'", (account,)))
+
+    def years(self, account):
+        """Dasselbe je Jahr, für den Rückblick {2026: {was: Anzahl}}. feastday: der Tag, an dem es am meisten war"""
+        found = {}
+        for what, n in self._rows("SELECT what, CAST(n AS INT) FROM tally WHERE account=? AND what GLOB '[0-9]*:*'", (account,)):
+            year, _, what = what.partition(":")
+            found.setdefault(int(year), {})[what] = n
+        return found
 
     def note_tally(self, account, whats, n):
         with self.transaction() as db:

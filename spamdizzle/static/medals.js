@@ -1,7 +1,7 @@
 // Medaillen und Siegesfeier. Was zählt und wie viel davon nötig ist, weiß der Filter (mascot.py). Zu jeder Medaille gehört
 // ein fertiges Kostüm in der Umkleide. Geladen wird das erst, wenn es etwas anzusehen oder zu feiern gibt.
 
-import { $, api, busy, complain, el, graft, keepFocus, lang, locale, number, percent, playful, plural, state, svg, t } from "./core.js";
+import { $, api, busy, complain, el, graft, grown, keepFocus, lang, locale, number, once, percent, playful, plural, state, svg, t } from "./core.js";
 import { calm, dress, fanfare, hop, placeDieter } from "./dieter.js";
 import { COSTUMES, INK, SOURCES, TINS, sketch, split } from "./parts.js";
 
@@ -100,8 +100,9 @@ function card(row, next) {
 }
 
 let drawn = "";
+const review = async year => (await import("./year.js")).open(year);
 export function drawMedals() {
-  const rows = state.overview.medals, key = JSON.stringify(rows);
+  const rows = state.overview.medals, years = Object.keys(state.overview.years).filter(year => grown(state.overview.years[year])).sort().reverse(), key = JSON.stringify([rows, years]);
   if (key === drawn && $("view-medaillen").firstChild) return;
   drawn = key;
   keepFocus($("view-medaillen"), () => $("view-medaillen").replaceChildren(
@@ -114,7 +115,8 @@ export function drawMedals() {
         el("ul", { className: whats[0] === "all" ? "medals summit" : "medals" }, ...here.map(row => card(row, whats.length > 1 || row === open[0]))));
     }),
     el("p", { className: "help", textContent: t("Gezählt wird nur, was der Filter auf dieser Maschine wirklich tut. Beim Schnuppern zählt nur das Lernen.") }),
-    el("section", { id: "from-game", hidden: true })));
+    el("section", { id: "from-game", hidden: true }), ...years.length ? [el("section", {}, el("h2", {}, t("Rückblick"), el("span", { textContent: t("Das ganze Jahr in einer Dose") })),
+      el("p", { className: "years" }, ...years.map(year => el("button", { type: "button", className: "dress", textContent: t("Dosenjahr {0}", year), on: { click: event => once(event.currentTarget, () => review(year).catch(complain)) } }))))] : []));
   if (playful) played().catch(complain);
 }
 /** Dazu die Medaillen aus dem Spiel, falls hier jemand spielt. Es zählt der beste der drei Spielstände. */
@@ -182,7 +184,7 @@ async function party(costumes, again = false) {
 }
 
 /** Konfetti aus geschredderten Spammails */
-function shred(box, golden) {
+export function shred(box, golden) {
   if (calm.matches) return;
   const words = ["%", "!!!", "€€€", "GRATIS", "SALE", "WOW", "VIP", "0,–", "@", "$$$", "100 %", "www"], colors = golden ? ["#f7c232", "#f8e3a4", "#e2b64c", "#fff"] : ["#fff", "#ffd21f", "#ff9db0", "#8ccbf5", "#a5e3c4"], any = list => list[Math.floor(Math.random() * list.length)];
   const rain = el("div", { className: "scraps", "aria-hidden": "true" }, ...Array.from({ length: golden ? 140 : 44 }, () => {
