@@ -18,7 +18,7 @@ function pill(pen, x, y, turn, [one, two]) {
 }
 
 export const GAMES = {
-  pills: { order: t("Pillen zählen!"), wall: "#c9f0ea", how: "sides pick", start: (random, pace) => {
+  pills: { order: t("Pillen zählen!"), wall: "#c9f0ea", how: "sides pick", miss: t("Verzählt."), start: (random, pace) => {
     const many = 4 + Math.floor(random() * 5), first = many - Math.floor(random() * 4), places = mixed(random, Array.from({ length: 12 }, (_, i) => ({ x: 24 + i % 4 * 17.5, y: 19 + Math.floor(i / 4) * 14 }))).slice(0, many);
     return {
       many, pills: places.map(({ x, y }) => ({ x: x + random() * 5 - 2.5, y: y + random() * 3 - 1.5, turn: random() * TURN, look: PILLS[Math.floor(random() * 4)] })), clock: 0, shut: 1.5 / Math.sqrt(pace), took: -1,
@@ -49,7 +49,7 @@ export const GAMES = {
       },
     };
   } },
-  pipes: { order: t("Rohre verbinden!"), wall: "#ffc2b8", how: "cross pick", start: random => {
+  pipes: { order: t("Rohre verbinden!"), wall: "#ffc2b8", how: "cross pick", miss: t("Da tropft es noch."), start: random => {
     // Von links nach rechts durch die Mitte. Jedes Rohr kennt seine beiden Öffnungen, 0 oben, 1 rechts, 2 unten, 3 links.
     const [a, b] = mixed(random, [0, 1, 2]), down = b > a, path = [{ at: [0, a], ends: [3, 1] }, { at: [1, a], ends: [3, down ? 2 : 0] }, ...Math.abs(a - b) > 1 ? [{ at: [1, 1], ends: [0, 2] }] : [], { at: [1, b], ends: [down ? 0 : 2, 1] }, { at: [2, b], ends: [3, 1] }];
     const spots = path.map(({ at: [x, y], ends }) => ({ x: 26 + x * 24, y: 26 + y * 24, ends, straight: (ends[0] + ends[1]) % 2 === 0, turn: 0, shown: 0 })), bent = spots.filter(({ straight }) => !straight);
@@ -90,7 +90,7 @@ export const GAMES = {
       },
     };
   } },
-  count: { order: t("Der Reihe nach!"), wall: "#ffe08a", how: "cross pick", start: random => {
+  count: { order: t("Der Reihe nach!"), wall: "#ffe08a", how: "cross pick", miss: t("Falsche Reihenfolge."), start: random => {
     const places = mixed(random, [0, 1, 2, 3, 4, 5]).slice(0, 4);
     return {
       spots: places.map((at, i) => ({ x: 22 + at % 3 * 28 + random() * 4 - 2, y: (at < 3 ? 33 : 68) + random() * 6 - 3, digit: i + 1, eaten: false })), on: 0, next: 1, wrong: 0, sore: 0, clock: 0, first: Math.floor(random() * 3),
@@ -120,7 +120,7 @@ export const GAMES = {
       },
     };
   } },
-  toss: { order: t("In die Pfanne!"), wall: "#ffd1a8", how: "hold", start: (random, pace) => {
+  toss: { order: t("In die Pfanne!"), wall: "#ffd1a8", how: "hold", miss: t("Neben die Pfanne."), start: (random, pace) => {
     const goal = 46 + random() * 38, land = power => 24 + power * 70;
     return {
       goal, land, power: 0, way: 1, fly: 0, thrown: 0, hit: false, close: false, tries: 0, clock: 0, charge: false,
@@ -168,7 +168,7 @@ export const GAMES = {
       },
     };
   } },
-  half: { order: t("Genau halbieren!"), wall: "#b8f0ee", how: "sides pick", start: (random, pace) => {
+  half: { order: t("Genau halbieren!"), wall: "#b8f0ee", how: "sides pick", miss: t("Nicht halb und halb."), start: (random, pace) => {
     const meats = [0, 1].map(() => { let mid, long; do { long = 34 + random() * 30; mid = 12 + long / 2 + random() * (76 - long); } while (Math.abs(mid - 50) < 9); return { mid, long, cut: null }; });
     return {
       x: 50, meats, at: 0, rest: 0, chop: 0, drift: (pace - 1) * 14,
@@ -208,7 +208,7 @@ export const GAMES = {
       },
     };
   } },
-  pairs: { order: t("Paar merken!"), wall: "#d5c6ff", how: "cross pick", start: (random, pace) => {
+  pairs: { order: t("Paar merken!"), wall: "#d5c6ff", how: "cross pick", miss: t("Kein Paar gefunden."), start: (random, pace) => {
     const kinds = mixed(random, [MEAT, TIN, MAIL, PARCEL, BUG, LETTER, ART[1], ART[2], ART[4]]).slice(0, 5), cards = mixed(random, [...kinds, kinds[0]]), twins = cards.flatMap((card, i) => card === kinds[0] ? [i] : []);
     return {
       spots: cards.map((art, i) => ({ x: 22 + i % 3 * 28, y: i < 3 ? 31 : 69, art, open: 1, found: false })), twins, on: cards.findIndex((_, i) => !twins.includes(i)), wrong: 0, clock: 0, shut: .25 + 1.15 / Math.sqrt(pace), miss: -1,
@@ -236,7 +236,7 @@ export const GAMES = {
       },
     };
   } },
-  hatch: { order: t("Klappe auf!"), wall: "#ffd9c2", how: "tap", start: (random, pace) => {
+  hatch: { order: t("Klappe auf!"), wall: "#ffd9c2", how: "tap", miss: t("Klappe zu."), start: (random, pace) => {
     const fast = (36 + random() * 14) * pace, goal = 63 + random() * 11, late = random() * clamp(2.15 * fast - goal - 4, 0, 40);
     return {
       roll: -4 - late, goal, fast, off: null, opened: 0, fall: 0, rung: 0, clock: 0,
@@ -299,7 +299,7 @@ export const GAMES = {
       },
     };
   } },
-  cloth: { order: t("Tischdecke wegziehen!"), wall: "#ffe3a6", how: "sides", start: (random, pace) => {
+  cloth: { order: t("Tischdecke wegziehen!"), wall: "#ffe3a6", how: "sides", touch: "drag", miss: t("Zu lasch gezogen."), start: (random, pace) => {
     const way = random() < .5 ? "left" : "right", [dx] = WAYS[way], lands = [.2, .34, .46 + random() * .3].map(at => at / Math.sqrt(pace));
     return {
       way, dx, off: dx, clock: 0, wound: 0, shy: 0, from: null, back: 0, moved: 0, at: 50, need: 32, pulled: 0, worth: 0,   // off: wohin die Decke rutscht
@@ -369,7 +369,7 @@ export const GAMES = {
       },
     };
   } },
-  disguise: { order: t("Wer ist getarnt?"), wall: "#d5c6ff", how: "sides pick", start: (random, pace) => {
+  disguise: { order: t("Wer ist getarnt?"), wall: "#d5c6ff", how: "sides pick", miss: t("Gut getarnt."), start: (random, pace) => {
     const k = Math.sqrt(pace), first = (.55 + random() * .3) / k, shows = [first, first + (.7 + random() * .25) / k, first + 1.6 / k], long = .32 / k, shakes = [0, 1, 2].map(() => .4 + random() * .5);
     return {
       spots: [19, 50, 81].map(x => ({ x, y: 45, gone: false })), on: Math.floor(random() * 3), who: -1, tries: 0, found: 0, shown: 0, clock: 0, wet: 0,
@@ -415,7 +415,7 @@ export const GAMES = {
       },
     };
   } },
-  cookies: { order: t("Cookies ablehnen!"), wall: "#8fb8ff", how: "cross", start: (random, pace) => ({
+  cookies: { order: t("Cookies ablehnen!"), wall: "#8fb8ff", how: "cross", touch: "pull", miss: t("Ein Keks ist noch da."), start: (random, pace) => ({
     // Alle Kekse ganz nach unten. Einer hat ein berechtigtes Interesse und klettert wieder hoch.
     bars: mixed(random, [[t("Marketing")], [t("Statistik")], [t("Berechtigtes Interesse"), true]]).map(([text, sly = false], i) => ({ x: 18.5 + i * 31.5, y: 24, text, sly })), on: 1, held: -1, still: 0, said: 0, clock: 0,
     step(dt, hand, pen) {

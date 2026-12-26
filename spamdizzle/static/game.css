@@ -108,7 +108,7 @@
 .card[hidden] { display: none; }
 .card h2 { margin: 0; font: 400 clamp(28px, 5vw, 38px)/1.05 var(--display); }
 .card p { margin: 0; line-height: 1.35; }
-.card p strong { font-weight: 600; }
+.card p strong, .card .why { font-weight: 600; }
 .card .help { color: var(--band-ink-2); }
 .card .solid { padding: 10px 26px; border: 3px solid var(--deep); border-radius: 30px; background: var(--label); color: var(--deep); font-size: 19px; font-weight: 600; }
 .card .solid:hover { background: #ffe57a; }

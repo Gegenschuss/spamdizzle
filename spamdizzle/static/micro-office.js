@@ -25,10 +25,10 @@ function cactus(pen, x, y, high) {
 }
 
 export const GAMES = {
-  hangup: { order: t("Auflegen!"), wall: "#bfe8c9", how: "cross pick", start: (random, pace) => {
+  hangup: { order: t("Auflegen!"), wall: "#bfe8c9", how: "cross pick", touch: "drag", miss: t("Immer noch dran."), start: (random, pace) => {
     const side = random() < .5 ? -1 : 1, homes = [side, -side].map(way => ({ x: 50 + way * (28 + random() * 6), y: 32 + random() * 10 }));
     return {
-      ...homes[0], homes, hung: 0, held: false, clock: 0, base: 50, rest: 0,
+      ...homes[0], homes, hung: 0, held: false, up: false, clock: 0, base: 50, rest: 0,
       get there() { return Math.abs(this.x - this.base) < 14 && Math.abs(this.y - 59) < 15; },
       step(dt, hand, pen) {
         this.clock += dt;
@@ -37,11 +37,13 @@ export const GAMES = {
         const home = homes[this.hung];
         let drop = false;
         if (hand.mouse) {   // greifen, hinziehen, loslassen
-          if (hand.tap && Math.hypot(hand.tap.x - this.x, hand.tap.y - this.y) < 18) { this.held = true; noise.tick(); }
-          if (this.held && hand.down) roam(this, hand, dt); else if (this.held) drop = true;
+          // Oder nur tippen: erst auf den Hörer, dann aufs Telefon
+          if (hand.tap && this.up && Math.abs(hand.tap.x - this.base) < 22 && hand.tap.y > 48) { Object.assign(this, { x: this.base, y: 59 }); drop = true; }
+          else if (hand.tap && Math.hypot(hand.tap.x - this.x, hand.tap.y - this.y) < 18) { this.held = true; noise.tick(); }
+          if (this.held && hand.down) roam(this, hand, dt); else if (this.held && Math.hypot(this.x - home.x, this.y - home.y) < 7) { this.held = false; this.up = true; Object.assign(this, { x: home.x, y: home.y - 5 }); } else if (this.held) drop = true;
         } else { roam(this, hand, dt, 100); drop = hand.act; }
         if (!drop) return;
-        this.held = false;
+        this.held = this.up = false;
         if (this.there) { this.hung++; this.rest = .22; noise.boom(.3); noise.star(this.hung - 1); pen.burst(this.base, 56, GOLD, 16); } else { Object.assign(this, home); noise.refuse(); }
       },
       get over() { return this.hung === 2 && this.rest <= 0; },
@@ -63,7 +65,7 @@ export const GAMES = {
       },
     };
   } },
-  queue: { order: t("Deine Nummer!"), wall: "#ffe3a6", how: "tap", start: (random, pace) => {
+  queue: { order: t("Deine Nummer!"), wall: "#ffe3a6", how: "tap", miss: t("Nummer verpasst."), start: (random, pace) => {
     const a = 1 + Math.floor(random() * 9), b = (a + 1 + Math.floor(random() * 7)) % 9 + 1, mine = a * 10 + b, near = mixed(random, [b * 10 + a, mine + 1, mine - 1, a * 10 + b % 9 + 1, (a % 9 + 1) * 10 + b]).filter((one, i, all) => one !== mine && one > 9 && one < 100 && all.indexOf(one) === i), at = 1 + Math.floor(random() * 4) + (pace > 1.2 ? 1 : 0);
     const calls = [...near, 11, 88, 23].filter(one => one !== mine).slice(0, 6);
     calls.splice(at, 0, mine);
@@ -94,7 +96,7 @@ export const GAMES = {
       },
     };
   } },
-  lens: { order: t("Haken finden!"), wall: "#d8cfc2", how: "cross pick", start: random => {
+  lens: { order: t("Wo steht der Preis?"), wall: "#d8cfc2", how: "cross pick", touch: "drag", miss: t("Preis übersehen."), start: random => {
     const marks = [];   // drei rosa Stellen, der Haken steckt in der ersten
     while (marks.length < 3) { const x = 17 + random() * 66, y = 18 + Math.floor(random() * 13) * 5; if (Math.hypot(x - 50, y - 50) > 22 && marks.every(one => Math.hypot(one.x - x, one.y - y) > 27)) marks.push({ x, y }); }
     const [{ x, y }] = marks;
@@ -140,7 +142,7 @@ export const GAMES = {
       },
     };
   } },
-  flap: { order: t("Flattern!"), wall: "#8ccbf5", how: "tap", start: (random, pace, fresh) => {
+  flap: { order: t("Flattern!"), wall: "#8ccbf5", how: "tap", miss: t("Abgestürzt."), start: (random, pace, fresh) => {
     // Oben, Mitte oder unten: Wer nur gleichmäßig flattert, trifft davon eins. Hinunter dauert es länger.
     const edge = () => random() < .5 ? 0 : 2, first = random() < .28 ? 1 : edge(), second = first === 1 ? edge() : random() < .5 ? 1 : first;
     const [one, two] = [first, second].map(at => [25, 49, 72][at] + random() * 2 - 1), sink = second > first ? 14 + (pace - 1) * 34 : 0;
@@ -175,7 +177,7 @@ export const GAMES = {
       },
     };
   } },
-  tug: { order: t("Ziehen bei Grün!"), wall: "#f2c6e6", how: "tap", start: (random, pace) => {
+  tug: { order: t("Bei Grün drücken!"), wall: "#f2c6e6", how: "tap", miss: t("Zu oft bei Rot gedrückt."), start: (random, pace) => {
     const ends = [.6, 1.05, 1.7, 2.15, 9].map((end, i) => i < 4 ? end + random() * .1 : end);
     return {
       pulled: 0, clock: 0, tug: 0, sore: 0, shown: 0, wrong: 0,
@@ -209,7 +211,7 @@ export const GAMES = {
       },
     };
   } },
-  scratch: { order: t("Freirubbeln!"), wall: "#a5e3c4", how: "cross", start: random => {
+  scratch: { order: t("Freirubbeln!"), wall: "#a5e3c4", how: "cross", touch: "swipe", miss: t("Zu wenig freigerubbelt."), start: random => {
     const WIDE = 11, HIGH = 6, spots = Array.from({ length: WIDE * HIGH }, (_, i) => ({ x: 18 + i % WIDE * 6.4, y: 37 + Math.floor(i / WIDE) * 6.4 })), lucky = random() < .5;
     return {
       x: 50, y: 53, spots, clear: new Set(), prize: lucky ? [MEAT, MEAT, MEAT] : mixed(random, [MEAT, BUG, LETTER]), lucky,
@@ -237,7 +239,7 @@ export const GAMES = {
       },
     };
   } },
-  rocket: { order: t("Rechtzeitig verkaufen!"), wall: "#1f3a4d", how: "tap", start: (random, pace) => {
+  rocket: { order: t("Rechtzeitig verkaufen!"), wall: "#1f3a4d", how: "tap", miss: game => game.fell ? t("Zu spät verkauft.") : t("Zu früh verkauft."), start: (random, pace) => {
     const end = 1.15 + random() * 1.65, hot = .5 / pace ** .3, high = clock => (Math.min(clock, end) / end) ** 1.5;
     return {
       end, clock: 0, sold: 0, fell: 0, high,
@@ -264,7 +266,7 @@ export const GAMES = {
       },
     };
   } },
-  jam: { order: t("Vorsichtig ziehen!"), wall: "#c3d3f7", how: "hold", start: (random, pace) => ({
+  jam: { order: t("Halten, nicht reißen!"), wall: "#c3d3f7", how: "hold", miss: game => game.torn ? t("Zerrissen.") : t("Steckt noch fest."), start: (random, pace) => ({
     out: 0, strain: 0, grip: 0, torn: false, clock: 0,
     step(dt, hand, pen) {
       const before = this.out;
@@ -294,7 +296,7 @@ export const GAMES = {
       pen.box(92, 50, 8, 72, "");
     },
   }) },
-  bingo: { order: t("Reihe vollmachen!"), wall: "#ffb59e", how: "cross pick", start: random => {
+  bingo: { order: t("Reihe vollmachen!"), wall: "#ffb59e", how: "cross pick", miss: t("Keine volle Reihe."), start: random => {
     const lines = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]], line = lines[Math.floor(random() * 8)], miss = line[Math.floor(random() * 3)], marked = new Set(line.filter(at => at !== miss));
     const wins = set => [...Array(9).keys()].filter(at => !set.has(at) && lines.some(one => one.includes(at) && one.every(other => other === at || set.has(other))));
     for (const more of mixed(random, [0, 1, 2, 3, 4, 5, 6, 7, 8])) if (marked.size < 4 && more !== miss && !marked.has(more) && wins(new Set([...marked, more])).length === 1) marked.add(more);
@@ -323,7 +325,7 @@ export const GAMES = {
       },
     };
   } },
-  quit: { order: t("Halten zum Kündigen!"), wall: "#c3d3f7", how: "hold", start: random => ({
+  quit: { order: t("Halten zum Kündigen!"), wall: "#c3d3f7", how: "hold", miss: t("Zu früh losgelassen."), start: random => ({
     // Erst steht das Falsche auf dem Knopf. Wer blind schon draufhält, muss noch einmal loslassen.
     clock: 0, flips: .35 + random() * .35, full: 0, was: false, held: false, sore: 0, fooled: "",
     get ready() { return this.clock > this.flips; },

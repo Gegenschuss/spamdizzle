@@ -183,7 +183,7 @@ function measure() {
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = "#b3122f";
-    ctx.fillText("SPAM?", 0, 2);
+    ctx.fillText(t("FILTER"), 0, 2, 66);
   });
   run.halo = sheet(size, ctx => { const glow = ctx.createRadialGradient(50, 50, 20, 50, 50, 50); glow.addColorStop(.55, "rgba(255, 210, 31, .95)"); glow.addColorStop(1, "rgba(255, 210, 31, 0)"); ctx.fillStyle = glow; ctx.fillRect(0, 0, 100, 100); });
   const label = (path, color) => [color, "#ff5d73"].map(now => sheet(size, ctx => { ctx.translate(48, 48); ctx.scale(.54, .54); paint(ctx, [[path, now, INK, 8]]); }));
@@ -1480,9 +1480,9 @@ function shop() {
       el("em", { textContent: sticker }), el("strong", { textContent: name }), el("span", { textContent: amount(exchange(moves)) }), el("s", { textContent: money.format(sale ? price * dear / 100 : price * dear / 10 + 90) }), el("b", { textContent: money.format(price * dear / 100) })))),
     el("p", { className: "help", textContent: t("Alles Quatsch: Es gibt keine Kasse, und niemand will Geld oder eine Karte sehen.") }), back);
 }
-/** Den anderen Spielen geht am Ende etwas aus. Dann lässt sich etwas nachlegen, höchstens zweimal je Level. run.reason: warum Schluss ist, wenn man es nicht sieht */
+/** Den anderen Spielen geht am Ende etwas aus. Dann lässt sich etwas nachlegen, höchstens zweimal je Level. run.reason: woran es lag. run.hope: was das Nachlegen daran ändert */
 function scrape() {
-  card(el("h2", { textContent: t("Fast!") }), run.reason ? el("p", { textContent: run.reason }) : null, larder(), supplies(), button(t("Aufgeben"), () => resume(), "plain"));
+  card(el("h2", { textContent: t("Fast!") }), run.reason ? el("p", { className: "why", textContent: run.reason }) : null, run.hope ? el("p", { className: "help", textContent: run.hope }) : null, larder(), supplies(), button(t("Aufgeben"), () => resume(), "plain"));
   run.renew = scrape;
 }
 /** Der Einkauf: viel Getue, dann ist es geschenkt */
@@ -1915,7 +1915,7 @@ async function shift() {
       return how === null ? 1 : Math.abs(how);
     },
     /** Es hat nicht gereicht: Will jemand etwas nachlegen? -> wie viel */
-    more: (unit, reason = "") => gone() || course.apart(n) || run.refills++ > 1 ? 0 : new Promise(done => { here.extra = done; here.reason = reason; here.halt.signal.addEventListener("abort", () => { here.extra = null; done(0); }); scrape(); }),
+    more: (unit, reason = "", hope = "") => gone() || course.apart(n) || run.refills++ > 1 ? 0 : new Promise(done => { here.extra = done; Object.assign(here, { reason, hope }); here.halt.signal.addEventListener("abort", () => { here.extra = null; done(0); }); scrape(); }),
   };
   Object.assign(run, { started: true, going: true, busy: false, halt: new AbortController() });
   const out = await arcade.round(run.tray, run.other, course.step(n), own, run.halt.signal);
@@ -2192,6 +2192,19 @@ async function feast(what) {
     await show.done;
   } catch (error) { console.error(error); }
 }
+/** Dreierlei: ein Rat zu dem, wovon im Verhältnis am meisten übrig ist */
+function lacking() {
+  const rest = match.left(), { goal } = match, share = Object.entries(rest).filter(([name, left]) => name !== "eat" && left && goal[name]).map(([name, left]) => [left / Math.max(left, Number(goal[name]) || 1), name]);
+  for (const [i, [kind, left]] of rest.eat.entries()) if (left) share.push([left / goal.eat[i][1], "eat", NAMES[dishes[kind]]]);
+  const [[, what, name] = []] = share.sort((a, b) => b[0] - a[0]);
+  return {
+    eat: filing() ? t("Es fehlte vor allem: {0}. Setz die Sorte auf den Filter, dann holt Dieter nach {1} Reihen alle.", name, NEED - 1) : t("Es fehlte vor allem: {0}. Nimm zuerst, was auf dem Teller steht.", name),
+    spam: t("Spammails lassen sich nicht schieben. Räum direkt daneben etwas ab."), aspic: t("Sülze geht weg, wenn du genau auf ihr etwas abräumst. Dunkle braucht es zweimal."),
+    locks: t("Kettenbriefe gehen auf, wenn du direkt daneben etwas abräumst."), offers: t("Angebote laufen ab. Friss zuerst das mit der kleinsten Zahl."),
+    solid: t("Unverdauliches muss unten hinaus. Räum die Spalte darunter frei."), letters: t("Omas Briefe müssen nach ganz unten. Räum die Spalte darunter frei."),
+    calories: t("Vier oder fünf auf einmal bringen viel mehr Kalorien als drei."), boss: goal.trick === "reply" ? t("Große Fänge und Ketten tun dem Endgegner am meisten weh.") : t("Spammails treffen den Endgegner am härtesten. Räum neben ihnen ab."),
+  }[what] || "";
+}
 /** back: Die Karte war schon da, jemand kommt nur aus dem Laden zurück */
 function lose(back = false) {
   const c = course.chapter(run.number);
@@ -2210,8 +2223,8 @@ function lose(back = false) {
   if (course.endless(run.number)) return terminus();
   if (course.dish(run.number)) return digest(run.number, false);
   const fails = course.fresh(saved, run.number) ? saved.fails[c] : 0, left = match ? goals().filter(({ left }) => left) : [...run.aims.children].map(chip => ({ left: Number(chip.dataset.left), name: chip.title, chip })).filter(({ left }) => left);
-  const told = !match && run.reason, again = () => invite(run.number, true);   // was eben schon auf „Fast!“ stand, steht hier nicht noch einmal
-  card(el("h2", { textContent: t("Teller nicht leer") }), ...honours().map(badge), run.result?.why && !told ? el("p", { textContent: run.result.why }) : null, left.length ? el("p", { textContent: t("Das ist übrig geblieben:") }) : null, el("ul", { className: "aims" }, ...match ? chips(left) : left.map(({ chip }) => chip.cloneNode(true))),
+  const told = !match && run.reason, why = match ? lacking() : run.result?.why, again = () => invite(run.number, true);   // told: Nachlegen gab es eben schon
+  card(el("h2", { textContent: t("Teller nicht leer") }), ...honours().map(badge), why ? el("p", { className: "why", textContent: why }) : null, left.length ? el("p", { textContent: t("Das ist übrig geblieben:") }) : null, el("ul", { className: "aims" }, ...match ? chips(left) : left.map(({ chip }) => chip.cloneNode(true))),
     saved.wins ? el("p", { className: "perk", textContent: t("Deine Siegesserie ({0}) ist in Gefahr!", number.format(saved.wins)) }) : null,
     button(t("Noch mal von vorn"), () => { if (fails === 3) fair.lives(g, again); else again(); }), match ? supplies() : null, told ? null : larder(),
     fails >= TIRED ? el("p", { className: "help", textContent: t("{0} Versuche, dasselbe Level. Nebenan gibt es zwei andere Spiele, die dich noch nicht kennen.", number.format(fails)) }) : null,

@@ -160,7 +160,7 @@ export class Pen {
 /** order: was zu tun ist. how: welche Tasten es braucht, tap, hold und pick heißen Leertaste. start(random, pace, fresh): pace ab 1, je höher das
  * Level, desto flotter. fresh: Jemand hat das Spiel höchstens zum zweiten Mal vor sich. */
 export const GAMES = {
-  stamp: { order: t("Stempeln!"), wall: "#8ccbf5", how: "tap", start: (random, pace) => {
+  stamp: { order: t("Nur Spam stempeln!"), wall: "#8ccbf5", how: "tap", miss: game => game.mails.some(({ good, done }) => good && done) ? t("Oma hat jetzt einen Stempel.") : t("Spam ohne Stempel."), start: (random, pace) => {
     let x = 4 - random() * 6;
     const good = Math.floor(random() * 3);   // einer ist von Oma, der bekommt keinen Stempel
     return {
@@ -185,7 +185,7 @@ export const GAMES = {
       },
     };
   } },
-  popups: { order: t("Wegklicken!"), wall: "#a5e3c4", how: "cross pick", start: random => ({
+  popups: { order: t("Wegklicken!"), wall: "#a5e3c4", how: "cross pick", miss: t("Da sind noch Fenster offen."), start: random => ({
     spots: mixed(random, [0, 1, 2, 3, 4, 5]).slice(0, 4).map((at, i) => ({ x: 25 + at % 3 * 31 + random() * 6 - 3, y: (at < 3 ? 26 : 62) + random() * 8 - 4, text: ["SALE", "WOW", "-90 %", "!!!"][i], wall: [GOLD, PINK, BLUE, GREEN][i], gone: false })), on: 0,
     step(dt, hand, pen) {
       const at = pick(this, hand, 9);
@@ -225,7 +225,7 @@ export const GAMES = {
       pen.words(this.done ? t("Reingefallen.") : t("Noch durchhalten: {0}", number.format(Math.max(0, Math.ceil(LONG - this.clock)))), 50, 13, 7, { loud: false });
     },
   }) },
-  catch: { order: t("Auffangen!"), wall: "#ffc9a3", how: "sides", start: (random, pace) => {
+  catch: { order: t("Auffangen!"), wall: "#ffc9a3", how: "sides", touch: "drag", miss: t("Zu viel fallen lassen."), start: (random, pace) => {
     let x = 50, places;
     const next = () => { const far = 20 + random() * 20, way = x + far > 88 || x - far > 12 && random() < .5 ? -1 : 1; return x += way * far; };
     do { x = 50; places = Array.from({ length: 4 }, next); } while (places.filter(place => Math.abs(place - 50) < 15).length > 1);   // sonst fängt auch, wer nur dasteht
@@ -255,7 +255,7 @@ export const GAMES = {
       },
     };
   } },
-  pump: { order: t("Pumpen!"), wall: "#b8f0ee", how: "tap", start: () => ({
+  pump: { order: t("Bis Grün pumpen!"), wall: "#b8f0ee", how: "tap", miss: game => game.burst ? t("Geplatzt.") : t("Zu wenig Luft."), start: () => ({
     full: 0, push: 0, kept: 0, burst: false,
     step(dt, hand, pen) {
       this.push = Math.max(0, this.push - dt * 7);
@@ -280,7 +280,7 @@ export const GAMES = {
       pen.box(92, 85 - 70 * clamp(this.full), 13, 3, RED, { round: 1 });
     },
   }) },
-  dodge: { order: t("Ausweichen!"), wall: "#8fb8ff", how: "sides", start: (random, pace) => ({
+  dodge: { order: t("Ausweichen!"), wall: "#8fb8ff", how: "sides", touch: "drag", miss: t("Am Haken gelandet."), start: (random, pace) => ({
     x: 50, hooks: [], casts: mixed(random, [0, 0, 1, 1, 1]).map((beside, i) => ({ beside, at: (.32 + i * .47 + random() * .08) / pace })), clock: 0, hurt: 0, sore: 0,   // 0: einer direkt auf den Brief, 1: links und rechts daneben, da hält man still
     step(dt, hand, pen) {
       this.clock += dt;
@@ -303,7 +303,7 @@ export const GAMES = {
       for (const { x, age } of this.hooks) { const deep = this.deep(age); if (deep < -12) continue; pen.line([[x + 1.2, -5], [x + 1.2, deep - 8]], .9); pen.art(HOOK, x, deep - 7, 20); }
     },
   }) },
-  password: { order: t("Passwort eingeben!"), wall: "#d9c8ff", how: "cross", start: random => ({
+  password: { order: t("Passwort eingeben!"), wall: "#d9c8ff", how: "cross", miss: t("Passwort falsch."), start: random => ({
     code: Array.from({ length: 4 }, () => ROUND[Math.floor(random() * 4)]), done: 0, wrong: 0, shake: 0,
     step(dt, hand) {
       this.shake = Math.max(0, this.shake - dt * 4);
@@ -318,7 +318,7 @@ export const GAMES = {
       ["left", "up", "down", "right"].forEach((way, i) => { pen.box(14 + i * 24, 77, 20, 20, "#f3ecff", { round: 5 }); pen.box(14 + i * 24, 75, 20, 18, WHITE, { round: 5 }); pen.arrow(way, 14 + i * 24, 75, 12); });
     },
   }) },
-  link: { order: t("Abmelden!"), wall: "#ffd9df", how: "cross pick", start: (random, pace) => ({
+  link: { order: t("Abmelden!"), wall: "#ffd9df", how: "cross pick", miss: t("Der Link ist entwischt."), start: (random, pace) => ({
     x: 50, y: 76, link: { x: 30, y: 34 }, age: 0, caught: 0,
     hop() {
       const { x, y } = this.link;
@@ -344,7 +344,7 @@ export const GAMES = {
       if (!hand.mouse) { pen.line([[this.x - 5, this.y], [this.x + 5, this.y]], 2); pen.line([[this.x, this.y - 5], [this.x, this.y + 5]], 2); }
     },
   }) },
-  slots: { order: t("Dreimal stoppen!"), wall: "#2fb36a", how: "tap", start: (random, pace) => ({
+  slots: { order: t("Drei Gleiche stoppen!"), wall: "#2fb36a", how: "tap", miss: t("Keine drei Gleichen."), start: (random, pace) => ({
     at: [0, 1, 2].map(() => random() * 3), stopped: 0, bounce: 0,
     step(dt, hand, pen) {
       this.bounce = Math.max(0, this.bounce - dt * 5);
@@ -376,11 +376,16 @@ export const GAMES = {
       pen.words("STOP", 50, 84.5, 8);
     },
   }) },
-  sort: { order: t("Sortieren!"), wall: "#f7e08a", how: "sides", start: random => ({
-    mails: mixed(random, [true, true, false, false, random() < .5]), at: 0, right: 0, flown: 1, last: null,
+  sort: { order: t("Sortieren!"), wall: "#f7e08a", how: "sides", touch: "swipe", miss: t("Zu viel auf der falschen Seite."), start: random => ({
+    mails: mixed(random, [true, true, false, false, random() < .5]), at: 0, right: 0, flown: 1, last: null, from: null, x: 50,
     step(dt, hand, pen) {
       this.flown = Math.min(1, this.flown + dt * 6);
-      const way = hand.tap ? hand.tap.x < 50 ? "left" : "right" : hand.hits.find(key => key === "left" || key === "right");
+      let way = hand.hits.find(key => key === "left" || key === "right");
+      // Wer den Brief anfasst, zieht ihn hinüber. Sonst zählt die Seite, auf die man tippt.
+      if (hand.tap && Math.abs(hand.tap.x - 50) < 17 && Math.abs(hand.tap.y - 34) < 19) this.from = hand.tap.x; else if (hand.tap) way = hand.tap.x < 50 ? "left" : "right";
+      const far = this.from === null ? 0 : hand.x - this.from;
+      this.x = 50 + far;
+      if (this.from !== null && (Math.abs(far) > 9 || !hand.down)) { if (Math.abs(far) > 3) way = far < 0 ? "left" : "right"; this.from = null; this.x = 50; }
       if (!way || this.at > 4) return;
       const spam = this.mails[this.at++], good = spam === (way === "left");
       this.right += good ? 1 : -1;
@@ -396,12 +401,12 @@ export const GAMES = {
       pen.line([[70, 63], [83, 73], [96, 63]], 1.5);
       pen.words("Spam", 17, 90, 7, { most: 28 });
       pen.words(t("Eingang"), 83, 90, 7, { most: 30 });
-      if (this.at < 5) pen.art(this.mails[this.at] ? MAIL : LETTER, 50, 34, 38);
+      if (this.at < 5) pen.art(this.mails[this.at] ? MAIL : LETTER, this.x, 34, 38);
       if (this.last && this.flown < 1) pen.art(this.last.spam ? MAIL : LETTER, 50 + (this.last.way === "left" ? -33 : 33) * this.flown, 34 + 30 * this.flown, 38 - 22 * this.flown);
       for (let i = 0; i < 5; i++) pen.dot(38 + i * 6, 9, 1.9, i < this.at ? INK : WHITE, { thick: 1 });
     },
   }) },
-  lid: { order: t("Deckel drauf!"), wall: "#ffb1bd", how: "tap", start: (random, pace) => ({
+  lid: { order: t("Deckel drauf!"), wall: "#ffb1bd", how: "tap", miss: t("Deckel daneben."), start: (random, pace) => ({
     clock: random() * 3, fall: -1, off: 0,
     step(dt, hand, pen) {
       if (this.fall < 0) { this.clock += dt; this.off = Math.sin(this.clock * 2.1 * pace) * 36; if (pressed(hand)) { this.fall = 0; noise.swap(); } return; }
@@ -419,7 +424,7 @@ export const GAMES = {
       if (this.fall < 0) pen.line([[50 + this.off, -4], [50 + this.off, 11]], 1);
     },
   }) },
-  shake: { order: t("Schütteln!"), wall: "#ffa36b", how: "sides", start: () => ({
+  shake: { order: t("Schütteln!"), wall: "#ffa36b", how: "sides", touch: "swipe", miss: t("Zu lasch geschüttelt."), start: () => ({
     x: 50, way: 0, turned: 0, from: 50, count: 0,
     step(dt, hand, pen) {
       const far = hand.x - this.from;
@@ -438,10 +443,11 @@ export const GAMES = {
     draw(pen) {
       pen.box(50, 90, 84, 8, WHITE, { round: 4 });
       if (this.count) pen.box(8 + 42 * this.score, 90, 84 * this.score, 8, RED, { round: 4 });
+      if (this.count < 3) for (const way of ["left", "right"]) pen.arrow(way, 50 + WAYS[way][0] * 38, 48, 16, WHITE);
       pen.art(TIN, this.x, 48, 44 + this.score * 10, { turn: this.way * .25 });
     },
   }) },
-  find: { order: t("Finde den Spam!"), wall: "#c5e8a0", how: "cross pick", start: random => ({
+  find: { order: t("Finde den Spam!"), wall: "#c5e8a0", how: "cross pick", miss: t("Spam übersehen."), start: random => ({
     spots: Array.from({ length: 16 }, (_, i) => ({ x: 17 + i % 4 * 22, y: 15 + Math.floor(i / 4) * 21, turn: random() * .5 - .25, gone: false })), on: 5, spam: Math.floor(random() * 16), clock: 0, found: 0, wrong: 0,
     step(dt, hand, pen) {
       this.clock += dt;
@@ -457,7 +463,7 @@ export const GAMES = {
       if (!hand.mouse) pen.frame(this.spots[this.on].x, this.spots[this.on].y, 20, 18);
     },
   }) },
-  balance: { order: t("Balancieren!"), wall: "#bfe0ff", how: "sides", start: (random, pace) => ({
+  balance: { order: t("Balancieren!"), wall: "#bfe0ff", how: "sides", touch: "drag", miss: t("Umgekippt."), start: (random, pace) => ({
     lean: (random() < .5 ? -1 : 1) * .14, speed: 0, clock: 0, wind: 0, fell: 0,
     step(dt, hand, pen) {
       if (this.fell) return;
@@ -471,7 +477,8 @@ export const GAMES = {
     get over() { return this.fell > 0; },
     get score() { return !this.fell ? 1 : this.fell > 2.3 ? .6 : 0; },
     draw(pen) {
-      const { ctx } = pen, off = this.speed * 6;
+      const { ctx } = pen, off = this.speed * 6, push = this.fell ? 0 : -Math.sign(this.lean);
+      for (const way of ["left", "right"]) { const on = WAYS[way][0] === push; pen.arrow(way, 50 + WAYS[way][0] * 33, 82, on ? 18 : 12, on ? GOLD : WHITE); }   // dahin muss man gegenhalten
       pen.art(TIN, 50, 82, 32);
       if (this.fell) return;
       ctx.save();
@@ -482,7 +489,7 @@ export const GAMES = {
       if (Math.abs(this.wind) > .1) for (let i = 0; i < 3; i++) { const way = Math.sign(this.wind), x = 50 - way * 40 + way * (this.clock * 50 % 14); pen.line([[x, 20 + i * 12], [x + way * 10, 20 + i * 12]], 1.2, WHITE); }
     },
   }) },
-  shells: { order: t("Wo ist das Fleisch?"), wall: "#7fd3b2", how: "sides pick", start: (random, pace) => ({
+  shells: { order: t("Wo ist das Fleisch?"), wall: "#7fd3b2", how: "sides pick", miss: t("Falsche Dose."), start: (random, pace) => ({
     spots: [22, 50, 78].map(x => ({ x, y: 58, gone: false })), at: [0, 1, 2], meat: Math.floor(random() * 3), on: 1, clock: 0, swaps: Array.from({ length: 3 }, (_, i) => mixed(random, i % 2 ? [0, 2, 1] : [0, 1, 2]).slice(0, 2)), swapped: 0, turn: 0, tries: 0, right: 0, shown: 0,
     step(dt, hand, pen) {
       this.clock += dt;
@@ -516,7 +523,7 @@ export const GAMES = {
       if (!hand.mouse && this.swapped > 2 && !this.shown) pen.frame(this.spots[this.on].x, 58, 30, 36);
     },
   }) },
-  jump: { order: t("Springen!"), wall: "#ffe9a8", how: "tap", start: (random, pace) => {
+  jump: { order: t("Springen!"), wall: "#ffe9a8", how: "tap", miss: t("Hängen geblieben."), start: (random, pace) => {
     const high = Math.floor(random() * 3);   // ein Papierflieger ist dabei, unter dem bleibt man unten
     let x = 32;
     return {
@@ -548,7 +555,7 @@ export const GAMES = {
       },
     };
   } },
-  shield: { order: t("Abwehren!"), wall: "#ff9e8a", how: "cross", start: (random, pace) => ({
+  shield: { order: t("Abwehren!"), wall: "#ff9e8a", how: "cross", miss: t("Zu viel durchgelassen."), start: (random, pace) => ({
     way: "up", mails: mixed(random, ROUND).map((way, i) => ({ way, at: .05 + i * .5 / pace, near: 0, state: "" })), clock: 0, flash: 0,
     step(dt, hand, pen) {
       this.clock += dt;
@@ -574,7 +581,7 @@ export const GAMES = {
       pen.box(50 + dx * 19, 50 + dy * 19, dx ? 5 : 32, dy ? 5 : 32, this.flash ? GOLD : BLUE, { round: 2.5 });
     },
   }) },
-  whack: { order: t("Draufhauen!"), wall: "#a78bd6", how: "cross", start: (random, pace) => {
+  whack: { order: t("Draufhauen!"), wall: "#a78bd6", how: "cross", miss: t("Zu viele Käfer entwischt."), start: (random, pace) => {
     let last = "";
     return {
       bugs: Array.from({ length: 4 }, (_, i) => { last = mixed(random, ROUND.filter(way => way !== last))[0]; return { way: last, from: .05 + i * .56 / pace, state: "" }; }), clock: 0, missed: 0, hits: Object.fromEntries(ROUND.map(way => [way, 0])),
@@ -602,7 +609,7 @@ export const GAMES = {
       },
     };
   } },
-  robot: { order: t("Rechnen!"), wall: "#d7dde4", how: "sides pick", start: random => {
+  robot: { order: t("Rechnen!"), wall: "#d7dde4", how: "sides pick", miss: t("Verrechnet."), start: random => {
     const a = 3 + Math.floor(random() * 7), b = 3 + Math.floor(random() * 7), answers = mixed(random, [0, ...mixed(random, [-2, -1, 1, 2, 10]).slice(0, 3)]).map(off => a + b + off);
     return {
       a, b, answers, on: 1, spots: [14, 38, 62, 86].map(x => ({ x, y: 72, gone: false })), wait: -1, good: false, tries: 0,
@@ -627,7 +634,7 @@ export const GAMES = {
       },
     };
   } },
-  opener: { order: t("Aufkurbeln!"), wall: "#ffc4d6", how: "cross", start: () => ({
+  opener: { order: t("Aufkurbeln!"), wall: "#ffc4d6", how: "cross", touch: "turn", miss: t("Die Dose ist noch zu."), start: () => ({
     turned: 0, angle: -Math.PI / 2, seen: -Math.PI / 2, last: "up",
     step(dt, hand, pen) {
       let more = 0;
@@ -679,13 +686,27 @@ async function load(name) {
 }
 
 export const LONG = 3;
-const INTRO = .8, OUTRO = .6, SHORT = .5, GLANCE = .25;   // SHORT: für die Ansage und das Urteil, wenn jemand das Spiel schon kennt. GLANCE: So lange steht das Urteil auf jeden Fall
+const INTRO = .8, OUTRO = .6, SHORT = .5, GLANCE = .25, READ = .5;   // SHORT: für die Ansage und das Urteil, wenn jemand das Spiel schon kennt. GLANCE: So lange steht das Urteil auf jeden Fall
 const met = new Map();
 /** 0: schwach, 1: normal, 2: stark */
 export const grade = score => score > .99 ? 2 : score >= .5 ? 1 : 0;
 const VERDICT = [t("Na ja."), t("Gut!"), t("Perfekt!")], EFFECT = [t("Schwacher Zauber"), t("Voller Zauber"), t("Starker Zauber")];
 
 const KEYS = { ArrowUp: "up", ArrowRight: "right", ArrowDown: "down", ArrowLeft: "left", w: "up", d: "right", s: "down", a: "left", " ": "act", Enter: "act" };
+const coarse = matchMedia("(pointer: coarse)"), GESTURE = { tap: t("tippen"), hold: t("halten"), drag: t("ziehen"), pull: t("ziehen"), swipe: t("wischen"), turn: t("kreisen") };
+/** Am Handy steht unter der Ansage ein Finger, der die Geste vormacht. at: Sekunden, seit sie dasteht */
+function finger(pen, touch, y, at) {
+  const beat = calm.matches ? .3 : at, text = GESTURE[touch], wave = Math.sin(beat * 9), press = touch === "tap" ? clamp(wave) : 1;
+  const [x, dy] = { drag: [wave * 6, 0], pull: [0, (beat * 1.6 % 1) * 8 - 4], swipe: [Math.sin(beat * 16) * 7, 0], turn: [Math.cos(beat * 9) * 4.5, wave * 3] }[touch] || [0, (1 - press) * -2.5], mid = 29;
+  if (touch === "tap") pen.dot(mid, y, 2 + press * 4, "", { thick: 1.2, line: RED });
+  else if (touch === "hold") { pen.dot(mid, y, 6, "#ffe3e8", { thick: 1 }); pen.dot(mid, y, 6, "", { thick: 2, line: RED, from: -TURN / 4, to: -TURN / 4 + TURN * clamp(beat * 1.6) }); }
+  else if (touch === "turn") pen.dot(mid, y, 6, "", { thick: 1.4, line: RED, from: -.4, to: 4.4 });
+  else for (const way of touch === "pull" ? ["down"] : ["left", "right"]) pen.arrow(way, mid + (WAYS[way][0] || -1) * 13, y + (touch === "pull" ? 6 : 2), 7, RED);
+  pen.box(mid + x + 2.2, y + dy + 9.6, 10, 8, "#ffd9b8", { round: 3, thick: 1.2 });
+  pen.box(mid + x, y + dy + 5, 4.6, 12, "#ffd9b8", { round: 2.3, thick: 1.2 });
+  pen.box(mid + x + .6, y + dy + 9.4, 3.2, 4, "#ffd9b8", { round: 0, thick: 0 });
+  pen.words(text, 66, y + 5, 10, { most: 34, loud: false });
+}
 /** Was unter der Ansage steht: welche Tasten es sind, daneben die Maus */
 function hint(pen, how, y) {
   const cap = (x, wide, way) => { pen.box(x, y + 1, wide, 9, "#c9d4da", { round: 2, thick: 1.1 }); pen.box(x, y, wide, 8.5, WHITE, { round: 2, thick: 1.1 }); if (way) pen.arrow(way, x, y, 6); };
@@ -743,12 +764,12 @@ export async function finale(tray, level, { sure = false, ...more } = {}) {
   return mine === gone ? play(tray, { ...game, start: (random, pace) => game.start(random, pace, foe(level)) }, { quick, ...more, effect }) : null;
 }
 /** say: was ein Vorleseprogramm erfährt. effect: was es bewirkt, von schwach bis stark */
-function play(tray, { order, wall, how, start }, { pace = 1, keys = false, say = () => {}, effect = EFFECT, quick = false, fresh = false }) {
+function play(tray, { order, wall, how, start, touch = how.startsWith("hold") ? "hold" : "tap", miss }, { pace = 1, keys = false, say = () => {}, effect = EFFECT, quick = false, fresh = false }) {
   const intro = quick ? SHORT : INTRO, outro = quick ? SHORT : OUTRO;
   const canvas = el("canvas", { id: "micro", "aria-hidden": "true" }), pen = new Pen(canvas), game = start(Math.random, pace, fresh);
   // Die Hand liegt dort, wo das Spiel steht, sonst führe es schon ohne Zutun los. down: Maus, Finger oder Leertaste gerade gedrückt
   const hand = { x: game.x ?? 50, y: game.y ?? 50, mouse: !keys, touch: false, tap: null, act: false, down: false, keys: new Set(), hits: [] };
-  let next = 0, clock = -intro, before = performance.now(), result = -1, ticked = 0, still = null;
+  let next = 0, clock = -intro, before = performance.now(), result = -1, ticked = 0, still = null, why = "";
   const fit = () => { const { width } = tray.getBoundingClientRect(); if (width) canvas.width = canvas.height = Math.round(width * Math.min(devicePixelRatio || 1, 2)); pen.sheets.clear(); };
   const point = event => { const box = canvas.getBoundingClientRect(); Object.assign(hand, { x: clamp((event.clientX - box.left) / box.width * 100, 0, 100), y: clamp((event.clientY - box.top) / box.height * 100, 0, 100), mouse: true, touch: event.pointerType === "touch" }); };
   // Wer mit den Tasten spielt, streift die Maus manchmal nur. Sie übernimmt erst, wenn sie sich wirklich bewegt.
@@ -819,11 +840,12 @@ function play(tray, { order, wall, how, start }, { pace = 1, keys = false, say =
           clock = LONG;
           [noise.refuse, () => noise.star(1), () => noise.cheer(1)][result]();
           if (result === 2) for (const color of [RED, GOLD, GREEN, BLUE]) pen.burst(50, 45, color, 14);
-          say(`${VERDICT[result]} ${effect[result]}`);
+          if (!result) why = typeof miss === "function" ? miss(game) : miss || "";
+          say(`${VERDICT[result]} ${why} ${effect[result]}`);
         }
       }
       // Antippen beendet das Urteil, bei einem bekannten Spiel auch die Ansage. Der Tipper zählt dann nicht im Spiel.
-      if (hand.tap || hand.act) { if (result >= 0 && clock > LONG + GLANCE) clock = LONG + outro + 1; else if (quick && clock < 0) clock = 0; }
+      if (hand.tap || hand.act) { if (result >= 0 && clock > LONG + GLANCE) clock = LONG + outro + READ + 1; else if (quick && clock < 0) clock = 0; }
       if (result >= 0) game.after?.(dt);   // manche Pointe läuft unter dem Urteil zu Ende
       Object.assign(hand, { tap: null, act: false, hits: [] });   // jeder Druck zählt genau ein Bild lang
       pen.clear(wall);
@@ -833,16 +855,18 @@ function play(tray, { order, wall, how, start }, { pace = 1, keys = false, say =
       if (clock < .25) {   // die Ansage knallt herein und verschwindet, sobald es losgeht
         const z = clamp((clock + intro) / .18), away = clamp(clock / .25), size = calm.matches ? 17 : 17 * (3 - 2 * z) * (1 + away);
         pen.ctx.globalAlpha = 1 - away;
-        pen.box(50, 45, 130, 46, WHITE, { thick: 2, turn: -.05 });
-        pen.words(order, 50, 38, size, { most: 90 * Math.max(1, size / 17), turn: -.05, color: RED });
-        hint(pen, how, 57);
+        // Oben, damit darunter schon zu sehen ist, worum es geht
+        pen.box(50, 21, 130, how ? 38 : 26, WHITE, { thick: 2, turn: -.03 });
+        pen.words(order, 50, how ? 13 : 21, size, { most: 90 * Math.max(1, size / 17), turn: -.03, color: RED });
+        if (how && coarse.matches && !keys) finger(pen, touch, 25, clock + intro); else hint(pen, how, 30);
         pen.ctx.globalAlpha = 1;
       }
       if (result >= 0) {
         const z = calm.matches ? 1 : clamp((clock - LONG) / .16);
         pen.words(VERDICT[result], 50, 42, 24 * (2 - z), { edge: INK, color: [WHITE, GOLD, "#a5e3c4"][result], turn: -.07 });
-        pen.words(effect[result], 50, 62, 8, { edge: INK, color: WHITE, loud: false });
-        if (clock > LONG + outro) end(result);
+        if (why) pen.words(why, 50, 61, 9, { edge: INK, color: WHITE, loud: false });
+        pen.words(effect[result], 50, why ? 73 : 62, why ? 7 : 8, { edge: INK, color: why ? "#ffd9df" : WHITE, loud: false });
+        if (clock > LONG + outro + (why ? READ : 0)) end(result);
       }
     };
     const frame = now => { next = requestAnimationFrame(frame); try { show(now); } catch (error) { end(null, error); } };

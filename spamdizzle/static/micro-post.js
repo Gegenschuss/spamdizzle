@@ -10,7 +10,7 @@ const GULL = [["M14 50Q8 28 28 26Q42 26 48 40Q72 40 96 50Q82 74 52 74Q20 74 14 5
 const SITTING = [...GULL, ["M44 48Q64 42 94 51Q78 68 54 65Q42 62 44 48Z", "#b4c2cc", INK, 5]];   // die Flügel sind angelegt
 
 export const GAMES = {
-  captcha: { order: t("Alle Dosen!"), wall: "#a9d8ff", how: "cross pick", start: random => {
+  captcha: { order: t("Alle Dosen!"), wall: "#a9d8ff", how: "cross pick", miss: t("Dosen übersehen."), start: random => {
     const tins = mixed(random, [0, 1, 2, 3, 4, 5, 6, 7, 8]).slice(0, 3);
     return {
       spots: Array.from({ length: 9 }, (_, i) => ({ x: 26 + i % 3 * 24, y: 38 + Math.floor(i / 3) * 22, tin: tins.includes(i), done: false, art: tins.includes(i) ? TIN : some(random, [MAIL, LETTER, PARCEL, BUG]) })), on: 4, wrong: 0, sore: 0,
@@ -37,7 +37,7 @@ export const GAMES = {
       },
     };
   } },
-  caps: { order: t("Bei Großen halten!"), wall: "#ffd86b", how: "hold", start: (random, pace) => {
+  caps: { order: t("Großbuchstabe: halten!"), wall: "#ffd86b", how: "hold", miss: t("Großbuchstaben verpasst."), start: (random, pace) => {
     const fast = 58 * Math.sqrt(pace), size = mixed(random, [1, 1, 1, 0, 0, 0]);
     return {
       letters: [..."GRATIS"].map((letter, i) => ({ text: size[i] ? letter : letter.toLowerCase(), big: Boolean(size[i]), x: 50 + fast * .55 + i * 25, good: null })), fast, push: 0,
@@ -67,7 +67,7 @@ export const GAMES = {
       },
     };
   } },
-  scan: { order: t("Käfer verfolgen!"), wall: "#23384a", how: "cross", start: (random, pace) => {
+  scan: { order: t("Käfer verfolgen!"), wall: "#23384a", how: "cross", touch: "drag", miss: t("Käfer verloren."), start: (random, pace) => {
     let one, two;
     do { one = random() * TURN; two = random() * TURN; } while (Math.hypot(Math.cos(one) * 32, Math.sin(two) * 26) < 24);   // nicht gleich unter der Lupe
     const way = random() < .5 ? -1 : 1, place = clock => ({ x: 50 + Math.cos(one + way * 1.4 * pace * clock) * 32, y: 46 + Math.sin(two + 1.9 * pace * clock) * 26 });
@@ -98,7 +98,7 @@ export const GAMES = {
       },
     };
   } },
-  usb: { order: t("Stecker drehen!"), wall: "#d9c8ff", how: "tap", start: (random, pace) => {
+  usb: { order: t("Stecker drehen!"), wall: "#d9c8ff", how: "tap", miss: t("Passt nicht."), start: (random, pace) => {
     const long = 1.15 / Math.sqrt(pace);
     return {
       plugs: [0, 1].map(() => { const want = Math.floor(random() * 4); return { want, turn: want + 1 + Math.floor(random() * 3), fits: null }; }), at: 0, age: 0, shown: null,
@@ -131,7 +131,7 @@ export const GAMES = {
       },
     };
   } },
-  tear: { order: t("Aufreißen!"), wall: "#b8f0ee", how: "cross", start: (random, pace) => {
+  tear: { order: t("Aufreißen!"), wall: "#b8f0ee", how: "cross", touch: "drag", miss: t("Nicht ganz auf."), start: (random, pace) => {
     const one = random() * TURN, two = random() * TURN, high = Math.sqrt(pace), line = x => 46 + (Math.sin(x * .07 + one) * 9 + Math.sin(x * .13 + two) * 3.5) * high;
     return {
       p: 8, y: line(8), line, off: false,
@@ -168,7 +168,7 @@ export const GAMES = {
       },
     };
   } },
-  chain: { order: t("Kettenbrief füttern!"), wall: "#b9d989", how: "cross", start: (random, pace) => {
+  chain: { order: t("Zum @ lenken!"), wall: "#b9d989", how: "cross", touch: "swipe", miss: t("Kein @ erwischt."), start: (random, pace) => {
     const cell = 13, long = .2 / pace ** .35, start = random() < .5 ? "left" : "right", spot = ({ x, y }) => [11 + x * cell, 12 + y * cell], wall = ({ x, y }) => x < 0 || x > 6 || y < 0 || y > 5;
     const next = ({ x, y }, way) => ({ x: x + WAYS[way][0], y: y + WAYS[way][1] }), goals = [{ x: 3, y: 2 }];
     for (let i = 0; i < 2; i++) {   // jede Adresse ein paar Schritte von der vorigen, nie geradeaus und nie am Rand, die erste nicht gleich um die Ecke
@@ -234,7 +234,7 @@ export const GAMES = {
       },
     };
   } },
-  ticks: { order: t("Häkchen raus!"), wall: "#a5e3c4", how: "cross pick", start: random => {
+  ticks: { order: t("Werbung abwählen!"), wall: "#a5e3c4", how: "cross pick", miss: t("Die Werbung bleibt an."), start: random => {
     // Alles ist schon angekreuzt, eins davon doppelt verneint. Nur wer in Ruhe gelassen werden will, bleibt stehen.
     const spam = mixed(random, [t("Newsletter"), t("Partnerangebote"), t("Werbeanrufe")]), twice = random() < .5, rows = mixed(random, twice ? [[spam[0]], [t("Nicht keine Post")], [t("Keine Werbung"), true]] : [[spam[0]], [spam[1]], [t("Nicht keine Ruhe"), true]]);
     return {
@@ -271,7 +271,7 @@ export const GAMES = {
       },
     };
   } },
-  filter: { order: t("Filter scharf stellen!"), wall: "#ffd9df", how: "sides", start: (random, pace) => {
+  filter: { order: t("Filter scharf stellen!"), wall: "#ffd9df", how: "sides", touch: "drag", miss: t("Filter unscharf."), start: (random, pace) => {
     const want = (random() < .5 ? -1 : 1) * (30 + random() * 30), off = at => Math.abs(at - want), tip = (turn, long) => [50 + Math.sin(turn / 360 * TURN) * long, 66 - Math.cos(turn / 360 * TURN) * long];
     return {
       at: Math.sign(want) * -115, x: tip(Math.sign(want) * -115, 30)[0], y: tip(-115, 30)[1], want, off, still: 0, near: 0, clock: 0, sent: 0, mails: [36, 14].map((x, i) => ({ x, y: 11, spam: !i, state: "" })),
@@ -319,7 +319,7 @@ export const GAMES = {
       },
     };
   } },
-  ten: { order: t("Genau zehn Klicks!"), wall: "#ffd86b", how: "tap", start: () => ({
+  ten: { order: t("Genau zehn Klicks!"), wall: "#ffd86b", how: "tap", miss: t("Das waren nicht zehn."), start: () => ({
     left: 10, push: 0, rest: 0, clock: 0,
     step(dt, hand, pen) {
       this.clock += dt;
@@ -346,7 +346,7 @@ export const GAMES = {
       pen.words(left < 0 ? t("Danke für dein Abo!") : left ? t("Nur noch einer!") : t("Einer geht noch!"), x, y + 7, 9.5, { color: left < 0 ? WHITE : INK, most: 70 });
     },
   }) },
-  gull: { order: t("Möwe sitzt? Feuer!"), wall: "#a9d8ff", how: "tap", start: (random, pace) => {
+  gull: { order: t("Möwe sitzt? Feuer!"), wall: "#a9d8ff", how: "tap", miss: t("Die Möwe ist weg."), start: (random, pace) => {
     const k = Math.sqrt(pace), some = (from, to) => from + random() * (to - from), seat = [50, 34.5], land = [.2 / k, ...seat], plan = [[some(.3, .45) / k, 72, 14]];
     for (let i = 1 + Math.floor(random() * 2); i; i--) plan.push([some(.2, .28) / k, some(50, 55), 25], [some(.24, .4) / k, some(66, 84), some(11, 18)]);   // sie tut nur so
     return {

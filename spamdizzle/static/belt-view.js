@@ -483,7 +483,7 @@ export class Round {
     const { shift } = this;
     if (shift.state === "lost") {
       this.sound("lose");
-      const more = await (this.g.more?.(t("Sekunden"), this.reason()) ?? 0);
+      const more = await (this.g.more?.(t("Sekunden"), this.why(), this.hope()) ?? 0);
       if (this.gone) return;
       if (more > 0 && shift.more(more)) { this.sick = 0; this.keys.clear(); this.canvas.focus({ preventScroll: true }); return; }
     }
@@ -495,10 +495,10 @@ export class Round {
     const { g, k, shift } = this, i = shift.dear && (g.seed ?? null) === null ? answer(k, n => g.album?.has?.(n)) : -1;
     return i < 0 ? {} : { found: [FIRST + i], post: { i, text: LETTERS[i], face: FACE.oma } };
   }
-  /** Warum Schluss ist, und was ein Nachschlag daran ändert, siehe Shift.more() */
-  reason() {
+  /** Was ein Nachschlag ändert, siehe Shift.more() */
+  hope() {
     const { shift } = this;
-    return shift.complaints > shift.letters ? t("Eine Beschwerde zu viel. Wer nachlegt, lässt eine im Schredder verschwinden.") : shift.missed > shift.spare ? t("Eine Spammail zu viel ist durchgerutscht. Wer nachlegt, holt eine zurück.") : t("Die Schicht ist um, und es liegt noch Post da.");
+    return shift.complaints > shift.letters ? t("Wer nachlegt, lässt eine Beschwerde im Schredder verschwinden.") : shift.missed > shift.spare ? t("Wer nachlegt, holt eine Spammail zurück.") : "";
   }
   /** Woran es lag, und was man ändern kann */
   why() {

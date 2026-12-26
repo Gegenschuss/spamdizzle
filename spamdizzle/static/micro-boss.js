@@ -15,7 +15,7 @@ function foe(pen, art, x, y, size, { hurt = 0, down = false, wide = 1, high = 1,
 
 export const FINALES = {
   /** 12, Abwesenheitsnotiz: Der Stempel folgt der Hand, der Umschlag springt nach jedem Treffer weg */
-  away: { order: t("Abstempeln!"), wall: "#8ccbf5", how: "sides pick", start: (random, pace, art = MAIL) => ({
+  away: { order: t("Abstempeln!"), wall: "#8ccbf5", how: "sides pick", miss: t("Zu wenig gestempelt."), start: (random, pace, art = MAIL) => ({
     x: 50, foe: 50 + (random() < .5 ? -1 : 1) * (20 + random() * 9), to: null, age: 0, marks: [], missed: 0, down: 0, hurt: 0, clock: 0,
     hop() { let to; do to = 20 + random() * 60; while (Math.abs(to - this.foe) < 24); this.to = to; this.age = 0; },
     step(dt, hand, pen) {
@@ -46,7 +46,7 @@ export const FINALES = {
     },
   }) },
   /** 24, Datenschutzbestimmungen: neunzig Seiten blättern, und zweimal will jemand eine Zustimmung */
-  pages: { order: t("90 Seiten blättern!"), wall: "#c3d3f7", how: "cross", start: (random, pace, art = MAIL) => ({
+  pages: { order: t("90 Seiten blättern!"), wall: "#c3d3f7", how: "cross", miss: t("Nicht bis Seite 90 gekommen."), start: (random, pace, art = MAIL) => ({
     page: 0, agreed: 0, asked: 0, asks: [30, 60].map(at => ({ at, no: random() < .5 ? "left" : "right", done: false })), flip: 0, sore: 0, hurt: 0, clock: 0,
     get ask() { return this.asks.find(({ at, done }) => !done && this.page >= at); },
     step(dt, hand, pen) {
@@ -86,7 +86,7 @@ export const FINALES = {
     },
   }) },
   /** 36, Noreply: Der Knopf weicht aus, bis ihm die Puste ausgeht. Vorher hilft auch der schnellste Finger nicht. */
-  reply: { order: t("Trotzdem antworten!"), wall: "#d9c8ff", how: "cross pick", start: (random, pace, art = MAIL) => ({
+  reply: { order: t("Trotzdem antworten!"), wall: "#d9c8ff", how: "cross pick", miss: t("Keine Antwort losgeworden."), start: (random, pace, art = MAIL) => ({
     x: 50, y: 60, button: { x: random() < .5 ? 24 : 76, y: 56 + random() * 26 }, to: null, breath: 2, rest: 0, caught: false, missed: 0, clock: 0,
     step(dt, hand, pen) {
       this.clock += dt;
@@ -122,7 +122,7 @@ export const FINALES = {
     },
   }) },
   /** 48, das Modem: Es pfeift rauf und runter, und nur beim markierten Ton geht der Stecker heraus */
-  modem: { order: t("Bei Grün ziehen!"), wall: "#23384a", how: "tap", start: (random, pace, art = MAIL) => {
+  modem: { order: t("Bei Grün drücken!"), wall: "#23384a", how: "tap", miss: t("Bei Rot gedrückt."), start: (random, pace, art = MAIL) => {
     const first = 38 + random() * 14, zones = mixed(random, [first, first + 22 + random() * 6 > 68 ? first - 16 : first + 20]), swing = random() < .5 ? -1 : 1;
     return {
       zones, clock: 0, pulled: 0, wrong: 0, hurt: 0, sore: 0, swing,
@@ -158,7 +158,7 @@ export const FINALES = {
     };
   } },
   /** 60, der Großrechner: Lochkarten passend drehen und einstecken */
-  card: { order: t("Lochkarte einstecken!"), wall: "#e9dfc8", how: "sides pick", start: (random, pace, art = MAIL) => {
+  card: { order: t("Lochkarte einstecken!"), wall: "#e9dfc8", how: "sides pick", miss: t("Falsche Löcher."), start: (random, pace, art = MAIL) => {
     const cards = [0, 1].map(() => { const want = Math.floor(random() * 4); return { want, turn: want + 1 + Math.floor(random() * 3), holes: Array.from({ length: 9 }, () => random() < .5) }; });
     return {
       cards, at: 0, shown: cards[0].turn, wrong: 0, sore: 0, hurt: 0, slide: 0, clock: 0, print: 0,
@@ -214,7 +214,7 @@ export const FINALES = {
     };
   } },
   /** 72, der Wikingerchor: im Takt das Maul stopfen */
-  choir: { order: t("Im Takt stopfen!"), wall: "#8fb8ff", how: "cross", start: (random, pace, art = MAIL) => {
+  choir: { order: t("Im Takt stopfen!"), wall: "#8fb8ff", how: "cross", miss: t("Aus dem Takt."), start: (random, pace, art = MAIL) => {
     const gap = .45 / pace ** .25, notes = [];
     while (notes.length < 5) { const lane = Math.floor(random() * 3); if (lane !== notes.at(-1)?.lane) notes.push({ lane, at: .65 + notes.length * gap, state: "" }); }
     return {
@@ -251,7 +251,7 @@ export const FINALES = {
     };
   } },
   /** 84, Sodbrennen: jede Flamme löschen, bevor sie wieder wächst */
-  burn: { order: t("Löschen!"), wall: "#ffb59e", how: "sides", start: (random, pace, art = MAIL) => ({
+  burn: { order: t("Löschen!"), wall: "#ffb59e", how: "sides", touch: "drag", miss: t("Es brennt noch."), start: (random, pace, art = MAIL) => ({
     x: 50, flames: mixed(random, [1, .9, 1, .8, 1]).map((life, i) => ({ x: [23, 41, 59, 77, random() < .5 ? 7 : 93][i], life })),   // keine steht dort, wo der Löscher anfängt
     clock: 0, hurt: 0, bath: 0,
     step(dt, hand, pen) {
@@ -305,7 +305,7 @@ export const FINALES = {
     },
   }) },
   /** 96, die Blähung: das Ventil im grünen Bereich halten, dann geht ihr die Luft aus */
-  valve: { order: t("Langsam ablassen!"), wall: "#d9e89a", how: "sides", start: (random, pace, art = MAIL) => {
+  valve: { order: t("Hebel im Grünen halten!"), wall: "#d9e89a", how: "sides", touch: "drag", miss: t("Hebel nicht im Grünen."), start: (random, pace, art = MAIL) => {
     const from = random() * TURN;
     return {
       x: 9, gone: 0, clock: 0, sore: 0, wait: 0,
@@ -349,7 +349,7 @@ export const FINALES = {
     };
   } },
   /** 108, das verschimmelte Rechenzentrum im Magen: ziehen, solange die Funken Pause machen */
-  plug: { order: t("Stecker ziehen!"), wall: "#a9c0a6", how: "tap", start: (random, pace, art = MAIL) => {
+  plug: { order: t("Drücken ohne Funken!"), wall: "#a9c0a6", how: "tap", miss: t("Das hat gefunkt."), start: (random, pace, art = MAIL) => {
     const k = Math.sqrt(pace), ends = [];
     for (let i = 0, at = 0; i < 9; i++) ends.push(at += i % 2 ? (.32 + random() * .12) * k ** .5 : (.5 + random() * .16) / k);
     return {
@@ -420,7 +420,7 @@ export const FINALES = {
     };
   } },
   /** 112, Unzustellbar: Es wirft Post zurück, links und rechts. Mit der Pfanne kommt sie postwendend retour, nur Omas Briefe lässt man durch. */
-  post: { order: t("Zurück an Absender!"), wall: "#d9c8ff", how: "sides", start: (random, pace, art = MAIL) => {
+  post: { order: t("Spam zurückschlagen!"), wall: "#d9c8ff", how: "sides", miss: t("Zu viel Spam kam durch."), start: (random, pace, art = MAIL) => {
     const gap = .46 / pace ** .3, first = .78 + random() * .12, flight = .62, kinds = [...mixed(random, [true, true, false]), true], sides = kinds.map(() => random() < .5 ? -1 : 1);
     const mine = sides.filter((_, i) => kinds[i]);
     if (mine.every(side => side === mine[0])) sides[3] *= -1;   // nie alles auf eine Seite
@@ -502,7 +502,7 @@ export const FINALES = {
     };
   } },
   /** 116, das Organisationsteam des Prinzen: allem absagen, nur dem Kaffee nicht */
-  cancel: { order: t("Absagen!"), wall: "#c3d3f7", how: "sides pick", start: (random, pace, art = MAIL) => {
+  cancel: { order: t("Absagen!"), wall: "#c3d3f7", how: "sides pick", miss: t("Aus Versehen zugesagt."), start: (random, pace, art = MAIL) => {
     const dull = mixed(random, [t("Sitzung zur Sitzung"), t("Kurz abstimmen"), t("Rundruf für alle"), t("Lagebild, ganztägig")]).slice(0, 2).map(text => ({ text, keep: false })), dates = mixed(random, [...dull, { text: t("Kaffee bei Elfriede"), keep: true }]);
     return {
       dates, at: 0, age: 0, way: random(), spin: random() < .5 ? -1 : 1, on: 0, right: 0, wrong: 0, sore: 0, hurt: 0, last: null, clock: 0, done: 0, cold: false, rash: 0,
@@ -563,7 +563,7 @@ export const FINALES = {
     };
   } },
   /** 120, der Hintern: zukneifen, solange es rumort, und keinen Augenblick kürzer */
-  squeeze: { order: t("Zukneifen!"), wall: "#f7b9c4", how: "hold", start: (random, pace, art = MAIL) => {
+  squeeze: { order: t("Kneifen, wenn es rumort!"), wall: "#f7b9c4", how: "hold", miss: game => game.leak > game.tired ? t("Losgelassen, als es rumorte.") : t("Zu lange gekniffen."), start: (random, pace, art = MAIL) => {
     const k = Math.sqrt(pace), first = .62 + random() * .12, long = .42 + random() * .12, next = first + long + .42 + random() * .08, slack = .15 / Math.sqrt(k);
     const waves = [[first, first + long], [next, Math.min(2.62, next + .72 + random() * .2)]], whole = waves.reduce((sum, [from, to]) => sum + to - from - 2 * slack, 0);
     return {

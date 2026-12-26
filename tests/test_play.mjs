@@ -175,6 +175,7 @@ const tests = {
     swap(...match.possible()[0]);   // schon vorgemerkt, dann sind die Züge alle
     assert.equal(await settle(peek), "karte");
     assert.match(peek().run.spoken.textContent, /^Teller nicht leer, .*: \d/);
+    assert.match(card().querySelector(".why").textContent, /^Omas Briefe müssen nach ganz unten\./);   // und ein Rat, was hilft
     byText("5 Züge aus dem Vorrat").click();
     await settle(peek);
     await run(3000);

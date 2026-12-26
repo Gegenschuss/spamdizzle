@@ -102,6 +102,19 @@ for (const name of names) {
 // Beim ersten und zweiten Mal ist „Flattern!“ langsamer, muss sich aber genauso schaffen lassen
 if (names.includes("flap")) for (const pace of [1, 1.45]) for (const how of ["mouse", "keys"]) { const all = Array.from({ length: 60 }, (_, i) => play("flap", how, pace, i * 7 + 1, { fresh: true })).filter(one => one.grade === 2).length; if (all < 51) fail(`flap ${pace} ${how}, zum ersten Mal: perfekt ${all} von 60`); }
 
+// Am Handy geht auch, was naheliegt: den Brief zur Seite ziehen, und beim Telefon erst auf den Hörer tippen und dann aufs Gerät
+const touch = (game, x, y, more) => game.step(DT, { x, y, mouse: true, touch: true, tap: null, act: false, down: false, keys: new Set(), hits: [], ...more }, pen);
+if (names.includes("sort")) for (let seed = 0; seed < 20; seed++) {
+  const game = begin("sort", dice(seed), 1);
+  while (game.at < 5) { const { at } = game, way = game.mails[at] ? -1 : 1; touch(game, 50 - way * 8, 34, { tap: { x: 50 - way * 8, y: 34 }, down: true }); if (game.at > at) fail("sort: schon das Anfassen zählt"); for (let i = 1; i < 6; i++) touch(game, 50 - way * 8 + way * i * 3, 34, { down: game.at === at }); }
+  if (grade(game.score) < 2) fail(`sort: gezogen, Note ${grade(game.score)}`);
+}
+if (names.includes("hangup")) for (let seed = 0; seed < 20; seed++) {
+  const game = begin("hangup", dice(seed), 1);
+  for (let clock = 0, turn = 0; clock < LONG && !game.over; clock += DT * 10, turn++) { const [x, y] = turn % 2 ? [game.base, 72] : [game.x, game.y]; touch(game, x, y, { tap: { x, y }, down: true }); for (let i = 0; i < 9; i++) touch(game, x, y); }
+  if (grade(game.score) < 2) fail(`hangup: getippt, Note ${grade(game.score)}`);
+}
+
 // Die Tischdecke fasst jeder woanders an, auch ganz am Rand. Mit den Tasten zählt nur die gezeigte Richtung.
 if (names.includes("cloth")) for (const off of [-30, -14, 0, 14, 28, 35]) for (let seed = 0; seed < 10; seed++) {
   const game = begin("cloth", dice(seed), 1), from = 50 + game.dx * off;
