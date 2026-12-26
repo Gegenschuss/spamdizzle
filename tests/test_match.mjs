@@ -1,7 +1,7 @@
 // Die Regeln von Dosenrausch: node tests/test_match.mjs. Aus test_unit.py heraus läuft das mit, wenn es node gibt.
 import assert from "node:assert/strict";
 
-const { CELLS, DEAR, HURRY, KINDS, LEARNS, Match, NEED, REFILTERS, OFFERS, PRICE, SHAPED, SINCE, SIZE, SLIP, SOLID, SPELLS, START, SUSPECT, dice, known, level, near, supply } = await import("../spamdizzle/static/match.js");
+const { CELLS, CONSENT, DEAR, HEAL, HURRY, KINDS, LEARNS, Match, NEED, REFILTERS, OFFERS, PRICE, SHAPED, SINCE, SIZE, SLIP, SOLID, SPELLS, START, SUSPECT, TWIST, dice, known, level, near, supply } = await import("../spamdizzle/static/match.js");
 
 /** Ein Spielfeld aus Text: 0 bis 5 sind Teile, S eine Spammail, k ein Kettenbrief, u etwas Unverdauliches. Der Rest ist so gefüllt, dass nichts zusammenpasst. */
 function field(...lines) {
@@ -75,21 +75,23 @@ const tests = {
   levels() {
     for (let n = 1; n <= 500; n++) {
       const goal = level(n), match = new Match(goal, dice(n));
-      assert.ok(goal.moves >= (n > 36 ? 7 : 12) && (goal.eat.length || goal.spam || goal.aspic || goal.locks || goal.offers || goal.solid || goal.boss), `Level ${n}`);
+      assert.ok(goal.moves >= (n > 36 ? 7 : 12) && (goal.eat.length || goal.spam || goal.aspic || goal.locks || goal.offers || goal.solid || goal.letters || goal.calories || goal.boss), `Level ${n}`);
       assert.equal(new Set(goal.eat.map(([kind]) => kind)).size, goal.eat.length);
       assert.ok(goal.eat.every(([kind, many]) => kind < goal.kinds && many > 0 && Number.isInteger(many)));
       assert.ok(match.possible().length && !match.groups().length && !match.won, `Level ${n}`);
       const left = match.left();
-      assert.deepEqual([left.locks, left.spam, left.offers, left.solid], [goal.locks, goal.spam, goal.offers, goal.solid], `Level ${n}`);
+      assert.deepEqual([left.locks, left.spam, left.offers, left.solid, left.letters, left.calories], [goal.locks, goal.spam, goal.offers, goal.solid, goal.letters, goal.calories], `Level ${n}`);
+      assert.ok(Number.isInteger(goal.letters) && Number.isInteger(goal.calories) && goal.stars.every(Number.isInteger) && goal.stars[0] < goal.stars[1] && goal.calories < goal.stars[0], `Level ${n}`);
       assert.ok(left.aspic >= goal.aspic);
     }
   },
   /** Erst nur fressen, dann kommt eins nach dem anderen dazu, und mit jeder Karte etwas Neues */
   one_thing_at_a_time() {
-    const parts = n => { const { eat, ...goal } = level(n); return [eat.length && "eat", ...["spam", "aspic", "locks", "offers", "solid", "boss"].filter(what => goal[what])].filter(Boolean); }, all = (from, to) => new Set(Array.from({ length: to - from + 1 }, (_, i) => parts(from + i)).flat());
+    const parts = n => { const { eat, ...goal } = level(n); return [eat.length && "eat", ...["spam", "aspic", "locks", "offers", "solid", "letters", "calories", "boss"].filter(what => goal[what])].filter(Boolean); }, all = (from, to) => new Set(Array.from({ length: to - from + 1 }, (_, i) => parts(from + i)).flat());
     assert.deepEqual([1, 2, 4, 6, 12].map(parts), [["eat"], ["spam"], ["eat", "locks"], ["aspic"], ["boss"]]);
     for (let n = 1; n < 11; n++) assert.ok(parts(n).length < 3, `Level ${n}`);
     assert.deepEqual([[1, OFFERS - 1], [OFFERS, SOLID - 1], [SOLID, 36], [37, 72]].map(([from, to]) => ["offers", "solid"].filter(what => all(from, to).has(what))), [[], ["offers"], ["offers", "solid"], ["offers", "solid"]]);
+    assert.deepEqual([14, 15, 17, TWIST, 23, 27, 29, 33, 35].map(n => parts(n)[0]), ["spam", "aspic", "eat", "letters", "calories", "aspic", "eat", "letters", "calories"]);   // nie zweimal hintereinander dasselbe
     assert.ok(parts(OFFERS).includes("offers") && parts(SOLID).includes("solid"));
     assert.deepEqual([known(3), known(4), known(21).length, known(22)], [[], ["expunge"], 5, SPELLS]);
     assert.equal(new Set(Object.values(SINCE)).size, SPELLS.length);   // nie zwei auf einmal
@@ -215,7 +217,7 @@ const tests = {
     safe.cells[48].dear = true;
     const { moves } = safe, saved = safe.swap(48, 56).find(({ what }) => what === "saved");
     assert.deepEqual([saved.at, saved.more, saved.points, safe.moves, safe.passed, safe.count("dear")], [56, 1, 500, moves, 0, 0]);
-    for (let n = 1; n < 120; n++) assert.equal(new Match(level(n), dice(n)).count("dear"), Number(n >= DEAR && !level(n).solid), `Level ${n}`);
+    for (let n = 1; n < 120; n++) assert.equal(new Match(level(n), dice(n)).count("dear"), Math.min(3, level(n).letters) || Number(n >= DEAR && !level(n).solid), `Level ${n}`);
   },
   corners_become_bombs() {
     const match = field(".0", ".0", "0100", ".0");   // oben zwei, rechts zwei, und die Null von unten schließt die Ecke
@@ -286,18 +288,65 @@ const tests = {
     assert.notDeepEqual(match.cells.map(({ id }) => id), ids);
     assert.deepEqual(match.cells.map(({ id }) => id).sort((a, b) => a - b), ids.sort((a, b) => a - b));
   },
+  /** Omas Post retten: Alle Briefe müssen unten ankommen, schieben geht immer */
+  letters_come_home() {
+    const match = field("", "", "", "", "", "", "u", ""), [at] = [48];
+    match.goal = { ...match.goal, eat: [], spam: 0, letters: 2 };
+    match.cells[at].dear = true;
+    assert.deepEqual([match.left().letters, match.won, match.hints().some(([a, b]) => a === at && b === at + SIZE)], [2, false, true]);
+    const saved = match.swap(at, at + SIZE).find(({ what }) => what === "saved");
+    assert.deepEqual([saved.at, match.left().letters, match.homed], [56, 1, 1]);
+    match.homed = 2;
+    assert.ok(match.won);
+    let most = 0;
+    for (let game = 0; game < 20; game++) { const one = new Match(level(33), dice(game)); while (!one.won && one.moves > 0) { one.swap(...one.hints()[0]); most = Math.max(most, one.count("dear")); assert.ok(one.count("dear") + one.homed <= Math.max(3, one.goal.letters)); } }
+    assert.ok(most > 0 && most < 4);
+  },
+  /** Kalorienziel: Gezählt wird, was gefressen ist, auch wenn es nach Niederlagen für die Sterne weniger zählt */
+  calories_are_the_goal() {
+    const match = new Match(level(23), dice(3), 4), before = match.left().calories;
+    match.earn(1000);
+    assert.deepEqual([before - match.left().calories, match.score], [1000, 710]);
+    match.earn(before);
+    assert.ok(match.won);
+  },
+  /** Der Datenschutz: Was liegen bleibt, gilt als Zustimmung und heilt ihn, kostet aber keinen Zug. Nie über das hinaus, was er am Anfang hatte. */
+  consent_heals_the_boss() {
+    const give = (hurt, trick) => { const match = field("0010", "..0", "", "", "", "", "", ""); match.goal = { ...match.goal, boss: 9000, trick }; match.hurt = hurt; match.cells[63].timer = match.cells[56].timer = 1; const { moves } = match, steps = []; match.tick(steps, new Set(match.cells.map(({ id }) => id))); return [steps[0].late.length, steps[0].healed, match.hurt, moves - match.moves]; };
+    assert.deepEqual([give(5000, "consent"), give(700, "consent"), give(5000, "")], [[2, 2 * HEAL, 5000 - 2 * HEAL, 0], [2, 700, 0, 0], [2, 0, 5000, 2 * PRICE]]);
+    const match = new Match(level(24), dice(2)), told = [];
+    for (let turn = 1; turn < 10 && !match.won; turn++) for (const { what, how, timer } of match.swap(...match.possible().at(-1))) if (what === "attack") told.push([how, timer]);
+    assert.deepEqual(told, Array(3).fill(["consent", CONSENT]));
+  },
+  /** „Allen antworten“: Jede Spammail leitet sich weiter, aber das Feld läuft nie über */
+  reply_to_all() {
+    const match = field("S", "", "", "...S", "", "", "", ".......S");
+    match.goal = { ...match.goal, number: 36, trick: "reply", boss: 9000 };
+    match.turns = 6;
+    const steps = [];
+    match.attack(steps);
+    assert.deepEqual([steps[0].how, steps[0].hit.length, match.count("spam")], ["reply", 3, 6]);
+    assert.ok(steps[0].hit.every(({ at, from, id }) => near(at, from) && match.cells.some(cell => cell.id === id && cell.spam)));
+    for (let i = 0; i < 9; i++) match.attack([]);
+    assert.ok(match.count("spam") <= 26);
+    const empty = field("", "", "", "", "", "", "", ""), other = [];
+    empty.goal = { ...match.goal };
+    empty.turns = 6;
+    empty.attack(other);
+    assert.equal(other[0].how, "chains");   // ohne Spam gibt es nichts zu beantworten
+  },
   the_boss_strikes_back() {
-    const WAYS = ["spam", "chains", "offers", "chains"];
-    for (const [n, turns, ways] of [[12, 7, ["spam", "chains"]], [36, 13, WAYS]]) {
+    for (const [n, turns, ways] of [[12, 7, ["spam", "chains"]], [24, 10, ["consent", "consent", "consent"]], [36, 13, ["spam", "reply", "spam", "reply"]]]) {
       const match = new Match(level(n), dice(4)), told = [];
       assert.ok(level(12).boss && level(24).boss > level(12).boss && !level(6).boss && !level(13).boss);
       for (let turn = 1; turn < turns && !match.won; turn++) {
         const before = match.left().boss, steps = match.swap(...match.possible().at(-1)), hurt = cleared(steps).reduce((sum, step) => sum + step.hurt, 0), eaten = cleared(steps).flatMap(({ gone }) => gone).filter(({ spam }) => spam).length;
-        assert.equal(match.left().boss, Math.max(0, before - hurt));
+        const { healed = 0 } = steps.find(({ what }) => what === "tick") || {};
+        assert.equal(match.left().boss, Math.max(0, before - hurt + healed));
         assert.equal(hurt, cleared(steps).reduce((sum, { points }) => sum + points, 0) + eaten * 150);
         const attack = steps.find(({ what }) => what === "attack");
         assert.equal(Boolean(attack), turn % 3 === 0);
-        if (attack) { told.push(attack.how); assert.ok(attack.hit.every(({ id }) => match.cells.find(cell => cell.id === id)[{ chains: "locked", offers: "timer", spam: "spam" }[attack.how]])); }
+        if (attack) { told.push(attack.how); assert.ok(attack.hit.every(({ id }) => match.cells.find(cell => cell.id === id)[{ chains: "locked", consent: "timer", spam: "spam", reply: "spam" }[attack.how]])); }
       }
       assert.deepEqual(told, ways);
       match.hurt = 1e6;
@@ -351,7 +400,7 @@ const tests = {
         const before = match.moves, [a, b] = any(match.hints()), steps = match.swap(a, b);
         follow(steps);
         assert.equal(match.moves, steps.reduce((sum, { what, lost = 0, more = 0 }) => sum - lost + (what === "saved" ? more : 0), before - 1));
-        assert.ok(match.count("dear") <= (match.goal.dear ? 1 : 0));
+        assert.ok(match.count("dear") <= (match.goal.letters ? 3 : match.goal.dear ? 1 : 0));
         assert.ok(match.moves >= 0 && match.passed + match.count("solid") - match.count("dear") <= match.goal.solid && !match.cells.slice(-SIZE).some(({ solid }) => solid));
         check(`Spiel ${game}`);
         if (random() < .15) { const spell = any(SPELLS); follow(match.cast(spell, Math.floor(random() * CELLS), Math.floor(random() * 3))); check(spell); }

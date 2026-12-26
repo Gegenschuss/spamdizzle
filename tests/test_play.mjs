@@ -33,7 +33,7 @@ const quietAudio = () => {
 /** Nur noch ein Zug bis zum Sieg */
 async function win(peek) {
   const { match } = peek();
-  Object.assign(match.goal, { eat: [], spam: 0, locks: 0, offers: 0, solid: 0 });
+  Object.assign(match.goal, { eat: [], spam: 0, locks: 0, offers: 0, solid: 0, letters: 0, calories: 0 });
   for (const cell of match.cells) cell.locked = false;
   match.aspic.fill(0);
   peek().run.aspic.fill(0);
@@ -1678,6 +1678,48 @@ const tests = {
     $("field").fire("keydown", { key: solid % 8 ? "ArrowRight" : "ArrowLeft" });
     assert.match(now.spoken.textContent, /^(Gummiente|Schlüssel|Löffel|Fernbedienung), Zeile/);
     game.leave();
+  },
+  /** Die beiden Aufgaben ab Level 21: Auf der Marke steht nach jedem Zug, was wirklich noch fehlt */
+  async letters_and_calories() {
+    for (const [level, name] of [[21, "Omas Briefe"], [23, "Kalorien"]]) {
+      const { game, peek } = await load(stand({ level, stars: "3".repeat(level - 1), fails: [2, 0, 0, 0] }));
+      await game.enter();
+      const match = await start(peek), { run: now } = peek(), chip = () => now.aims.firstChild, left = () => match.left()[level === 21 ? "letters" : "calories"];
+      assert.deepEqual([now.aims.children.length, chip().title, Number(chip().dataset.left)], [1, name, left()]);
+      const before = left();
+      for (let i = 0; i < 3 && !match.won; i++) { swap(...match.hints()[0]); assert.equal(await settle(peek), "frei"); assert.equal(Number(chip().dataset.left), left()); }
+      if (level === 23) assert.ok(left() < before);
+      game.leave();
+    }
+  },
+  /** Der Datenschutz bekommt Kalorien zurück, wenn eine Einwilligung liegen bleibt, und Noreply antwortet allen */
+  async bosses_play_dirty() {
+    const { game, peek } = await load(stand({ level: 24, stars: "3".repeat(23) }));
+    await game.enter();
+    const match = await start(peek), { run: now } = peek(), chip = now.aims.firstChild;
+    match.hurt = 5000;
+    match.turns = 1;
+    chip.dataset.left = match.left().boss;
+    const at = match.cells.findIndex(({ kind, power, locked }, at) => kind >= 0 && !power && !locked && !match.possible()[0].includes(at));
+    match.cells[at].timer = now.pieces.get(match.cells[at].id).timer = 1;
+    swap(...match.possible()[0]);
+    await settle(peek);
+    if (now.terminal.textContent.includes("[CONSENT]")) assert.match(now.terminal.textContent, /Zugestimmt\. Der Gegner bekommt 600 Kalorien zurück/);
+    assert.equal(Number(chip.dataset.left), match.left().boss);
+    match.turns = 2;
+    swap(...match.possible()[0]);
+    await settle(peek);
+    assert.deepEqual(match.cells.map(({ id }) => now.pieces.get(id).timer), match.cells.map(({ timer }) => timer));
+    game.leave();
+    const last = await load(stand({ level: 36, stars: "3".repeat(35) }));
+    await last.game.enter();
+    const end = await start(last.peek), { run: there } = last.peek();
+    for (const at of end.plain().slice(0, 3)) { Object.assign(end.cells[at], { kind: -1, spam: true }); Object.assign(there.pieces.get(end.cells[at].id), { kind: -1, spam: true }); }
+    end.turns = 5;
+    swap(...end.possible().at(-1));
+    await settle(last.peek);
+    assert.deepEqual([there.board, end.cells.map(({ id }) => there.pieces.get(id).spam)], [end.cells.map(({ id }) => id), end.cells.map(({ spam }) => spam)]);
+    last.game.leave();
   },
   /** Die Medaillen aus dem Spiel stehen im Spielstand, ohne dass sie eigens gemerkt würden */
   async medals_from_the_game() {

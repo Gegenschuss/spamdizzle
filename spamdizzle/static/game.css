@@ -54,9 +54,9 @@
 .aims svg { width: 35px; height: 35px; }
 .aims b { font: 400 25px/1 var(--display); min-width: 1.1em; }
 .aims .boss { position: relative; padding-bottom: 12px; }
-.aims .boss svg { width: 64px; height: 64px; }
+.aims .boss svg { width: 88px; height: 88px; margin: -22px 0 -4px; }   /* er schaut über den Rand */
 .aims .boss::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 9px; border: 2px solid var(--deep); border-radius: 6px; background: linear-gradient(90deg, #e0304f calc(var(--life, 1) * 100%), #fff 0); }
-.card .boss svg { width: 104px; height: 104px; }
+.card .boss svg { width: 104px; height: 104px; margin: 0; }
 .aims .done b { color: #0b7a45; font-family: Barlow, system-ui, sans-serif; font-weight: 600; }
 .score p { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 4px; margin: 8px 0 5px; font-size: 14px; }
 .trophy { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 5px; border: 0; border-radius: 14px; background: none; color: var(--deep); font: inherit; cursor: pointer; }
@@ -459,7 +459,7 @@
   .goal .aims svg { width: 28px; height: 28px; }
   .goal .aims b { font-size: 20px; }
   .goal .aims .boss { padding-bottom: 9px; }
-  .goal .aims .boss svg { width: 44px; height: 44px; }
+  .goal .aims .boss svg { width: 62px; height: 62px; margin: -20px 0 -3px; }
   .score p { margin: 2px 4px 2px; font-size: 14px; line-height: 1; }
   .score strong { font-size: 18px; }
   .stars { height: 12px; }
@@ -517,7 +517,7 @@
 @media (max-width: 1040px) and (max-height: 500px) and (orientation: landscape) {
   .tray:has(.card:not([hidden])) { will-change: auto; transform: none !important; }
   .card { position: fixed; inset: 6px; width: min(640px, 100vw - 20px); max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); }
-  .card .boss svg { width: 44px; height: 44px; }
+  .card .boss svg { width: 44px; height: 44px; margin: 0; }
   .supplies { flex-direction: row; }
   .shop { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 }

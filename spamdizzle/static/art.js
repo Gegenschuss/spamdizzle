@@ -27,6 +27,12 @@ export const STUFF_NAMES = [t("Gummiente"), t("Schlüssel"), t("Löffel"), t("Fe
 export const OFFER = [["M50 6L60 17L74 12L78 26L92 30L87 44L96 54L85 63L87 78L72 80L64 93L51 85L37 93L29 80L14 77L16 63L5 53L14 43L9 29L23 26L27 12L41 17Z", "#ffd21f"], ["M36 65L64 35M37 38h.1M63 62h.1", "", INK, 9]];
 export const BOSS = [["M20 34L6 8L38 26Z", "#e0304f"], ["M80 34L94 8L62 26Z", "#e0304f"], ["M7 28H93V90H7Z", "#fff"], ["M7 28L50 52L93 28Z", "#ffd9df"], ["M22 47L43 56M78 47L57 56", "", INK, 7], ["M35 62h.1M65 62h.1", "", "#e0304f", 9],
   ["M28 71H72Q70 86 50 86Q30 86 28 71Z", INK], ["M36 72L41 79L46 72ZM54 72L59 79L64 72Z", "#fff", "#fff", 2]];
+/** Der Datenschutz: ein Schild mit Hörnern und einem Häkchen, das schon gesetzt ist */
+const TERMS = [["M22 26L6 6L42 17Z", "#e0304f"], ["M78 26L94 6L58 17Z", "#e0304f"], ["M50 9L90 21Q93 70 50 95Q7 70 10 21Z", "#4b86f5"], ["M50 17L82 27Q84 66 50 86Q16 66 18 27Z", "#8db4ff", "#2f5fc4", 3], ["M41 18H59V36H41Z", "#fff", INK, 4], ["M45 27L49 32L56 22", "", "#2fb36a", 5],
+  ["M24 38L43 47M76 38L57 47", "", INK, 7], ["M36 54h.1M64 54h.1", "", "#e0304f", 10], ["M30 64H70Q67 80 50 80Q33 80 30 64Z", INK], ["M38 65L43 72L48 65ZM52 65L57 72L62 65Z", "#fff", "#fff", 2]];
+/** Noreply im Finale des Kapitels: rot vor Wut, mit dem Knopf „Allen antworten“ in der Hand */
+const RAGE = [["M20 36L2 3L42 25Z", "#7d1230"], ["M80 36L98 3L58 25Z", "#7d1230"], ["M7 26H93V90H7Z", "#ff8fa8"], ["M7 26L50 52L93 26Z", "#e0304f"], ["M19 45L44 57M81 45L56 57", "", INK, 8], ["M35 62h.1M65 62h.1", "", "#ffd21f", 11],
+  ["M24 70H76Q73 88 50 88Q27 88 24 70Z", INK], ["M32 71L38 79L44 71ZM56 71L62 79L68 71ZM44 87L50 80L56 87Z", "#fff", "#fff", 2], ["M82 66A15 15 0 1 1 81.900 66Z", "#ffd21f"], ["M80 74L73 81L80 88M88 74L81 81L88 88M82 81H92", "", INK, 4]];
 const MODEM = [["M9 40H91V84H9Z", "#e9dfc8"], ["M16 34Q14 12 36 12H64Q86 12 84 34L68 38Q68 28 58 28H42Q32 28 32 38Z", "#4a4f66"], ["M22 45L43 53M78 45L57 53", "", INK, 6], ["M35 58h.1M65 58h.1", "", "#e0304f", 9],
   ["M36 72L42 67L48 75L54 67L60 75L66 69", "", INK, 5], ["M17 75h.1M27 75h.1", "", "#2fb36a", 7], ["M76 75h.1M84 75h.1", "", "#ffb52e", 7]];
 const MAINFRAME = [["M11 5H89V95H11Z", "#8fb3c4"], ["M11 5H89V20H11Z", "#5d7f91"], ["M21 13h.1M31 13h.1M51 13h.1M71 13h.1", "", "#ffd21f", 6], ["M41 13h.1M61 13h.1", "", "#ff8fa8", 6],
@@ -43,7 +49,7 @@ const CALENDAR = [["M12 18H88V94H12Z", "#fff"], ["M12 18H88V40H12Z", "#e0304f"],
 const ENGINE = [["M27 5H73V38H27Z", "#fff"], ["M35 14H65M35 23H57", "", INK, 4], ["M8 32H92V66H8Z", "#aab5c0"], ["M3 38h.1M97 38h.1", "", "#5c6675", 11], ["M4 66H96L90 95H10Z", "#5c6675"], ["M33 40A10 10 0 1 1 32.900 40ZM67 40A10 10 0 1 1 66.900 40Z", "#fff"], ["M33 51h.1M67 51h.1", "", "#e0304f", 9],
   ["M20 37L43 45M80 37L57 45", "", INK, 6], ["M22 76h.1M36 76h.1M50 76h.1M64 76h.1M78 76h.1M29 86h.1M43 86h.1M57 86h.1M71 86h.1", "", CREAM, 8]];
 /** Die meisten Endgegner sind Umschläge mit Hörnern. Unterwegs stehen einige andere im Weg, und ganz am Ende einer, mit dem niemand rechnet. */
-const FOES = { 12: [BOSS, t("Noreply")], 24: [BOSS, t("Datenschutz")], 36: [BOSS, t("Noreply")], 48: [MODEM, t("Das Modem")], 60: [MAINFRAME, t("Großrechner")], 72: [VIKING, t("Wikingerchor")], 84: [FLAME, t("Sodbrennen")], 96: [GAS, t("Die Blähung")], 108: [ENGINE, t("Die Maschine")],
+const FOES = { 12: [BOSS, t("Noreply")], 24: [TERMS, t("Datenschutz")], 36: [RAGE, t("Noreply")], 48: [MODEM, t("Das Modem")], 60: [MAINFRAME, t("Großrechner")], 72: [VIKING, t("Wikingerchor")], 84: [FLAME, t("Sodbrennen")], 96: [GAS, t("Die Blähung")], 108: [ENGINE, t("Die Maschine")],
   112: [BOUNCE, t("Unzustellbar")], 116: [CALENDAR, t("Terminkalender")], 120: [REAR, t("Der Hintern")] };
 export const foe = level => FOES[level]?.[0] || BOSS, foeName = level => FOES[level]?.[1];
 

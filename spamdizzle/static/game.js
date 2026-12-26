@@ -10,7 +10,7 @@ import * as course from "./chapters.js";
 import * as dish from "./dish.js";
 import * as fair from "./fair.js";
 import { badge, cabinet, earned, haul, title as honour } from "./feats.js";
-import { CELLS, DEAR, HURRY, LEARNS, NEED, PRICE, REFILTERS, SINCE, SIZE, SLIP, SPELLS, SHAPED, START, SUSPECT, CASTS, Match, dice, known, level, near, supply } from "./match.js";
+import { CELLS, CONSENT, DEAR, HEAL, LEARNS, NEED, PRICE, REFILTERS, SINCE, SIZE, SLIP, SPELLS, SHAPED, START, SUSPECT, CASTS, Match, dice, known, level, near, supply } from "./match.js";
 import * as noise from "./noise.js";
 
 const COLORS = ["#ff8fa8", "#4b86f5", "#ffd21f", "#2fb36a", "#9a63f0", "#f0913a", "#23c4c0"];
@@ -51,7 +51,11 @@ const SAYINGS = {
   mail: [t("Schmeckt nach Rabatt."), t("Außen Betreff, innen nichts."), t("Den Absender spucke ich aus.")],
   attack: [t("Autsch. Das war ein Newsletter ins Gesicht."), t("Der Gegner wirft mit Spam. Wie originell."), t("Volle Deckung, Werbung von oben!")],
   chains: [t("Jetzt verteilt der Gegner Kettenbriefe. Charmant."), t("Angekettet! Das zahlen wir mit Kalorien zurück.")],
-  offers: [t("Der Gegner macht mir ein Angebot. Gleich mehrere."), t("Rabatte! Der kämpft mit unfairen Mitteln.")],
+  consent: [t("Einwilligungen! Bloß nichts unterschreiben."), t("Neunzig Seiten, und überall ein Häkchen."), t("Der will nur mein Bestes. Meine Daten.")],
+  declined: [t("Nicht zugestimmt. Gefressen."), t("Abgelehnt, in dreifacher Ausfertigung."), t("Seite vier fehlte Salz.")],
+  agreed: [t("Zugestimmt? Ich habe doch nur gekaut!"), t("Schweigen gilt als Zustimmung. Kauen anscheinend auch.")],
+  reply: [t("Allen antworten! Wer macht denn so was?"), t("Jetzt antworten alle allen. Rette sich, wer kann!"), t("Bitte nehmt mich aus dem Verteiler!")],
+  home: [t("Alle Briefe da. Oma zählt nach, das weißt du."), t("Omas Post ist komplett. Sogar die mit den Krümeln.")],
   caught: [t("Angebot abgelehnt. Und gegessen."), t("Nur noch heute? Nur noch jetzt."), t("Kein Interesse, aber Hunger.")],
   late: [t("Angebot abgelaufen. Morgen gilt es wieder, aber die Züge sind weg."), t("Zu spät. Jetzt bin ich Stammkunde.")],
   exit: [t("Gute Reise! Und Grüße an die Kanalisation."), t("Das ging glatt durch. Ich sage nicht, wie es sich anfühlt."), t("Hinaus mit dir. Quietsch nicht so.")],
@@ -182,7 +186,9 @@ function measure() {
     ctx.fillText("SPAM?", 0, 2);
   });
   run.halo = sheet(size, ctx => { const glow = ctx.createRadialGradient(50, 50, 20, 50, 50, 50); glow.addColorStop(.55, "rgba(255, 210, 31, .95)"); glow.addColorStop(1, "rgba(255, 210, 31, 0)"); ctx.fillStyle = glow; ctx.fillRect(0, 0, 100, 100); });
-  run.offers = ["#ffd21f", "#ff5d73"].map(color => sheet(size, ctx => { ctx.translate(48, 48); ctx.scale(.54, .54); paint(ctx, [[OFFER[0][0], color, INK, 8]]); }));
+  const label = (path, color) => [color, "#ff5d73"].map(now => sheet(size, ctx => { ctx.translate(48, 48); ctx.scale(.54, .54); paint(ctx, [[path, now, INK, 8]]); }));
+  run.offers = label(OFFER[0][0], "#ffd21f");
+  run.forms = label("M17 5H63L83 25V83H17Z", "#b9d2ff");   // Einwilligungen sind Papier
   run.lock = sheet(size, ctx => { ctx.translate(26, 26); ctx.scale(.48, .48); paint(ctx, CHAIN); });
   run.wake = true;
 }
@@ -331,7 +337,7 @@ function tagged(ctx, size, timer, clock) {
   ctx.save();
   ctx.translate(size * .25, size * .25);
   ctx.scale(beat, beat);
-  ctx.drawImage(run.offers[Number(late)], -size * .75, -size * .75, size, size);
+  ctx.drawImage((match.goal.trick ? run.forms : run.offers)[Number(late)], -size * .75, -size * .75, size, size);
   ctx.fillStyle = late ? "#fff" : INK;
   ctx.font = `${size * .34}px Shrikhand, serif`;
   ctx.textAlign = "center";
@@ -645,7 +651,7 @@ const SHOW = {
     for (const at of aspic) { run.aspic[at]--; const [x, y] = spot(at); crumbs(x, y, "#ffb52e", 7, .8); ring(x, y, run.cell * .6, "#ffe3a6", 300, .12); }
     for (const at of opened) { const piece = pieces.get(board[at]); piece.locked = false; noise.rattle(); const [x, y] = spot(at); crumbs(x, y, "#c9d4da", 12, 1.3); glide(240, z => { piece.turn = Math.sin(z * 18) * .25 * (1 - z); }); }
     if (aspic.length || opened.length || gone.some(({ timer }) => timer)) count();
-    for (const { at, timer } of gone) if (timer) { const [x, y] = spot(at); ring(x, y, run.cell * 1.1, "#ffd21f", 420, .25); noise.cash(); if (Math.random() < .5) say(quip(SAYINGS.caught)); }
+    for (const { at, timer } of gone) if (timer) { const [x, y] = spot(at); ring(x, y, run.cell * 1.1, "#ffd21f", 420, .25); noise.cash(); if (Math.random() < .5) say(quip(match.goal.trick ? SAYINGS.declined : SAYINGS.caught)); }
     if (hurt) wound(hurt);
     const middle = gone.length ? gone.map(({ at }) => spot(at)).reduce(([a, b], [x, y]) => [a + x / gone.length, b + y / gone.length], [0, 0]) : null;
     if (middle) floating(number.format(points), middle[0], middle[1], run.cell * Math.min(.95, .42 + points / 3000), chain > 1 ? "#ffd21f" : "#fff", 850, 80);
@@ -720,7 +726,7 @@ const SHOW = {
     ring(x, y, run.cell * .8, "#e0304f", 350);
   },
   /** Die Angebote zählen herunter. Was abgelaufen ist, kostet Züge. */
-  async tick({ late, lost, left }) {
+  async tick({ late, lost, healed, left }) {
     const { board, pieces } = run;
     for (const [id, timer] of left) { const piece = pieces.get(id); if (piece.timer === timer) continue; piece.timer = timer; if (timer < 4) pop(piece, 220); }
     if (left.some(([, timer]) => timer < 4)) noise.tick();
@@ -730,7 +736,16 @@ const SHOW = {
       piece.timer = 0;
       pop(piece, 300);
       crumbs(x, y, "#ff5d73", 12, 1.4);
-      floating("−" + PRICE, x, y, run.cell * .8, "#ff5d73", 1200);
+      if (!match.goal.trick) floating("−" + PRICE, x, y, run.cell * .8, "#ff5d73", 1200);
+    }
+    if (match.goal.trick === "consent") {   // der Datenschutz erholt sich, dafür bleiben die Züge
+      const chip = run.aims.firstChild;
+      noise.refuse(); noise.magic(); shock(10, 40);
+      if (healed) { wound(-healed); floating("+" + number.format(healed), ...spot(late[0].at), run.cell * .7, "#8db4ff", 1300); }
+      if (!calm.matches) chip.animate([{ transform: "none" }, { transform: "scale(1.35)" }, { transform: "none" }], { duration: 480 });
+      print(`* OK [CONSENT] ${t("Zugestimmt. Der Gegner bekommt {0} Kalorien zurück.", number.format(healed))}`);
+      say(quip(SAYINGS.agreed));
+      return rest(420);
     }
     noise.refuse();
     noise.cash();
@@ -801,31 +816,32 @@ const SHOW = {
     ring(x, top, run.cell * 1.3, "#7fe0a8", 520, .3);
     if (more) { floating("+" + number.format(more), x, top - run.cell * .5, run.cell * .9, "#a5e3c4", 1300); drawMoves(Number(run.tally.dataset.left) + more); }
     print("* OK [DELIVERED] oma.eml", "good");
-    say(quip(SAYINGS.saved));
+    say(quip(match.goal.letters && match.won ? SAYINGS.home : SAYINGS.saved));
+    if (match.goal.letters) count();
     gain(points);
     await glide(460, z => { piece.y = y + z * z * 1.5; piece.scale = 1 + Math.sin(z * Math.PI) * .25; piece.shown = 1 - z ** 4; });
     pieces.delete(id);
   },
-  async attack({ how, hit }) {
-    const { board, pieces } = run, box = run.aims.firstChild.getBoundingClientRect(), x = (box.left + box.width / 2 - run.left) / run.cell, y = (box.top + box.height / 2 - run.top) / run.cell;
+  async attack({ how, hit, timer }) {
+    const { board, pieces } = run, box = run.aims.firstChild.getBoundingClientRect(), near0 = (box.left + box.width / 2 - run.left) / run.cell, near1 = (box.top + box.height / 2 - run.top) / run.cell;
     say(quip(SAYINGS[how === "spam" ? "attack" : how]));
     print(`* BYE ${t("Der Gegner schlägt zurück.")}`);
     noise.growl();
-    shout("GRRR!", "#ff5d73");
+    shout(how === "reply" ? t("Allen antworten!") : "GRRR!", "#ff5d73");
     if (!calm.matches) run.aims.firstChild.animate([{ transform: "none" }, { transform: "scale(1.5) rotate(-12deg)" }, { transform: "scale(1.5) rotate(12deg)" }, { transform: "none" }], { duration: 520 });
     await rest(380);
-    await Promise.all(hit.map(async ({ at, id }, i) => {
+    await Promise.all(hit.map(async ({ at, id, from }, i) => {
       const old = pieces.get(board[at]), [left, top] = spot(at), thrown = make(id, at, { kind: -1, spam: true });
-      if (how === "spam") {
-        const [x2, y2] = place(at);
+      if (how === "spam" || how === "reply") {
+        const [x2, y2] = place(at), [x, y] = from === undefined ? [near0, near1] : place(from);   // „Allen antworten“ kommt aus den Spammails selbst
         Object.assign(thrown, { x, y });
         await glide(420, z => { thrown.x = x + (x2 - x) * z; thrown.y = y + (y2 - y) * z - Math.sin(z * Math.PI) * 1.6; thrown.turn = z * Math.PI * 4; if (z > .05 && !pieces.has(id)) pieces.set(id, thrown); }, i * 130);
         pieces.delete(old.id);
         board[at] = id;
         thrown.turn = 0;
-      } else { await rest(i * 130); if (how === "chains") old.locked = true; else old.timer = HURRY; noise.rattle(); pop(old, 260); }
+      } else { await rest(i * 130); if (how === "chains") old.locked = true; else old.timer = timer; noise.rattle(); pop(old, 260); }
       ring(left, top, run.cell * .9, "#e0304f", 380);
-      crumbs(left, top, { chains: "#c9d4da", offers: "#ffd21f" }[how] || "#fff", 9);
+      crumbs(left, top, { chains: "#c9d4da", consent: "#8db4ff" }[how] || "#fff", 9);
       noise.land();
       shock(9, 30);
     }));
@@ -896,6 +912,7 @@ function gain(points) {
     run.bar.style.width = Math.min(100, (now - base) / full * 100) + "%";
   });
   brag(from, to);
+  if (match.goal.calories) { const chip = run.aims.firstChild, left = Math.max(0, Number(chip.dataset.left) - Math.round(points * (1 + match.patience * .1))); chip.dataset.left = left; chip.lastChild.textContent = left ? number.format(left) : "✓"; chip.classList.toggle("done", !left); }
   stars.forEach((least, i) => { if (from - base < least && to - base >= least) { run.marks[i].classList.add("lit"); noise.star(i); } });
 }
 /** Mitten im Spiel am alten Rekord vorbei */
@@ -911,7 +928,7 @@ function drawMoves(n) {
 }
 /** Der Endgegner verliert Kalorien */
 function wound(points) {
-  const chip = run.aims.firstChild, before = Number(chip.dataset.left), now = Math.max(0, before - points), least = match.goal.boss * .3;
+  const chip = run.aims.firstChild, before = Number(chip.dataset.left), now = Math.max(0, Math.min(match.goal.boss, before - points)), least = match.goal.boss * .3;
   if (!before) return;
   chip.dataset.left = now;
   chip.lastChild.textContent = now ? number.format(now) : "✓";
@@ -937,11 +954,12 @@ function count(only) {
   });
 }
 function goals(of = match) {
-  const { eat, aspic, locks, spam, offers, solid, boss } = of.left(), { goal } = of;
+  const { eat, aspic, locks, spam, offers, solid, letters, calories, boss } = of.left(), { goal } = of;
   if (goal.boss) return [{ left: boss, name: t("Endgegner {0}", foeName(run.number) || MAILS[(run.number - 1) % MAILS.length][0]), shapes: foe(run.number), boss: true }];
   return [...eat.map(([kind, left]) => ({ left, name: NAMES[dishes[kind]], shapes: ART[dishes[kind]] })), ...goal.spam ? [{ left: spam, name: t("Spammails"), shapes: MAIL }] : [],
     ...goal.aspic ? [{ left: aspic, name: t("Sülze"), shapes: ASPIC }] : [], ...goal.locks ? [{ left: locks, name: t("Kettenbriefe"), shapes: CHAIN }] : [],
-    ...goal.offers ? [{ left: offers, name: t("Angebote"), shapes: OFFER }] : [], ...goal.solid ? [{ left: solid, name: t("Unverdauliches"), shapes: STUFF[0] }] : []];
+    ...goal.offers ? [{ left: offers, name: t("Angebote"), shapes: OFFER }] : [], ...goal.solid ? [{ left: solid, name: t("Unverdauliches"), shapes: STUFF[0] }] : [],
+    ...goal.letters ? [{ left: letters, name: t("Omas Briefe"), shapes: LETTER }] : [], ...goal.calories ? [{ left: calories, name: t("Kalorien"), shapes: ART[0] }] : []];
 }
 const chips = list => list.map(({ left, name, shapes, boss }) => el("li", { title: name, "data-left": left, className: boss ? "boss" : "" }, picture(shapes), el("span", { className: "unseen", textContent: name + ": " }), el("b", { textContent: number.format(left) })));
 
@@ -1664,8 +1682,12 @@ function invite(n) {
 /** Worum es in einem Level Dreierlei geht -> [wie es geht, wie viel man hat, was man davon hat, was oben steht, was neu ist] */
 const BASICS = t("Zieh ein Teil neben zwei gleiche.");
 function recipe(n) {
-  const { goal } = match, k = course.step(n), news = !course.apart(n) && SPELLS.find(name => SINCE[name] === k), { offers, solid, aspic, locks } = goal;
+  const { goal } = match, k = course.step(n), news = !course.apart(n) && SPELLS.find(name => SINCE[name] === k), { offers, solid, aspic, locks, letters, calories, trick } = goal;
   const how = k === 1 ? BASICS :
+    trick === "consent" ? t("Endgegner! Der Datenschutz legt dir Einwilligungen hin. Wer eine {0} Züge lang liegen lässt, hat zugestimmt, und der Gegner bekommt {1} Kalorien zurück.", CONSENT, number.format(HEAL)) :
+    trick === "reply" ? t("Endgegner! Noreply drückt „Allen antworten“, und jede Spammail auf dem Feld leitet sich weiter. Friss sie vorher.") :
+    letters ? t("Omas Post ist in den Bauch gerutscht. Bring {0} Briefe nach unten in den Eingang. Räum darunter ab, oder schieb sie: Das geht immer und kostet einen Zug.", letters) :
+    calories ? t("Heute zählt nur der Hunger: {0} Kalorien. Was du frisst, ist egal. Wie viel auf einmal, nicht.", number.format(calories)) :
     goal.boss ? t("Endgegner! Jede Kalorie tut ihm weh, gefressene Spammails am meisten. Alle drei Züge schlägt er zurück.") :
     k === 2 ? t("Spammails lassen sich nicht schieben. Räum daneben ab, dann werden sie gefressen. Frisst du in einem Zug keine, leitet sich eine weiter.") :
     solid && offers ? t("Unverdauliches, Angebote und Sülze. Der Koch hat gekündigt.") : solid ? t("Unverdauliches muss nach unten hinaus. Räum darunter ab, oder schieb es: Das geht immer und kostet einen Zug.") :
