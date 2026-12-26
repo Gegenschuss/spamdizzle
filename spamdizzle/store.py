@@ -208,6 +208,9 @@ class Store:
         finally:
             source.close()
             copy.close()
+            for end in ("-wal", "-shm"):   # manches SQLite lässt sie liegen, zum Beispiel das von macOS
+                if os.path.exists(path + end):
+                    os.unlink(path + end)
 
     def take(self, path):
         """Ersetzt alles hier Gespeicherte durch eine solche Kopie, ganz oder gar nicht"""

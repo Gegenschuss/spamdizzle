@@ -68,6 +68,7 @@ if [ ! -e "$config" ]; then
   (umask 077 && cp "$here/$(say config.example.ini config.example.en.ini)" "$config")
   say "Neue Konfiguration: $config" "New configuration: $config"
 fi
+chmod 700 "$(dirname "$config")"
 chmod 600 "$config"
 [ -z "$serious$lang" ] || PYTHONPATH="$app" python3 -B -c 'import sys; from spamdizzle import config
 config.edit(sys.argv[1], {"web": {key: value for key, value in (("serious", sys.argv[2] and "yes"), ("language", sys.argv[3])) if value}})' "$config" "$serious" "$lang"
@@ -150,6 +151,11 @@ Auch ohne Anmeldung laufen lassen:  loginctl enable-linger" "Start it:          
 Keep it running when logged out: loginctl enable-linger"
   fi
 else
+  [ "$new" ] || say "
+Läuft der Filter hier schon, beende ihn zuerst (Strg+C). Bis dahin arbeitet die alte Fassung weiter. Mit cron übernimmt
+die neue innerhalb einer Viertelstunde von selbst." "
+If the filter is already running here, stop it first (Ctrl+C). Until then the old version keeps working. With cron the
+new one takes over by itself within a quarter of an hour."
   say "
 Hier gibt es keinen systemd-Nutzerdienst. Von Hand starten:
   $run run

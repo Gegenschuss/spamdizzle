@@ -571,11 +571,11 @@ function shout(text, color = "#ffd21f", aside = false, long = 1050) {
     letters(ctx, text, 0, 0, size, color, INK, size * .1);
   });
 }
-/** Wörter regnet es nur am Rand, sonst liegen sie quer über der Karte, die man gerade liest */
+/** Wörter regnet es nur am Rand, sonst liegen sie quer über der Karte, die man gerade liest. Auf dem Handy ist neben der Karte kein Rand */
 function rain(golden) {
   const colors = golden ? ["#f7c232", "#f8e3a4", "#fff"] : [...COLORS, "#fff"], bits = ["%", "!!!", "€", "@", "0,–", "WOW", "SALE", "VIP"];
   if (!calm.matches) for (let i = 0; i < 110; i++) {
-    const edge = !(i % 3), x = (edge ? Math.random() * .16 + (i % 2 && .84) : Math.random()) * innerWidth, long = 1700 + Math.random() * 1700, drift = (Math.random() * 180 - 90) * (edge ? .2 : 1), spin = Math.random() * 14 - 7, color = some(colors), text = edge ? some(bits) : "", big = 6 + Math.random() * 7;
+    const edge = innerWidth > 720 && !(i % 3), x = (edge ? Math.random() * .16 + (i % 2 && .84) : Math.random()) * innerWidth, long = 1700 + Math.random() * 1700, drift = (Math.random() * 180 - 90) * (edge ? .2 : 1), spin = Math.random() * 14 - 7, color = some(colors), text = edge ? some(bits) : "", big = 6 + Math.random() * 7;
     show(long, (ctx, z) => {
       ctx.translate(x + drift * z, -30 + (innerHeight + 60) * z);
       ctx.rotate(spin * z);
@@ -2029,9 +2029,9 @@ function report({ count: left, score, time, aims, bar }) {
   }
   if (time !== undefined) run.figure.textContent = lasted(time);   // im Finale zählt die Zeit, siehe headline()
   aims?.forEach(([name, shapes, left, text], i) => {
-    const chip = run.aims.children[i];
-    if (!chip || chip.title !== name) { const [fresh] = chips([{ left, name, shapes, text, boss: brute(run.number) }]); if (chip) chip.replaceWith(fresh); else run.aims.append(fresh); return; }
-    if (Number(chip.dataset.left) === left) return;
+    const chip = run.aims.children[i], art = Array.isArray(shapes[0][0]) ? shapes.length : 1;   // im Finale sind es so viele Sterne, wie noch zu holen sind
+    if (!chip || chip.title !== name || chip.querySelectorAll("svg").length !== art) { const [fresh] = chips([{ left, name, shapes, text, boss: brute(run.number) }]); if (chip) chip.replaceWith(fresh); else run.aims.append(fresh); return; }
+    if (Number(chip.dataset.left) === left && (text ?? chip.lastChild.textContent) === chip.lastChild.textContent) return;
     if (chip.classList.contains("boss")) chip.style.setProperty("--life", left / (chip.dataset.most ||= chip.dataset.left));
     chip.dataset.left = left;
     chip.lastChild.textContent = text ?? (left ? number.format(left) : "✓");

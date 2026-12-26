@@ -2214,6 +2214,7 @@ class InstallTest(TempCase):
         path, app = os.path.join(home, ".config/spamdizzle/config.ini"), os.path.join(home, ".local/share/spamdizzle")
         password = re.search(r"Passwort: +(\S+)", out).group(1)
         self.assertEqual((config.load(path).web.password, config.load(path).web.language, os.stat(path).st_mode & 0o777), (password, "auto", 0o600))
+        self.assertEqual(os.stat(os.path.dirname(path)).st_mode & 0o777, 0o700)
         self.assertIn("systemctl --user enable --now spamdizzle", out)
         self.assertIn("in den PATH", out)
         with open(os.path.join(home, ".config/systemd/user/spamdizzle.service"), encoding="utf-8") as f:
@@ -2266,7 +2267,10 @@ class InstallTest(TempCase):
         self.assertIn("Von Hand starten:\n  '%s/.local/bin/spamdizzle' run\n" % home, out)
         self.assertFalse(os.path.exists(os.path.join(home, ".config/systemd")))
         self.assertIn("deploy/install.sh --lang en", out)
-        self.assertNotIn("--lang en", self.install(locale="en_US.UTF-8", systemd=False)[1])
+        again = self.install(locale="en_US.UTF-8", systemd=False)[1]
+        self.assertNotIn("--lang en", again)
+        self.assertNotIn("beende ihn zuerst", out)
+        self.assertIn("stop it first", again)   # sonst läuft die alte Fassung weiter, und „run“ sagt nur, dass schon einer läuft
         for wrong in (("--lang",), ("--lang", "xx"), ("--ernst",), ("--serious", "--lang", "")):
             self.assertIn("Aufruf: ", self.install(*wrong, code=2)[1])
 
@@ -3816,6 +3820,15 @@ class WebTest(TempCase):
         with mock.patch.object(web.time, "time", return_value=time.time() + 31 * 86400):   # längst abgelaufen, das merkt sich niemand mehr
             self.assertEqual(web.Site(self.service).ended, {})
         self.assertIn(mine.partition(".")[2], self.site.ended)
+
+    def test_a_made_up_origin_does_not_speed_up_guessing(self):
+        """Von der eigenen Maschine kommt die Herkunft aus der Anfrage. Wer sie jedes Mal ändert, hat trotzdem nur vier Schlangen"""
+        slots = self.site.guessing
+        for n in range(200):
+            for place in ("127.0.0.110.1.%d.%d" % (n % 7, n), "::1%d" % n):
+                with self.site._turn(place):
+                    taken = [i for i, (_, queue) in enumerate(slots) if queue._value < 4]
+                self.assertEqual((len(taken), taken[0] < 4), (1, True))
 
     def test_guessing_holds_up_nobody_else(self):
         """Falsche Versuche von einem Rechner dauern und stauen sich dort, ein richtiger von einem anderen kommt sofort durch"""

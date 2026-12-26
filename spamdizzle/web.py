@@ -346,7 +346,8 @@ class Site:
 
     @contextlib.contextmanager
     def _turn(self, place):
-        turn, queue = self.guessing[hash(place) % len(self.guessing)]
+        near = place.startswith(("127.", "::1"))   # den Rest hat vielleicht der Anfragende selbst geschrieben, siehe place: Mehr als vier Versuche zugleich bringt ihm das nicht
+        turn, queue = self.guessing[hash(place) % (4 if near else len(self.guessing))]
         if not queue.acquire(blocking=False):
             raise Problem(429, "Zu viele Versuche auf einmal. Bitte gleich noch einmal.")
         try:

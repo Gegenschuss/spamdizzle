@@ -1143,6 +1143,9 @@ const tests = {
     // Oben steht die Zeit, denn die zählt hier, und kein Highscore aus einem anderen Spiel
     one.g.show({ count: 12, score: 5000, time: 3725, bar: [8760, 10020], aims: [] });
     assert.deepEqual([peek().run.figure.textContent, peek().run.unit.textContent, peek().run.trophy.hidden], ["1:02:05", "Spielzeit", true]);
+    // Die Frist für die Sterne zählt herunter, und ist sie um, verschwindet ein Stern
+    const star = [["M0 0h9", "#fff"]], due = () => { const [chip] = peek().run.aims.children; return [chip.querySelectorAll("svg").length, chip.lastChild.textContent]; }, still = (stars, text) => { one.g.show({ count: 12, score: 5000, time: 3726, bar: [8760, 10020], aims: [["Sterne", Array(stars).fill(star), stars, text]] }); return due(); };
+    assert.deepEqual([still(3, "noch 50 min"), still(3, "noch 49 min"), still(2, "noch 5 min"), still(2, "noch 4 min")], [[3, "noch 50 min"], [3, "noch 49 min"], [2, "noch 5 min"], [2, "noch 4 min"]]);
     // Drei Minuten Arbeit sind höchstens zwölf Speicherungen, eine Pleite zählt sofort
     const { rev = 0 } = kept();
     for (let i = 0; i < 60; i++) { one.g.store({ ...firm, sum: 500 + i }); await run(100); }
