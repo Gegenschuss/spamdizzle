@@ -2005,6 +2005,7 @@ async function canteen(n) {
   const { EVERY, SIDES, menu } = food, game = run?.other || "match", all = SIDES[game];
   if (run !== here || (course.place(n) - run.entry) % EVERY) return;
   noise.star(3);
+  noise.music(saved.music, "bossa");
   await new Promise(done => {
     const plate = Object.entries(run.sides).flatMap(([key, many]) => Array(many).fill(all[key]));
     const take = key => {
@@ -2014,6 +2015,7 @@ async function canteen(n) {
       run.card.hidden = true;
       noise.crunch(3, 4);
       hop();
+      tune();
       say(t("{0}? Immer her damit.", all[key][0]));
       done();
     };

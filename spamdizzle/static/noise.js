@@ -263,6 +263,12 @@ const SONGS = {
     p: { chords: "C/G7 G7", waves: ["square"], chop: ".x.x.x.x", bass: "1.1.1.5.", tune: "e5 c5 g5 a5 f5 d5 c5 _ | d5 f5 d5 b4 d5 _ g4 _" },
     c: { chords: "C F G7 C Am Dm G7 C", hat: "o...x...", tune: "e5 - c5 - g5 - - - | a5 - f5 - - - _ _ | d5 - - - - - _ _ | c5 - - - - - g5 - | c6 - a5 - e5 - - - | f5 - d5 - a5 - - - | b5 - g5 - d5 - f5 - | c6 - g5 - c5 - _ _",
       alt: "e4 g4 e4 c4 e4 _ g4 _ | a4 c5 a4 f4 a4 _ f4 _ | d4 f4 d4 b3 d4 _ g3 _ | c4 e4 g4 e4 c4 _ e4 _ | a4 c5 a4 e4 a4 _ c5 _ | f4 a4 f4 d4 f4 _ a4 _ | d4 f4 g4 b4 g4 _ d4 _ | e4 g4 e4 c4 e4 _ _ _" } },
+  // Kantine: Bossa nova mit Besteck, und niemand hört hin
+  bossa: { steps: 8, long: .21, loud: .8, soft: 3400, waves: ["flute"], alto: ["pluck"], comp: "pluck", bass: "1..55..1", chop: "..x..x.x.x..x.x.", kick: "x..xx..x", snap: "x..x..x...x..x..", hat: "x.xxx.xx", form: "aab",
+    a: { chords: "Bb^7 Gm7 Cm7 F7 Bb^7 Gm7 Cm7/F7 Bb^7", tune: "d5 - - bb4 - - f5 - | g5 - - eb5 - c5 bb4 - | _ c5 _ eb5 - g5 - - | a4 - - c5 - eb5 - _ | d5 - - bb4 - - f5 - | g5 - - bb5 - a5 g5 - | eb5 - g5 - f5 - c5 - | d5 - - - - _ _ _",
+      alt: "f4 - - - - - - _ | d4 - - - - - - _ | eb4 - g4 - _ _ _ _ | _ _ _ _ _ _ _ a4 | f4 - - - - - - _ | d4 - - - - - - _ | c4 - - - eb4 - - - | _ _ _ _ _ f5 d5 bb4" },
+    b: { chords: "Eb^7 Ebm7 Dm7 G7 Cm7 F7 Bb^7 F7", waves: ["vibe"], alto: ["flute"], tune: "g5 - - - bb5 - g5 - | f#5 - - - eb5 - - _ | f5 - - - a5 - f5 - | d5 - - - b4 - - _ | eb5 - - d5 eb5 - g5 - | f5 - - eb5 c5 - a4 - | bb4 - d5 - f5 - a5 - | a5 - g5 - f5 - eb5 -",
+      alt: "bb4 - - - d5 - bb4 - | bb4 - - - f#4 - - _ | a4 - - - c5 - a4 - | f4 - - - d4 - - _ | g4 - - _ g4 - eb5 - | a4 - - _ a4 - f4 - | d4 - f4 - bb4 - d5 - | c5 - _ _ a4 - _ _" } },
   // Landkarte: eine Spieluhr
   map: { steps: 8, long: .28, loud: .65, waves: ["box"], alto: ["pluck"], comp: "pluck", bass: "1...5...", chop: "..x...x.", form: "ab",
     a: { chords: "D G/A7 D A7 Bm G Em/A7 D", tune: "f#5 - d5 - a5 - - - | b5 - g5 - e5 - - - | d5 - - - f#4 - a4 - | e5 - - - - - _ _ | f#5 - d5 - b4 - - - | g5 - d5 - b4 - - - | e5 - g5 - c#5 - e5 - | d5 - - - - - _ _",
