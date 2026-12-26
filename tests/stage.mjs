@@ -109,17 +109,19 @@ G.fetch = (url, options = {}) => new Promise((done, failed) => {
   const answer = () => {
     if (url !== "/api/game") return done(reply(200, {}));
     const tins = server.tins ??= {}, last = tins[who] || 0, tin = body?.pick ?? body?.drop ?? body?.tin ?? last, name = n => n ? `${who}#${n + 1}` : who;
-    const shown = () => { const n = tins[who] || 0; return done(reply(200, structuredClone({ ...server.games[name(n)], who, open: Boolean(server.open[who]), tin: n, tins: [0, 1, 2].map(n => { const one = server.games[name(n)]; return one ? [one.level, [...one.stars].reduce((all, star) => all + Number(star), 0), one.day, [...one.stars].filter(star => star === "3").length, (one.lore || []).length, one.mails.length, one.best[0]?.[0] || 0, one.ways, one.endless] : null; }) }))); };
+    const shown = () => { const n = tins[who] || 0; return done(reply(200, structuredClone({ ...server.games[name(n)], who, open: Boolean(server.open[who]), tin: n, tins: [0, 1, 2].map(n => { const one = server.games[name(n)]; return one?.level ? [one.level, [...one.stars].reduce((all, star) => all + Number(star), 0), one.day, [...one.stars].filter(star => star === "3").length, (one.lore || []).length, one.mails.length, one.best[0]?.[0] || 0, one.ways, one.endless] : null; }) }))); };
     if (!post) return shown();
     if ("open" in body && !("level" in body)) { if (body.who === who) server.open[who] = body.open; return shown(); }
     if ("pick" in body || "drop" in body) {
-      if (body.who === who) { if ("drop" in body) delete server.games[name(tin)]; else tins[who] = tin; }
+      if (body.who === who) { if ("drop" in body) server.games[name(tin)] = { rev: (Math.floor((server.games[name(tin)]?.rev || 0) / 1e6) + 1) * 1e6 }; else tins[who] = tin; }
       return shown();
     }
     const stand = server.games[name(tin)] || {}, rev = stand.rev || 0;
     if (body.who !== who || body.rev !== rev) return done(reply(409, { error: "Inzwischen wurde anderswo gespielt." }));
     tins[who] = tin;
-    server.games[name(tin)] = { ...body, rev: rev + 1 };
+    const { mark, ...kept } = body;
+    server.games[name(tin)] = { ...kept, rev: rev + 1, marks: [...stand.marks || [], mark].slice(-12) };
+    if (server.lost) { server.lost--; return failed(new TypeError("net")); }   // gespeichert, aber die Antwort kommt nicht an
     done(reply(200, { rev: rev + 1 }));
   };
   const wait = server.delay[post ? "post" : "get"];
@@ -144,7 +146,7 @@ export async function load(stand, { eaten = 0, instead = {}, asked = false } = {
   const folder = join(temporary, String(++shows));
   for (const name of readdirSync(source)) if (name.endsWith(".js")) cpSync(join(source, name), join(folder, name));
   for (const [name, text] of Object.entries(instead)) writeFileSync(join(folder, name), text);
-  appendFileSync(join(folder, "game.js"), "\nexport const peek = () => ({ run, match, saved, dishes, dirty, eatMail, closed });\n");
+  appendFileSync(join(folder, "game.js"), "\nexport const peek = () => ({ run, match, saved, dishes, dirty, eatMail, closed, touch: (save = true) => { dirty = true; if (save) keep(); } });\n");
   appendFileSync(join(folder, "noise.js"), "\nexport const peek = () => ({ audio, next, playing, beat, song: Object.keys(SONGS).find(name => SONGS[name] === song) });\n");
   win.handlers = {}; later.all = []; later.live.clear(); frames = []; errors.length = 0; location.hash = "#spiel";
   Object.assign(server, { who: "", games: stand ? { "": stand } : {}, open: { "": stand?.open }, tins: {}, delay: { get: 0, post: 0 }, fail: 0, reloads: 0, overview: { total: { eaten } } });

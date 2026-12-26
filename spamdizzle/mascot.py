@@ -43,6 +43,7 @@ def save(store, kept, who=""):
 
 
 TINS = ("game:", "game2:", "game3:")   # drei Spielstände pro Zugang. Der erste heißt noch wie früher, als es nur einen gab
+LIFE = 10 ** 6   # Eine weggeworfene Dose zählt ihre Fassung ab der nächsten Million weiter. So merkt ein alter Tab, dass es nicht mehr seine ist
 
 
 def playing(store, who=""):
@@ -55,9 +56,22 @@ def game(store, who="", tin=None):
     """Ein Spielstand von Dosenrausch, {} heißt: noch nie gespielt. Mit dem Filtern und den Medaillen hat er nichts zu tun. Ohne tin: der letzte"""
     try:
         found = json.loads(store.get(TINS[playing(store, who) if tin is None else tin] + who) or "{}")
-        return chapters(found) if isinstance(found, dict) else {}
+        return chapters(found) if isinstance(found, dict) and "level" in found else {}
     except (sqlite3.Error, ValueError, TypeError, AttributeError):   # nicht zu lesen, oder darin steht Unsinn: Das darf nur das Spiel etwas kosten
         return {}
+
+
+def version(store, who, tin):
+    """Wie oft diese Dose schon gespeichert wurde. Das bleibt auch von einer weggeworfenen übrig, siehe LIFE."""
+    try:
+        return int(json.loads(store.get(TINS[tin] + who) or "{}").get("rev", 0))
+    except (sqlite3.Error, ValueError, TypeError, AttributeError):
+        return 0
+
+
+def empty(store, who, tin):
+    """Was von einer weggeworfenen Dose bleibt"""
+    return json.dumps({"rev": (version(store, who, tin) // LIFE + 1) * LIFE})
 
 
 def chapters(game):

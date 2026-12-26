@@ -643,7 +643,8 @@ class Site:
         haul = lambda game: (*far(game), game["day"], game["stars"].count("3"), len(game.get("lore", ())), len(game["mails"]), max([row[0] for row in game["best"]] or [0]), game["ways"], game["endless"])
         shows = lambda one: self.store.get("show:" + one) == "1"   # gilt für den ganzen Zugang, nicht je Spielstand
         tins, tin = shelf(who), mascot.playing(self.store, who)
-        stand = dict(tins[tin], who=who, open=shows(who), tin=tin, tins=[haul(game) if game else None for game in tins])
+        left = mascot.version(self.store, who, tin)
+        stand = dict(tins[tin] or ({"rev": left} if left else {}), who=who, open=shows(who), tin=tin, tins=[haul(game) if game else None for game in tins])
         if not stand["open"]:
             return stand
         rows = []
@@ -667,7 +668,7 @@ class Site:
                 raise Problem(400, "Das ist kein Spielstand.")
             with self.playing:
                 if data.get("who") == who:   # sonst ist inzwischen jemand anderes angemeldet, und das merkt die Seite an der Antwort
-                    self.store.set(*{"pick": ("tin:" + who, tin), "drop": (mascot.TINS[tin] + who, ""), "open": ("show:" + who, int(data["open"] is True) if "open" in data else 0)}[wish[0]])
+                    self.store.set(*{"pick": ("tin:" + who, tin), "drop": (mascot.TINS[tin] + who, mascot.empty(self.store, who, tin)), "open": ("show:" + who, int(data["open"] is True) if "open" in data else 0)}[wish[0]])
             return self.game(who)
         kept = mascot.game(self.store, who, tin)
         late = {"plain": False, "seen": 0, "wins": 0, "pig": 0, "wheel": 0, "season": 0, "meat": 0, "gold": False, "lore": [], "poems": [], "dish": [], "firm": None}
@@ -683,18 +684,21 @@ class Site:
                 and isinstance(data["dish"], list) and len(data["dish"]) < 13 and all(whole(n, 10 ** 7) for n in data["dish"])   # das Tagesgericht: Tag, Sterne, Kalorien, Stempel
                 and isinstance(spells, dict) and len(spells) < 20 and all(re.fullmatch(r"[a-z]{1,10}", name) and whole(n, 99) for name, n in spells.items())
                 and all(whole(data.get(key), most) for key, most in (("moves", 99), ("counted", 10 ** 9), ("spent", 10 ** 15), ("day", 10 ** 6), ("streak", 9999), ("seen", 999), ("wins", 999), ("pig", 99), ("wheel", 10 ** 6), ("season", 10 ** 5), ("meat", 9999)))
+                and whole(data.get("mark", 0), 10 ** 9)   # daran erkennt die Seite ihr eigenes Speichern wieder, wenn die Antwort unterwegs verloren ging
                 and row("ways", 36, 36, 36, 12) and row("told", *[999] * 5) and row("fails", *[99] * 4) and row("endless", *[999] * 4) and data.get("chapter") in (-1, 0, 1, 2, 3) and type(data["chapter"]) is int
                 and level == sum(data["ways"]) + 1 and (data["chapter"] < 3 or data["ways"][:3] == [36] * 3) and all(ways == most or not rounds for ways, most, rounds in zip(data["ways"], (36, 36, 36, 12), data["endless"]))
                 and isinstance(best, list) and len(best) <= 10 and all(isinstance(row, list) and len(row) == 3 and all(map(whole, row, (10 ** 7, 120, 10 ** 6))) and row[1] for row in best)
                 and all(isinstance(data.get(key), bool) for key in ("sound", "music", "plain", "gold")) and mascot.firm(data["firm"])):
             raise Problem(400, "Das ist kein Spielstand.")
         with self.playing:
-            rev = mascot.game(self.store, who, tin).get("rev", 0)
+            rev, marks = mascot.version(self.store, who, tin), mascot.game(self.store, who, tin).get("marks", [])
+            if data.get("mark"):
+                marks = [*marks, data["mark"]][-12:]
             if (data.get("who"), data.get("rev")) != (who, rev):   # ein alter Tab, ein zweites Gerät, oder inzwischen ist jemand anderes angemeldet
                 raise Problem(409, "Inzwischen wurde anderswo gespielt.")
             if tin != mascot.playing(self.store, who):
                 self.store.set("tin:" + who, tin)
-            self.store.set(mascot.TINS[tin] + who, json.dumps(dict({key: data[key] for key in ("sound", "music", "ways", "told", "fails", "endless", "chapter", "moves", "counted", "spent", "day", "streak", "best", *late)}, level=level, stars=stars, mails=sorted(set(mails)), spells=spells, rev=rev + 1)))
+            self.store.set(mascot.TINS[tin] + who, json.dumps(dict({key: data[key] for key in ("sound", "music", "ways", "told", "fails", "endless", "chapter", "moves", "counted", "spent", "day", "streak", "best", *late)}, level=level, stars=stars, mails=sorted(set(mails)), spells=spells, rev=rev + 1, **{"marks": marks} if marks else {})))
         return {"rev": rev + 1}
 
     def dress(self, data, who=""):

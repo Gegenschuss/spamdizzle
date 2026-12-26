@@ -3576,6 +3576,20 @@ class WebTest(TempCase):
         self.assertEqual((mascot.game(self.db, "t"), dict(mascot.game(self.db), who="", open=False, tin=0, tins=kept["tins"])), ({}, dict(kept, rev=3)))
         self.assertFalse(self.site.game("t")["open"])
 
+    def test_a_page_recognises_its_own_save(self):
+        """Geht die Antwort auf ein Speichern verloren, sieht die Seite an ihrer Kennung, dass es trotzdem ankam"""
+        stand = dict(level=1, stars="", mails=[], spells={}, sound=True, music=False, moves=9, counted=5, spent=0, day=20812, streak=1, best=[], who="")
+        self.assertNotIn("marks", (self.site.play(dict(stand, rev=0)), self.site.game())[1])
+        for n in range(1, 21):
+            self.site.play(dict(stand, rev=n, mark=n * 7))
+        self.assertEqual(self.site.game()["marks"], [n * 7 for n in range(9, 21)])   # die letzten zwölf
+        self.site.play(dict(stand, rev=21))   # eine Seite von vor der Aktualisierung hat keine und nimmt keine weg
+        self.assertEqual(len(self.site.game()["marks"]), 12)
+        for wrong in (-1, 10 ** 10, "1", None, True, 1.5, [1]):
+            with self.assertRaises(web.Problem, msg=wrong) as problem:
+                self.site.play(dict(stand, rev=22, mark=wrong))
+            self.assertEqual(problem.exception.status, 400)
+
     def test_a_save_from_before_the_chapters(self):
         """Aus der einen langen Reihe von früher wird das erste Kapitel"""
         old = dict(level=40, stars="321" * 13, fails=2, best=[[9000, 38, 20812]], day=20812, mails=[], lore=[])
@@ -3618,7 +3632,10 @@ class WebTest(TempCase):
         self.ask("/api/game", {"open": True, "who": ""})
         self.assertEqual(self.ask("/api/game")[1]["table"], [["Dieter", 9000, 7, 12, True]])
         shown = self.ask("/api/game", {"drop": 0, "who": ""})[1]
-        self.assertEqual(shown, {"who": "", "open": True, "tin": 0, "tins": [None, [2, 3, 20812, 1, 0, 0, 9000, [1, 0, 0, 0], [0] * 4], None], "table": [["Dieter", 9000, 2, 3, True]]})
+        self.assertEqual(shown, {"who": "", "open": True, "rev": 10 ** 6, "tin": 0, "tins": [None, [2, 3, 20812, 1, 0, 0, 9000, [1, 0, 0, 0], [0] * 4], None], "table": [["Dieter", 9000, 2, 3, True]]})
+        # Weggeworfen ist weggeworfen: Auch wenn die neue Dose schon so oft gespeichert wurde wie damals die alte, überschreibt ein alter Tab sie nicht
+        self.assertEqual([self.ask("/api/game", stand(rev=2))[0].status, self.ask("/api/game", stand(rev=10 ** 6))[1], self.ask("/api/game", stand(rev=1))[0].status], [409, {"rev": 10 ** 6 + 1}, 409])
+        self.assertEqual([self.ask("/api/game", {"drop": 0, "who": ""})[1]["rev"], self.ask("/api/game", {"drop": 0, "who": ""})[1]["rev"]], [2 * 10 ** 6, 3 * 10 ** 6])
         for n in range(3):   # wer alles wegwirft, steht nicht mehr in der Tabelle
             self.ask("/api/game", {"drop": n, "who": ""})
         self.assertEqual(self.ask("/api/game")[1]["table"], [])
@@ -3828,9 +3845,9 @@ class WebTest(TempCase):
         self.assertEqual(belly(), 0)
         self.db.note_tally("", ["eaten"], 7)
         self.assertEqual((belly(), belly("t")), (7, 0))
-        self.db.set("game:", json.dumps({"moves": 5, "counted": 4}))
+        self.db.set("game:", json.dumps({"level": 1, "stars": "", "best": [], "fails": 0, "moves": 5, "counted": 4}))
         self.assertEqual(belly(), 3)
-        self.db.set("game:", json.dumps({"moves": 5, "counted": 90}))   # das Gelernte wurde gelöscht
+        self.db.set("game:", json.dumps({"level": 1, "stars": "", "best": [], "fails": 0, "moves": 5, "counted": 90}))   # das Gelernte wurde gelöscht
         self.assertEqual(belly(), 0)
         self.db.note_tally("t", ["eaten"], 500)   # mehr passt nicht hinein
         self.assertEqual(belly("t"), 99)

@@ -133,7 +133,9 @@ const tests = {
     server.overview.total.eaten++;
     await run(1500);
     await hide();
-    assert.deepEqual([server.games.bert, server.reloads], [bert, 1]);
+    assert.deepEqual([server.games.bert, server.reloads > 0], [bert, true]);
+    game.leave();
+    await run(50);
   },
   async two_devices() {
     const { game, peek } = await load(stand({ level: 3, stars: "33", open: true }));
@@ -869,6 +871,73 @@ const tests = {
     assert.deepEqual([server.games[""], server.reloads > 0], [undefined, true]);
   },
   /** Ein altes Level noch einmal: Die Serie zählt, aber die Speisekammer füllt sich davon nicht */
+  /** Eine Übersicht von vor dem letzten Speichern sieht aus, als wäre das Gelernte gelöscht. Das ist es erst, wenn es die nächste auch sagt. */
+  async an_old_overview_is_no_loss() {
+    const { core, game, peek } = await load(stand({ level: 5, stars: "3333", counted: 50, moves: 10 }), { eaten: 40 }), told = async eaten => { core.state.overview = { ...core.state.overview, total: { eaten } }; await run(1500); return [peek().saved.counted, peek().saved.moves]; };
+    await game.enter();
+    await start(peek);
+    await run(1500);
+    assert.deepEqual([peek().saved.counted, peek().saved.moves], [50, 10]);
+    assert.deepEqual([await told(52), await told(3), await told(3), await told(5)].map(([counted]) => counted), [52, 52, 3, 5]);
+    game.leave();
+    await run(50);
+  },
+  /** Eine weggeworfene Dose ist weg, auch wenn anderswo schon eine neue angefangen wurde, und auch, wenn deren Zählung zufällig passt */
+  async thrown_away_is_gone() {
+    const { game, peek } = await load(stand({ level: 12, ways: [11, 0, 0, 0], stars: "3".repeat(11), rev: 5 })), music = () => [...$("view-spiel").all()].find(node => node.attrs["aria-label"] === "Musik");
+    await game.enter();
+    server.games[""] = stand({ level: 2, ways: [1, 0, 0, 0], stars: "1", rev: 1e6 + 5 });
+    const { reloads = 0 } = server;
+    music().click();
+    await hide();
+    await run(300);
+    assert.deepEqual([server.games[""].level, server.reloads > reloads, peek().dirty], [2, true, false]);
+    game.leave();
+    await run(50);
+    await game.enter();
+    assert.equal(peek().saved.level, 2);
+  },
+  /** Der Server hat gespeichert, nur seine Antwort ging verloren: Gewonnenes zählt nicht doppelt, auch wenn dazwischen ein anderes Gerät dran war */
+  async a_lost_answer_counts_once() {
+    for (const between of [false, true]) {
+      const { game, peek } = await load(stand({ plain: true, spells: { sort: 3, search: 5 }, moves: 10 })), hurry = async () => { for (let i = 0; i < 40; i++) await run(400); };
+      await game.enter();
+      server.lost = 1;
+      peek().saved.spells.sort += 2;
+      peek().saved.moves -= 4;
+      peek().touch();
+      await run(300);
+      assert.deepEqual([server.lost, server.games[""].spells.sort, server.games[""].moves, peek().dirty], [0, 5, 6, true]);
+      if (between) Object.assign(server.games[""], { rev: server.games[""].rev + 1, moves: 7, spells: { ...server.games[""].spells, search: 4 }, marks: [...server.games[""].marks, 77] });   // legt einen Zug dazu und verzaubert einen
+      await hurry();
+      assert.deepEqual([server.games[""].spells.sort, server.games[""].moves, server.games[""].spells.search, peek().saved.spells.sort, peek().dirty], [5, between ? 7 : 6, between ? 4 : 5, 5, false]);
+      game.leave();
+      await run(50);
+    }
+    errors.length = 0;
+  },
+  /** Was auf zwei Geräten verbraucht wurde, ist auf beiden weg. Und mitgenommen wird nur, was noch da ist. */
+  async spent_is_spent() {
+    const instead = { "cannon-view.js": `export const brief = () => ({ how: "", count: 5, label: "Klopse", per: 2, aims: [] });
+      export const play = (stage, k, g) => new Promise(done => { globalThis.act = { g }; g.signal.addEventListener("abort", () => done(null)); });` };
+    const { game, peek } = await load(stand({ level: 4, chapter: 2, ways: [0, 0, 3, 0], stars: "0".repeat(72) + "111", fails: [0, 0, 2, 0], spells: { sort: 3, ball: 1 }, moves: 20 }), { instead });
+    await game.enter();
+    for (let i = 0; i < 500 && !byText("Los geht’s"); i++) await run(1, 1);
+    assert.ok(peek().run.pack);
+    peek().saved.spells.sort--;
+    peek().touch(false);
+    Object.assign(server.games[""], { rev: 9, moves: 15, spells: { sort: 3, ball: 0 } });
+    await hide();
+    await run(300);
+    assert.deepEqual([server.games[""].spells.sort, server.games[""].moves, server.games[""].spells.ball], [2, 15, 0]);
+    globalThis.act = null;
+    byText("Los geht’s").click();
+    for (let i = 0; i < 500 && !globalThis.act; i++) await run(1, 1);
+    assert.deepEqual([peek().saved.spells.ball, peek().run.pack, globalThis.act.g.extra], [0, false, 0]);
+    game.leave();
+    await run(50);
+    assert.deepEqual([server.games[""].spells.ball, peek().dirty], [0, false]);
+  },
   async old_levels_are_no_farm() {
     const { game, peek } = await load(stand({ wins: 0, seen: 999 })), all = () => Object.values(peek().saved.spells).reduce((sum, n) => sum + n, 0);
     await game.enter();
@@ -1639,7 +1708,7 @@ const tests = {
     await drop(0, "confirm-no");
     assert.equal(server.games[""].level, 5);
     await drop(0, "confirm-yes");
-    assert.deepEqual([server.games[""], rack()[0]], [undefined, ["Dose 1, LeerNeues Spiel"]]);
+    assert.deepEqual([server.games[""], rack()[0]], [{ rev: 1e6 }, ["Dose 1, LeerNeues Spiel"]]);
     await drop(1, "confirm-yes");
     assert.deepEqual([again.peek().saved.level, again.peek().saved.tin, again.peek().saved.sound], [1, 1, true]);
     // Nicht gespeichert: Dann bleibt es bei der alten Dose, und nichts geht verloren

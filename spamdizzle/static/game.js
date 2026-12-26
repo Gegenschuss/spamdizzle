@@ -1348,13 +1348,16 @@ function nudge() {
 /** Für jede echte Spammail, die der Filter gefressen hat, gibt es einen Zug: mitten im Spiel sofort, sonst in den Vorrat. */
 function harvest() {
   const { eaten } = state.overview.total, fresh = eaten - saved.counted;
+  if (fresh >= 0) run.less = null;
   if (!fresh) return 0;
+  if (fresh < 0 && (run.less ||= state.overview) === state.overview) return 0;   // vielleicht ist nur die Übersicht älter als der Spielstand. Das weiß die nächste
   saved.counted = eaten;
   dirty = true;
   if (fresh < 0) return 0;   // das Gelernte wurde gelöscht, die Zählung fängt von vorn an
   // Mitten im Level hilft es sofort, in jedem Spiel mit dem, was dort knapp ist. Was zu viel ist, kommt in den Vorrat.
   const used = !run.started ? 0 : match ? Math.min(fresh, 5) : run.fed?.(fresh) || 0, room = Math.min(fresh - used, FULL - saved.moves);
   saved.moves += room;
+  stowed += room;
   run.brought = (run.brought || 0) + fresh;
   if (!run.started) return room;
   const extra = used * (run.other === "belt" ? 5 : 1);
@@ -1708,7 +1711,7 @@ const SKIP = 5;   // wer im Endlosmodus schon weiter war, muss nicht jedes Mal g
 /** Die Ware für dieses Spiel: ein Stück darf mit. Angeboten wird es, sobald eins da ist, und vorgeschlagen, wenn es hier schon schiefging. */
 function packed(n) {
   const name = WARE[run.other], left = saved.spells[name];
-  if (!left || course.apart(n)) return null;
+  if (!(left > 0) || course.apart(n)) return null;
   run.pack = help(n) > 0;
   return el("label", { className: "join pack" }, el("input", { type: "checkbox", checked: run.pack, on: { change: event => { run.pack = event.target.checked; noise.pick(); } } }), el("span", {}, { ball: t("Extraklops mitnehmen"), shift: t("Überstunde mitnehmen") }[name],
     el("small", { textContent: { ball: t("Ein Klops mehr. Im Gepäck: {0}", number.format(left)), shift: t("Zehn Sekunden mehr. Im Gepäck: {0}", number.format(left)) }[name] })));
@@ -1802,6 +1805,9 @@ function lend(gone) {
 /** Eine Runde Klopskanone oder Fleischbeschau, siehe arcade.js. Was sie anzeigen wollen, landet an denselben Stellen wie bei Dreierlei. */
 async function shift() {
   let most = 0;
+  const ware = WARE[run.other];
+  run.pack &&= saved.spells[ware] > 0;   // das letzte Stück kann inzwischen ein anderes Gerät verbraucht haben
+  if (run.pack) { saved.spells[ware]--; dirty = true; }
   const here = run, n = run.number, gone = () => run !== here || here.number !== n, lent = lend(gone), own = {
     ...lent, help: Math.min(4, help(n)), foe: foe(n), extra: Number(run.pack), sides: run.sides, seed: course.dish(n) ? course.dayOf(n) : null, album: { has: i => saved.poems.includes(i) }, fed: take => { here.fed = take; },
     show: news => {
@@ -1822,7 +1828,6 @@ async function shift() {
     /** Es hat nicht gereicht: Will jemand etwas nachlegen? -> wie viel */
     more: () => gone() || course.apart(n) || run.refills++ > 1 ? 0 : new Promise(done => { here.extra = done; here.halt.signal.addEventListener("abort", () => { here.extra = null; done(0); }); scrape(); }),
   };
-  if (run.pack) { saved.spells[WARE[run.other]]--; dirty = true; }
   Object.assign(run, { started: true, going: true, busy: false, halt: new AbortController() });
   const out = await arcade.round(run.tray, run.other, course.step(n), own, run.halt.signal);
   if (gone() || !out) return;
@@ -2178,25 +2183,38 @@ function album() {
 // --- Kommen und Gehen ---
 
 const whole = stand => { const all = { ...spare, ...stand, spells: { ...spare.spells, ...stand.spells }, mails: [...stand.mails || []], lore: [...stand.lore || []], poems: [...stand.poems || []], dish: [...stand.dish || []], ...Object.fromEntries(["ways", "told", "fails", "endless"].map(what => [what, [...stand[what] || spare[what]]])) }; delete all.table; delete all.tins; return all; };   // die Rekorde der anderen und das Regal gehören nicht dazu
-/** Was im Vorrat lag, als Server und Browser sich zuletzt einig waren. Daran zeigt sich, was hier seitdem dazukam. */
-let agreed = null;
-const stock = ({ spells, moves, pig, wins, spent, meat, season, counted }) => ({ spells: { ...spells }, moves, pig, wins, spent, meat, season, counted });
-/** Der Vorrat des neueren Stands, und dazu, was hier gerade gewonnen wurde. Echter Spam, den beide schon verbucht haben, zählt nur einmal. */
-function pooled(newer, mine) {
-  const was = agreed || stock(mine), more = (what, most, off = 0) => Math.min(most, newer[what] + Math.max(0, mine[what] - was[what] - off)), old = was.season === mine.season ? was.meat : 0;
-  return { moves: more("moves", FULL, Math.max(0, Math.min(newer.counted, mine.counted) - was.counted)), pig: more("pig", fair.PIG), wins: more("wins", 999), spent: more("spent", 1e15), counted: Math.max(newer.counted, mine.counted), wheel: Math.max(newer.wheel, mine.wheel),
-    spells: Object.fromEntries(Object.keys({ ...newer.spells, ...mine.spells }).map(name => [name, Math.min(99, (newer.spells[name] || 0) + Math.max(0, (mine.spells[name] || 0) - (was.spells[name] || 0)))])),
+let stowed = 0;   // so viele Züge aus echtem Spam kamen auf diesem Gerät schon in den Vorrat
+const stock = ({ spells, moves, pig, wins, spent, meat, season, counted }) => ({ spells: { ...spells }, moves, pig, wins, spent, meat, season, counted, stowed });
+/** Zu jedem Spielstand: was im Vorrat lag, als Server und Browser sich zuletzt einig waren (was), und was ein Speichern mitnahm, dessen
+ * Antwort noch aussteht (posted: Kennung -> Vorrat). Daran zeigt sich, was hier seitdem dazukam und was verbraucht wurde. */
+const pacts = new WeakMap();
+const agree = (one, was = stock(one)) => { pacts.set(one, { was, posted: new Map() }); return one; };
+/** So viele dieser Züge hat das andere Gerät für denselben Spam auch schon verbucht */
+const twice = (newer, mine, was) => Math.max(0, Math.min(stowed - was.stowed, Math.min(newer.counted, mine.counted) - was.counted));
+/** Der Vorrat des neueren Stands, und dazu, was hier seitdem gewonnen und verbraucht wurde. Echter Spam, den beide verbucht haben, zählt nur einmal. */
+function pooled(newer, mine, was) {
+  const sum = (there = 0, here = 0, then = 0, most = 99) => Math.min(most, Math.max(0, there + here - then)), more = (what, most) => sum(newer[what], mine[what], was[what], most), old = was.season === mine.season ? was.meat : 0;
+  return { moves: sum(newer.moves, mine.moves - twice(newer, mine, was), was.moves, FULL), pig: more("pig", fair.PIG), wins: more("wins", 999), spent: more("spent", 1e15), counted: Math.max(newer.counted, mine.counted), wheel: Math.max(newer.wheel, mine.wheel),
+    spells: Object.fromEntries(Object.keys({ ...newer.spells, ...mine.spells }).map(name => [name, sum(newer.spells[name], mine.spells[name], was.spells[name])])),
     ...mine.season > newer.season ? { season: mine.season, meat: mine.meat } : { season: newer.season, meat: mine.season === newer.season ? Math.min(9999, newer.meat + Math.max(0, mine.meat - old)) : newer.meat } };
 }
 /** Welcher Betrieb weiter ist: mehr Insolvenzen, sonst mehr verdient. Zusammenlegen lassen sich zwei nicht. */
 const ahead = (one, other) => !one || other && ((other.runs || 0) - (one.runs || 0) || other.sum - one.sum) > 0 ? other : one;
 /** Zwei Geräte haben gespielt: Der Fortschritt zählt von beiden, der Vorrat vom neueren Stand plus dem, was hier dazukam, und der Rest
  * vom neueren, außer was hier gerade umgestellt wurde. */
-const unite = (newer, mine) => ({
-  ...newer, ...pooled(newer, mine), ...Object.fromEntries([...decided].map(what => [what, mine[what]])), ...(([ways, told, endless]) => ({ ways, told, endless, level: ways.reduce((sum, one) => sum + one, 1), fails: newer.fails.map((one, c) => mine.ways[c] > newer.ways[c] ? mine.fails[c] : one) }))(["ways", "told", "endless"].map(what => newer[what].map((one, i) => Math.max(one, mine[what][i])))), mails: [...new Set([...newer.mails, ...mine.mails])], gold: newer.gold || mine.gold, lore: [...new Set([...newer.lore, ...mine.lore])], poems: [...new Set([...newer.poems, ...mine.poems])],
+const unite = (newer, mine, was) => ({
+  ...newer, ...pooled(newer, mine, was), ...Object.fromEntries([...decided].map(what => [what, mine[what]])), ...(([ways, told, endless]) => ({ ways, told, endless, level: ways.reduce((sum, one) => sum + one, 1), fails: newer.fails.map((one, c) => mine.ways[c] > newer.ways[c] ? mine.fails[c] : one) }))(["ways", "told", "endless"].map(what => newer[what].map((one, i) => Math.max(one, mine[what][i])))), mails: [...new Set([...newer.mails, ...mine.mails])], gold: newer.gold || mine.gold, lore: [...new Set([...newer.lore, ...mine.lore])], poems: [...new Set([...newer.poems, ...mine.poems])],
   firm: ahead(newer.firm, mine.firm), dish: dish.fresher(newer.dish, mine.dish), stars: Array.from({ length: Math.max(newer.stars.length, mine.stars.length) }, (_, i) => Math.max(newer.stars[i] || 0, mine.stars[i] || 0)).join(""),
   best: [...newer.best, ...mine.best.filter(one => !newer.best.some(other => String(other) === String(one)))].sort((a, b) => b[0] - a[0]).slice(0, 10),
 });
+/** Der Stand vom Server kommt zu dem hier dazu. Danach gilt der vom Server als vereinbart, und was hier dazukam, ist noch zu speichern.
+ * Kennt der Server die Kennung eines Speicherns von hier, dann kam es an, und nur die Antwort ging verloren. */
+function blend(there, mine) {
+  const { was: then, posted } = pacts.get(mine), was = (there.marks || []).reduce((last, mark) => posted.get(mark) || last, then), both = twice(there, mine, was);
+  agree(Object.assign(mine, unite(there, mine, was)), { ...stock(there), stowed: was.stowed + both });
+}
+/** Wird eine Dose weggeworfen, zählt ihre Fassung ab der nächsten Million weiter, siehe LIFE in mascot.py. Dann ist es nicht mehr dieselbe. */
+const thrown = (there, mine) => !there.rev && mine.rev > 0 || Math.floor(there.rev / 1e6) !== Math.floor(mine.rev / 1e6);
 const decided = new Set();   // hier umgestellt und noch nicht gespeichert
 function decide(what, value) { saved[what] = value; decided.add(what); dirty = true; }
 let dirty = false, saving = Promise.resolve(), again = 0;   // again: wann ein gescheitertes Speichern wiederholt wird
@@ -2212,9 +2230,8 @@ const recall = async mine => whole(await api("game", { pick: mine.tin, who: mine
 /** Der Stand eines anderen Geräts kommt dazu. -> false: Hier hat sich inzwischen jemand anderes angemeldet */
 function adopt(there, mine) {
   if (there.who !== mine.who) { location.reload(); return false; }
-  if (!there.rev && mine.rev) { dirty = false; location.reload(); return false; }   // diese Dose wurde anderswo weggeworfen, und dabei bleibt es
-  Object.assign(mine, unite(there, mine));
-  agreed = stock(there);
+  if (thrown(there, mine)) { dirty = false; location.reload(); return false; }   // diese Dose wurde anderswo weggeworfen, und dabei bleibt es
+  blend(there, mine);
   if (run) { drawSpells(); drawTrophy(); run.renew?.(); }
   return true;
 }
@@ -2223,18 +2240,19 @@ async function catchUp() {
   const mine = saved;
   await saving;
   const there = dirty ? null : await recall(mine);
-  if (there && run && saved === mine && !dirty && there.rev !== mine.rev) adopt(there, mine);
+  if (there && run && saved === mine && !dirty && (there.who !== mine.who || there.rev > mine.rev || thrown(there, mine))) adopt(there, mine);   // eine kleinere Fassung ist nur eine Antwort, die sich verspätet hat
 }
 async function send() {
   const mine = saved;
   // Ein Wert außerhalb der Grenzen, und der Server nähme gar nichts mehr an
-  Object.assign(mine, { moves: Math.min(FULL, Math.max(0, mine.moves)), pig: Math.max(0, mine.pig) });
+  Object.assign(mine, { moves: Math.min(FULL, Math.max(0, mine.moves)), pig: Math.max(0, mine.pig), spells: Object.fromEntries(Object.entries(mine.spells).map(([name, n]) => [name, Math.min(99, Math.max(0, n))])) });
   try {
     for (let tries = 1; ; tries++) {
       try {
-        const sent = [...decided].map(what => [what, mine[what]]), now = stock(mine);
-        mine.rev = (await api("game", mine)).rev;
-        agreed = now;
+        const sent = [...decided].map(what => [what, mine[what]]), now = stock(mine), mark = 1 + Math.floor(Math.random() * 999999999);
+        pacts.get(mine).posted.set(mark, now);
+        const { rev } = await api("game", { ...mine, mark });
+        if (rev > mine.rev) { mine.rev = rev; agree(mine, now); }
         for (const [what, value] of sent) if (mine[what] === value) decided.delete(what);
         break;
       } catch (error) {
@@ -2298,10 +2316,10 @@ async function change(n, how) {
     leave();
     document.documentElement.classList.add("playing");   // sonst blitzt die Seite dahinter auf
     await saving;
+    if (how === "pick" && dirty) return await enter();   // erst beim Hinausgehen kam etwas dazu, und das ließ sich nicht speichern
     const there = whole(await api("game", { [how]: n, who }));
     if (there.who !== who) return location.reload();
-    saved = there;
-    agreed = stock(there);
+    saved = agree(there);
     dirty = false;
     decided.clear();
     for (const [what, value] of habits) if (saved[what] !== value) decide(what, value);
@@ -2318,9 +2336,8 @@ export async function enter() {
   await saving;   // sonst käme der Stand von vor dem letzten Speichern zurück
   const [fresh] = await Promise.all([api("game"), styled()]), there = dirty && saved.who === fresh.who && saved.tin !== fresh.tin ? await recall(saved) : whole(fresh);
   if (location.hash !== "#spiel" || run) return;
-  if (!dirty || saved.who !== there.who || !there.rev && saved.rev) { saved = there; dirty = false; }
-  else if (saved.rev !== there.rev) saved = unite(there, saved);   // das letzte Speichern ist gescheitert
-  agreed = stock(there);
+  if (!dirty || saved.who !== there.who || thrown(there, saved)) { saved = agree(there); dirty = false; }
+  else if (saved.rev !== there.rev) blend(there, saved);   // das letzte Speichern ist gescheitert
   const spell = (name, does, icon) => el("button", { type: "button", className: "spell", title: does, on: { click: event => { run.keyed = !event.detail; choose(name); } } },
     rune(icon), el("code", { textContent: name.toUpperCase() }), el("small", { textContent: does }), name === "noop" ? null : el("b"));
   const refile = spell("filter", t("Stempelt eine andere Sorte. Kostet nichts."), '<path d="M14 20h72L60 52v30l-20-10V52z"/>');

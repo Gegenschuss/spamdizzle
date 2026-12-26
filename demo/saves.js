@@ -5,6 +5,7 @@ const MOST = { level: 999, moves: 99, counted: 1e9, spent: 1e15, day: 1e6, strea
 const SWITCHES = ["sound", "music", "plain", "gold"];
 const whole = (n, most) => Number.isInteger(n) && n >= 0 && n <= most;
 const few = some => Array.isArray(some) && some.length < 100 && some.every(n => whole(n, 99));
+const few12 = some => Array.isArray(some) && some.length < 13 && some.every(n => whole(n, 1e9));
 const row = most => some => Array.isArray(some) && some.length === most.length && some.every((n, i) => whole(n, most[i]));   // je Kapitel eine Zahl
 /** Der Betrieb aus dem Finale: flach, aus Zahlen, Schaltern und kurzen Listen davon. Dasselbe prüft firm in mascot.py. */
 const plain = n => typeof n === "boolean" || typeof n === "number" && n >= 0 && n <= 1e30;
@@ -56,13 +57,16 @@ export function kept(tin = playing()) {
   let stand = null;
   try { stand = JSON.parse(get(TINS[tin])); } catch { /* beschädigt */ }
   const good = checked(chapters(stand));
-  return good ? { ...good, rev: whole(stand.rev, 1e9) ? stand.rev : 0 } : { rev: 0 };
+  const rev = whole(stand?.rev, 1e12) ? stand.rev : 0;
+  return good ? { ...good, rev, ...stand.marks && few12(stand.marks) ? { marks: stand.marks } : {} } : { rev };
 }
+/** Eine andere Dose als vorher: Ihre Fassung zählt ab der nächsten Million weiter, wie LIFE in mascot.py. So merkt es ein zweiter Tab. */
+const reborn = tin => (Math.floor(kept(tin).rev / 1e6) + 1) * 1e6;
 const keep = (tin, stand) => put(TINS[tin], JSON.stringify(stand));
-export function replace(stand) { keep(playing(), { ...stand, rev: kept().rev + 1 }); }
+export function replace(stand) { keep(playing(), { ...stand, rev: reborn(playing()) + 1 }); }
 export function wipe(tin = playing()) {
-  memory.delete(TINS[tin]);
-  try { localStorage.removeItem(TINS[tin]); } catch { /* dann stand dort auch nichts */ }
+  const { level, rev } = kept(tin);
+  if (level) keep(tin, { rev: reborn(tin) }); else if (!rev) { memory.delete(TINS[tin]); try { localStorage.removeItem(TINS[tin]); } catch { /* dann stand dort auch nichts */ } }   // auch Unlesbares kommt weg
 }
 /** Das Regal: je Dose das, was auch haul() in feats.js ausrechnet, oder null */
 export const tins = () => TINS.map((_, tin) => { const { level, stars = "", day = 0, lore = [], mails = [], best = [], ways, endless } = kept(tin); return level ? [level, [...stars].reduce((all, n) => all + Number(n), 0), day, [...stars].filter(n => n === "3").length, lore.length, mails.length, best[0]?.[0] || 0, ways, endless] : null; });
@@ -78,9 +82,10 @@ export function answer(path, body) {
   if ("pick" in sent) put(LAST, String(tin));
   if ("pick" in sent || "drop" in sent) return [200, shown()];
   const stand = checked(sent), now = kept(tin);
-  if (!stand) return [400, { error: "400" }];
+  if (!stand || !whole(sent.mark ?? 0, 1e9)) return [400, { error: "400" }];
   if (sent.rev !== now.rev) return [409, { error: "409" }];   // ein zweiter Tab: Das Spiel gleicht selbst ab
   if (tin !== playing()) put(LAST, String(tin));
-  keep(tin, { ...stand, rev: now.rev + 1 });
+  const marks = [...now.marks || [], sent.mark].filter(Boolean).slice(-12);   // daran erkennt das Spiel sein eigenes Speichern wieder
+  keep(tin, { ...stand, rev: now.rev + 1, ...marks.length ? { marks } : {} });
   return [200, { rev: now.rev + 1 }];
 }

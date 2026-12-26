@@ -25,7 +25,9 @@ assert.equal(ask({ ...good, rev: 0 })[0], 409);        // ein zweiter Tab war sc
 assert.equal(ask({ ...good, moves: 100, rev: 1 })[0], 400);
 assert.deepEqual(ask({ ...at(8), rev: 1 }), [200, { rev: 2 }]);
 saves.replace(good);                                  // aus einer Datei
-assert.deepEqual([saves.kept().level, saves.kept().rev], [good.level, 3]);
+assert.deepEqual([saves.kept().level, saves.kept().rev], [good.level, 1e6 + 1]);   // eine andere Dose als vorher, das muss ein zweiter Tab merken
+assert.equal(ask({ ...at(8), rev: 2 })[0], 409);
+assert.deepEqual([ask({ ...good, rev: 1e6 + 1, mark: 5 }), ask({ ...good, rev: 1e6 + 2, mark: 6 }), ask()[1].marks, ask({ ...good, rev: 1e6 + 3, mark: "7" })[0]], [[200, { rev: 1e6 + 2 }], [200, { rev: 1e6 + 3 }], [5, 6], 400]);
 for (const broken of ["kein JSON", "null", "[]", '"level"', '{"level":0}']) {
   saves.wipe();
   shelf.set("dosenrausch", broken);
@@ -39,12 +41,13 @@ assert.equal(saves.kept().level, 9);
 locked = false;
 assert.deepEqual([ask({ ...good, rev: 3 }), saves.lasting, saves.kept().rev], [[200, { rev: 4 }], true, 4]);
 saves.wipe();
-assert.deepEqual(saves.kept(), { rev: 0 });
+assert.deepEqual([saves.kept(), ask()[1].tins, ask({ ...good, rev: 4 })[0]], [{ rev: 1e6 }, [null, null, null], 409]);   // leer, und ein alter Tab kommt nicht mehr hinein
+shelf.clear();
 const { ways, told, endless, chapter, ...plain } = good;   // von früher, als es nur ein Spiel gab: daraus wird das erste Kapitel
 shelf.set("dosenrausch", JSON.stringify({ ...plain, level: 40, stars: "321".repeat(13), fails: 2, best: [[9000, 38, 20812]], rev: 5 }));
 assert.deepEqual(saves.kept(), { ...plain, level: 37, stars: "321".repeat(12), fails: [2, 0, 0, 0], best: [[9000, 36, 20812]], ways: [36, 0, 0, 0], endless: [3, 0, 0, 0], told: [0, 0, 0, 0, 0], chapter: 0, rev: 5 });
 assert.equal(saves.checked(saves.chapters({ ...plain, fails: "2" })), null);
-saves.wipe();
+shelf.clear();
 assert.equal(saves.answer("mails")[0], 404);
 
 // Drei Dosen, jede für sich
