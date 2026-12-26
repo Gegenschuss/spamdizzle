@@ -179,8 +179,8 @@ export function health(account) {
   const { overview: o } = state;
   if (account.problem) return { bad: true, text: sentences(account.problem, t("Der Filter versucht es von selbst weiter.")) };
   if (account.wanted < o.need_wanted) {
-    return { text: sentences(t("Lernt noch: {0} von {1} erwünschten Mails aus diesem Postfach.", number.format(account.wanted), number.format(o.need_wanted)),
-      o.ham_days && t("Gelesenes im Posteingang zählt nach {0} von selbst.", plural(o.ham_days, "Tag", "Tagen")), !o.who && t("Schneller geht es mit einem Ordner voll Erwünschtem, auszuwählen unter Postfächer.")) };
+    return { text: sentences(account.ok === null && t("Liest gerade die Ordner."), t("Lernt noch: {0} von {1} erwünschten Mails aus diesem Postfach.", number.format(account.wanted), number.format(o.need_wanted)),
+      o.ham_days && t("Gelesenes im Posteingang zählt nach {0} von selbst.", plural(o.ham_days, "Tag", "Tagen")), !o.who && t("Schneller geht es mit einem Ordner voll Erwünschtem. Den wählst du beim Postfach aus.")) };
   }
   return { text: account.ok === null ? t("Wird gerade zum ersten Mal geprüft.") : t("Zuletzt geprüft {0}.", ago(account.ok)) };
 }
@@ -208,12 +208,13 @@ function drawLearned() {
 
 function drawFacts(dots) {
   const { overview: o } = state, share = n => dots.length ? ` (${percent.format(n / dots.length)})` : "";
-  const many = kind => dots.filter(d => kindOf(d) === kind).length, alone = dots.filter(d => d.label === "spam" && kindOf(d) === "spam").length;
+  const many = kind => dots.filter(d => kindOf(d) === kind).length, alone = dots.filter(d => d.label === "spam" && kindOf(d) === "spam").length, foreign = dots.filter(d => d.hidden && kindOf(d) === "unsure").length;
   $("facts-box").hidden = !o.accounts.length;
   $("facts-per").textContent = t("je {0} Tage, Portion: {1}", o.days, plural(dots.length, "Mail", "Mails"));
   const line = (name, value, className = "") => el("tr", { className }, el("th", { textContent: name, scope: "row" }), el("td", { textContent: value }));
   fill($("facts"), el("tbody", {},
-    ...[["ham", t("Erwünschte Post")], ["unsure", t("Unsicheres, noch offen")], ["spam", t("Spam")]].map(([kind, name]) => line(name, number.format(many(kind)) + share(many(kind)))),
+    ...[["ham", t("Erwünschte Post")], ["unsure", t("Unsicheres, noch offen")], ["spam", t("Spam")]].flatMap(([kind, name]) => [line(name, number.format(many(kind)) + share(many(kind))),
+      kind === "unsure" && foreign ? line(t("davon fremde Post"), number.format(foreign), "part") : null]).filter(Boolean),   // darüber entscheidet, wem sie gehört
     line(t("davon ohne Hilfe erkannt"), number.format(alone) + (alone ? ` (${percent.format(alone / many("spam"))})` : ""), "part"),   // der Rest: von Hand als Spam gemeldet
     line(t("Irrtümer des Filters"), number.format(dots.filter(isWrong).length), "part"),
     line(t("Gelernter Spam"), number.format(o.learned.spam), "heavy"),
