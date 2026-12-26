@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 globalThis.document = { documentElement: { lang: "de", dataset: {}, classList: { contains: () => false } } };   // cannon-view.js braucht beim Laden nur die Sprache
-const { BALL, BODY, BURP, Board, CLASSICS, FULL, HIGH, LAST, MOUTH, PEG, SINCE, SLOTS, THICK, WIDE, WISH, YIELD, bars, classic, dice, plan } = await import("../spamdizzle/static/cannon.js");
+const { BALL, BODY, BURP, Board, CLASSICS, FULL, HIGH, LAST, MOUTH, PEG, SINCE, SLOTS, THICK, WIDE, WISH, YIELD, bars, classic, dice, plan, special } = await import("../spamdizzle/static/cannon.js");
 const { Round, TITLES, album, brief } = await import("../spamdizzle/static/cannon-view.js");
 
 const ALL = Array.from({ length: LAST }, (_, i) => i + 1), BOSSES = [12, 24, 36];
@@ -476,6 +476,21 @@ const tests = {
     assert.equal(classic({ 1: 2, 2: 2, 3: 2, 4: 2, 5: 2 }), CLASSICS.length - 1);
   },
   /** Die Firewall ist kein Fehlschuss, und auf der Karte einer Bestellung steht nur, was zählt */
+  /** Was weg muss, steht als Bild auf der Karte, und auf dem Brett leuchtet genau das, bevor jemand zielt */
+  shows_what_to_hit() {
+    for (const k of ALL) {
+      const one = plan(k), [[, shapes]] = brief(k).aims;
+      if (!one.boss && !one.points && !one.titles) assert.ok(shapes.length && shapes.every(sign => Array.isArray(sign[0]) && typeof sign[0][0] === "string"), named(k));
+      if (!special(one)) assert.equal(shapes.length, new Board(k, { seed: 4 }).pegs.reduce((all, { sort }) => sort ? all.add(sort) : all, new Set()).size, named(k));
+    }
+    const wanted = (plan, peg) => Round.prototype.wanted.call({ board: { plan } }, { kind: "spam", sort: 2, mask: false, ...peg });
+    assert.deepEqual([wanted({}, {}), wanted({}, { kind: "mail" }), wanted({}, { mask: true }), wanted({ need: { 2: 8 } }, {}), wanted({ need: { 5: 8 } }, {})], [true, false, false, true, false]);
+    const view = { board: { state: "aim", shots: 0 }, clock: 1, still: 0, point: 0, down: true, calm: true }, point = more => { Object.assign(view, more); Round.prototype.pointing.call(view, .1); return view.point; };
+    assert.deepEqual([point({}), point({ clock: 3 }), point({ down: false, still: 2 }), point({ still: 0 })], [1, 0, 1, 0]);   // zu Beginn immer, dann nur, solange niemand zielt
+    view.board.shots = 3;
+    assert.deepEqual([point({ still: 3 }), point({ still: 7 })], [0, 1]);
+    view.board.state = "fly"; assert.equal(point({ still: 9 }), 0);
+  },
   says_what_went_wrong() {
     const why = more => Round.prototype.why.call({ board: { missed: 0, burnt: 0, best: 5, left: [4], pegs: [], plan: {}, ...more } });
     assert.match(why({ burnt: 4, missed: 2 }), /^4 Klopse sind in der Firewall verkohlt/); assert.match(why({ burnt: 1, missed: 2 }), /^2 Klopse gingen ganz daneben/);

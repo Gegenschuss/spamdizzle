@@ -53,31 +53,29 @@ const SAYINGS = {
 const FRESH = {
   2: t("Neu: Textzeilen. Sie sind harmlos, stehen aber im Weg, bis ein Klops sie trifft."), 3: t("Neu: Dreier. Drei Gleiche mit einem Klops platzen und reißen alles ringsum mit."),
   4: t("Neu: Kettenbriefe. Der erste Treffer sprengt das Schloss, erst der zweite zählt."), 5: t("Neu: grüne Zauberstifte. {0} reißt alles ringsum mit. Wie viel, entscheidet ein Minispiel.", "EXPUNGE"),
-  6: t("Neu: Bauchgrummeln. Ab jetzt bleibt nicht mehr alles an seinem Platz."), 7: t("Neu: Der rote Knopf „Abbestellen“ bringt viele Kalorien und steht nach jedem Klops woanders."), 8: t("Neu: Gesucht! Oben links steht, was ein einziger Klops erwischen soll. Das bringt einen Klops und eine Zeile fürs Album."), 9: t("Neu: harte Brocken. Die gehen nie kaputt."),
+  6: t("Neu: Bauchgrummeln. Ab jetzt bleibt nicht mehr alles an seinem Platz."), 7: t("Neu: Der rote Knopf „Abbestellen“ bringt viele Kalorien und steht nach jedem Klops woanders."), 8: t("Neu: der Bonus oben links. Wer all das mit einem einzigen Klops trifft, bekommt einen Klops dazu und eine Zeile fürs Album."), 9: t("Neu: harte Brocken. Die gehen nie kaputt."),
   10: t("Neu: {0} zeigt ein paar Klopse lang, wohin es geht.", "SEARCH"), 11: t("Neu: getarnter Spam. Er sieht aus wie Post, zuckt aber verdächtig. Ein Treffer in der Nähe entlarvt ihn."), 14: t("Neu: Rettungsringe. Sie schleudern den Klops mit Schwung zurück."),
   16: t("Neu: Den Spam schreibst du jetzt selbst."), 15: t("Neu: {0} macht aus einem Klops mehrere.", "COPY"), 19: t("Neu: Strudel. Sie ziehen den Klops zu sich."), 20: t("Neu: {0} hebt den Klops noch einmal nach oben.", "MOVE"), 22: t("Neu: Wackelkontakt. Was gerade blass ist, lässt den Klops durch."),
   23: t("Neu: doppelte Schlösser, also drei Treffer. Der Zoll war gründlich."), 25: t("Neu: {0} zieht den Klops zum Spam.", "FETCH"), 26: t("Neu: Omas Briefe. Wer direkt darauf zielt, verliert einen Klops. Abpraller zählen nicht."), 27: t("Neu: Newsletter. Trifft ein Klops keinen Spam, leitet sich einer weiter."),
   28: t("Neu: dicke Luft. Wo ein Klops fliegt, reißt sie kurz auf."), 29: t("Neu: Rohrpost. Hier hinein, dort wieder hinaus."), 30: t("Neu: die Firewall. Direkt hineingeschossen verkohlt der Klops, abgeprallt wird er nur heiß."),
 };
-const GUARD = { 12: t("Endgegner! Jede Kalorie tut ihm weh. Nach jedem dritten Klops flackert er kurz weg, dann fliegt alles durch ihn hindurch."), 24: t("Endgegner! Jede Kalorie tut ihm weh. Nach jedem dritten Klops versteckt er sich hinter Beipackzetteln."),
-  36: t("Endgegner! Sie kettet Spam an, versteckt sich hinter Beipackzetteln und stellt sich dann kurz tot.") };
+const GUARD = { 12: t("Endgegner! Triff ihn und den Spam, beides kostet ihn Kraft. Nach jedem dritten Klops flackert er kurz weg, dann fliegt alles durch ihn hindurch."), 24: t("Endgegner! Triff ihn und den Spam, beides kostet ihn Kraft. Nach jedem dritten Klops versteckt er sich hinter Beipackzetteln."),
+  36: t("Endgegner! Triff sie und den Spam, beides kostet sie Kraft. Sie kettet Spam an, versteckt sich hinter Beipackzetteln und stellt sich dann kurz tot.") };
 const ACTS = { away: t("Weggeflackert!"), unplug: t("Stellt sich tot!"), shield: t("Beipackzettel!"), chain: t("Kettenbriefe!") };
-/** Drei Stifte als Zeichen für ein Ziel: bunt gemischt steht für jeden Spam, einfarbig für einen Dreier */
-const trio = (...colors) => ["M50 8A21 21 0 1 1 49.9 8Z", "M27 50A21 21 0 1 1 26.9 50Z", "M73 50A21 21 0 1 1 72.9 50Z"].map((path, i) => [path, colors[i]]);
-const ANY = trio("#9cc0ff", GOLD, "#ffb27a"), TRIO = trio("#9cc0ff", "#9cc0ff", "#9cc0ff");
 
 /** Eine Mail in Arbeit: Betreffzeilen als Ziel */
 const DRAFT = [["M12 12H88V88H12Z", CREAM, INK, 6], ["M12 12H88V36H12Z", "#ff8fa8", INK, 6], ["M26 52H74M26 70H56", "", INK, 6]];
-const aimsOf = ({ need, triples, titles, points, boss, spam, k }) => boss ? [[foeName(FIRST_LEVEL + k) || t("Endgegner"), foe(FIRST_LEVEL + k), boss.hp]] : need ? Object.entries(need).map(([sort, n]) => [NAMES[sort], SIGN[sort], n]) :
-  triples ? [[t("Dreier"), TRIO, triples]] : titles ? [[t("Betreffzeilen"), DRAFT, titles]] : points ? [[t("Fehlende Kalorien"), HUNGER, points]] : [[t("Spammails"), ANY, spam - YIELD]];
+/** Was weg muss, steht oben und auf der Karte so da, wie es auf dem Brett liegt: als Kugeln mit Bild */
+const aimsOf = ({ need, triples, titles, points, boss, spam, sorts, k }) => boss ? [[foeName(FIRST_LEVEL + k) || t("Endgegner"), foe(FIRST_LEVEL + k), boss.hp]] : need ? Object.entries(need).map(([sort, n]) => [NAMES[sort], [SIGN[sort]], n]) :
+  triples ? [[t("Dreier"), Array(3).fill(SIGN[sorts[0]]), triples]] : titles ? [[t("Betreffzeilen"), DRAFT, titles]] : points ? [[t("Fehlende Kalorien"), HUNGER, points]] : [[t("Spammails"), sorts.map(sort => SIGN[sort]), spam - YIELD]];
 /** Die gesuchte Betreffzeile als Liste von Sorten: Wer sie mit einem Klops zusammenbekommt, bekommt einen Klops und den Eintrag ins Album */
 const wishOf = ({ wish }) => Object.entries(CLASSICS[wish] || {}).flatMap(([sort, n]) => Array(n).fill(+sort));
-const BASICS = t("Ziele und lass los. Alles Helle ist Spam."), LAST_TWO = t("Die letzten zwei ergeben sich."), SPICED = 2, LOW = HIGH - 180;   // LOW: Zurufe nach dem Schuss, gleich über der fertigen Mail. SPICED: ab diesem Level steht die Würze dabei, vorher sagt sie niemandem etwas
+const BASICS = t("Ziele und lass los. Triff die Kugeln mit den Spam-Bildern, die blauen Briefe zählen nicht."), LAST_TWO = t("Die letzten zwei ergeben sich."), SPICED = 2, LOW = HIGH - 180, SHOWN = 2.4, PONDER = 6;   // LOW: Zurufe nach dem Schuss, gleich über der fertigen Mail. SPICED: ab diesem Level steht die Würze dabei, vorher sagt sie niemandem etwas
 /** Für die Karte vor dem Level. basics: was wissen muss, wer noch nie hier war. wish: Bilder der gesuchten Betreffzeile, kann leer sein. per: so viele Klopse bringt eine Hilfe aus dem Vorrat */
 export function brief(k) {
   const one = plan(k), { need, triples, titles, points, boss } = one;
-  return { count: one.balls, label: t("Klopse"), per: 2, aims: aimsOf(one), wish: need ? [] : wishOf(one).map(sort => SIGN[sort]), fresh: k === BURP ? [FRESH[k], t("Neu: der Rülpser. Tippe kurz, während der Klops fällt, und Dieter pustet kräftig dagegen. Einer ist immer da, ein Dreier bringt noch einen.")] : FRESH[k], basics: BASICS, keys: t("Tastatur: Pfeile zielen, Leertaste schießt."), how: boss ? GUARD[k] : k === 1 ? sentences(BASICS, LAST_TWO) : need ? t("Nur die bestellten Sorten zählen. Nach jedem Klops kommt etwas nach.") :
-    triples ? t("Triff drei Gleiche mit einem einzigen Klops, so oft es oben steht.") : titles ? t("Schreib {0} verschiedene Betreffzeilen. Zwei Sorten oder drei Gleiche mit einem einzigen Klops ergeben eine. Doppelte zählen nicht.", titles) : points ? t("Sammle Kalorien. Je mehr ein einziger Klops erwischt, desto mehr zählt jeder Treffer.") : k === SPICED ? sentences(t("Würze: Je weniger Spam übrig ist, desto mehr zählt jeder Treffer."), LAST_TWO) : sentences(t("Friss den Spam, bevor dir die Klopse ausgehen."), LAST_TWO) };
+  return { count: one.balls, label: t("Klopse"), per: 2, aims: aimsOf(one), wish: need ? [] : wishOf(one).map(sort => SIGN[sort]), fresh: k === BURP ? [FRESH[k], t("Neu: der Rülpser. Tippe kurz, während der Klops fällt, und Dieter pustet kräftig dagegen. Einer ist immer da, ein Dreier bringt noch einen.")] : FRESH[k], basics: BASICS, keys: t("Tastatur: Pfeile zielen, Leertaste schießt."), how: boss ? GUARD[k] : k === 1 ? BASICS : need ? t("Nur Kugeln mit diesen Bildern zählen. Nach jedem Klops kommt etwas nach.") :
+    triples ? t("Triff drei gleiche Spam-Kugeln mit einem einzigen Klops, so oft es oben steht.") : titles ? t("Schreib {0} verschiedene Betreffzeilen. Zwei Sorten oder drei Gleiche mit einem einzigen Klops ergeben eine. Doppelte zählen nicht.", titles) : points ? t("Sammle Kalorien. Spam-Kugeln bringen zehnmal so viel wie Briefe, und je mehr ein Klops erwischt, desto mehr zählt jeder Treffer.") : k === SPICED ? sentences(t("Würze: Je weniger Spam übrig ist, desto mehr zählt jeder Treffer."), LAST_TWO) : sentences(t("Triff die Spam-Kugeln, bevor dir die Klopse ausgehen."), LAST_TWO) };
 }
 
 // --- Bilder ---
@@ -176,7 +174,7 @@ class Fluff {
 // --- Eine Runde ---
 
 export class Round {
-  angle = .5; zoom = 1; focus = [WIDE / 2, HIGH / 2]; slow = 1; shake = 0; spat = 0; chew = 0; gulp = 0; glow = 0; clearing = 0; ending = 0; clock = 0; last = 0; scale = 1;
+  angle = .5; zoom = 1; focus = [WIDE / 2, HIGH / 2]; slow = 1; still = 0; point = 0; shake = 0; spat = 0; chew = 0; gulp = 0; glow = 0; clearing = 0; ending = 0; clock = 0; last = 0; scale = 1;
   top = 0; deep = 0; held = 0; aside = false; early = false; pointer = null; touch = matchMedia("(pointer: coarse)").matches; refind = 0; landed = 0;
   trail = []; eaten = []; rings = []; line = []; found = []; keys = new Set(); late = []; preview = null; keyed = false; down = false; drummed = false; mood = ""; told = ""; asked = false; undo = []; sprites = new Map();
 
@@ -192,7 +190,7 @@ export class Round {
     this.subject = el("b"); this.stamp = el("i"); this.sum = el("em");
     this.mail = el("div", { className: "cannon-mail cannon-off", "aria-hidden": "true" }, el("span", { textContent: t("Betreff:") }), this.subject, this.sum, this.stamp);
     this.wish = wishOf(this.board.plan);
-    this.slip = el("p", { className: "cannon-wish", hidden: !this.wish.length }, el("span", { textContent: t("Gesucht:") }), ...this.wish.map(sort => { const one = drawing(SIGN[sort]); one.setAttribute("aria-label", NAMES[sort]); one.setAttribute("role", "img"); one.removeAttribute("aria-hidden"); return one; }));
+    this.slip = el("p", { className: "cannon-wish", hidden: !this.wish.length }, el("span", { textContent: t("Bonus:") }), ...this.wish.map(sort => { const one = drawing(SIGN[sort]); one.setAttribute("aria-label", NAMES[sort]); one.setAttribute("role", "img"); one.removeAttribute("aria-hidden"); return one; }));
     stage.append(this.canvas, this.slip, this.mail);
     this.done = new Promise(done => { this.finish = done; });
     g.fed?.(n => { const took = this.gone ? 0 : this.board.feed(n); if (took) { this.aimed(); this.show(); } return took; });
@@ -229,7 +227,7 @@ export class Round {
     // Mit dem Finger zielt man ein Stück darüber, sonst verdeckt er das Ziel. Nach unten läuft der Abstand aus, sonst käme niemand an die letzte Reihe.
     // Wer oben oder zur Seite hinauszieht, bricht ab.
     const target = this.target = event => {
-      this.pointer = event;
+      this.pointer = event; this.still = 0;
       if (this.board.state !== "aim") return;
       this.held ||= performance.now();
       const box = canvas.getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top, rim = finger(event) ? 9 : 0, unit = WIDE / box.width;
@@ -273,6 +271,15 @@ export class Round {
     const { board } = this;
     board.events = [];   // der nächste Schritt fängt mit einer leeren Liste an, also gleich zeigen
     if (!this.g.paused?.() && board.burp(x)) this.heard(board.events);
+  }
+  /** Muss dieser Stift weg? Getarnter Spam verrät sich nicht */
+  wanted({ kind, sort, mask }) { const { need } = this.board.plan; return kind === "spam" && !mask && (!need || Boolean(need[sort])); }
+  /** Solange niemand zielt, leuchtet, was weg muss, und der Rest wird blass: am Anfang immer, später nach einer Denkpause */
+  pointing(dt) {
+    const { board } = this;
+    this.still += dt;
+    const on = board.state === "aim" && !board.fever && (this.clock < SHOWN || !this.down && this.still > (board.shots ? PONDER : 1));
+    this.point = this.calm ? Number(on) : this.point + (on - this.point) * Math.min(1, dt * 7);
   }
   aimed() { this.preview = this.board.state === "aim" && this.board.balls && !this.aside ? this.board.path(this.angle) : null; }
   fire() {
@@ -325,7 +332,7 @@ export class Round {
     const isNew = !this.found.includes(found) && !this.g.album?.has?.(found);
     if (!this.found.includes(found)) this.found.push(found);
     if (isNew || wished) this.sound("star", 4);
-    if (wished) this.word(WIDE / 2, LOW, t("Gesucht und gefunden!"), { size: 38, fill: GREEN, long: 1.6 }); else if (isNew) this.word(WIDE / 2, this.board.plan.titles ? LOW - 40 : LOW, t("Neu im Poesiealbum!"), { size: 34, fill: GREEN, long: 1.3 });
+    if (wished) this.word(WIDE / 2, LOW, t("Bonus geholt!"), { size: 38, fill: GREEN, long: 1.6 }); else if (isNew) this.word(WIDE / 2, this.board.plan.titles ? LOW - 40 : LOW, t("Neu im Poesiealbum!"), { size: 34, fill: GREEN, long: 1.3 });
   }
 
   // --- Was die Regeln melden ---
@@ -443,6 +450,7 @@ export class Round {
     this.painted = true;
     this.clock += dt;
     this.steer(dt);
+    this.pointing(dt);
     const close = this.thrill();
     const goal = close || this.refind ? .22 : board.fever && this.glow < 1 ? .45 : board.state === "fly" && board.aloft > 5 ? 2 : 1.2;   // wer lange unterwegs ist, bekommt Vorspulen
     this.slow += (goal - this.slow) * Math.min(1, dt * 12);
@@ -460,6 +468,7 @@ export class Round {
   steer(dt) {
     const turn = (this.keys.has("ArrowRight") ? 1 : 0) - (this.keys.has("ArrowLeft") ? 1 : 0);
     if (this.board.state !== "aim") return;
+    if (turn) this.still = 0;
     if (turn) this.angle = Math.max(-1.5, Math.min(1.5, this.angle + turn * dt * (this.keys.has("Shift") ? .22 : .9)));
     if (turn || this.moving) this.aimed();
   }
@@ -625,7 +634,9 @@ export class Round {
     if (still && (few || one.mask)) { ctx.beginPath(); ctx.arc(one.x, one.y, PEG + 7, 0, 7); ctx.setLineDash(one.mask ? [6, 7] : []); ctx.lineWidth = 3; ctx.strokeStyle = CREAM; ctx.stroke(); ctx.setLineDash([]); }   // ruhig: ein fester Rand statt Zucken
     if (one.hit) { ctx.globalAlpha = .28; ctx.fillStyle = look(one)[1]; ctx.beginPath(); ctx.arc(one.x, one.y, 27 + one.half * .6, 0, 7); ctx.fill(); }
     if (one.off) { ctx.setLineDash([5, 6]); ctx.lineWidth = 2.5; ctx.strokeStyle = look(one)[1]; ctx.globalAlpha = .75; ctx.beginPath(); ctx.arc(one.x, one.y, PEG - 1, 0, 7); ctx.stroke(); ctx.setLineDash([]); }   // gerade nicht da, aber man sieht, wo es gleich wieder ist
-    ctx.globalAlpha = one.off ? .22 : 1;
+    const target = this.wanted(one) && !one.hit, faint = target ? 1 : 1 - this.point * .62;
+    if (target && this.point > .02) { ctx.globalAlpha = this.point; ctx.beginPath(); ctx.arc(one.x, one.y, PEG + (still ? 6 : 6 + Math.sin(clock * 5) * 3), 0, 7); ctx.lineWidth = 4; ctx.strokeStyle = "#fff"; ctx.stroke(); }
+    ctx.globalAlpha = (one.off ? .22 : 1) * faint;
     if (one.kind === "fire") this.flames(one);
     this.put(this.sprite(one), one.x, one.y, turn, size);
     ctx.globalAlpha = 1;
