@@ -24,6 +24,14 @@ SLEPT_SECONDS = 60    # stand das Programm länger still, hat der Rechner geschl
 SETTLE_SECONDS = 60   # so lange nach einer Änderung gilt ein noch nicht verbundenes Postfach nicht als gestört
 
 
+def scold(store):
+    """Darf ein Lauf mit Fehlercode enden? Nur einmal am Tag, denn der Aufgabenplaner schickt dann jedes Mal eine E-Mail"""
+    if abs(time.time() - float(store.get("scolded") or 0)) < 86400:
+        return False
+    store.set("scolded", time.time())
+    return True
+
+
 class Service:
     def __init__(self, path, store):
         self.path, self.store = path, store
@@ -79,16 +87,11 @@ class Service:
             if thread:
                 thread.join(STOP_SECONDS)
         LOG.info("beendet")
-        last = float(self.store.get("scolded") or 0)
         if healthy:
-            if last:
+            if float(self.store.get("scolded") or 0):
                 self.store.set("scolded", "0")
             return 0
-        if seconds is not None:
-            if abs(time.time() - last) < 86400:
-                return 0
-            self.store.set("scolded", time.time())
-        return 1
+        return 1 if seconds is None or scold(self.store) else 0
 
     def adapt(self, patience):
         """Gleicht die Worker an die Konfiguration an. Was sich nicht geändert hat, bleibt verbunden.

@@ -1,6 +1,7 @@
 """Kommandozeile."""
 
 import argparse
+import contextlib
 import dataclasses
 import ipaddress
 import json
@@ -19,7 +20,7 @@ from .store import CORPUS, FORMER, LIVE, Store, repair
 
 LOG = logging.getLogger("spamdizzle")
 TAILNET = {4: ipaddress.ip_network("100.64.0.0/10"), 6: ipaddress.ip_network("fd7a:115c:a1e0::/48")}   # dort ist der Weg schon verschlüsselt
-HANDOVER_SECONDS = 60   # so lange wartet run --for darauf, dass der vorige Lauf endet
+SPARE_SECONDS = 30   # so viel muss einem wartenden "run --for" noch bleiben, sonst lohnt sich das Ablösen nicht
 
 
 class Voice:
@@ -179,8 +180,8 @@ def cmd_evaluate(args, cfg, store):
 def cmd_run(args, cfg, _):
     os.makedirs(args.state, mode=0o700, exist_ok=True)
     lock, began = engine.lock(args.state), time.monotonic()
-    while not lock and args.seconds and time.monotonic() - began < HANDOVER_SECONDS:
-        time.sleep(0.5)   # auf dem NAS löst ein Lauf den vorigen ab
+    while not lock and args.seconds and time.monotonic() - began < args.seconds - SPARE_SECONDS:
+        time.sleep(0.5)   # auf dem NAS löst ein Lauf den vorigen ab, und der darf mitten in der Viertelstunde begonnen haben
         lock = engine.lock(args.state)
     if not lock:
         LOG.info("läuft auf dieser Maschine bereits")
@@ -213,6 +214,16 @@ def _run(args, cfg, store, began):
             service.keep(store)
         return code
     return service.Service(args.config, store).run(args.seconds and args.seconds - (time.monotonic() - began))
+
+
+def _scold(args):
+    """Der Aufgabenplaner startet auch einen Filter, der nicht starten kann, alle 15 Minuten neu"""
+    try:
+        os.makedirs(args.state, mode=0o700, exist_ok=True)
+        with contextlib.closing(Store(_path(args), engine.SIGNATURE)) as store:
+            return service.scold(store)
+    except engine.ERRORS:
+        return True
 
 
 def cmd_status(args, cfg, store):
@@ -420,8 +431,11 @@ def main(argv=None):
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return 0
     except config.ConfigError as e:
-        print(word("Fehler: %s", explain(e)), file=sys.stderr)
-        return 2   # hilft kein Neustart; der systemd-Dienst bleibt dann stehen
+        if args.func is cmd_run and args.log:   # auf dem NAS sucht man den Grund dort, und das Terminal bekommt es auch
+            LOG.error("startet nicht: %s", explain(e))
+        else:
+            print(word("Fehler: %s", explain(e)), file=sys.stderr)
+        return 2 if args.func is not cmd_run or not args.seconds or _scold(args) else 0   # hilft kein Neustart; der systemd-Dienst bleibt dann stehen
     except (corpus.CorpusError, transfer.TransferError) + engine.ERRORS as e:
         print(word("Fehler: %s", explain(e)), file=sys.stderr)
         return 1

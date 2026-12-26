@@ -1826,7 +1826,9 @@ class CommandTest(TempCase):
 
     def run_cli(self, *args, place="hier", code=0):
         out = io.StringIO()
-        logging.getLogger().handlers.clear()   # sonst schreibt das Protokoll noch in den vorigen Aufruf
+        for handler in logging.getLogger().handlers[:]:   # sonst schreibt das Protokoll noch in den vorigen Aufruf
+            logging.getLogger().removeHandler(handler)
+            handler.close()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out), mock.patch.dict(os.environ, LC_ALL="de_DE.UTF-8"), \
                 mock.patch.object(cli.Voice, "words", cli.Voice.words):
             self.assertEqual(cli.main(["--config", self.path(place + ".ini"), "--state", self.path(place)] + list(args)), code, out.getvalue())
@@ -1909,13 +1911,23 @@ class CommandTest(TempCase):
         lock = engine.lock(self.path("hier"))
         self.addCleanup(lock.close)
         self.assertIn("läuft auf dieser Maschine bereits", self.run_cli("run"))
-        with mock.patch.object(cli, "HANDOVER_SECONDS", 0.1):
-            self.assertIn("läuft auf dieser Maschine bereits", self.run_cli("run", "--for", "1"))
-        threading.Timer(1, lock.close).start()   # ein Lauf löst den vorigen ab
-        self.assertNotIn("läuft auf dieser Maschine bereits", self.run_cli("run", "--for", "2", code=1))
+        self.assertIn("läuft auf dieser Maschine bereits", self.run_cli("run", "--for", "1"))   # für den Rest lohnt es sich nicht
+        threading.Timer(1, lock.close).start()   # ein Lauf löst den vorigen ab, wann immer der endet
+        with mock.patch.object(cli, "SPARE_SECONDS", 0.5):
+            self.assertNotIn("läuft auf dieser Maschine bereits", self.run_cli("run", "--for", "2", code=1))
         self.write("leer.ini", b"[web]\nlanguage = en\npassword = lang-genug\n")
         self.assertRegex(self.run_cli("check", place="leer", code=2), "^Error: No mailbox")
         self.assertIn("Error: No mailbox", self.run_cli("run", "--once", place="leer", code=2))
+
+    def test_a_mistake_in_the_configuration_is_in_the_log(self):
+        self.write("hier.ini", b"[filter]\nspam_treshold = 0.9\n")
+        log = self.path("hier/filter.log")
+        for code in (2, 0):   # alle 15 Minuten neu gestartet: Der Aufgabenplaner schickt nur einmal am Tag eine E-Mail
+            self.run_cli("--log", log, "run", "--for", "895", code=code)
+            with open(log, encoding="utf-8") as f:
+                self.assertRegex(f.read(), "ERROR startet nicht: .*spam_treshold")
+            os.remove(log)
+        self.assertIn("Fehler: ", self.run_cli("run", code=2))
 
     def test_without_a_backup_it_starts_again(self):
         self.write("hier.ini", b"[account:a]\nhost = 127.0.0.1\nport = 9\nuser = u\npassword = p\n")
@@ -2152,7 +2164,7 @@ class StopTest(TempCase):
 class InstallTest(TempCase):
     """deploy/install.sh in einem eigenen Heim, mit nachgemachtem systemctl"""
 
-    def install(self, *options, locale="de_DE.UTF-8", systemd=True, code=0):
+    def install(self, *options, locale="de_DE.UTF-8", systemd=True, code=0, script=None):
         tools, home = os.path.join(self.dir, "tools"), os.path.join(self.dir, "Heim mit Leerzeichen")
         os.makedirs(tools, exist_ok=True)
         os.makedirs(home, exist_ok=True)
@@ -2161,7 +2173,8 @@ class InstallTest(TempCase):
                 f.write("#!/bin/sh\n%s\n" % does)
             os.chmod(f.name, 0o755)
         env = {"HOME": home, "PATH": "%s:/usr/bin:/bin" % tools, "LANG": locale}
-        done = subprocess.run(["/bin/sh", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "deploy", "install.sh")] + list(options), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        script = script or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "deploy", "install.sh")
+        done = subprocess.run(["/bin/sh", script] + list(options), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               universal_newlines=True, encoding="utf-8", timeout=60)
         self.assertEqual(done.returncode, code, done.stdout)
         return home, done.stdout
@@ -2188,6 +2201,35 @@ class InstallTest(TempCase):
         self.assertEqual(sorted(os.listdir(app)), ["LICENSE", "bin", "config.example.en.ini", "config.example.ini", "spamdizzle"])
         self.assertIn("Installed: ", out)
         self.assertNotIn(password, out)
+
+    @unittest.skipIf(os.getuid() == 0, "nicht als root")
+    def test_synology(self):
+        here, there = os.path.dirname(os.path.dirname(os.path.abspath(__file__))), os.path.join(self.dir, "repo")
+        os.makedirs(os.path.join(there, "deploy"))
+        for name in ("bin", "spamdizzle"):
+            shutil.copytree(os.path.join(here, name), os.path.join(there, name), ignore=shutil.ignore_patterns("__pycache__"))
+        for name in ("config.example.ini", "config.example.en.ini", "LICENSE"):
+            shutil.copy(os.path.join(here, name), there)
+        script = os.path.join(there, "deploy", "install.sh")
+        with open(os.path.join(here, "deploy", "install.sh"), encoding="utf-8") as f, open(script, "w", encoding="utf-8") as g:
+            g.write(f.read().replace("/etc/synoinfo.conf", there))   # so etwas gibt es
+        home, out = self.install(script=script)
+        run, log = "'%s/.local/bin/spamdizzle'" % home, os.path.join(home, ".local/state/spamdizzle/filter.log")
+        self.assertIn("  Skript:\n    %s --log '%s' run --for 895\n" % (run, log), out)
+        self.assertRegex(out, r"Tailscale läuft auf dem NAS:  http://\S+:8377/\n")
+        self.assertIn("ganzem Pfad: %s status\n" % run, out)
+        for wrong in ("systemctl", "ssh ", "in den PATH"):   # DSM verbietet die Weiterleitung über SSH ab Werk
+            self.assertNotIn(wrong, out)
+        config.edit(os.path.join(home, ".config/spamdizzle/config.ini"), {"web": {"port": "8421"}})
+        out = self.install(locale="en_US.UTF-8", script=script)[1]
+        self.assertRegex(out, r"Tailscale runs on the NAS: +http://\S+:8421/\n")
+        self.assertIn("  Script:\n    LANG=en_US.UTF-8 %s --log" % run, out)
+        self.assertIn("commands: %s status\n" % run, out)
+        with open(log, "w", encoding="utf-8"):
+            pass
+        out = self.install(script=script)[1]   # die Aufgabe gibt es also schon
+        self.assertIn("Zur nächsten Viertelstunde übernimmt die neue Fassung", out)
+        self.assertNotIn("Zeitplan", out)
 
     @unittest.skipIf(os.path.exists("/etc/synoinfo.conf") or os.getuid() == 0, "zeigt dort etwas anderes")
     def test_without_systemd_or_language(self):
@@ -2415,7 +2457,8 @@ class TransferTest(TempCase):
             self.here.learn("h%d" % i, {"drehplan", "termin", "y%d" % i}, "ham")
         self.here.renew_model()
         self.here.add_contacts(["anna@kunde.example"])
-        self.here.set("web-secret", "alt")
+        for key, value in (("web-secret", "alt"), ("kept", time.time()), ("repaired", "1 1"), ("ok:studio", 5)):   # gilt nur für jene Maschine
+            self.here.set(key, value)
         self.there.set("web-secret", "neu")
         self.there.learn("weg", {"alt"}, "spam")
 
@@ -2492,6 +2535,7 @@ class TransferTest(TempCase):
         self.assertEqual((cfg.active, cfg.spam_threshold, cfg.allow, cfg.web.serious, cfg.web.port, cfg.web.password),
                          (False, 0.95, ["kunde.example", "bank.example"], True, 8377, "neues-passwort"))
         self.assertEqual((self.there.totals(), self.there.is_contact("anna@kunde.example"), self.there.get("web-secret")), ((30, 30), True, "neu"))
+        self.assertEqual((self.there.due(), self.there.get("repaired"), self.there.get("ok:studio")), (True, None, None))   # gleich sichern
         self.assertEqual(self.there.counts(["alt", "casino"]), {"casino": (30, 0)})
         tokens = {"casino", "bonus"}
         self.assertEqual(model.score(self.there.model(tokens), tokens, .5), model.score(self.here.model(tokens), tokens, .5))

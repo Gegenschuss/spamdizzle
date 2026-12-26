@@ -90,27 +90,53 @@ elif ! awk '/^\[/ { web = /^\[web\]/ } web && /^password *[=:] *[^ ]/ { found = 
 fi
 
 if [ -e /etc/synoinfo.conf ]; then
-  log=$(quoted "$HOME/.local/state/spamdizzle/filter.log")
-  [ "$german$lang" ] || run="LANG=$locale $run"   # im Aufgabenplaner ist keine Sprache eingestellt
-  say "
+  file="$HOME/.local/state/spamdizzle/filter.log"
+  log=$(quoted "$file")
+  port=$(awk '/^\[/ { web = /^\[web\]/ } web && /^port *[=:] *[0-9]/ { gsub(/[^0-9]/, ""); print; exit }' "$config")
+  task="$run --log $log run --for 895"
+  [ "$german$lang" ] || task="LANG=$locale $task"   # im Aufgabenplaner ist keine Sprache eingestellt
+  if [ -e "$file" ]; then
+    say "
+Synology: Die Aufgabe im Aufgabenplaner bleibt, wie sie ist. Zur nächsten Viertelstunde übernimmt die neue Fassung.
+Das Skript der Aufgabe, falls sie fehlt:
+    $task" "
+Synology: The task in the Task Scheduler stays as it is. The new version takes over at the next quarter of an hour.
+The script of the task, in case it is missing:
+    $task"
+  else
+    say "
 Synology: in DSM unter Systemsteuerung > Aufgabenplaner anlegen
   Erstellen > Geplante Aufgabe > Benutzerdefiniertes Skript
   Benutzer:   $(id -un)   (nicht root)
   Zeitplan:   täglich, alle 15 Minuten, erste Ausführung 00:00, letzte 23:45
   Einstellungen: Ausführungsdetails nur bei abnormaler Beendigung per E-Mail senden
   Skript:
-    $run --log $log run --for 895
-Danach die Aufgabe einmal ausführen, sonst beginnt sie erst zur nächsten Viertelstunde.
-Vom eigenen Rechner aus: ssh -L 8377:127.0.0.1:8377 $(id -un)@$(hostname), dann http://127.0.0.1:8377/" "
+    $task
+Danach die Aufgabe einmal ausführen, sonst beginnt sie erst zur nächsten Viertelstunde." "
 Synology: create this in DSM under Control Panel > Task Scheduler
   Create > Scheduled Task > User-defined script
   User:       $(id -un)   (not root)
   Schedule:   daily, every 15 minutes, first run 00:00, last run 23:45
   Settings:   send run details by email only when the script terminates abnormally
   Script:
-    $run --log $log run --for 895
-Then run the task once, otherwise it only begins at the next quarter of an hour.
-From your own computer: ssh -L 8377:127.0.0.1:8377 $(id -un)@$(hostname), then http://127.0.0.1:8377/"
+    $task
+Then run the task once, otherwise it only begins at the next quarter of an hour."
+    say "
+Die Weboberfläche vom eigenen Rechner aus:
+  Tailscale läuft auf dem NAS:  http://$(hostname):$port/
+  sonst im Heimnetz:            $run listen IP-DES-NAS
+                                dann http://IP-DES-NAS:$port/
+Per HTTPS oder von unterwegs: siehe README unter \"Weboberfläche\"." "
+The web interface from your own computer:
+  Tailscale runs on the NAS:    http://$(hostname):$port/
+  otherwise, at home:           $run listen IP-OF-THE-NAS
+                                then http://IP-OF-THE-NAS:$port/
+Via HTTPS or on the road: see \"Web interface\" in the README."
+  fi
+  say "
+Befehle auf dem NAS immer mit ganzem Pfad: $run status" "
+On the NAS, always use the full path for commands: $run status"
+  exit
 elif command -v systemctl >/dev/null && systemctl --user show-environment >/dev/null 2>&1; then
   mkdir -p "$HOME/.config/systemd/user"
   cp "$here/deploy/spamdizzle.service" "$HOME/.config/systemd/user/"

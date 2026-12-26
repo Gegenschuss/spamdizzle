@@ -85,8 +85,8 @@ have been learned. A mailbox you add later therefore waits until the filter know
 
 ## Setup
 
-You need Linux, macOS or Synology DSM 7, plus Python 3.8 or later with SQLite 3.24 or later (included in DSM 7) and Git.
-The filter does not run on Windows.
+You need Linux, macOS or Synology DSM 7, plus Python 3.8 or later with SQLite 3.24 or later (included in DSM 7). Git is
+convenient but not required. The filter does not run on Windows.
 
 **Preparing a Synology:** switch on the SSH service under Control Panel > Terminal & SNMP and the user home service under Control
 Panel > User & Group > Advanced, and install “Git Server” from the Package Center. Then, from your own computer,
@@ -110,9 +110,9 @@ On each machine, as a normal user (not root):
      Log: `~/.local/state/spamdizzle/filter.log`, four files of 1 MB at most.
    - **Without systemd:** `spamdizzle run`, or `spamdizzle run --for 895` from cron every 15 minutes.
 3. Add your mailboxes in the web interface. It checks the connection and shows what the filter will learn from.
-   If the filter runs on a NAS, the address shown, `127.0.0.1`, only answers there. The quickest way in from your own computer is
-   `ssh -L 8377:127.0.0.1:8377 YOUR-NAME@NAS`, then open `http://127.0.0.1:8377/` in your browser. Permanent ways are described
-   under [Web interface](#web-interface).
+   If the filter runs on a NAS, the address shown, `127.0.0.1`, only answers there. With Tailscale on the NAS, open
+   `http://NAS:8377/` on your own computer. On the home network, run `~/.local/bin/spamdizzle listen 192.168.1.20` on the NAS,
+   with its own address, then open `http://192.168.1.20:8377/`. There is more under [Web interface](#web-interface).
 4. Leave it in trial mode for a few days. The mailbox is not changed during that time, and the overview shows what the filter
    would have filtered out. If you are happy with it, switch from “Just sniff” to “Eat” at the top right (in serious mode
    from “Trial mode” to “Active”). Spam it has found so far that is still unread is moved right away.
@@ -124,8 +124,10 @@ Changes take effect immediately when made in the web interface, and after about 
 hand. If it contains a mistake, the filter keeps running with the old values and says so.
 At startup there are no old values: it does not start then, and systemd does not try again either. `spamdizzle status` names
 the mistake; afterwards run `systemctl --user restart spamdizzle`.
+On a Synology it starts anew every 15 minutes. A mistake in the file therefore stops it by then at the latest, web interface
+included, and once corrected it is back at the next quarter of an hour. `filter.log` names the reason too.
 
-To update, run `git pull`, then `deploy/install.sh` again. Configuration and learned data are kept. If the new version evaluates emails
+To update, run `git pull` (without Git: download and unpack the ZIP again), then `deploy/install.sh` again. Configuration and learned data are kept. If the new version evaluates emails
 differently, `status` and the log say so: it learns the folders again and keeps what is no longer there. Repeat an import
 with `import --replace` in that case. You can also go back to an older version. If it doesn't know one of your settings yet, it
 names it when starting, and you have to take it out of the configuration.
@@ -179,9 +181,11 @@ configuration it does not start.
 
 At first it only answers on the machine itself, at `http://127.0.0.1:8377/`. From other devices:
 
-- **SSH:** `ssh -L 8377:127.0.0.1:8377 NAS`, then open the same address.
+- **SSH to a workstation:** `ssh -L 8377:127.0.0.1:8377 COMPUTER`, then open the same address. This does not work on a Synology,
+  because DSM forbids such forwarding by default.
 - **Tailscale on a Synology:** works without any setup, `http://NAS:8377/`. The package passes requests from the tailnet on
   to the machine itself, so the interface is visible to all devices in the tailnet there, with a password of course.
+  If nothing answers, Tailscale has its own network device there: run `spamdizzle listen` with the Tailscale address of the NAS.
 - **Tailscale on a workstation:** `spamdizzle listen $(tailscale ip -4)`, the connection is encrypted. Or
   `tailscale serve --bg 8377`, then via HTTPS.
 - **Synology:** Control Panel > Login Portal > Advanced > Reverse Proxy, source HTTPS, destination `http://localhost:8377`.
@@ -393,15 +397,19 @@ spamdizzle restore move.zip         # new machine, stop the filter first
   `export --with-passwords` adds both, and the file is then as confidential as the mailboxes
   themselves. Even without them it contains senders and subjects, so delete it after moving.
 - **Loading replaces** what the new machine has learned so far. The old state is kept next to it as `vorher.db` for 90 days.
+  What it has moved itself since the export then counts as the other machine's work in the log.
   Mailboxes already set up there remain unchanged.
 - **Filtering only starts** when you switch it on on the new machine.
 - Both machines need a version that evaluates emails the same way, otherwise `restore` rejects the file.
+- **As a backup** on another disk the same file works too, preferably with `--with-passwords`. `restore` brings it back. The
+  filter itself makes a daily backup of what it has learned on the same disk.
 
 ## Uninstalling
 
 ```sh
 systemctl --user disable --now spamdizzle      # Synology: delete the task instead, cron: remove the line with "crontab -e"
-pkill -u "$(id -un)" -f 'spamdizzle.* run'     # Synology and cron: otherwise the filter keeps running for up to 15 minutes
+pkill -u "$(id -un)" -f 'spamdizzle.* run'     # without systemd: it would keep running. Also hits a second one with --config
+pgrep -u "$(id -un)" -fl 'spamdizzle.* run'    # shows nothing once it has stopped
 rm -f ~/.config/systemd/user/spamdizzle.service ~/.local/bin/spamdizzle
 rm -r ~/.local/share/spamdizzle                # the program
 rm -r ~/.config/spamdizzle ~/.local/state/spamdizzle      # settings with passwords and everything learned

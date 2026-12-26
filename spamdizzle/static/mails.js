@@ -93,6 +93,7 @@ function select(next) {
     mails = [];
     picked = null;
     if (!$("sniffed")) {
+      uncover();
       $("detail").classList.remove("shown");
       $("detail").replaceChildren();
     }

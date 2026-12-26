@@ -226,7 +226,8 @@ class Store:
                             raise sqlite3.DatabaseError("unerwartete Tabelle")
                         theirs = {row[1] for row in db.execute("PRAGMA other.table_info(%s)" % table)}
                         columns = ",".join(row[1] for row in db.execute("PRAGMA main.table_info(%s)" % table) if row[1] in theirs)
-                        keep = " WHERE key NOT IN ('web-secret', 'ended', 'moving', 'scolded')" if table == "meta" else ""
+                        # Was nur für eine Maschine gilt, bleibt hier und kommt nicht mit
+                        keep = " WHERE key NOT IN ('web-secret', 'ended', 'moving', 'scolded', 'repaired') AND key NOT LIKE 'ok:%'" if table == "meta" else ""
                         db.execute("DELETE FROM main.%s%s" % (table, keep))
                         db.execute("INSERT INTO main.%s(%s) SELECT %s FROM other.%s%s" % (table, columns, columns, table, keep))
                 self.head = None

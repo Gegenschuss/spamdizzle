@@ -179,6 +179,7 @@ export function moved() {
     if (left?.area === area()) [sheet, left] = [left, null];
     else history.back();   // das Blatt zu diesem Eintrag ist längst zu
   }
+  squeezed();   // vielleicht wurde es schmal, während jemand woanders war
 }
 /** Das Fenster ist schmaler geworden, etwa auf einem gedrehten Tablet: Aus daneben wird darüber. */
 export function squeezed() {

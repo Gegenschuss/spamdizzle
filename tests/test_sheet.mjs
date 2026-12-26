@@ -72,6 +72,11 @@ assert.deepEqual([where(), entries.length], ["#mails Blatt", 3]);
 history.back();
 assert.deepEqual([where(), shut], ["#mails", 1]);
 
+// Dasselbe, während jemand in einem anderen Bereich ist
+shut = 0; start("#mails", 1300); mail(); visit("#umkleide"); G.innerWidth = 800; squeezed(); history.back();
+assert.deepEqual([where(), shut], ["#mails Blatt", 0]);
+history.back();
+assert.deepEqual([where(), shut], ["#mails", 1]);
 // Schmal geöffnet, breit gezogen, eine andere geöffnet: Der Eintrag von vorhin gehört jetzt zu ihr.
 shut = 0; start("#mails"); mail(); G.innerWidth = 1300; mail(); history.back();
 assert.deepEqual([where(), shut], ["#mails", 1]);

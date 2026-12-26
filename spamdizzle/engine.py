@@ -100,7 +100,8 @@ def trouble(e):
     for kind, text in ((socket.gaierror, "Server nicht gefunden. Stimmt der Name, und ist das Netz da?"),
                        (ConnectionRefusedError, "Der Server nimmt auf diesem Port keine Verbindung an."),
                        ((socket.timeout, TimeoutError), "Der Server antwortet nicht. Stimmen Port und Verschlüsselung?"),
-                       (ssl.SSLCertVerificationError, "Das Zertifikat gehört nicht zu diesem Servernamen, oder ihm ist nicht zu trauen."),
+                       (ssl.SSLCertVerificationError, "Das Zertifikat gehört nicht zu diesem Servernamen, oder ihm ist nicht zu trauen. "
+                                                     "Ein selbst ausgestelltes gehört als ca_file in die Konfigurationsdatei."),
                        (ssl.SSLError, "Keine verschlüsselte Verbindung möglich. Passt die Verschlüsselung zum Port?"),
                        ((ConnectionError, imaplib.IMAP4.abort), "Die Verbindung zum Server ist abgerissen.")):
         if isinstance(e, kind):

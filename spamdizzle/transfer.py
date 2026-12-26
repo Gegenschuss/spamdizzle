@@ -120,6 +120,7 @@ def restore(store, config_path, source, edit=config.edit):
         store.copy_to(backup)
         try:
             store.take(learned)
+            store.set("kept", 0)   # die nächste Sicherung gleich, nicht erst einen Tag nach der letzten der alten Maschine
         except (sqlite3.Error, ValueError) as e:   # auch schon die Fehlermeldung kann unlesbar sein
             if config.disk_full(e):
                 raise

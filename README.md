@@ -85,8 +85,8 @@ Ein später hinzugefügtes wartet also, bis der Filter es kennt.
 
 ## Einrichten
 
-Gebraucht werden Linux, macOS oder Synology DSM 7, dazu Python ab 3.8 mit SQLite ab 3.24 (bei DSM 7 dabei) und Git. Unter
-Windows läuft der Filter nicht.
+Gebraucht werden Linux, macOS oder Synology DSM 7, dazu Python ab 3.8 mit SQLite ab 3.24 (bei DSM 7 dabei). Git ist
+bequem, aber nicht nötig. Unter Windows läuft der Filter nicht.
 
 **Synology vorbereiten:** Unter Systemsteuerung > Terminal & SNMP den SSH-Dienst einschalten, unter Systemsteuerung > Benutzer
 und Gruppe > Erweitert den Benutzer-Home-Dienst, und im Paket-Zentrum „Git Server" installieren. Dann vom eigenen Rechner aus
@@ -110,9 +110,9 @@ Auf jeder Maschine, als normaler Nutzer (nicht root):
      Sekunden lang weg. Protokoll: `~/.local/state/spamdizzle/filter.log`, höchstens vier Dateien zu 1 MB.
    - **Ohne systemd:** `spamdizzle run`, oder alle 15 Minuten `spamdizzle run --for 895` von cron.
 3. In der Weboberfläche die Postfächer hinzufügen. Sie prüft die Verbindung und zeigt, woraus der Filter lernt.
-   Läuft der Filter auf einem NAS, antwortet die angezeigte Adresse `127.0.0.1` nur dort. Am schnellsten kommst du vom
-   eigenen Rechner aus mit `ssh -L 8377:127.0.0.1:8377 DEIN-NAME@NAS` heran, dann `http://127.0.0.1:8377/` im Browser öffnen.
-   Dauerhafte Wege stehen unter [Weboberfläche](#weboberfläche).
+   Läuft der Filter auf einem NAS, antwortet die angezeigte Adresse `127.0.0.1` nur dort. Mit Tailscale auf dem NAS geht vom
+   eigenen Rechner aus `http://NAS:8377/`. Im Heimnetz ruf auf dem NAS `~/.local/bin/spamdizzle listen 192.168.1.20` auf, mit
+   dessen Adresse, dann `http://192.168.1.20:8377/`. Mehr dazu unter [Weboberfläche](#weboberfläche).
 4. Ein paar Tage im Probelauf zusehen. Dabei ändert er am Postfach nichts, und die Übersicht zeigt, was er aussortiert
    hätte. Passt das, oben rechts von „Nur schnuppern" auf „Fressen" stellen (im Serious Mode von „Probelauf" auf
    „Aktiv"). Was er bis dahin an Spam gefunden hat und noch ungelesen ist, räumt er dabei gleich mit weg.
@@ -124,8 +124,10 @@ aufrufen, die am Postfach nichts ändern. Nach dem Probelauf `active = yes` setz
 geändert wurde. Enthält sie einen Fehler, läuft der Filter mit den alten Werten weiter und meldet das.
 Beim Start gibt es keine alten Werte: Dann startet er nicht, und systemd versucht es auch nicht erneut. `spamdizzle status`
 nennt den Fehler, danach hilft `systemctl --user restart spamdizzle`.
+Auf dem Synology beginnt er alle 15 Minuten neu. Dort hält ihn ein Fehler in der Datei also spätestens dann an, samt
+Weboberfläche, und nach der Korrektur läuft er zur nächsten Viertelstunde wieder. Den Grund nennt auch `filter.log`.
 
-Aktualisieren: `git pull`, dann `deploy/install.sh` erneut ausführen. Konfiguration und Lerndaten bleiben erhalten. Wertet die
+Aktualisieren: `git pull` (ohne Git: das ZIP neu laden und entpacken), dann `deploy/install.sh` erneut ausführen. Konfiguration und Lerndaten bleiben erhalten. Wertet die
 neue Version Mails anders aus, steht das in `status` und im Protokoll: Sie lernt die Ordner noch einmal und behält,
 was dort nicht mehr liegt. Einen Import dann mit `import --replace` wiederholen.
 Zurück zu einer älteren Version geht auch. Kennt sie eine Einstellung noch nicht, nennt sie die beim Start; sie muss dann aus der
@@ -181,9 +183,11 @@ Konfiguration startet sie nicht.
 
 Zunächst antwortet sie nur auf der Maschine selbst, unter `http://127.0.0.1:8377/`. Von anderen Geräten aus:
 
-- **SSH:** `ssh -L 8377:127.0.0.1:8377 NAS`, dann dieselbe Adresse öffnen.
+- **SSH zur Workstation:** `ssh -L 8377:127.0.0.1:8377 RECHNER`, dann dieselbe Adresse öffnen. Auf der Synology geht das nicht,
+  denn DSM verbietet solche Weiterleitungen ab Werk.
 - **Tailscale auf der Synology:** geht ohne Einstellung, `http://NAS:8377/`. Das Paket reicht Anfragen aus dem Tailnet an
   die Maschine selbst durch, sie ist dort also für alle Geräte im Tailnet sichtbar, natürlich nur mit Passwort.
+  Antwortet nichts, hat Tailscale dort ein eigenes Netzwerkgerät: `spamdizzle listen` mit der Tailscale-Adresse des NAS.
 - **Tailscale auf der Workstation:** `spamdizzle listen $(tailscale ip -4)`, der Weg ist verschlüsselt. Oder `tailscale serve --bg 8377`, dann per HTTPS.
 - **Synology:** Systemsteuerung > Anmeldeportal > Erweitert > Reverse Proxy, Quelle HTTPS, Ziel `http://localhost:8377`.
 - **Im Heimnetz:** `spamdizzle listen 192.168.1.20` mit der Adresse der Maschine. Das Passwort geht dann unverschlüsselt durchs
@@ -396,15 +400,19 @@ spamdizzle restore umzug.zip         # neue Maschine, Filter vorher anhalten
   neu ein. `export --with-passwords` nimmt beides mit, dann ist die Datei so vertraulich wie die
   Postfächer selbst. Auch ohne sie enthält sie Absender und Betreffzeilen, also nach dem Umzug löschen.
 - **Einspielen ersetzt**, was die neue Maschine schon gelernt hat. Der alte Stand bleibt daneben 90 Tage als `vorher.db` liegen.
+  Was sie seit dem Export selbst verschoben hat, zählt im Protokoll danach als Arbeit der anderen.
   Postfächer, die dort schon eingerichtet sind, bleiben unverändert.
 - **Gefiltert wird erst**, wenn du es auf der neuen Maschine einschaltest.
 - Beide Maschinen brauchen eine Version, die Mails gleich auswertet, sonst lehnt `restore` die Datei ab.
+- **Als Sicherung** auf einer anderen Platte taugt dieselbe Datei auch, am besten mit `--with-passwords`. Zurück kommt sie mit
+  `restore`. Eine tägliche Sicherung des Gelernten auf derselben Platte legt der Filter selbst an.
 
 ## Deinstallieren
 
 ```sh
 systemctl --user disable --now spamdizzle      # Synology: stattdessen die Aufgabe löschen, cron: die Zeile mit "crontab -e"
-pkill -u "$(id -un)" -f 'spamdizzle.* run'     # Synology und cron: Der Filter läuft sonst noch bis zu 15 Minuten weiter
+pkill -u "$(id -un)" -f 'spamdizzle.* run'     # ohne systemd: Er liefe sonst weiter. Trifft auch einen zweiten mit --config
+pgrep -u "$(id -un)" -fl 'spamdizzle.* run'    # zeigt nichts mehr, wenn er steht
 rm -f ~/.config/systemd/user/spamdizzle.service ~/.local/bin/spamdizzle
 rm -r ~/.local/share/spamdizzle                # das Programm
 rm -r ~/.config/spamdizzle ~/.local/state/spamdizzle      # Einstellungen mit Passwörtern und alles Gelernte
