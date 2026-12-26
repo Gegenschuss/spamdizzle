@@ -411,7 +411,7 @@ def main(argv=None):
             os.makedirs(os.path.dirname(os.path.abspath(args.log)), mode=0o700, exist_ok=True)
             handlers.append(logging.handlers.RotatingFileHandler(args.log, maxBytes=1_000_000, backupCount=3, encoding="utf-8"))
     except OSError as e:
-        print(word("Fehler: %s", word("Protokoll nicht schreibbar: %s", e)), file=sys.stderr)
+        print(word("Fehler: %s", word("Protokoll nicht schreibbar: %s", explain(e))), file=sys.stderr)
         return 2
     formatter = language.Formatter(Voice.words, "%(asctime)s %(levelname)s %(message)s")
     for handler in handlers:

@@ -42,7 +42,7 @@ import time
 from dataclasses import dataclass, field, replace
 
 from . import addressbook, bayes, flood, language, mascot, model, report, tokenizer
-from .config import FULL, ConfigError, disk_full
+from .config import FULL, ConfigError, disk_full, no_entry
 from .imapbox import LoginError, Mailbox, MailboxError, imap_date, imap_day, pause, when_received
 from .store import CORPUS, damaged
 
@@ -108,7 +108,7 @@ def trouble(e):
             return text
     if getattr(e, "errno", None) in (errno.EHOSTUNREACH, errno.ENETUNREACH, errno.EHOSTDOWN, errno.ENETDOWN):
         return "Es gibt gerade keinen Weg zum Server. Ist er an, und ist das Netz da?"
-    return str(e) or type(e).__name__
+    return no_entry(e) or str(e) or type(e).__name__
 
 
 def on_list(entries, address):

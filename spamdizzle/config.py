@@ -241,6 +241,22 @@ def disk_full(e):
     return getattr(e, "errno", None) in (errno.ENOSPC, errno.EDQUOT) or isinstance(e, sqlite3.Error) and "is full" in str(e)
 
 
+def no_entry(e):
+    """Was mit einer Datei nicht geht, in Worten, sonst leer. Am häufigsten: einmal mit sudo gestartet, und nun gehört alles root"""
+    path = getattr(e, "filename", None)
+    if path and isinstance(e, PermissionError):
+        return "Kein Zugriff auf %s. Gehört das einem anderen Benutzer, etwa nach einem Start mit sudo?" % path
+    if path and isinstance(e, (FileExistsError, NotADirectoryError)):
+        return "%s ist eine Datei, gebraucht wird ein Ordner." % path
+    if path and isinstance(e, IsADirectoryError):
+        return "%s ist ein Ordner, gebraucht wird eine Datei." % path
+    if path and isinstance(e, FileNotFoundError):
+        return "%s gibt es nicht" % path
+    if isinstance(e, sqlite3.OperationalError) and ("unable" in str(e) or "readonly" in str(e)):
+        return "Die Lerndaten lassen sich nicht öffnen oder nicht beschreiben. Gehören sie einem anderen Benutzer, etwa nach einem Start mit sudo?"
+    return ""
+
+
 def _trouble(e):
     """Ohne den Inhalt der Zeile, denn in der kann ein Passwort stehen"""
     if disk_full(e):
@@ -250,7 +266,9 @@ def _trouble(e):
         return "Zeile %s ist unverständlich" % ", ".join(map(str, lines))
     if isinstance(e, (configparser.DuplicateOptionError, configparser.DuplicateSectionError)):
         return "Zeile %s: %s steht doppelt da" % (e.lineno, getattr(e, "option", "[%s]" % e.section))
-    return str(e)
+    if isinstance(e, UnicodeDecodeError):
+        return "Die Datei ist nicht als UTF-8 gespeichert."
+    return no_entry(e) or str(e)
 
 
 def _has_password(cfg):

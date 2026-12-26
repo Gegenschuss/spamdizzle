@@ -61,7 +61,7 @@ def server_texts():
                 found = [v for k, v in zip(node.keys, node.values) if isinstance(k, ast.Constant) and k.value == "error"]
             elif isinstance(node, ast.Assign) and any(getattr(t, "attr", "") == "problem" for t in node.targets):
                 found = [node.value]
-            elif isinstance(node, ast.FunctionDef) and node.name in ("trouble", "_trouble", "auth_advice"):
+            elif isinstance(node, ast.FunctionDef) and node.name in ("trouble", "_trouble", "no_entry", "auth_advice"):
                 found = [n for n in ast.walk(node) if isinstance(n, ast.Constant)][1:]
             for value in found:
                 for part in ast.walk(value):

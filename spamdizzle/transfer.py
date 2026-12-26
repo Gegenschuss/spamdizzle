@@ -29,7 +29,7 @@ def _sections(path):
         with open(path, encoding="utf-8-sig") as f:
             sections = config.raw(f.read())
     except (OSError, UnicodeError) as e:
-        raise TransferError("Konfiguration nicht lesbar: %s" % e) from None
+        raise TransferError("Konfiguration nicht lesbar: %s" % (config.no_entry(e) or e)) from None
     except config.ConfigError as e:
         raise TransferError(str(e)) from None
     # Listen dürfen über mehrere Zeilen gehen, übertragen werden sie in einer
@@ -50,7 +50,11 @@ def export(store, config_path, target, secrets=False):
                 del values["alert"]
     about = {"version": __version__, "signature": store.get("signature"), "created": time.time(), "sections": sections}
     folder = os.path.dirname(os.path.abspath(target))
-    fd, copy = tempfile.mkstemp(prefix=".umzug-", dir=folder)
+    try:
+        fd, copy = tempfile.mkstemp(prefix=".umzug-", dir=folder)
+    except OSError as e:
+        e.filename = folder   # die Zwischendatei kennt niemand
+        raise
     os.close(fd)
     part = copy + ".zip"
     try:

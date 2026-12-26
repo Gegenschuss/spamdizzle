@@ -1793,6 +1793,35 @@ class EngineHelperTest(unittest.TestCase):
             self.assertIn(said, engine.trouble(e))
             self.assertNotIn("Errno", engine.trouble(e))
 
+    def test_files_of_someone_else(self):
+        """Einmal mit sudo gestartet, und alles gehört root: Dann soll da stehen, was los ist, nicht „unable to open database file“"""
+        with tempfile.TemporaryDirectory() as folder:
+            here, plain, shut = (os.path.join(folder, name) for name in ("st", "datei", "zu"))
+            with open(plain, "w", encoding="utf-8") as f:
+                f.write("[web]\nport = 1\n")
+            os.mkdir(shut)
+            db = Store(os.path.join(here, "spamdizzle.db"), "x")
+            self.addCleanup(db.close)
+            calls = [(lambda: Store(os.path.join(plain, "spamdizzle.db"), "x"), plain + " ist eine Datei"), (lambda: config.load(folder), folder + " ist ein Ordner"),
+                     (lambda: transfer.export(db, plain, os.path.join(folder, "weg", "x.zip")), os.path.join(folder, "weg") + " gibt es nicht")]
+            if os.geteuid():   # root darf alles
+                calls += [(lambda: Store(os.path.join(shut, "tief", "spamdizzle.db"), "x"), "Kein Zugriff auf " + os.path.join(shut, "tief")), (lambda: Store(os.path.join(shut, "spamdizzle.db"), "x"), "Die Lerndaten lassen sich nicht öffnen"),
+                          (lambda: transfer.export(db, plain, os.path.join(shut, "x.zip")), "Kein Zugriff auf %s." % shut), (lambda: config.load(os.path.join(shut, "c.ini")), "Kein Zugriff auf ")]
+            os.chmod(shut, 0)
+            try:
+                for call, said in calls:
+                    with self.assertRaises((OSError, sqlite3.Error, config.ConfigError)) as caught:
+                        call()
+                    self.assertIn(said, engine.trouble(caught.exception))
+                    self.assertNotIn("Errno", engine.trouble(caught.exception))
+            finally:
+                os.chmod(shut, 0o700)
+            with open(plain, "wb") as f:
+                f.write("[web]\nport = 1".encode("utf-16"))
+            with self.assertRaises(config.ConfigError) as caught:
+                config.load(plain)
+            self.assertIn("nicht als UTF-8", str(caught.exception))
+
     def test_lists(self):
         self.assertTrue(engine.on_list(["Kunde.de"], "a@mail.kunde.de"))
         self.assertTrue(engine.on_list(["@kunde.de"], "a@kunde.de"))
