@@ -39,11 +39,11 @@ const DOUBT = 2.6;   // so viele Sekunden darf man gucken, bevor sich die Ablage
 const HAPS = t("HAPS!"), FREE = t("DURCH!"), ASIDE = t("ABLAGE"), RETOUR = t("RETOUR"), HEATS = [t("Läuft!"), t("Akkord!"), t("Fließband!"), t("Dosenrausch!")];
 /** Was in einem Level zum ersten Mal vorkommt */
 const FRESH = {
-  2: t("Neu: Oma. Sie klebt Briefmarken, schreibt mit der Hand und SCHREIT IMMER. Oma darf immer durch, und wer keinen Brief von ihr frisst, bekommt Antwort."), 3: t("Neu: Dienstanweisungen. Was auf dem Zettel steht, geht vor. Nur Oma steht über jedem Zettel."),
-  4: t("Neu: die Briefmarke, oben rechts. Und Schlussverkauf: Gleiches kommt im Dutzend."), 5: t("Neu: Bekannte. Oben links siehst du, wer schreibt."), 6: t("Neu: Akkord. Je mehr Richtige in Folge, desto mehr zählt jede. Und zum Schluss zählt alles doppelt, heute die letzten acht."),
+  2: t("Neu: Oma. Sie klebt Briefmarken, schreibt mit der Hand und SCHREIT IMMER. Oma darf durch."), 3: t("Neu: Dienstanweisungen. Was auf dem Zettel steht, geht vor. Nur Oma steht über jedem Zettel."),
+  4: t("Neu: die Briefmarke, oben rechts. Und Schlussverkauf: Gleiches kommt im Dutzend."), 5: t("Neu: Bekannte. Oben links siehst du, wer schreibt. Und wer keinen Brief von Oma frisst, bekommt Antwort."), 6: t("Neu: der Wecker neben dem Bild. Was drängelt, ist Spam. Und Akkord: Je mehr Richtige in Folge, desto mehr zählt jede."),
   7: t("Neu: {0} umkringelt, worauf es ankommt. Sieben Richtige laden den Zauber auf. Und Eilmeldungen: Zettel können sich ändern.", "SEARCH"), 8: t("Neu: zwei Zettel. Streiten sie sich, gilt die höhere Nummer."), 9: t("Neu: Anhänge. Ein Foto ist ein Foto. Ein Zahnrad ist keins."),
-  10: t("Neu: das Bauchgefühl von Dieter. Es kennt den Spam, aber nicht die Zettel. Und bei Fremden rät es."), 11: t("Neu: Hausmarken. Auf der Briefmarke klebt, wer wirklich schreibt."), 12: t("Endgegner! Jede richtige Mail trifft ihn. Die Post lädt zeilenweise: Wer früh entscheidet, trifft doppelt. Jeder Fehler heilt ihn, drei verzeiht er."),
-  13: t("Neu: falsche Bärte. Wer einen trägt, ist nicht, wer er sagt. Auch Oma nicht."), 14: t("Neu: Wegweiser. Zeigt er auf etwas anderes als das Bild in der Mitte, ist es eine Falle."), 15: t("Neu: Siegel. Ein ganzes ändert nichts, ein zerbrochenes ist Spam."), 16: t("Neu: Pillen auf Rezept. Und mittags macht die Apotheke, was sie will."),
+  10: t("Neu: das Bauchgefühl von Dieter. Es kennt den Spam, aber nicht die Zettel. Und bei Fremden rät es."), 11: t("Neu: Hausmarken. Auf der Briefmarke klebt, wer wirklich schreibt. Auch bei Oma."), 12: t("Endgegner! Jede richtige Mail trifft ihn. Die Post lädt zeilenweise: Wer früh entscheidet, trifft doppelt. Jeder Fehler heilt ihn, drei verzeiht er."),
+  13: t("Neu: falsche Bärte. Wer einen trägt, ist nicht, wer er sagt. Auch Oma nicht."), 14: t("Neu: Wegweiser. Zeigt er auf etwas anderes als das Bild in der Mitte, ist es eine Falle."), 15: t("Neu: Siegel. Ein zerbrochenes ist Spam. Ein ganzes ändert nichts, heute jedenfalls."), 16: t("Neu: Pillen auf Rezept. Mit ganzem Siegel dürfen sie durch. Und mittags macht die Apotheke, was sie will."),
   17: t("Neu: {0} räumt die nächsten Mails richtig weg, Spam in den Bauch und Post ins Fach.", "EXPUNGE"), 18: t("Neu: Seitenwechsel. Nach der Durchsage sitzt Dieter auf der anderen Seite."), 19: t("Neu: die Ablage. Chefpost gehört nach oben. Und zwei Plätze sind frei für alles, bei dem du unsicher bist."), 20: t("Neu: drei Zettel auf einmal. Der Prinz schreibt heute ununterbrochen."),
   21: t("Neu: Fotos, hinter denen ein Zahnrad steckt. Genau hinschauen."), 22: t("Neu: {0} hält die Uhr an. Und das Fax schickt alles zweimal, einmal davon in Grau. Grau ist nie echt, auch Oma nicht.", "IDLE"), 23: t("Neu: Papierpost von 1978. Und ein Adressbuch, in dem jemand umblättert."), 24: t("Endgegner! Der Großrechner ändert die Vorschriften, während du arbeitest. Drei Fehler verzeiht er, jeder heilt ihn."),
   25: [t("Neu: das übergelaufene Adressfeld. Zwei Empfänger ändern nichts, eine Menschenmenge ist Spam."), t("Ab heute sind nur noch zwei Beschwerden frei.")], 26: t("Neu: ein Praktikant. Er stempelt schon mal vor. Er rät."), 27: t("Neu: Kettenbriefe. Nicht fressen, nicht weiterleiten: ab in die Ablage."), 28: t("Neu: Stromausfall. Du hast eine Lampe, und sie wandert."),
@@ -576,7 +576,11 @@ export class Round {
     if (heat > .1) this.rays();
     this.conveyor();
     if (shift.plan.boss) this.boss();
-    shift.notes.forEach((name, i) => { if (this.bulletin?.slot !== i) this.put(this.drawn("note" + name + i, 104, 66, x => pinned(x, name, i)), ...PINS[i], i % 2 ? .035 : -.035); });
+    shift.notes.forEach((name, i) => {
+      if (this.bulletin?.slot === i) return;
+      if (this.oops?.mail.note === name) { const [x, y] = PINS[i]; c.save(); c.translate(x, y); c.rotate(i % 2 ? .035 : -.035); c.beginPath(); c.roundRect(-98, -61, 196, 122, 22); c.fillStyle = GOLD; c.fill(); c.strokeStyle = INK; c.lineWidth = 5; c.stroke(); c.restore(); }   // nach einem Fehler leuchtet der Zettel, der gegolten hätte
+      this.put(this.drawn("note" + name + i, 104, 66, x => pinned(x, name, i)), ...PINS[i], i % 2 ? .035 : -.035);
+    });
     if (shift.notes.includes("void")) this.put(this.drawn("struck", 104, 66, x => { x.strokeStyle = WHITE; x.lineWidth = 19; x.beginPath(); x.moveTo(-74, -34); x.lineTo(74, 34); x.moveTo(74, -34); x.lineTo(-74, 34); x.stroke(); x.strokeStyle = RED; x.lineWidth = 11; x.stroke(); }), ...PINS[0], -.035);
     this.pile();
     if (shift.plan.seats) this.tray();

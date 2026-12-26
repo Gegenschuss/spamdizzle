@@ -52,7 +52,7 @@ const SAYINGS = {
 /** Was in einem Brett zum ersten Mal vorkommt */
 const FRESH = {
   2: t("Neu: Textzeilen. Sie sind harmlos, stehen aber im Weg, bis ein Klops sie trifft."), 3: t("Neu: Dreier. Drei Gleiche mit einem Klops platzen und reißen alles ringsum mit."),
-  4: t("Neu: Kettenbriefe. Der erste Treffer sprengt das Schloss, erst der zweite zählt."), 5: t("Neu: grüne Zauberstifte. {0} reißt alles ringsum mit. Wie viel, entscheidet ein Minispiel.", "EXPUNGE"),
+  4: t("Neu: Kettenbriefe. Der erste Treffer sprengt das Schloss, erst der zweite zählt."), 5: t("Neu: grüne Kugeln mit einem Zauber darin. {0} reißt alles ringsum mit. Wie viel, entscheidet ein Minispiel.", "EXPUNGE"),
   6: t("Neu: Bauchgrummeln. Ab jetzt bleibt nicht mehr alles an seinem Platz."), 7: t("Neu: Der rote Knopf „Abbestellen“ bringt viele Kalorien und steht nach jedem Klops woanders."), 8: t("Neu: der Bonus oben links. Wer all das mit einem einzigen Klops trifft, bekommt einen Klops dazu und eine Zeile fürs Album."), 9: t("Neu: harte Brocken. Die gehen nie kaputt."),
   10: t("Neu: {0} zeigt ein paar Klopse lang, wohin es geht.", "SEARCH"), 11: t("Neu: getarnter Spam. Er sieht aus wie Post, zuckt aber verdächtig. Ein Treffer in der Nähe entlarvt ihn."), 14: t("Neu: Rettungsringe. Sie schleudern den Klops mit Schwung zurück."),
   16: t("Neu: Den Spam schreibst du jetzt selbst."), 15: t("Neu: {0} macht aus einem Klops mehrere.", "COPY"), 19: t("Neu: Strudel. Sie ziehen den Klops zu sich."), 20: t("Neu: {0} hebt den Klops noch einmal nach oben.", "MOVE"), 22: t("Neu: Wackelkontakt. Was gerade blass ist, lässt den Klops durch."),
@@ -74,7 +74,7 @@ const BASICS = t("Ziele und lass los. Triff die Kugeln mit den Spam-Bildern, die
 /** Für die Karte vor dem Level. basics: was wissen muss, wer noch nie hier war. wish: Bilder der gesuchten Betreffzeile, kann leer sein. per: so viele Klopse bringt eine Hilfe aus dem Vorrat */
 export function brief(k) {
   const one = plan(k), { need, triples, titles, points, boss } = one;
-  return { count: one.balls, label: t("Klopse"), per: 2, aims: aimsOf(one), wish: need ? [] : wishOf(one).map(sort => SIGN[sort]), fresh: k === BURP ? [FRESH[k], t("Neu: der Rülpser. Tippe kurz, während der Klops fällt, und Dieter pustet kräftig dagegen. Einer ist immer da, ein Dreier bringt noch einen.")] : FRESH[k], basics: BASICS, keys: t("Tastatur: Pfeile zielen, Leertaste schießt."), how: boss ? GUARD[k] : k === 1 ? BASICS : need ? t("Nur Kugeln mit diesen Bildern zählen. Nach jedem Klops kommt etwas nach.") :
+  return { count: one.balls, label: t("Klopse"), per: 2, aims: aimsOf(one), wish: need ? [] : wishOf(one).map(sort => SIGN[sort]), fresh: k === BURP ? [FRESH[k], t("Neu: der Rülpser, das ist der grüne Punkt neben Dieter. Tippe, während der Klops fällt, dann pustet Dieter dagegen. Ein Dreier bringt noch einen.")] : FRESH[k], basics: BASICS, keys: t("Tastatur: Pfeile zielen, Leertaste schießt."), how: boss ? GUARD[k] : k === 1 ? BASICS : need ? t("Nur Kugeln mit diesen Bildern zählen. Nach jedem Klops kommt etwas nach.") :
     triples ? t("Triff drei gleiche Spam-Kugeln mit einem einzigen Klops, so oft es oben steht.") : titles ? t("Schreib {0} verschiedene Betreffzeilen. Zwei Sorten oder drei Gleiche mit einem einzigen Klops ergeben eine. Doppelte zählen nicht.", titles) : points ? t("Sammle Kalorien. Spam-Kugeln bringen zehnmal so viel wie Briefe, und je mehr ein Klops erwischt, desto mehr zählt jeder Treffer.") : k === SPICED ? sentences(t("Würze: Je weniger Spam übrig ist, desto mehr zählt jeder Treffer."), LAST_TWO) : sentences(t("Triff die Spam-Kugeln, bevor dir die Klopse ausgehen."), LAST_TWO) };
 }
 
@@ -83,7 +83,7 @@ export function brief(k) {
 /** Der Phisch von der Seite und groß, sonst erkennt ihn auf einem Stift niemand */
 const FISH = [["M8 52Q32 18 62 40Q74 46 94 26Q86 52 94 78Q74 58 62 64Q32 86 8 52Z", "#9a63f0"], ["M30 46h.1", "", "#fff", 20], ["M29 47h.1", "", INK, 9], ["M50 40Q58 52 50 64", "", INK, 6]];
 const SIGN = [...ART.slice(0, 4), FISH, ART[5]];
-const LOOK = { mail: ["#557a96", "#e2f1fb"], spell: ["#0d3b24", GREEN], quit: [RED, "#ffb1bd"], dear: ["#d5f0e2", "#7fe0a8"], rock: ["#94836f", "#cdbfac"], fire: ["#ff7a1a", GOLD], spring: ["#fff", RED],
+const LOOK = { mail: ["#557a96", "#e2f1fb"], spell: ["#3fce7c", "#d9ffe8"], quit: [RED, "#ffb1bd"], dear: ["#d5f0e2", "#7fe0a8"], rock: ["#94836f", "#cdbfac"], fire: ["#ff7a1a", GOLD], spring: ["#fff", RED],
   page: [CREAM, "#7d3f59"], 1: ["#cfe0ff", "#9cc0ff"], 2: ["#fff0ad", GOLD], 3: ["#c6f2d8", "#7fe0a8"], 4: ["#e8d9ff", "#d3b8ff"], 5: ["#ffdfbf", "#ffb27a"] };
 const look = one => LOOK[one.kind === "spam" ? one.sort : one.page ? "page" : one.kind];
 /** Die Orte der Verdauung, von oben nach unten: Farbe oben, Farbe unten, Farbe des Breis und ein großes blasses Bild (600 mal 800) */
@@ -135,7 +135,7 @@ function drawPeg(c, { kind, half, sort = 0, lock, page }, hit) {
   const mark = hit ? INK : light;
   if (kind === "mail" && half) { c.globalAlpha = .75; line(`M${1 - half} -2.6H${half - 1}M${1 - half} 3.2H${half * .3}`, mark, 3); }
   if (kind === "mail" && !half) line("M-8.5 -6H8.5V6H-8.5ZM-8.5 -5.5L0 1.5L8.5 -5.5", mark, 2.2);
-  if (kind === "spell") { line("M-7 -5L-1.5 0L-7 5M1.5 5.5H7.5", mark, 3); shape(-1.5); c.lineWidth = 1.6; c.stroke(); }
+  if (kind === "spell") { line("M-7 -5L-1.5 0L-7 5M1.5 5.5H7.5", INK, 3.2); shape(-1.5); c.strokeStyle = light; c.lineWidth = 1.6; c.stroke(); }
   if (kind === "quit") line("M-6 -6L6 6M6 -6L-6 6", hit ? INK : "#fff", 5);
   if (kind === "dear") { c.save(); c.translate(-13, -13.5); c.scale(.26, .26); paint(c, LETTER, false); c.restore(); }
   if (kind === "rock") { c.globalAlpha = .7; line(`M${4 - half} -3H${half * .4}M${half * .6} 3H${half - 3}M${-half * .5} 3.5H${-half * .1}`, light, 2.6); }
@@ -632,7 +632,7 @@ export class Round {
     if (still && (few || one.mask)) { ctx.beginPath(); ctx.arc(one.x, one.y, PEG + 7, 0, 7); ctx.setLineDash(one.mask ? [6, 7] : []); ctx.lineWidth = 3; ctx.strokeStyle = CREAM; ctx.stroke(); ctx.setLineDash([]); }   // ruhig: ein fester Rand statt Zucken
     if (one.hit) { ctx.globalAlpha = .28; ctx.fillStyle = look(one)[1]; ctx.beginPath(); ctx.arc(one.x, one.y, 27 + one.half * .6, 0, 7); ctx.fill(); }
     if (one.off) { ctx.setLineDash([5, 6]); ctx.lineWidth = 2.5; ctx.strokeStyle = look(one)[1]; ctx.globalAlpha = .75; ctx.beginPath(); ctx.arc(one.x, one.y, PEG - 1, 0, 7); ctx.stroke(); ctx.setLineDash([]); }   // gerade nicht da, aber man sieht, wo es gleich wieder ist
-    const target = this.wanted(one) && !one.hit, faint = target ? 1 : 1 - this.point * .62;
+    const target = this.wanted(one) && !one.hit, faint = target ? 1 : 1 - this.point * (one.kind === "spell" || one.kind === "quit" ? .15 : .62);   // Zauber und roter Knopf sind keine Pflicht, aber ein Geschenk
     if (target && this.point > .02) { ctx.globalAlpha = this.point; ctx.beginPath(); ctx.arc(one.x, one.y, PEG + (still ? 6 : 6 + Math.sin(clock * 5) * 3), 0, 7); ctx.lineWidth = 4; ctx.strokeStyle = "#fff"; ctx.stroke(); }
     ctx.globalAlpha = (one.off ? .22 : 1) * faint;
     if (one.kind === "fire") this.flames(one);

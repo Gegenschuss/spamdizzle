@@ -1139,7 +1139,7 @@ const tests = {
     one.g.nibble(0); assert.deepEqual([holes(), name.textContent], [0, "Dosenrausch"]);
     // Oben steht die Zeit, denn die zählt hier, und kein Highscore aus einem anderen Spiel
     one.g.show({ count: 12, score: 5000, time: 3725, bar: [8760, 10020], aims: [] });
-    assert.deepEqual([peek().run.figure.textContent, peek().run.unit.textContent, peek().run.trophy.hidden], ["1:02", "Spielzeit", true]);
+    assert.deepEqual([peek().run.figure.textContent, peek().run.unit.textContent, peek().run.trophy.hidden], ["1:02:05", "Spielzeit", true]);
     // Drei Minuten Arbeit sind höchstens zwölf Speicherungen, eine Pleite zählt sofort
     const { rev = 0 } = kept();
     for (let i = 0; i < 60; i++) { one.g.store({ ...firm, sum: 500 + i }); await run(100); }

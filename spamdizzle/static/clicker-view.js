@@ -236,9 +236,11 @@ export async function play(stage, k, g) {
   const set = (node, key, value) => { if (node[key] !== value) node[key] = value; }, mark = (node, name, value) => { if (node.classList.contains(name) !== value) node.classList.toggle(name, value); }, name_ = (node, value) => { if (node.getAttribute("aria-label") !== value) node.setAttribute("aria-label", value); };
   /** Was auf seinem Knopf nicht ganz Platz hat, wird kleiner statt abgeschnitten */
   const squeeze = node => { if (!node) return; node.style.setProperty("--z", 1); const z = Math.min(node.clientWidth / node.scrollWidth, node.rows ? (node.clientHeight / node.scrollHeight) ** .6 : 1); if (z < 1) node.style.setProperty("--z", Math.max(.6, z * .97)); }, label = (node, value) => { if (node.textContent !== value) { node.textContent = value; squeeze(node); } };
-  let known = 0;
+  let known = 0, greeted = false;
   function prices() {
-    const { known: now, offers } = w;
+    const { known: now, offers } = w, first = !w.runs && !w.many && w.money >= w.price(0, 1);
+    mark(tiles[0], "clicker-first", first);   // beim allerersten Mal sagt die Kachel, dass sie gemeint ist
+    if (first && !greeted && clock) { greeted = true; note(t("Kostet {0} Pfand. Tipp unten auf die Kachel.", short(w.price(0, 1))), 4, GEAR[STAFF[0]][0]); }
     for (; known < now; known++) {
       const [name, what, shapes] = GEAR[STAFF[known]], tile = tiles[known], c = tile.firstChild.getContext("2d");
       tile.hidden = false; mark(shelf, "clicker-wide", known >= 12);
@@ -354,7 +356,7 @@ export async function play(stage, k, g) {
     await ask(t("Während du weg warst …"), [line(g.some(AWAY)), el("p", { className: "clicker-sum", textContent: "+" + short(much + fed.much) }), line(past > time + 60 ? t("Nach {0} war Feierabend.", span(time)) : t("So viel hat der Betrieb in {0} ganz ohne dich verdient.", span(time))),
       ...fed.all ? [line(t("Darin: {0} echte Spammails aus deinem Postfach, frisch gefressen.", number.format(fed.all)))] : []], t("An die Arbeit"));
   }
-  const hello = () => ask(t("Dein Betrieb"), [line(t("Dieter klickt von allein. Du kaufst Helfer, und jedes Pfand, das ihr verdient, frisst an der Firma. Zwölf Firmen gehen der Reihe nach pleite.")), line(t("Sterne gibt es fürs Tempo: drei unter {0} Minuten, zwei unter {1}.", QUICK[1] / 60, QUICK[0] / 60)), ...matchMedia("(pointer: coarse)").matches ? [] : [line(t("Tastatur: Leertaste klickt, Tab führt zum Laden."))], line(w.stars ? t("Deine {0} Sterne bringen für immer {1} % mehr Ertrag. Und drei alte Bekannte packen mit an:", w.stars, number.format(Math.round(w.stars * 3) / 10)) : t("Drei alte Bekannte packen mit an:")),
+  const hello = () => ask(t("Dein Betrieb"), [line(t("Klick die Firma leer und kauf Helfer, die für dich klicken. Triffst du „abmelden“, zählt der Klick dreifach.")), line(t("Zwölf Firmen, jede mit fünf Etagen. Drei Sterne gibt es unter {0} Minuten, zwei unter {1}.", QUICK[1] / 60, QUICK[0] / 60)), ...matchMedia("(pointer: coarse)").matches ? [] : [line(t("Tastatur: Leertaste klickt, Tab führt zum Laden."))], line(w.stars ? t("Deine {0} Sterne bringen für immer {1} % mehr Ertrag. Und drei alte Bekannte packen mit an:", w.stars, number.format(Math.round(w.stars * 3) / 10)) : t("Drei alte Bekannte packen mit an:")),
     el("ul", {}, ...Object.values(GIFT).map(([name, what, shapes]) => el("li", {}, icon(shapes), el("span", {}, el("b", { textContent: name }), " " + what))))], t("Betrieb eröffnen"));
 
   // --- Malen ---
@@ -487,10 +489,14 @@ export async function play(stage, k, g) {
     const wide = write(digits(w.money), 4, 30, 46, GOLD, 0, 260);
     write(unit(w.money), wide, 21, 22, CREAM, 0, 500 - wide); write(t("+{0} je Sekunde", short(w.flow * w.boost)), wide, 47, 20, CREAM, 0, 500 - wide);
     const { floor } = w, part = w.done * FLOORS - floor, one = 236 / FLOORS;
-    for (let i = 0; i < FLOORS; i++) { ctx.beginPath(); ctx.roundRect(10 + i * one, 68, one - 4, 15, 4); ctx.fillStyle = i < floor ? HAPPY : INK; ctx.fill(); if (i === floor) { ctx.beginPath(); ctx.roundRect(12 + i * one, 70, (one - 8) * Math.min(1, part), 11, 3); ctx.fillStyle = GOLD; ctx.fill(); } }
-    write(me.name, 250, 75, 22, CREAM, 0, 266);
+    for (let i = 0; i < FLOORS; i++) {   // jede Etage ein Stück Leben, von rechts nach links leer
+      const full = w.won ? 0 : Math.max(0, Math.min(1, FLOORS - i - floor - part));
+      ctx.beginPath(); ctx.roundRect(10 + i * one, 68, one - 4, 15, 4); ctx.fillStyle = INK; ctx.fill();
+      if (full) { ctx.beginPath(); ctx.roundRect(12 + i * one, 70, (one - 8) * full, 11, 3); ctx.fillStyle = floor === FLOORS - 1 ? OUCH : GOLD; ctx.fill(); }
+    }
+    write(w.won ? me.name : t("{0}, Etage {1}/{2}", me.name, floor + 1, FLOORS), 250, 75, 22, CREAM, 0, 266);
     ctx.beginPath(); ctx.arc(558, 42, 36, 0, 7); ctx.fillStyle = INK; ctx.fill(); ctx.beginPath(); ctx.arc(558, 42, 31, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, (w.firm - 1 + w.done) / LAST)); ctx.strokeStyle = GOLD; ctx.lineWidth = 6; ctx.stroke();
-    write(w.won ? "✓" : `${w.firm}/${LAST}`, 558, 43, 22, WHITE, .5, 54);
+    if (w.won) write("✓", 558, 43, 22, WHITE, .5, 54); else { write(t("Firma"), 558, 29, 13, CREAM, .5, 44); write(`${w.firm}/${LAST}`, 558, 47, 22, WHITE, .5, 52); }
     w.pact.forEach((one, i) => { if (one) { const name = PACTS[one - 1]; ctx.drawImage(picture("pact" + name, 40, PACT[name][2]), 562, 124 + i * 36, 30, 30); } });
     if (w.soup) { ctx.drawImage(picture("bowl", 40, BOWL), 562, 232, 30, 30); write(String(w.soup), 577, 266, 17, CREAM); }
     if (w.vow && !w.won) { ctx.drawImage(picture("vow" + VOWS[w.vow - 1], 48, VOW[VOWS[w.vow - 1]][3]), 556, 286, 40, 40); write("§", 577, 340, 22, GOLD); }   // die Auflage
@@ -499,7 +505,8 @@ export async function play(stage, k, g) {
     if (now) { ctx.fillStyle = "#3b0a18dd"; ctx.fillRect(0, BAR - 15, WIDE, 30); const size = Math.min(26, 19 * small); ctx.font = `600 ${size}px Barlow, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = now[1]; ctx.fillText(now[0], WIDE / 2, BAR + 1, WIDE - 16); }
   }
   function show() {
-    const rest = Math.max(0, LAST + 1 - w.firm), now = { count: rest, score: w.score, time: w.time, bar: STARS, aims: [[t("Pleiten"), SIGNS.all, rest]] }, key = [now.score, Math.floor(w.time / 60), rest].join();
+    const rest = Math.max(0, LAST + 1 - w.firm), limit = QUICK.findLast(seconds => w.time < seconds) || 0, mins = Math.ceil((limit - w.time) / 60), stars = Array(w.medal).fill(SIGNS.all);
+    const now = { count: rest, score: w.score, time: w.time, bar: STARS, aims: [[t("Sterne"), stars, w.won ? 0 : w.medal, w.won ? "✓" : limit ? t("noch {0} min", mins) : t("sicher")]] }, key = [Math.floor(w.time), w.medal, rest].join();
     if (key !== told) { told = key; g.show(now); }
     noise.mood(w.won ? 0 : w.done * .6);   // je näher die Pleite, desto wilder die Kapelle
   }

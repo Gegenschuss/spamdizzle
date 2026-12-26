@@ -649,6 +649,8 @@
 .clicker-shelf { display: grid; grid-template: 1fr 1fr / repeat(6, minmax(0, 1fr)); gap: calc(var(--u) * 6); min-height: 0; }
 .clicker-shelf.clicker-wide { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .clicker-buy { position: relative; display: grid; justify-items: center; align-content: center; min-width: 0; min-height: 0; padding: 0; border: 2px solid #3b0a18; border-radius: calc(var(--u) * 14); background: #fff6f2; line-height: 1; text-align: center; }
+.clicker-first { animation: first .45s ease-in-out infinite alternate; box-shadow: 0 0 0 4px #ffd21f; }
+@keyframes first { to { transform: translateY(-5px) scale(1.08); } }
 .clicker-buy canvas { width: calc(var(--u) * 48); height: calc(var(--u) * 48); }
 .clicker-buy span { display: none; max-width: 100%; overflow: hidden; font-size: calc(var(--u) * 12.5 * var(--z, 1)); letter-spacing: -.02em; white-space: nowrap; }
 .clicker-buy b, .clicker-up b { max-width: 100%; font: 400 calc(max(var(--u) * 21, 11px) * var(--z, 1))/1.1 Shrikhand, Barlow, sans-serif; white-space: nowrap; }

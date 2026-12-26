@@ -281,6 +281,13 @@ function drawField() {
     for (let x = 0; x < SIZE; x++) { ctx.moveTo((x + .36) * size, (SIZE - .16) * size); ctx.lineTo((x + .5) * size, (SIZE - .06) * size); ctx.lineTo((x + .64) * size, (SIZE - .16) * size); }
     ctx.stroke();
   }
+  if (match?.goal.letters) for (let x = 0; x < SIZE; x++) {   // der Eingang für Omas Briefe
+    const y = rows(match.open(x)[0]);
+    ctx.fillStyle = "rgba(47, 179, 106, .45)";
+    ctx.fillRect(x * size, y * size, size + .5, size);
+    ctx.fillStyle = "#7fe0a8";
+    ctx.fillRect(x * size, (y + .93) * size, size + .5, size * .07);
+  }
   for (const { x, y, dear } of pieces.values()) if (dear) {   // hier geht es für Omas Brief in den Eingang
     const low = rows(match.open(Math.max(0, Math.min(SIZE - 1, Math.floor(x))))[0]) + 1;
     if (y >= low - 1) continue;
@@ -977,7 +984,7 @@ function goals(of = match) {
 }
 const brute = n => course.boss(n) && course.chapter(n) !== course.MASH;   // im Finale zählt die Marke Firmen, die hat keinen Lebensbalken
 /** shapes: ein Bild oder eine Liste von Bildern. Die stehen dann als Kugeln da, wie auf dem Brett der Kanone */
-const chips = list => list.map(({ left, name, shapes, boss, many = Array.isArray(shapes[0][0]) }) => el("li", { title: name, "data-left": left, className: boss ? "boss" : many ? "balls" : "" }, ...(many ? shapes : [shapes]).map(one => picture(one)), el("span", { className: "unseen", textContent: name + ": " }), el("b", { textContent: number.format(left) })));
+const chips = list => list.map(({ left, name, shapes, boss, text, many = Array.isArray(shapes[0][0]) }) => el("li", { title: name, "data-left": left, className: boss ? "boss" : many ? "balls" : "" }, ...(many ? shapes : [shapes]).map(one => picture(one)), el("span", { className: "unseen", textContent: name + ": " }), el("b", { textContent: text ?? number.format(left) })));
 
 // Das Terminal: Was hier läuft, läuft nur hier.
 function print(text, kind = "") {
@@ -1561,8 +1568,8 @@ function begin(n, on = false) {
   noise.rushed(false);
   run.wake = true;
 }
-/** Stunden und Minuten im Betrieb */
-const lasted = time => `${Math.floor(time / 3600)}:${String(Math.floor(time / 60) % 60).padStart(2, "0")}`;
+/** So lange läuft der Betrieb schon, mit Sekunden */
+const lasted = time => [...time < 3600 ? [] : [Math.floor(time / 3600)], Math.floor(time / 60) % 60, Math.floor(time) % 60].map((part, i) => i ? String(part).padStart(2, "0") : part).join(":");
 function headline() {
   const open = run.other === "clicker";   // der Betrieb rechnet in Pfand, und Sterne gibt es fürs Tempo: Da hilft kein Highscore aus einem anderen Spiel
   run.trophy.hidden = open;
@@ -1714,13 +1721,13 @@ function recipe(n) {
     trick === "consent" ? t("Endgegner! Der Datenschutz legt dir Einwilligungen hin. Bleibt eine {0} Züge liegen, hast du zugestimmt, und der Gegner bekommt {1} Kalorien zurück.", CONSENT, number.format(HEAL)) :
     trick === "reply" ? t("Endgegner! Noreply drückt „Allen antworten“, und jede Spammail auf dem Feld leitet sich weiter. Friss sie vorher.") :
     letters ? t("Omas Post ist in den Bauch gerutscht. Bring {0} Briefe nach unten in den Eingang. Räum darunter ab, oder schieb sie, das kostet einen Zug.", letters) :
-    calories ? t("Heute zählt nur der Hunger: {0} Kalorien. Was du frisst, ist egal. Wie viel auf einmal, nicht.", number.format(calories)) :
+    calories ? t("Heute zählt nur der Hunger: {0} Kalorien. Was du frisst, ist egal. Große Fänge zählen am meisten.", number.format(calories)) :
     goal.boss ? t("Endgegner! Jede Kalorie tut ihm weh, gefressene Spammails am meisten. Alle drei Züge schlägt er zurück.") :
     k === 2 ? t("Spammails lassen sich nicht schieben. Räum daneben ab, dann werden sie gefressen. Frisst du in einem Zug keine, leitet sich eine weiter.") :
-    solid && offers ? t("Unverdauliches, Angebote und Sülze. Der Koch hat gekündigt.") : solid ? t("Unverdauliches muss nach unten hinaus. Räum darunter ab, oder schieb es: Das geht immer und kostet einen Zug.") :
-    offers ? t("Nur noch heute! Friss die Angebote, bevor ihre Zahl abläuft. Jedes verpasste kostet {0} Züge.", PRICE) :
+    solid && offers ? t("Unverdauliches, Angebote und Sülze. Der Koch hat gekündigt.") : solid ? t("Unverdauliches, etwa Ente und Schlüssel, muss nach unten hinaus. Räum darunter ab, oder schieb es: Das geht immer und kostet einen Zug.") :
+    offers ? t("Nur noch heute! Angebote sind Teile mit gelbem Siegel. Friss sie, bevor ihre Zahl abläuft. Jedes verpasste kostet {0} Züge.", PRICE) :
     locks && aspic ? t("Alles auf einmal: Sülze, Ketten und Spam. Der Koch hatte schlechte Laune.") : aspic ? k < THICK ? t("Unter den Teilen klebt Sülze. Räum darüber ab, dann ist sie weg.") : t("Unter den Teilen klebt Sülze. Räum darüber ab, dann ist sie weg. Die dunkle ist doppelt so dick, da musst du zweimal ran.") : locks ? t("Kettenbriefe hängen fest. Räum daneben ab, dann springt das Schloss auf.") : t("Friss, was oben steht, bevor dir die Züge ausgehen.");
-  const fresh = [k === 2 && t("Vier in einer Reihe geben ein Zauberteil. Probier es aus."), k === LEARNS && t("Neu: Dieter lernt mit! Nach {0} Reihen derselben Sorte holt sich Dieter alle davon allein. Die Punkte auf den Teilen zählen mit.", NEED), k === DEAR && t("Neu: Omas Brief. Holt sich Dieter die Teile daneben, ist der Brief mit weg und kostet {0} Züge. Ist es die Sorte auf dem Filter, sind es {1}. Unten im Eingang bringt der Brief einen Zug.", SLIP, SLIP + 1),
+  const fresh = [k === 2 && t("Vier in einer Reihe geben ein Zauberteil. Probier es aus."), k === LEARNS && t("Neu: Dieter lernt mit! Nach {0} Reihen derselben Sorte holt sich Dieter alle davon allein. Die Punkte auf den Teilen zählen mit.", NEED), k === DEAR && t("Neu: Omas Brief. Holt sich Dieter die Teile daneben, ist der Brief mit weg. Das kostet {0} Züge, bei der Sorte auf dem Filter {1}. Ganz unten bringt der Brief einen Zug.", SLIP, SLIP + 1),
     match.goal.shape >= 0 && t("{0}: Dieses Postfach ist zu {1} % voll mit nichts.", FORMS[match.goal.shape], Math.round(match.goal.holes.length / CELLS * 100)) + (k === SHAPED ? " " + t("Was fällt, rutscht hinter den Lücken durch.") : ""),
     k === SUSPECT && t("Neu: der Filter. Kreuz eine Sorte an. Von ihr reichen {0} Reihen, dann holt sich Dieter alle, und dieser Fang zählt doppelt.", NEED - 1), k === CHEATS && t("Neu: der Zeiger oben. Wer vorn liegt, bekommt schlechteren Nachschub, wer hinten liegt, besseren. Ja, das Spiel schummelt, in beide Richtungen."),
     news && course.fresh(saved, n) && t("Neu: {0}", news.toUpperCase()) + ". " + MAGIC[news].does + ". " + t("Der erste geht aufs Haus.")];
@@ -2018,15 +2025,15 @@ function report({ count: left, score, time, aims, bar }) {
     brag(from, score);
   }
   if (time !== undefined) run.figure.textContent = lasted(time);   // im Finale zählt die Zeit, siehe headline()
-  aims?.forEach(([name, shapes, left], i) => {
+  aims?.forEach(([name, shapes, left, text], i) => {
     const chip = run.aims.children[i];
-    if (!chip || chip.title !== name) { const [fresh] = chips([{ left, name, shapes, boss: brute(run.number) }]); if (chip) chip.replaceWith(fresh); else run.aims.append(fresh); return; }
+    if (!chip || chip.title !== name) { const [fresh] = chips([{ left, name, shapes, text, boss: brute(run.number) }]); if (chip) chip.replaceWith(fresh); else run.aims.append(fresh); return; }
     if (Number(chip.dataset.left) === left) return;
     if (chip.classList.contains("boss")) chip.style.setProperty("--life", left / (chip.dataset.most ||= chip.dataset.left));
     chip.dataset.left = left;
-    chip.lastChild.textContent = left ? number.format(left) : "✓";
+    chip.lastChild.textContent = text ?? (left ? number.format(left) : "✓");
     chip.classList.toggle("done", !left);
-    bump(chip);
+    if (text === undefined) bump(chip);
   });
 }
 
