@@ -197,8 +197,9 @@ export const refresh = () => new Promise((done, failed) =>
 // --- Meldungen und Rückfragen ---
 
 let toasting = 0;
-/** offer: { label, run } hängt einen Knopf an die Meldung */
+/** offer: { label, run } hängt einen Knopf an die Meldung. Ohne Knopf räumt ein Tipp sie weg, mit Knopf nicht: Wer knapp daneben tippt, soll sein „Rückgängig“ nicht verlieren. */
 export function toast(text, bad = false, offer = null) {
+  $("toast").onclick = offer ? null : () => { $("toast").hidden = true; };
   $("toast").replaceChildren(text, ...offer ? [el("button", { type: "button", textContent: offer.label, on: { click: () => { $("toast").hidden = true; offer.run(); } } })] : []);
   $("toast").classList.toggle("bad", bad);
   $("toast").hidden = false;

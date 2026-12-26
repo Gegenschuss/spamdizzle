@@ -261,6 +261,15 @@ const tests = {
     time = before;
     assert.ok(card().textContent.includes("STORE"));
   },
+  /** Eine Meldung lässt sich wegtippen. Hängt ein Knopf dran, bleibt sie stehen, wenn jemand daneben tippt */
+  async message_goes_with_a_tap() {
+    const { core } = await load(stand()), box = $("toast");
+    core.complain(new Error("klemmt"));
+    assert.equal(box.hidden, false); box.click(); assert.equal(box.hidden, true);
+    core.toast("Verschoben", false, { label: "Rückgängig", run() {} });
+    box.click(); assert.equal(box.hidden, false);
+    core.toast("Danach"); box.click(); assert.equal(box.hidden, true);
+  },
   /** Im Spiel tauchen echte Spammer auf, aber nur wer Spam geschickt hat und nicht verborgen ist */
   async real_spam_is_eaten_too() {
     const { core, game, peek } = await load(stand({ mails: Array.from({ length: 99 }, (_, i) => i) }));
