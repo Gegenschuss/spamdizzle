@@ -466,7 +466,7 @@ function drawDetail(mail) {
     el("p", { className: "result", textContent: sentences(mail.reason === "gelernt" ? result(mail) : state.overview.who && SHARED[mail.reason] || REASONS[mail.reason] || mail.reason, truth && truth !== mail.label && t("Inzwischen steht fest: {0}.", NAMES[truth])) }),
     el("div", { className: "choice" }, ...verdictButtons(mail)),
     el("p", { className: "help", textContent: t("Spam kommt in den Spamordner, Erwünschtes in den Posteingang. Beides lernt der Filter.") }),
-    mail.hushed && sealed() ? el("p", { className: "help", textContent: t("Dass Absender und Betreff fehlen, ist Absicht: Wer den Filter betreibt, soll deine Post nicht lesen können. Erkennst du die Mail nicht an der Uhrzeit, zieh sie im Mailprogramm in den richtigen Ordner.") }) : null,
+    mail.hushed && sealed() ? el("p", { className: "help", textContent: t("Dass Absender und Betreff fehlen, ist Absicht: Wer den Filter betreibt, soll deine Post nicht lesen können. An der Uhrzeit findest du die Mail im Mailprogramm wieder, dort kannst du sie in den richtigen Ordner ziehen.") }) : null,
     senderLists(mail), ...ingredients(mail),
   ];
   open(...parts.filter(Boolean));

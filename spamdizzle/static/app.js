@@ -272,7 +272,7 @@ async function poll() {
         $("running").classList.add("off");
         if (silent++) {   // einmal kann Zufall sein
           $("trouble").hidden = false;
-          $("trouble").textContent = t("Der Filter ist von hier aus gerade nicht erreichbar. Ist nur dieses Gerät in einem anderen Netz, sortiert er weiter. Ist die Maschine aus, bleibt neue Post unsortiert liegen, verloren geht nichts.");
+          $("trouble").textContent = t("Der Filter ist von hier aus gerade nicht erreichbar. Vielleicht ist nur dieses Gerät in einem anderen Netz, dann sortiert er weiter. Ist die Maschine aus, bleibt neue Post unsortiert liegen, verloren geht nichts.");
         }
       }
     }

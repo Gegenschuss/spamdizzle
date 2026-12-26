@@ -49,7 +49,7 @@ const FRESH = {
   29: t("Neu: ein Zettel, der einen anderen Zettel ungültig macht."), 30: t("Neu: die Speisekarte. Morgens, mittags und abends gilt etwas anderes."), 31: t("Neu: Betriebsprüfung. Solange der Prüfer schaut, zählt alles doppelt."), 32: t("Neu: Wind. Die Post hält nicht still."),
   33: t("Neu: Kaffeepause. Vier Sekunden geschenkt, danach kommt der ganze Bus auf einmal."), 34: t("Neu: Doktorhüte. Oma hat keinen. Und das Licht flackert, die Rechnung ist wohl auch von gestern."), 35: t("Neu: Zaubertinte. Nach zwei Sekunden ist sie weg."), 36: t("Endgegner! Der Wikingerchor übertönt alle Worte. Trau nur den Bildern. Zwei Fehler verzeiht er."),
 };
-const HOW = { 1: t("Links frisst Dieter den Spam, rechts geht die Post durch. Wischen, Pfeiltasten oder unten antippen. Drei Fehler jeder Sorte sind frei.") };
+const HOW = { 1: t("Links frisst Dieter den Spam, rechts geht die Post durch. Wischen, Pfeiltasten oder unten antippen. Bei beidem sind drei Fehler frei.") };
 
 const aimsOf = ({ at, boss, goal }) => boss ? [[t("Endgegner"), foe(LEVEL + at), goal]] : [[t("Spammails"), MAIL, goal]];
 /** Für die Karte vor dem Level. per: so viele Sekunden bringt eine Hilfe aus dem Vorrat */

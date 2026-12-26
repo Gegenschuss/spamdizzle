@@ -336,7 +336,7 @@ async function submit(event) {
   if (!fresh && data.report === ordered) delete data.report;   // den bestellt auch, wer den eigenen Zugang hat, vielleicht gerade eben
   trouble();
   if (byName(before)?.private && !data.private && !await ask(t("Absender und Betreff zeigen?"), sentences(t("Dann siehst du, von wem neue Mails in {0} kommen und worum es geht.", data.name),
-    access && t("Absender und Betreff der bisherigen werden vorher gelöscht."), t("Wem das Postfach gehört, sollte davon wissen.")), t("Zeigen"))) return;
+    access && t("Absender und Betreff der bisherigen Mails werden vorher gelöscht."), t("Wem das Postfach gehört, sollte davon wissen.")), t("Zeigen"))) return;
   try {
     await busy($("account-save"), async () => {
       if (fresh && !found) {   // erst ansehen, was da ist: vielleicht muss ein Ordner ausgewählt werden
