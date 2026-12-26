@@ -1193,10 +1193,14 @@ class Worker(threading.Thread):
                 if self.healthy:
                     self.delay = self.RETRY
                 delay = self.delay
-                self.filter.log.warning("%s: %s; neuer Versuch in %d s", type(e).__name__, e, delay)
+                said = trouble(e)   # im Protokoll dazu, was genau kam: Danach sucht, wer im Netz nachliest
+                if said == str(e):
+                    self.filter.log.warning("Neuer Versuch in %d s: %s", delay, MailboxError(said))
+                else:
+                    self.filter.log.warning("Neuer Versuch in %d s: %s (%s: %s)", delay, MailboxError(said), type(e).__name__, e)
                 # Ruhende Verbindungen kappt so mancher Server. Davon erzählt wird erst, wenn auch der neue Versuch scheitert.
                 torn = (fine or self.healthy) and isinstance(e, (ConnectionError, socket.timeout, TimeoutError, imaplib.IMAP4.abort))
-                self.problem = "" if torn else trouble(e)
+                self.problem = "" if torn else said
             except Exception as e:
                 self.filter.log.exception("unerwarteter Fehler; neuer Versuch in 15 min")
                 self.problem = "Unerwarteter Fehler (%s), Einzelheiten stehen im Protokoll" % type(e).__name__
