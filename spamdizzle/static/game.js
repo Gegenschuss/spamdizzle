@@ -2133,7 +2133,7 @@ async function digest(n, won) {
     rain(now === 3);
   }
   card(el("h2", { textContent: won ? t("Tagesgericht verputzt!") : t("Teller nicht leer") }), el("p", {}, el("strong", { textContent: dish.named(day) })), rating(now), el("p", { className: "score" }, el("strong", { textContent: t("{0} Kalorien", number.format(score)) })),
-    !won && run.result?.why ? el("p", { textContent: run.result.why }) : null, dish.punched(full || saved.dish.slice(3)),
+    !won && fault() ? el("p", { className: "why", textContent: fault() }) : null, dish.punched(full || saved.dish.slice(3)),
     full ? el("p", { className: "perk", textContent: t("Die Stempelkarte ist voll. Das elfte Gericht ist umsonst, wie die zehn davor.") }) : null, gifts.length ? el("p", { className: "gifts" }, el("span", { textContent: t("Dazu gibt es:") }), ...fair.codes(gifts)) : null, ...honours().map(badge),
     counts ? dish.brag(day, now, score) : el("p", { className: "help", textContent: t("Das war Nachschlag. Gewertet ist der erste Teller.") }), el("p", { className: "help", textContent: dish.tomorrow(day) }),
     button(t("Weiter fressen"), () => invite(course.next(saved, Math.max(0, saved.chapter)))), el("div", { className: "actions" }, button(t("Nachschlag"), () => invite(n), "plain"), button(t("Andere Spiele"), () => pickChapter(), "plain")));
@@ -2199,6 +2199,8 @@ async function feast(what) {
     await show.done;
   } catch (error) { console.error(error); }
 }
+/** Woran es lag, mit einem Rat. Band und Kanone wissen es selbst */
+const fault = () => match ? lacking() : run.result?.why || "";
 /** Dreierlei: ein Rat zu dem, wovon im Verhältnis am meisten übrig ist */
 function lacking() {
   const rest = match.left(), { goal } = match, share = Object.entries(rest).filter(([name, left]) => name !== "eat" && left && goal[name]).map(([name, left]) => [left / Math.max(left, Number(goal[name]) || 1), name]);
@@ -2230,7 +2232,7 @@ function lose(back = false) {
   if (course.endless(run.number)) return terminus();
   if (course.dish(run.number)) return digest(run.number, false);
   const fails = course.fresh(saved, run.number) ? saved.fails[c] : 0, left = match ? goals().filter(({ left }) => left) : [...run.aims.children].map(chip => ({ left: Number(chip.dataset.left), name: chip.title, chip })).filter(({ left }) => left);
-  const told = !match && run.reason, why = match ? lacking() : run.result?.why, again = () => invite(run.number, true);   // told: Nachlegen gab es eben schon
+  const told = !match && run.reason, why = fault(), again = () => invite(run.number, true);   // told: Nachlegen gab es eben schon
   card(el("h2", { textContent: t("Teller nicht leer") }), ...honours().map(badge), why ? el("p", { className: "why", textContent: why }) : null, left.length ? el("p", { textContent: t("Das ist übrig geblieben:") }) : null, el("ul", { className: "aims" }, ...match ? chips(left) : left.map(({ chip }) => chip.cloneNode(true))),
     saved.wins ? el("p", { className: "perk", textContent: t("Deine Siegesserie ({0}) ist in Gefahr!", number.format(saved.wins)) }) : null,
     button(t("Noch mal von vorn"), () => { if (fails === 3) fair.lives(g, again); else again(); }), match ? supplies() : null, told ? null : larder(),
@@ -2255,7 +2257,8 @@ function wave() {
 function terminus(won = 0) {
   const n = run.number, c = course.chapter(n), far = course.place(n) - run.entry + won, best = run.former, reached = far && course.place(n) - 1 + won;   // wer später einsteigt, hat die Runden davor schon einmal geschafft
   card(el("h2", { textContent: t("Endstation") }), ...honours().map(badge), el("p", { className: "score" }, el("strong", { textContent: far ? t("{0} geschafft", plural(far, "Runde", "Runden")) : t("Gleich in Runde {0}", run.entry) })),
-    won ? el("p", { textContent: t("Runde 999. Mehr steht nicht auf der Karte.") }) : match ? el("p", { textContent: t("Verhungert vor vollem Teller. {0} Kalorien, und der Magen ist trotzdem leer.", number.format(match.score)) }) : run.result?.why ? el("p", { textContent: run.result.why }) : null,
+    won ? el("p", { textContent: t("Runde 999. Mehr steht nicht auf der Karte.") }) : match ? el("p", { textContent: t("Verhungert vor vollem Teller. {0} Kalorien, und der Magen ist trotzdem leer.", number.format(match.score)) }) : null,
+    !won && fault() ? el("p", { className: "why", textContent: fault() }) : null,
     reached > best ? el("p", { className: "best-ever", textContent: t("So weit bist du noch nie gekommen.") }) : reached && reached === best ? el("p", { textContent: t("Genau so weit wie dein Rekord. Die Dose ist beeindruckt, aber nur höflich.") }) : best ? el("p", { textContent: t("Dein Rekord: Runde {0}", number.format(best)) }) : null,
     button(t("Noch mal von vorn"), () => invite((c + 1) * 1000 + 1)), button(t("Andere Spiele"), () => pickChapter(), "plain"));
   keep();

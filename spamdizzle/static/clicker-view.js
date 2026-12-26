@@ -240,7 +240,7 @@ export async function play(stage, k, g) {
   function prices() {
     const { known: now, offers } = w, first = !w.runs && !w.many && w.money >= w.price(0, 1);
     mark(tiles[0], "clicker-first", first);   // beim allerersten Mal sagt die Kachel, dass sie gemeint ist
-    if (first && !greeted && clock) { greeted = true; note(t("Kostet {0} Pfand. Tipp unten auf die Kachel.", short(w.price(0, 1))), 4, GEAR[STAFF[0]][0]); }
+    if (first && !greeted && clock) { greeted = true; note(t("Kostet {0} Pfand. Tipp auf die helle Kachel.", short(w.price(0, 1))), 4, GEAR[STAFF[0]][0]); }
     for (; known < now; known++) {
       const [name, what, shapes] = GEAR[STAFF[known]], tile = tiles[known], c = tile.firstChild.getContext("2d");
       tile.hidden = false; mark(shelf, "clicker-wide", known >= 12);
@@ -506,7 +506,7 @@ export async function play(stage, k, g) {
   }
   function show() {
     const rest = Math.max(0, LAST + 1 - w.firm), limit = QUICK.findLast(seconds => w.time < seconds) || 0, mins = Math.ceil((limit - w.time) / 60), stars = Array(w.medal).fill(SIGNS.all);
-    const now = { count: rest, score: w.score, time: w.time, bar: STARS, aims: [[t("Sterne"), stars, w.won ? 0 : w.medal, w.won ? "✓" : limit ? t("noch {0} min", mins) : t("sicher")]] }, key = [Math.floor(w.time), w.medal, rest].join();
+    const now = { count: rest, score: w.score, time: w.time, bar: STARS, aims: [[t("Sterne"), stars, w.won ? 0 : w.medal, w.won ? "✓" : limit ? t("noch {0} min", mins) : t("sicher")]] }, key = [Math.floor(w.time), w.medal, rest].join();
     if (key !== told) { told = key; g.show(now); }
     noise.mood(w.won ? 0 : w.done * .6);   // je näher die Pleite, desto wilder die Kapelle
   }

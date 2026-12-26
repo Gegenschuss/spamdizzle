@@ -301,7 +301,7 @@ const TESTS = {
   /** Wer zum ersten Mal hier ist, sieht, was zu tun ist: Die Kachel winkt, sobald sie bezahlbar ist, und oben steht, wie lange es noch drei Sterne gibt */
   async first_minute_is_clear() {
     const v = await visit({ firm: { ...middle().save(Date.now()), firm: 1, runs: 0, part: 0, money: 0, sum: 0, time: 65, staff: [], tier: [], extra: [], scene: 1, auto: 0 } }), tile = () => v.root().querySelectorAll(".clicker-buy")[0];
-    await run(200); const [first] = v.aims; assert.deepEqual([first[0], first[1].length, first[3]], ["Sterne", 3, "noch 54 min"]);
+    await run(200); const [first] = v.aims; assert.deepEqual([first[0], first[1].length, first[3]], ["Sterne", 3, "noch 54 min"]);
     for (let i = 0; i < 200 && !tile().classList.contains("clicker-first"); i++) await run(100);
     assert.ok(tile().classList.contains("clicker-first")); assert.match(document.querySelector(".clicker-memo").textContent, /^OmaKostet 12 Pfand\./);
     tile().click(); await run(300); assert.ok(!tile().classList.contains("clicker-first")); v.halt.abort(); await run(50); v.gone();

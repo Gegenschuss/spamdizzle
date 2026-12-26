@@ -224,8 +224,8 @@ export class Round {
   sound(name, ...rest) { this.g.noise?.[name]?.(...rest); }
   say(kind, sure = false) { if (!sure && this.clock - this.chatter < 5) return; this.chatter = this.clock; this.g.say?.(quip(SAYINGS[kind])); }
   word(...all) { this.fluff.word(...all); }
-  /** Alles Laute steht in einer Zeile über dem Betreff, denn der entscheidet nie. Gesicht, Marke und Motiv bleiben frei. */
-  loud(text, { size = 44, fill = GOLD, long = 1 } = {}) { const { words } = this.fluff; this.fluff.words = words.filter(one => !one.lane); this.word(300, this.bulletin ? 568 : 536, text, { size, fill, long, rise: 8 }); this.fluff.words.at(-1).lane = true; }
+  /** Alles Laute steht in einer Zeile unter der Mail, damit von der nächsten nichts verdeckt ist */
+  loud(text, { size = 44, fill = GOLD, long = 1 } = {}) { const { words } = this.fluff; this.fluff.words = words.filter(one => !one.lane); this.word(300, 566, text, { size, fill, long, rise: 8 }); this.fluff.words.at(-1).lane = true; }
 
   /** Der Aushang vor der Schicht: Was heute gilt. Das Band läuft erst, wenn jemand auf den Knopf drückt. */
   pin_up() {

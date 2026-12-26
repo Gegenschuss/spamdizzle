@@ -605,6 +605,7 @@ const tests = {
     peek().match.goal.eat = [[0, 900]];
     while (card().hidden) { if (!peek().run.busy) swap(...peek().match.possible()[0]); await run(33); }
     assert.match(card().textContent, /^Endstation.*1 Runde geschafft.*Verhungert vor vollem Teller.*So weit bist du noch nie gekommen/);
+    assert.ok(card().querySelector(".why").textContent.length > 30);   // auch hier steht, was gefehlt hat
     assert.equal(peek().saved.best.length, 2);   // die Bestenliste zählt nur Level
     game.leave();
   },
@@ -897,6 +898,7 @@ const tests = {
     for (let i = 0; i < 900 && peek().run.fared !== "lost"; i++) await run(33);
     await run(100);
     assert.deepEqual([card().querySelector("h2").textContent, card().querySelector("textarea") ?? null, saved.dish.length], ["Teller nicht leer", null, 12]);
+    assert.ok(card().querySelector(".why").textContent.length > 30);
     byText("Andere Spiele").click();
     assert.ok((await posters()).querySelector(".slate").textContent.includes("Heute schon verputzt"));
     sheet().close();
