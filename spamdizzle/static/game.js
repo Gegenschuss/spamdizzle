@@ -1512,7 +1512,7 @@ function begin(n, on = false) {
 }
 function headline() {
   run.lid.classList.toggle("dry", run.other === "clicker" || course.apart(run.number));   // dort gibt es nichts nachzulegen
-  run.title.replaceChildren(graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M7 3v5q0 4 5 4t5 4v5"/>'), `${course.playing(run.number)}: ${course.called(run.number)}`);
+  run.title.replaceChildren(graft(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }), '<path d="M7 3v5q0 4 5 4t5 4v5"/>'), el("span", { className: "gamename", textContent: `${course.playing(run.number)}: ` }), el("span", { textContent: course.called(run.number) }));
 }
 /** Für jeden Sieg in Folge liegt zu Beginn ein Sprengsatz auf dem Feld, höchstens drei. Aufgegeben ist erst, wer nach einer
  * Niederlage von vorn anfängt oder geht: Wer Züge nachlegt und doch noch gewinnt, behält die Serie. */

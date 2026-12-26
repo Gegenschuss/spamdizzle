@@ -10,7 +10,7 @@
 }
 @keyframes gut { to { transform: translateY(320px); } }
 .playing .band, .playing #account-box, .playing .foot { display: none; }
-.game { --ink: var(--deep); --ink-2: var(--band-ink-2); grid-template-columns: minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; color: var(--deep);
+.game { --ink: var(--deep); overflow-x: clip; --ink-2: var(--band-ink-2); grid-template-columns: minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; color: var(--deep);
   touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .game[hidden] { display: none; }
 .game :focus-visible { outline: 3px solid var(--deep); outline-offset: 2px; }
@@ -18,9 +18,11 @@
 #sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
 
 .top { display: flex; align-items: center; gap: 8px; padding: 10px max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
-.top h1 { margin: 0; font: 400 clamp(24px, 3.4vw, 40px)/1 var(--display); }
+.top h1 { margin: 0; font: 400 clamp(24px, 3.4vw, 40px)/1 var(--display); white-space: nowrap; }
 .name { display: flex; align-items: center; gap: 12px; min-width: 0; margin-right: auto; }
-.top .level { padding: 2px 12px; border-radius: 20px; background: var(--deep); color: #fff; font-weight: 600; white-space: nowrap; }
+.top .level { min-width: 0; max-width: 100%; padding: 2px 12px; border-radius: 20px; background: var(--deep); color: #fff; font-weight: 600; white-space: nowrap; }
+.top .level > * { flex: none; }
+.top .level .gamename { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* wird es eng, kürzt sich der Name des Spiels, nie die Levelnummer */
 .round { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 3px solid var(--deep); border-radius: 50%; background: #fff; color: var(--deep); cursor: pointer; }
 .round:hover { background: var(--label); }
 .round svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
@@ -518,7 +520,7 @@
   .shop { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 }
 @media (min-width: 1041px) and (max-height: 830px) { .tray { align-self: start; margin-top: 18px; } }
-@media (max-width: 350px) { .top h1 { font-size: 16px; } }
+@media (max-width: 350px) { .top h1 { font-size: 16px; } .top .level .gamename { display: none; } }
 /* Klopskanone, Fleischbeschau und Klickbetrug: eine hohe Bühne statt des Feldes, und Zauber gibt es auf der Bühne selbst */
 .arcade .table { --board: min(100vw - 640px, (100vh - 96px) * .75, 600px); }
 .arcade .tray { aspect-ratio: 3 / 4; }

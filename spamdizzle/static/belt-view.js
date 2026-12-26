@@ -512,6 +512,7 @@ export class Round {
     const { name } = this.shift.plan;
     if (SPOT[name]) return;   // steht nicht auf der Stadtkarte, siehe room()
     const [, , x, y] = WORLD.places[PLACE[name] ?? 0], frame = graft(svg("svg", { width: 1200, height: 430, viewBox: `${x - 230} ${y - 74} 460 165`, "stroke-linejoin": "round", "stroke-linecap": "round", "font-family": "Arial Rounded MT Bold, Arial, sans-serif", "font-weight": 700 }), WORLD.draw());
+    for (const name of frame.querySelectorAll(".fine, .region")) name.remove();   // Ortsnamen gehören auf die Karte, hier schneidet der Tisch sie durch
     const url = URL.createObjectURL(new Blob([new globalThis.XMLSerializer().serializeToString(frame)], { type: "image/svg+xml" })), image = new Image();
     try { image.src = url; await image.decode(); this.view = image; this.backdrop = null; } catch (error) { console.error(error); } finally { URL.revokeObjectURL(url); }   // ohne Bild geht es auch
   }
