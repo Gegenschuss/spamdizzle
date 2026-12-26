@@ -153,7 +153,7 @@ function drawFlood(hit) {
 
 function drawBar() {
   const { accounts, active, error, repaired } = state.overview, ill = accounts.filter(a => a.problem);
-  $("running").textContent = !accounts.length ? t("kein Postfach") : !ill.length ? state.overview.who ? active ? t("läuft") : t("Probelauf") : t("läuft auf {0}", state.overview.machine) :
+  $("running").textContent = !accounts.length ? t("kein Postfach") : !ill.length ? state.overview.who ? active && accounts[0].active ? t("läuft") : t("Probelauf") : t("läuft auf {0}", state.overview.machine) :
     ill.length === 1 ? t("{0} gestört", ill[0].name) : t("{0} von {1} Postfächern gestört", ill.length, accounts.length);
   $("running").classList.toggle("off", !accounts.length || ill.length > 0);
   if (ill.length && !state.overview.who) $("running").href = "#postfaecher" + (ill.length === 1 ? "/" + encodeURIComponent(ill[0].name) : ""); else $("running").removeAttribute("href");
@@ -272,7 +272,7 @@ async function poll() {
         $("running").classList.add("off");
         if (silent++) {   // einmal kann Zufall sein
           $("trouble").hidden = false;
-          $("trouble").textContent = t("Der Filter ist gerade nicht erreichbar. Vielleicht ist die Maschine aus, oder dieses Gerät ist in einem anderen Netz. Deiner Post passiert nichts, sie bleibt nur unsortiert.");
+          $("trouble").textContent = t("Der Filter ist von hier aus gerade nicht erreichbar. Ist nur dieses Gerät in einem anderen Netz, sortiert er weiter. Ist die Maschine aus, bleibt neue Post unsortiert liegen, verloren geht nichts.");
         }
       }
     }

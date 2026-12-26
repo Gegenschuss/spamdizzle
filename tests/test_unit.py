@@ -4394,8 +4394,22 @@ class WebTest(TempCase):
         self.reload()
         self.assertEqual((self.ask("/api/overview")[1]["who"], config.load(self.config).web.password), ("t", self.PASSWORD))
 
-        # Entzogen: abgemeldet, und auch der Spam verliert Absender und Betreff
+        # Wer den Zugang vergibt, darf weder mit einem neuen Passwort noch ohne den Haken nachlesen können, was bis dahin kam
         guest, self.cookie = self.cookie, admin
+
+        def told(step, path, data):
+            with self.db.transaction() as db:
+                db.execute("UPDATE verdicts SET subject='Betreff' WHERE account='t' AND label<>'ham'")
+            self.assertEqual(self.ask(path, data)[0].status, 200, step)
+            self.reload()
+            return [self.db.mail(ids[k])["subject"] for k in ("t-unsure", "t-spam", "u-ham")]
+        self.assertEqual(told("etwas anderes", "/api/accounts", {"name": "t", "report": ""}), ["Betreff", "Betreff", "Betreff u-ham"])
+        self.assertEqual(told("neues Passwort", "/api/accounts/access", {"name": "t", "on": True}), ["", "", "Betreff u-ham"])
+        self.assertEqual(told("ohne Haken", "/api/accounts", {"name": "t", "private": False}), ["", "", "Betreff u-ham"])
+        self.assertEqual(told("noch ein Passwort", "/api/accounts/access", {"name": "t", "on": True}), ["Betreff", "Betreff", "Betreff u-ham"])   # hier sieht er sie ohnehin
+        self.assertEqual(told("mit Haken", "/api/accounts", {"name": "t", "private": True}), ["Betreff", "Betreff", "Betreff u-ham"])
+
+        # Entzogen: abgemeldet, und auch der Spam verliert Absender und Betreff
         self.assertIsNone(self.ask("/api/accounts/access", {"name": "t", "on": False})[1]["password"])
         self.reload()
         self.db.hush("t", self.site.account("t").hushed())

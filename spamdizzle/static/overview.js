@@ -59,8 +59,9 @@ function drawHello() {
   if (!o.greet || !$("hello").hidden) return void ($("hello").hidden = !o.greet);
   $("hello").replaceChildren(
     el("p", { textContent: sentences(tone("Hallo! Ich bin Dieter und fresse den Spam aus deinem Postfach. Jemand anderes betreibt mich und hat dir diesen Zugang gegeben.", "Das ist der Spamfilter für dein Postfach. Jemand anderes betreibt ihn und hat dir diesen Zugang gegeben."),
-      o.active && o.accounts[0].active ? t("Spam kommt in den Spamordner, gelöscht wird nichts.") : t("Noch ist Probelauf, es wird nichts verschoben."),
-      t("Du musst nichts tun. Wenn du magst, entscheide unsichere Mails und hol unter „Mails“ zurück, was zu Unrecht aussortiert wurde."), watched(o.accounts[0])) }),
+      !o.active || !o.accounts[0].active ? t("Noch ist Probelauf, es wird nichts verschoben.") : o.accounts[0].wanted < o.need_wanted ? t("Noch lernt der Filter dein Postfach kennen, so lange bleibt alles liegen.") : t("Spam kommt in den Spamordner, gelöscht wird nichts."),
+      t("Du musst nichts tun. Wenn du magst, entscheide unsichere Mails und hol unter „Mails“ zurück, was zu Unrecht aussortiert wurde."), watched(o.accounts[0]),
+      o.accounts[0].private && t("Ändere aber gleich unter „Einstellungen“ dein Passwort, denn das erste kennt auch, wer es vergeben hat.")) }),
     el("p", {}, el("button", { type: "button", className: "plain", textContent: t("Verstanden"), on: { click: () => {
       o.greet = false;
       $("hello").hidden = true;

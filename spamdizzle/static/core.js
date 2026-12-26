@@ -153,10 +153,11 @@ export async function api(path, body) {
 
 const area = () => location.hash.split("/")[0];
 let sheet = null, left = null;   // das Blatt, das gerade über der Liste liegt, und eins, das in einem anderen Bereich offen blieb
-/** Ein Blatt liegt über der Liste: Zurück schließt es mit shut, statt die Seite zu verlassen. stay: Es bleibt offen, wenn
- *  jemand inzwischen in einem anderen Bereich ist */
-export function cover(shut, stay = false) {
-  sheet = { shut, stay, area: area(), noted: narrow() };   // ist Platz für beides, liegt es daneben und braucht keinen Eintrag im Verlauf
+/** Ein Blatt liegt über der Liste: Zurück schließt es mit shut, statt die Seite zu verlassen. home: Es gehört in diesen
+ *  Bereich und bleibt dort offen, wenn jemand inzwischen in einem anderen ist */
+export function cover(shut, home = "") {
+  if (home && home !== area()) return;
+  sheet = { shut, stay: Boolean(home), area: area(), noted: narrow() || Boolean(history.state?.sheet) };   // ist Platz für beides, liegt es daneben und braucht keinen Eintrag im Verlauf
   if (left?.area === sheet.area) left = null;
   if (sheet.noted && !history.state?.sheet) history.pushState({ ...history.state, sheet: true }, "");
 }
@@ -173,14 +174,19 @@ export function moved() {
     const gone = sheet;
     sheet = null;
     if (gone.stay && gone.area !== area()) left = gone; else gone.shut();
-  } else if (!sheet && noted) {
+  }
+  if (!sheet && noted) {
     if (left?.area === area()) [sheet, left] = [left, null];
     else history.back();   // das Blatt zu diesem Eintrag ist längst zu
   }
 }
 /** Das Fenster ist schmaler geworden, etwa auf einem gedrehten Tablet: Aus daneben wird darüber. */
 export function squeezed() {
-  if (sheet && !sheet.noted && narrow() && sheet.area === area()) cover(sheet.shut, sheet.stay);
+  if (sheet && !sheet.noted && narrow() && sheet.area === area()) cover(sheet.shut, sheet.stay ? sheet.area : "");
+}
+/** Neu geladen, und das Blatt zu diesem Eintrag geht nicht wieder auf: Sonst täte das nächste Zurück nichts. */
+export function bare() {
+  if (!sheet && history.state?.sheet) history.back();
 }
 export const narrow = () => innerWidth <= 900;   // dort liegen Begründung und Formular über der Liste
 

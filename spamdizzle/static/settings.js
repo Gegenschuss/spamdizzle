@@ -105,7 +105,7 @@ function drawWeekly() {
   const box = el("input", { type: "checkbox", checked: Boolean(state.settings.report), on: { change: async () => {
     try {
       state.settings = await api("report", { report: box.checked ? document.documentElement.lang : "" });
-      toast(box.checked ? t("Der nächste Bericht kommt am Montag.") : t("Es kommt kein Bericht mehr."));
+      toast(box.checked ? t("Bestellt. Der erste Bericht kommt gleich oder am nächsten Montag.") : t("Es kommt kein Bericht mehr."));
     } catch (error) {
       box.checked = !box.checked;
       complain(error);

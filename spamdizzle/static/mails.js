@@ -1,7 +1,7 @@
 // Mails: Liste, Begründung und Korrektur
 
 import { chomp, spit } from "./dieter.js";
-import { $, api, busy, chosen, clock, complain, cover, dayName, el, isOpen, isToday, keepFocus, kindOf, NAMES, narrow, number, once, plural, refresh, score, sentences, serious, shortDay, state, t, toast, tone, uncover } from "./core.js";
+import { $, api, bare, busy, chosen, clock, complain, cover, dayName, el, isOpen, isToday, keepFocus, kindOf, NAMES, narrow, number, once, plural, refresh, score, sentences, serious, shortDay, state, t, toast, tone, uncover } from "./core.js";
 
 const PAGE = 50;
 const known = new Map();   // id -> Mail mit Begründung
@@ -77,8 +77,8 @@ export async function drawMails(entering, id) {
       select(last);
       if (text) before = last;
       await load(false);
-      if (id && last !== "doubt" && !$("sniffed")) pick(id);
-      return;
+      if (id && last !== "doubt" && !$("sniffed")) await pick(id);
+      return bare();
     }
     select($("search").value.trim() ? "all" : chosen().some(isOpen) ? "open" : "all");
     await load(false);
@@ -242,7 +242,7 @@ function note(mail) {
 const sealed = () => Boolean(state.overview.who) && state.overview.accounts.some(a => a.private);
 /** Bei einem Postfach, das jemand anderem gehört, stehen erwünschte Mails ohne Absender und Betreff im Protokoll. */
 export const title = mail => !mail.hushed ? mail.subject || t("(ohne Betreff)") : kindOf(mail) === "unsure" ? t("Unsichere Mail, ohne Angaben") : kindOf(mail) === "spam" ? t("Spam, ohne Angaben") :
-  state.overview.who ? tone("Deine Post, Dieter hat nicht hingesehen", "Erwünschte Mail") : tone("Post, die Dieter nichts angeht", "Erwünschte Mail");
+  state.overview.who ? tone("Deine Post, Dieter hat nichts notiert", "Erwünschte Mail") : tone("Post, die Dieter nichts angeht", "Erwünschte Mail");
 
 /** Wird es eng, kürzt sich der Name und nicht die Domain: An ihr sieht man, ob eine Mail echt ist. */
 function parted(sender) {
@@ -404,6 +404,7 @@ async function pick(id) {
       const mail = await api("mails/" + id);
       known.set(id, { ...mail, fixed: deciding.get(id) || mail.fixed });
     }
+    if (picked === id && !location.hash.startsWith("#mails")) picked = null;   // inzwischen ist jemand weitergegangen
     redraw(id);
   } catch (error) {
     complain(error);

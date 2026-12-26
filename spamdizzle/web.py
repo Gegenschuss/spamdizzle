@@ -182,6 +182,7 @@ GENERAL = ("active", "spam_threshold", "unsure_threshold", "min_trained", "max_a
            "learn_max", "check_interval", "learn_interval", "allow", "block", "alert")
 CONNECTION = ("host", "port", "security", "user")
 FOLDERS = ("spam_folder", "sent_folder", "ham_folders", "maybe_folder", "news_folder")
+EVERY = ("ham", "unsure", "spam")
 MAILBOX = CONNECTION + FOLDERS + ("addresses", "auth_server", "active", "private", "report")
 
 
@@ -822,6 +823,8 @@ class Site:
                 raise Problem(409, "Das Postfach wurde gerade anderswo geändert. Bitte noch einmal speichern.")
             if changed:
                 self.save({account.section: changed})
+            if old and old.private and not account.private:   # was bis hierher kam, war nur für den eigenen Zugang bestimmt
+                self.store.hush(account.name, EVERY)
             transfer.forget(self.store, account.section)
         LOG.info("Weboberfläche: Postfach %s gespeichert", account.name)
         return self.settings()
@@ -846,6 +849,8 @@ class Site:
             if password and not account.web_password:
                 self.store.set("met:" + account.name, 0)   # ein neuer Mensch, dem sich der Filter erst vorstellt
             self.save({account.section: {"web_password": password}})
+            if account.private and account.web_password:   # wer es erzeugt, könnte sich damit anmelden und nachlesen
+                self.store.hush(account.name, EVERY)
         LOG.info("Weboberfläche: eigener Zugang zu %s %s", account.name, "angelegt" if password else "entzogen")
         return dict(self.settings(), password=password)
 
