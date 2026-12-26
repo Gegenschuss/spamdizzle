@@ -1,8 +1,8 @@
 // Klopskanone: Bild, Eingabe und Ablauf. Die Regeln stehen in cannon.js, den Rahmen (Karte, Sterne, Gala) liefert game.js.
 // Jeder getroffene Spam wirft ein Stück Betreff ab. So schreibt jeder Schuss seine eigene Spammail.
 
-import { ART, CREAM, INK, LETTER, foe, foeName, paint, picture as drawing } from "./art.js";
-import { BALL, BODY, BURP, Board, CLASSICS, FIRST, HIGH, MOUTH, PEG, SLOTS, THICK, WIDE, YIELD, bars, dice, plan } from "./cannon.js";
+import { ART, CREAM, HUNGER, INK, LETTER, foe, foeName, paint, picture as drawing } from "./art.js";
+import { BALL, BODY, BURP, Board, CLASSICS, FIRST, HIGH, MOUTH, PEG, SLOTS, THICK, WIDE, YIELD, bars, dice, plan, special } from "./cannon.js";
 import { el, locale, number, quip, t } from "./core.js";
 
 const GOLD = "#ffd21f", GREEN = "#8dffb9", RED = "#e0304f", GAS = "#c9f26b", TURN = Math.PI * 2;
@@ -34,9 +34,12 @@ const SAYINGS = {
   back: [t("Unzustellbar. Zurück an den Absender!"), t("Empfänger unbekannt. Klops kommt zurück.")],
   caught: [t("Der Mailer-Daemon schickt den Klops zurück."), t("Unzustellbar. Mein Lieblingswort."), t("Annahme verweigert. Klops kommt zurück.")],
   last: [t("Einer noch. Ich halte die Luft an."), t("Nur noch einer, dann geben sie auf. Niemand niesen.")],
+  nearly: [t("Fast. Ich halte die Luft an.")],
   few: [t("Zwei Klopse. Elfriede schaut schon streng."), t("Noch zwei. Zielen wäre jetzt eine Idee."), t("Zwei Klopse noch. Der Topf ist fast leer.")],
   long: [t("Fernzustellung! Mit Sendungsverfolgung!")],
   triple: [t("Drei vom selben Absender. Serienbrief!"), t("Dreimal dieselbe Lüge. Bumm."), t("Kettenbrief unterbrochen!")],
+  title: [t("Neue Masche! Wird notiert."), t("Frisch gelogen. Weiter."), t("Die kannte ich noch nicht. Leider.")],
+  again: [t("Spam wiederholt sich. Du bitte nicht."), t("Schon wieder die. Denen fällt auch nichts Neues ein.")],
   quit: [t("Abbestellt! Bis morgen, dann kommt es wieder."), t("Der Knopf hat funktioniert? Das ist verdächtig.")],
   cast: [t("Der Server hat das wirklich geglaubt."), t("Das steht so in keinem Handbuch.")],
   alarm: [t("Falscher Alarm! Das war Omas Brief."), t("Oh. Oma schreibt so was von Hand.")],
@@ -52,7 +55,7 @@ const FRESH = {
   4: t("Neu: Kettenbriefe. Der erste Treffer sprengt das Schloss, erst der zweite zählt."), 5: t("Neu: grüne Zauberstifte. {0} reißt alles ringsum mit. Wie viel, entscheidet ein Minispiel.", "EXPUNGE"),
   6: t("Neu: Bauchgrummeln. Ab jetzt bleibt nicht mehr alles an seinem Platz."), 7: t("Neu: Der rote Knopf „Abbestellen“ bringt viele Kalorien und steht nach jedem Klops woanders."), 8: t("Neu: Gesucht! Oben links steht, was ein einziger Klops erwischen soll. Das bringt einen Klops und eine Zeile fürs Album."), 9: t("Neu: harte Brocken. Die gehen nie kaputt."),
   10: t("Neu: {0} zeigt ein paar Klopse lang, wohin es geht.", "SEARCH"), 11: t("Neu: getarnter Spam. Er sieht aus wie Post, zuckt aber verdächtig. Ein Treffer in der Nähe entlarvt ihn."), 14: t("Neu: Rettungsringe. Sie schleudern den Klops mit Schwung zurück."),
-  15: t("Neu: {0} macht aus einem Klops mehrere.", "COPY"), 19: t("Neu: Strudel. Sie ziehen den Klops zu sich."), 20: t("Neu: {0} hebt den Klops noch einmal nach oben.", "MOVE"), 22: t("Neu: Wackelkontakt. Was gerade blass ist, lässt den Klops durch."),
+  16: t("Neu: Den Spam schreibst du jetzt selbst."), 15: t("Neu: {0} macht aus einem Klops mehrere.", "COPY"), 19: t("Neu: Strudel. Sie ziehen den Klops zu sich."), 20: t("Neu: {0} hebt den Klops noch einmal nach oben.", "MOVE"), 22: t("Neu: Wackelkontakt. Was gerade blass ist, lässt den Klops durch."),
   23: t("Neu: Pakete mit zwei Schlössern. Der Zoll war gründlich."), 25: t("Neu: {0} zieht den Klops zum Spam.", "FETCH"), 26: t("Neu: Omas Briefe. Wer direkt darauf zielt, verliert einen Klops. Abpraller zählen nicht."), 27: t("Neu: Newsletter. Trifft ein Klops keinen Spam, leitet sich einer weiter."),
   28: t("Neu: dicke Luft. Wo ein Klops fliegt, reißt sie kurz auf."), 29: t("Neu: Rohrpost. Hier hinein, dort wieder hinaus."), 30: t("Neu: die Firewall. Direkt hineingeschossen verkohlt der Klops, abgeprallt wird er nur heiß."),
 };
@@ -63,15 +66,17 @@ const ACTS = { away: t("Weggeflackert!"), unplug: t("Stellt sich tot!"), shield:
 const trio = (...colors) => ["M50 8A21 21 0 1 1 49.9 8Z", "M27 50A21 21 0 1 1 26.9 50Z", "M73 50A21 21 0 1 1 72.9 50Z"].map((path, i) => [path, colors[i]]);
 const ANY = trio("#9cc0ff", GOLD, "#ffb27a"), TRIO = trio("#9cc0ff", "#9cc0ff", "#9cc0ff");
 
-const aimsOf = ({ need, triples, points, boss, spam, k }) => boss ? [[foeName(FIRST_LEVEL + k) || t("Endgegner"), foe(FIRST_LEVEL + k), boss.hp]] : need ? Object.entries(need).map(([sort, n]) => [NAMES[sort], SIGN[sort], n]) :
-  triples ? [[t("Dreier"), TRIO, triples]] : points ? [[t("Kalorien"), ART[0], points]] : [[t("Spammails"), ANY, spam - YIELD]];
+/** Eine Mail in Arbeit: Betreffzeilen als Ziel */
+const DRAFT = [["M12 12H88V88H12Z", CREAM, INK, 6], ["M12 12H88V36H12Z", "#ff8fa8", INK, 6], ["M26 52H74M26 70H56", "", INK, 6]];
+const aimsOf = ({ need, triples, titles, points, boss, spam, k }) => boss ? [[foeName(FIRST_LEVEL + k) || t("Endgegner"), foe(FIRST_LEVEL + k), boss.hp]] : need ? Object.entries(need).map(([sort, n]) => [NAMES[sort], SIGN[sort], n]) :
+  triples ? [[t("Dreier"), TRIO, triples]] : titles ? [[t("Betreffzeilen"), DRAFT, titles]] : points ? [[t("Fehlende Kalorien"), HUNGER, points]] : [[t("Spammails"), ANY, spam - YIELD]];
 /** Die gesuchte Betreffzeile als Liste von Sorten: Wer sie mit einem Klops zusammenbekommt, bekommt einen Klops und den Eintrag ins Album */
 const wishOf = ({ wish }) => Object.entries(CLASSICS[wish] || {}).flatMap(([sort, n]) => Array(n).fill(+sort));
 /** Für die Karte vor dem Level. wish: Bilder der gesuchten Betreffzeile, kann leer sein. per: so viele Klopse bringt eine Hilfe aus dem Vorrat */
 export function brief(k) {
-  const one = plan(k), { need, triples, points, boss } = one;
+  const one = plan(k), { need, triples, titles, points, boss } = one;
   return { count: one.balls, label: t("Klopse"), per: 2, aims: aimsOf(one), wish: wishOf(one).map(sort => SIGN[sort]), fresh: k === BURP ? [FRESH[k], t("Neu: der Rülpser. Tippe kurz, während der Klops fällt, und Dieter pustet kräftig dagegen. Einer ist immer da, ein Dreier bringt noch einen.")] : FRESH[k], how: boss ? GUARD[k] : k === 1 ? t("Ziele und lass los. Alles Helle ist Spam. Die letzten zwei ergeben sich.") : need ? t("Nur die bestellten Sorten zählen. Nach jedem Klops kommt etwas nach.") :
-    triples ? t("Triff drei Gleiche mit einem einzigen Klops, so oft es oben steht.") : points ? t("Sammle Kalorien. Je mehr ein einziger Klops erwischt, desto mehr zählt jeder Treffer.") : k === 2 ? t("Je weniger Spam übrig ist, desto mehr zählt jeder Treffer. Die letzten zwei ergeben sich.") : t("Friss den Spam, bevor dir die Klopse ausgehen. Die letzten zwei ergeben sich.") };
+    triples ? t("Triff drei Gleiche mit einem einzigen Klops, so oft es oben steht.") : titles ? t("Schreib {0} verschiedene Betreffzeilen. Zwei Sorten oder drei Gleiche mit einem einzigen Klops ergeben eine. Doppelte zählen nicht.", titles) : points ? t("Sammle Kalorien. Je mehr ein einziger Klops erwischt, desto mehr zählt jeder Treffer.") : k === 2 ? t("Je weniger Spam übrig ist, desto mehr zählt jeder Treffer. Die letzten zwei ergeben sich.") : t("Friss den Spam, bevor dir die Klopse ausgehen. Die letzten zwei ergeben sich.") };
 }
 
 // --- Bilder ---
@@ -303,7 +308,7 @@ export class Round {
     this.word(x, y - 24, text, { size: 24, long: 1.2, fill: LOOK[sort][0] });
   }
   /** Der Klops ist unten, und die Spam-Mail, die er zusammengeschossen hat, ist fertig: groß zeigen, Stempel drauf, vielleicht ist es ein Klassiker */
-  judge({ worth, bonus, found, wished }) {
+  judge({ worth, bonus, found, wished, again }) {
     const { length } = this.line;
     if (!length) return;
     this.subject.textContent = found < 0 ? "Re: Re: " + this.line.join(" ") + (length > 2 ? "!!!" : "") : TITLES[found];
@@ -314,11 +319,12 @@ export class Round {
     clearTimeout(this.away);
     this.away = setTimeout(() => this.mail.classList.add("cannon-off"), wished ? 2000 : 1300);
     this.sound("thud");
+    if (this.board.plan.titles && found >= 0 && !wished) { this.word(WIDE / 2, 470, again ? t("Hatten wir schon!") : t("Neue Betreffzeile!"), { size: 34, fill: again ? CREAM : GREEN, long: 1.5 }); this.say(again ? "again" : "title"); if (!again) this.sound("star", 2); }
     if (!listed(found)) return;
     const isNew = !this.found.includes(found) && !this.g.album?.has?.(found);
     if (!this.found.includes(found)) this.found.push(found);
     if (isNew || wished) this.sound("star", 4);
-    if (wished) this.word(WIDE / 2, 470, t("Gesucht und gefunden!"), { size: 38, fill: GREEN, long: 1.8 }); else if (isNew) this.word(WIDE / 2, 470, t("Neu im Poesiealbum!"), { size: 34, fill: GREEN, long: 1.5 });
+    if (wished) this.word(WIDE / 2, 470, t("Gesucht und gefunden!"), { size: 38, fill: GREEN, long: 1.8 }); else if (isNew) this.word(WIDE / 2, this.board.plan.titles ? 510 : 470, t("Neu im Poesiealbum!"), { size: 34, fill: GREEN, long: 1.5 });
   }
 
   // --- Was die Regeln melden ---
@@ -392,8 +398,7 @@ export class Round {
     this.shake = .8; this.mood = "";
     this.word(WIDE / 2, 330, t("Sülzfieber!"), { size: 84, fill: GOLD, long: 3.2, rise: 20, flat: true });
     this.fire_works = this.calm ? 0 : 9;
-    const { need, triples, points, boss } = this.board.plan;
-    this.truce = !(need || triples || points || boss);
+    this.truce = !special(this.board.plan);
     if (this.truce) this.word(WIDE / 2, 392, t("Wir ergeben uns!"), { size: 34, fill: CREAM, long: 2.8, rise: 20, flat: true });
   }
   on_ransom({ peg, worth }) { this.word(peg.x, peg.y - 44, "+" + number.format(worth), { size: 26, fill: GOLD, long: 2.2, rise: 24, flat: true }); this.sound("cash"); this.burst(peg.x, peg.y, GOLD, 10, 160); }
@@ -458,8 +463,8 @@ export class Round {
   }
   /** Kurz vor dem letzten Spam hält alles die Luft an */
   thrill() {
-    const { board } = this, { need, triples, points } = board.plan;
-    if (board.state !== "fly" || board.fever || need || triples || points || board.boss || board.left[0] !== 1) return false;
+    const { board } = this;
+    if (board.state !== "fly" || board.fever || special(board.plan) || board.left[0] !== 1) return false;
     const one = board.pegs.find(peg => peg.kind === "spam" && !peg.hit && !peg.gone), close = one && !one.lock && board.flying.some(ball => { const dx = one.x - ball.x, dy = one.y - ball.y, far = Math.hypot(dx, dy); return far < 105 && (dx * ball.vx + dy * ball.vy) / far > 40; });
     if (close) this.focus = [one.x, one.y];
     if (close && !this.drummed) { this.sound("drum"); this.drummed = true; }
@@ -489,7 +494,7 @@ export class Round {
     this.heard(board.events);
     this.moving = board.pegs.some(one => !one.gone && (one.way || one.blink)) || Boolean(board.boss);
     if (state !== "aim") { this.ending = state === "won" ? .9 : .5; this.mood = state === "won" ? "" : "sad"; return; }
-    if (board.left.length === 1 && board.left[0] === 1) this.say("last"); else if (board.balls === 2) this.say("few");
+    if (board.left.length === 1 && board.left[0] === 1) this.say(special(board.plan) ? "nearly" : "last"); else if (board.balls === 2) this.say("few");
     if (this.down && this.pointer) this.target(this.pointer); else this.aimed();   // Der Finger liegt schon wieder da
   }
   async over() {
@@ -506,10 +511,11 @@ export class Round {
   }
   /** Woran es lag, und was man ändern kann. Das erste, was zutrifft */
   why() {
-    const { board } = this, { need, triples, points } = board.plan, open = number.format(board.left.reduce((a, b) => a + b, 0)), rest = board.pegs.filter(one => one.kind === "spam" && !one.gone);
+    const { board } = this, { need, triples, titles, points } = board.plan, open = number.format(board.left.reduce((a, b) => a + b, 0)), rest = board.pegs.filter(one => one.kind === "spam" && !one.gone);
     if (board.missed > 1) return t("{0} Klopse gingen ganz daneben. Ziel auf Stifte, hinter denen noch mehr hängt.", board.missed);
     if (board.boss) return t("Kalorien, die gegen den Endgegner fehlten: {0}. Triff erst Spam und dann ihn, das tut doppelt weh.", open);
     if (triples) return t("Dreier, die noch fehlten: {0}. Ziel dorthin, wo Gleiches dicht beieinanderhängt.", open);
+    if (titles) return t("Betreffzeilen, die noch fehlten: {0}. Zwei verschiedene oder drei Gleiche mit einem Klops ergeben eine.", open);
     if (points) return t("Kalorien, die noch fehlten: {0}. Ein Klops mit vielen Treffern bringt mehr als drei mit wenigen.", open);
     if (need) return t("Von der Bestellung fehlten noch {0}. Es helfen nur die gezeigten Sorten.", open);
     if (board.best < 3) return t("Kein Klops hat mehr als zwei Spammails erwischt. Such dir Grüppchen.");

@@ -30,11 +30,11 @@ const spam = (x, y, more) => ({ kind: "spam", x, y, ...more });
 const tests = {
   every_board() {
     for (const k of ALL) {
-      const board = new Board(k, { seed: k }), { spam: many, need, triples, points, boss, spell, locks = 0, masks = 0, dears = 0, quit } = board.plan, goal = need || triples || points, name = named(k);
+      const board = new Board(k, { seed: k }), { spam: many, need, triples, titles, points, boss, spell, locks = 0, masks = 0, dears = 0, quit } = board.plan, goal = need || triples || titles || points, name = named(k);
       assert.equal(count(board, one => one.kind === "spam"), many, name);
       assert.deepEqual([count(board, one => one.lock), count(board, one => one.mask), count(board, one => one.kind === "dear"), count(board, one => one.kind === "quit")], [locks, masks, dears, quit ? 1 : 0], name);
       assert.equal(count(board, one => one.kind === "spell"), spell ? k > 12 && goal ? 1 : 2 : 0, name);
-      assert.ok([need, triples, points, boss].filter(Boolean).length < 2, name);
+      assert.ok([need, triples, titles, points, boss].filter(Boolean).length < 2, name);
       assert.ok(board.left.every(n => n > 0) && board.share === 1 && board.gain === 1, name);
       for (const [sort, n] of Object.entries(need || {})) assert.ok(count(board, one => one.sort === +sort) > 0 && n > 0, `${name}: Sorte ${sort}`);
       const [two, three] = bars(k);
@@ -209,10 +209,27 @@ const tests = {
     assert.ok(board.pegs[1].hit && !board.pegs[1].lock);
   },
   special_goals() {
-    const goals = Array.from({ length: LAST }, (_, i) => { const { need, triples, points, boss } = plan(i + 1); return need ? "need" : triples ? "triples" : points ? "points" : boss ? "boss" : "all"; });
+    const goals = Array.from({ length: LAST }, (_, i) => { const { need, triples, titles, points, boss } = plan(i + 1); return need ? "need" : triples ? "triples" : titles ? "titles" : points ? "points" : boss ? "boss" : "all"; });
     assert.ok(!/(all,){4}/.test(goals.join() + ","), "nie mehr als drei gleiche hintereinander");
     assert.ok(goals.filter(goal => goal !== "all").length >= LAST / 3);
     for (const k of ALL) { const { fog, masks } = plan(k); assert.ok(!fog || !masks, named(k)); }
+  },
+  /** Betreffzeilen als Ziel: Jede zählt einmal, und solange eine neue passt, kommt keine doppelte */
+  subject_lines() {
+    const drop = (board, sorts) => { const spam = Object.values(sorts).reduce((a, b) => a + b, 0); board.state = "fly"; board.shot = { hits: board.pegs.filter(one => one.kind === "spam" && !one.gone).slice(0, spam), sorts, triples: 0, sum: 10, spam, caught: 0, done: true }; board.landed(); const [{ found, again }] = told(board.events, "landed"); board.clear(); return [found, again, board.left[0]]; };
+    const board = new Board(16, { change: { wish: -1 } }), title = needs => CLASSICS.findIndex(one => JSON.stringify(one) === JSON.stringify(needs));
+    assert.deepEqual(board.left, [4]);
+    assert.deepEqual(drop(board, { 3: 1 }), [-1, false, 4]);   // eine Mail allein ist noch keine Masche
+    assert.deepEqual(drop(board, { 1: 1, 3: 1, 5: 1 }), [title({ 1: 1, 3: 1, 5: 1 }), false, 3]);
+    assert.deepEqual(drop(board, { 1: 1, 3: 1, 5: 1 }).slice(1), [false, 2]);   // dieselben drei: Es gibt auch kleinere Lügen
+    assert.deepEqual(drop(board, { 1: 3 }), [title({ 1: 3 }), false, 1]);
+    assert.deepEqual(drop(board, { 1: 3 }), [title({ 1: 3 }), true, 1]);
+    assert.ok(count(board, one => one.kind === "spam" && !one.gone) > 5, "Es kommt etwas nach");
+    const twin = board.twin(); twin.titles.add(99); assert.ok(!board.titles.has(99));
+    drop(board, { 3: 3 });
+    assert.equal(board.state, "won");
+    assert.equal(classic({ 1: 1, 3: 1, 5: 1 }), title({ 1: 1, 3: 1, 5: 1 }));
+    for (const k of ALL) { const { titles, sorts } = plan(k); if (titles) assert.ok(CLASSICS.filter(({ many, ...needs }) => !many && Object.keys(needs).every(sort => sorts.includes(+sort))).length > titles + 1, named(k)); }
   },
   /** Die Ware „Extraklops", und was der echte Filter mitten in der Runde nachliefert */
   extra_balls_from_outside() {
@@ -434,8 +451,8 @@ const tests = {
     for (let k = LAST + 2; k < 200; k++) { const now = plan(k); assert.ok(now.pace > before.pace && now.balls >= 4 && now.balls <= 11 && !now.boss); before = now; }
     assert.ok(before.locks >= 10 && before.balls < plan(LAST + 1).balls);
     for (let k = LAST + 1; k < 200; k++) {   // was auf der Karte steht, liegt auch auf dem Brett
-      const { need, triples, points, spam: many, locks, dears, quit } = plan(k), board = new Board(k, { seed: k }), has = kind => count(board, one => one.kind === kind);
-      assert.deepEqual([has("spam"), count(board, one => one.lock), has("dear"), has("quit"), has("spell")], [many, locks, dears, quit ? 1 : 0, need || triples || points ? 1 : 2], named(k));
+      const { need, triples, titles, points, spam: many, locks, dears, quit } = plan(k), board = new Board(k, { seed: k }), has = kind => count(board, one => one.kind === kind);
+      assert.deepEqual([has("spam"), count(board, one => one.lock), has("dear"), has("quit"), has("spell")], [many, locks, dears, quit ? 1 : 0, need || triples || titles || points ? 1 : 2], named(k));
     }
     assert.ok(brief(80).how && bars(80)[1] > 0);
   },
