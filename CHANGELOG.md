@@ -2,6 +2,12 @@
 
 Deutsch zuerst, English below.
 
+## 1.0.2 (2026-12-28)
+
+- Behoben: In 1.0.1 fehlte der Dose der Mund.
+
+- Fixed: in 1.0.1, the tin had lost its mouth.
+
 ## 1.0.1 (2026-12-28)
 
 - Behoben: Mit neueren Fassungen von Python 3.14 (gesehen mit 3.14.11) wurde kein Spam verschoben.

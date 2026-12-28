@@ -4126,6 +4126,11 @@ class WebTest(TempCase):
         for part in ("limbs", "fork", "can", "lid", "label", "shade", "hair", "cheeks", "eyes", "pupils", "shut", "glasses", "mouth-happy", "mouth-flat", "mouth-sick", "mouth-hungry", "sniffs"):
             self.assertIn('class="%s"' % part, drawing)   # davon leben dieter.css und snacks.js
         self.assertNotIn("hat", drawing)   # keine Mütze auf Vorrat: Von selbst zieht es nichts an
+        with open(os.path.join(web.STATIC, "dieter.css"), encoding="utf-8") as f:
+            rules = re.findall(r"([^{}]+)\{([^{}]*)\}", f.read())
+        for mood, mouth in (("happy", "happy"), ("hungry", "hungry"), ("sniff", "flat"), ("learn", "flat"), ("sick", "sick"), ("shy", "flat")):   # keine Miene ohne Mund
+            shown = [body.strip() for selectors, body in rules if re.search(r'\[data-mood="%s"\] [^,]*(?:\([^)]*)?\.mouth-%s\b' % (mood, mouth), selectors) and "display" in body]
+            self.assertEqual(shown, ["display: inline;"], mood)
         node = shutil.which("node")
         if node:
             code = ("import(process.argv[1]).then(({ draw, clean, COSTUMES }) => { process.stdout.write(draw({})); for (const look of Object.values(COSTUMES)) if (JSON.stringify(clean(look)) !== JSON.stringify(clean(clean(look))) || "

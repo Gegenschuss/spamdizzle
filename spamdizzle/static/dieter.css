@@ -82,7 +82,7 @@
 .pupils { transform: translate(var(--x, 0px), var(--y, 0px)); transition: transform .12s; }
 .dieter :is(.shut, .glasses, .sniffs, .cheeks, [class^="mouth"]) { display: none; }
 .dieter[data-mood="happy"] :is(.mouth-happy, .cheeks), .dieter[data-mood="hungry"] .mouth-hungry, .dieter[data-mood="sniff"] :is(.mouth-flat, .sniffs),
-.dieter[data-mood="learn"] :is(.mouth-flat, .glasses), .dieter[data-mood="sick"] .mouth-sick, .dieter[data-mood="shy"] :is(.mouth-flat, .shut),
+.dieter[data-mood="learn"] :is(.mouth-flat, .glasses), .dieter[data-mood="sick"] .mouth-sick, .dieter[data-mood="shy"] :is(.mouth-flat, .shut) { display: inline; }
 .dieter[data-mood="shy"] :is(.eyes, .pupils) { display: none; }
 .dieter[data-mood="sick"] .label { fill: #b9cf5a; }
 .dieter[data-mood="sick"] .shade { fill: #8fa632; }
