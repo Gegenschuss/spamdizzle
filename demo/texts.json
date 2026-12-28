@@ -48,7 +48,11 @@
   "erfundene Spammails": "Made-up spam emails",
   "Frisch aus dem Nichts. Bio-Qualität.": "Fresh out of nowhere. Organic quality.",
   "Darin: {0} erfundene Spammails, frisch gefressen.": "Including: {0} made-up spam emails, freshly eaten.",
-  "Gefällt dir das Spiel?": "Do you like the game?"
+  "Gefällt dir das Spiel?": "Do you like the game?",
+  "Als App": "As an app",
+  "Auf dem Startbildschirm hat das Spiel ein eigenes Symbol und öffnet sich ohne Browserleiste.": "On your home screen the game has its own icon and opens without the browser bar.",
+  "Installieren": "Install",
+  "Tippe auf „Teilen“, dann auf „Zum Home-Bildschirm“. Dort beginnt ein eigener Spielstand, den bisherigen nimmst du als Datei mit.": "Tap Share, then “Add to Home Screen”. A separate saved game starts there; take your current one along as a file."
  },
  "es": {
   "Anderer Hut": "Otro sombrero",
@@ -86,7 +90,11 @@
   "erfundene Spammails": "Correos basura inventados",
   "Frisch aus dem Nichts. Bio-Qualität.": "Recién salido de la nada. Calidad ecológica.",
   "Darin: {0} erfundene Spammails, frisch gefressen.": "Incluye {0} correos basura inventados, recién comidos.",
-  "Gefällt dir das Spiel?": "¿Te gusta el juego?"
+  "Gefällt dir das Spiel?": "¿Te gusta el juego?",
+  "Als App": "Como app",
+  "Auf dem Startbildschirm hat das Spiel ein eigenes Symbol und öffnet sich ohne Browserleiste.": "En la pantalla de inicio, el juego tiene su propio icono y se abre sin la barra del navegador.",
+  "Installieren": "Instalar",
+  "Tippe auf „Teilen“, dann auf „Zum Home-Bildschirm“. Dort beginnt ein eigener Spielstand, den bisherigen nimmst du als Datei mit.": "Toca «Compartir» y luego «Añadir a pantalla de inicio». Allí empieza una partida aparte; la actual te la llevas como archivo."
  },
  "fr": {
   "Anderer Hut": "Autre chapeau",
@@ -124,7 +132,11 @@
   "erfundene Spammails": "Spams inventés",
   "Frisch aus dem Nichts. Bio-Qualität.": "Tout droit sorti de nulle part. Qualité bio.",
   "Darin: {0} erfundene Spammails, frisch gefressen.": "Dont {0} spams inventés, tout juste dévorés.",
-  "Gefällt dir das Spiel?": "Le jeu te plaît ?"
+  "Gefällt dir das Spiel?": "Le jeu te plaît ?",
+  "Als App": "En appli",
+  "Auf dem Startbildschirm hat das Spiel ein eigenes Symbol und öffnet sich ohne Browserleiste.": "Sur l’écran d’accueil, le jeu a sa propre icône et s’ouvre sans la barre du navigateur.",
+  "Installieren": "Installer",
+  "Tippe auf „Teilen“, dann auf „Zum Home-Bildschirm“. Dort beginnt ein eigener Spielstand, den bisherigen nimmst du als Datei mit.": "Touche « Partager », puis « Sur l’écran d’accueil ». Une partie séparée y commence ; emporte l’actuelle sous forme de fichier."
  },
  "pt": {
   "Anderer Hut": "Outro chapéu",
@@ -162,6 +174,10 @@
   "erfundene Spammails": "Spams inventados",
   "Frisch aus dem Nichts. Bio-Qualität.": "Fresquinho, vindo do nada. Qualidade orgânica.",
   "Darin: {0} erfundene Spammails, frisch gefressen.": "Incluindo {0} spams inventados, comidos agora.",
-  "Gefällt dir das Spiel?": "Está gostando do jogo?"
+  "Gefällt dir das Spiel?": "Está gostando do jogo?",
+  "Als App": "Como app",
+  "Auf dem Startbildschirm hat das Spiel ein eigenes Symbol und öffnet sich ohne Browserleiste.": "Na tela de início, o jogo tem ícone próprio e abre sem a barra do navegador.",
+  "Installieren": "Instalar",
+  "Tippe auf „Teilen“, dann auf „Zum Home-Bildschirm“. Dort beginnt ein eigener Spielstand, den bisherigen nimmst du als Datei mit.": "Toque em “Compartilhar” e depois em “Adicionar à Tela de Início”. Lá começa um jogo salvo separado; leve o atual como arquivo."
  }
 }

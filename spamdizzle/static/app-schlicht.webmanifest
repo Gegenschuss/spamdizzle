@@ -9,13 +9,13 @@
  "theme_color": "#1c2b63",
  "icons": [
   {
-   "src": "/symbol-schlicht.png",
+   "src": "/symbol.png",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "any"
   },
   {
-   "src": "/symbol-schlicht.png",
+   "src": "/symbol.png",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "maskable"

@@ -2,6 +2,14 @@
 
 Deutsch zuerst, English below.
 
+## Noch nicht veröffentlicht / Unreleased
+
+- **Auf dem Handy:** Auf dem Startbildschirm und im Browser-Tab hat der Filter jetzt dasselbe Symbol wie auf der Synology.
+- **Demo:** Filter und Spiel lassen sich auf iPhone, iPad und Android als App installieren, dazu gibt es ein Impressum.
+
+- **On your phone:** on the home screen and in the browser tab the filter now has the same icon as on the Synology.
+- **Demo:** the filter and the games can be installed as apps on iPhone, iPad and Android, and there is a legal notice.
+
 ## 1.2.2 (2026-12-29)
 
 - **Einstellungen:** Unter den Reglern steht wieder, wie viele Mails der letzten 30 Tage mit der neuen Schwelle anders eingeordnet

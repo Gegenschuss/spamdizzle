@@ -16,6 +16,7 @@ import re
 import shutil
 import sys
 import tempfile
+from urllib.parse import urlsplit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -25,13 +26,13 @@ sys.path[:0] = [ROOT, APP]
 
 import stand
 
-OWN = dict.fromkeys(("index.html", "start.js", "page.js", "saves.js", "demo.css"), HERE)
-OWN_APP = dict({"saves.js": HERE}, **dict.fromkeys(("start.js", "answers.js", "palette.js", "game.js", "demo.css"), APP))
+OWN = dict.fromkeys(("index.html", "start.js", "page.js", "saves.js", "install.js", "demo.css", "symbol.png"), HERE)
+OWN_APP = dict({"saves.js": HERE, "install.js": HERE}, **dict.fromkeys(("start.js", "answers.js", "palette.js", "game.js", "demo.css"), APP))
 NEEDS = {".js": r'(?:\bfrom|\bimport|\bimport\()\s*"\./([\w-]+\.js)"', ".css": r"url\(([\w-]+\.\w+)\)", ".html": r'(?:href|src)="([\w-]+\.(?:js|css|svg|png))"'}
 LICENSES = "barlow-OFL.txt", "shrikhand-OFL.txt"
 LANGUAGES = {"de": "Deutsch", "en": "English", "es": "Español", "fr": "Français", "pt": "Português"}
 CARD = '<meta property="og:title" content="%s">\n<meta property="og:image" content="%s">\n<meta name="twitter:card" content="summary_large_image">'
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'")
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'")
 FOOT = ("Keine Cookies, keine Zählung, kein Konto. Ausgeliefert wird die Seite von GitHub.", "Datenschutz bei GitHub")   # übersetzt in texts.json des Spiels
 PRIVACY = "https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement"
 # Was in den Skripten des Programms auf den Server zeigt. Mit einem eigenen Zugang meldet sich hier niemand an, und das Impressum aus den Einstellungen bekäme niemand zu sehen.
@@ -97,6 +98,19 @@ def card(target, base, title, picture):
     return CARD % (html.escape(title), html.escape(base.rstrip("/") + "/preview.png"))
 
 
+
+def manifest(target, name, like, base, start, code, title, short):
+    """Damit lässt sich die Seite installieren. like: das Manifest des Programms, von dem Farben und Symbole kommen"""
+    one = json.loads(read(STATIC, like))
+    one.update(name=title, short_name=short, start_url=start, scope="./", lang=code)
+    for icon in one["icons"]:
+        icon["src"] = icon["src"].lstrip("/")
+    del one["id"]
+    if base:   # in jeder Sprache dieselbe App
+        one["id"] = urlsplit(base).path.rstrip("/") + "/"
+    write(target, name, json.dumps(one, ensure_ascii=False, indent=1))
+
+
 def game(target, base="", imprint=""):
     """Das Spiel. Anders als im Programm sind allein die Sätze, die vom echten Filter handeln: Sie stehen unter "instead" in texts.json."""
     parts, texts = needed(OWN, OWN), json.loads(read(HERE, "texts.json"))
@@ -107,10 +121,14 @@ def game(target, base="", imprint=""):
         page = page.replace("<!--impressum-->", '\n  <a id="imprint" href="../%s" data-t>Impressum</a>' % page_name("impressum", "en", True))
     page = re.sub(r"\n?<!--[a-z]+-->", "", page)
     for name in OWN:
-        write(target, name, page if name == "index.html" else read(HERE, name))
+        shutil.copyfile(os.path.join(HERE, name), os.path.join(target, name))
+    write(target, "index.html", page)
     scripts = page + "".join(read(target, name) for name in list(OWN) + parts if name.endswith(".js"))
     for code, own in texts.items():
         write(target, code + ".json", json.dumps({"page": words(code, scripts, own)}, ensure_ascii=False, separators=(",", ":")))
+    for code in LANGUAGES:
+        title = "Dosenrausch" if code == "de" else json.loads(read(target, code + ".json"))["page"]["Dosenrausch"]
+        manifest(target, "app-%s.webmanifest" % code, "app.webmanifest", base, "./?lang=" + code, code, title, title)
 
 
 def page_name(part, code, serious):
@@ -118,6 +136,11 @@ def page_name(part, code, serious):
     if (part, code, serious) == ("index", "en", True):
         return "index.html"
     return ("" if part == "index" else part + "-") + code + ("" if serious else "-morespam") + ".html"
+
+
+
+def manifest_name(code, serious):
+    return "app-" + page_name("", code, serious)[1:].replace(".html", ".webmanifest")
 
 
 def app(target, base="", imprint=""):
@@ -146,13 +169,16 @@ def app(target, base="", imprint=""):
     for code in LANGUAGES:
         if code != "de":
             shutil.copyfile(os.path.join(STATIC, code + ".json"), os.path.join(target, code + ".json"))
+        for serious, like in (True, "app-schlicht.webmanifest"), (False, "app.webmanifest"):
+            start = page_name("index", code, serious)
+            manifest(target, manifest_name(code, serious), like, base, start + "?lang=en" * (start == "index.html"), code, "spamdizzle Demo", "Spam-Demo")
     for name, page in pages.items():
         write(target, name, page.replace("<!--vorschau-->", card(target, base, "spamdizzle", "overview.png")))
 
 
 def dressed(page, part, code, serious, say, catalog, imprint):
     """Aus einer Seite des Programms eine, die ohne Server auskommt: Verweise zeigen auf Dateien, oben sagt eine Leiste, dass es eine Demo ist"""
-    page = re.sub(r'<link rel="manifest"[^>]*>\n', "", page)
+    page = re.sub(r'(<link rel="manifest" href=")[^"]*', r"\1" + manifest_name(code, serious), page)
     if not imprint:
         page = re.sub(r'(?s)<(nav id="nav"|footer).*?</(nav|footer)>', lambda m: re.sub(r'\s*<a href="/impressum">[^<]*</a>', "", m[0]), page)
         page = re.sub(r'<a href="/impressum">([^<]*)</a>', r"\1", page)   # mitten in einem Satz

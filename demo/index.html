@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Dosenrausch / Tin Frenzy</title>
 <meta name="description" content="Drei Spiele im Bauch einer Dose, mit allem, was in Spam so vorkommt. Three games inside a tin, with everything that turns up in spam.">
 <!--vorschau-->
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="symbol.png">
+<link id="manifest" rel="manifest" href="app-en.webmanifest">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="dieter.css">
 <link rel="stylesheet" href="game.css" id="game-style">
@@ -62,6 +63,12 @@
         <input id="file" type="file" accept=".json,application/json" aria-label="Aus Datei laden" hidden>
       </div>
       <p class="help" data-t>Er liegt nur in diesem Browser. Räumst du dessen Daten auf, ist er weg. Safari tut das nach einer Woche ohne Besuch von selbst. Dagegen hilft die Datei.</p>
+    </section>
+    <section id="app-offer" hidden>
+      <h2 data-t>Als App</h2>
+      <p data-t>Auf dem Startbildschirm hat das Spiel ein eigenes Symbol und öffnet sich ohne Browserleiste.</p>
+      <div class="actions"><button id="install" class="verdict" type="button" data-t>Installieren</button></div>
+      <p id="how" role="status"></p>
     </section>
     <section>
       <h2 data-t>Woher die Dose kommt</h2>

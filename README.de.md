@@ -258,7 +258,8 @@ durchs Netz. Verschlüsselt geht es über Tailscale oder den Reverse-Proxy, beid
 - **Im Heimnetz:** `spamdizzle listen 192.168.1.20` mit der Adresse der Maschine. Das Passwort geht dann unverschlüsselt durchs
   Netz. `spamdizzle listen 127.0.0.1` nimmt es zurück.
 
-Auf dem Handy lässt sie sich auf den Startbildschirm legen und öffnet sich dann wie eine App.
+Auf dem Handy lässt sie sich auf den Startbildschirm legen und öffnet sich dann wie eine App. Android verlangt dafür eine
+verschlüsselte Verbindung (HTTPS).
 
 Nicht aus dem Internet erreichbar machen: Wer das Passwort hat, sieht Absender und Betreff deiner Post. Für Postfächer
 von anderen lässt sich das einschränken, siehe [unten](#postfächer-von-familie-und-kollegen).

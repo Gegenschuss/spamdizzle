@@ -9,7 +9,9 @@
 "„{0}“ ist keine Adresse oder Domain.": "“{0}” is not an address or domain.",
 "Diese Seite gehört zum Programm und beschreibt den Filter, nicht die Demo.": "This page is part of the program and describes the filter, not the demo.",
 "Dieses Impressum ist echt und gilt für die Demo und das Spiel.": "This legal notice is real and covers the demo and the games.",
-"Ein lernender Spamfilter für IMAP-Postfächer, zum Ausprobieren mit erfundenen Mails.": "A self-learning spam filter for IMAP mailboxes, to try out with made-up emails."
+"Ein lernender Spamfilter für IMAP-Postfächer, zum Ausprobieren mit erfundenen Mails.": "A self-learning spam filter for IMAP mailboxes, to try out with made-up emails.",
+"Installieren": "Install",
+"Tippe auf „Teilen“, dann auf „Zum Home-Bildschirm“.": "Tap Share, then “Add to Home Screen”."
 },
 "es": {
 "Erfundene Mails, nichts verlässt deinen Browser. Änderungen gelten, bis du den Tab schließt.": "Correos inventados y nada sale de tu navegador. Los cambios valen hasta cerrar la pestaña.",
@@ -21,7 +23,9 @@
 "„{0}“ ist keine Adresse oder Domain.": "«{0}» no es una dirección ni un dominio.",
 "Diese Seite gehört zum Programm und beschreibt den Filter, nicht die Demo.": "Esta página forma parte del programa y describe el filtro, no la demo.",
 "Dieses Impressum ist echt und gilt für die Demo und das Spiel.": "Este aviso legal es real y vale para la demo y los juegos.",
-"Ein lernender Spamfilter für IMAP-Postfächer, zum Ausprobieren mit erfundenen Mails.": "Un filtro de spam que aprende, para buzones IMAP. Pruébalo con correos inventados."
+"Ein lernender Spamfilter für IMAP-Postfächer, zum Ausprobieren mit erfundenen Mails.": "Un filtro de spam que aprende, para buzones IMAP. Pruébalo con correos inventados.",
+"Installieren": "Instalar",
+"Tippe auf „Teilen“, dann auf „Zum Home-Bildschirm“.": "Toca «Compartir» y luego «Añadir a pantalla de inicio»."
 },
 "fr": {
 "Erfundene Mails, nichts verlässt deinen Browser. Änderungen gelten, bis du den Tab schließt.": "Mails inventés, rien ne quitte ton navigateur. Les changements durent jusqu’à la fermeture de l’onglet.",
@@ -33,7 +37,9 @@
 "„{0}“ ist keine Adresse oder Domain.": "« {0} » n’est ni une adresse ni un domaine.",
 "Diese Seite gehört zum Programm und beschreibt den Filter, nicht die Demo.": "Cette page fait partie du programme et décrit le filtre, pas la démo.",
 "Dieses Impressum ist echt und gilt für die Demo und das Spiel.": "Ces mentions légales sont réelles et valent pour la démo et les jeux.",
-"Ein lernender Spamfilter für IMAP-Postfächer, zum Ausprobieren mit erfundenen Mails.": "Un filtre antispam qui apprend, pour les boîtes IMAP, à essayer avec des mails inventés."
+"Ein lernender Spamfilter für IMAP-Postfächer, zum Ausprobieren mit erfundenen Mails.": "Un filtre antispam qui apprend, pour les boîtes IMAP, à essayer avec des mails inventés.",
+"Installieren": "Installer",
+"Tippe auf „Teilen“, dann auf „Zum Home-Bildschirm“.": "Touche « Partager », puis « Sur l’écran d’accueil »."
 },
 "pt": {
 "Erfundene Mails, nichts verlässt deinen Browser. Änderungen gelten, bis du den Tab schließt.": "E-mails inventados, e nada sai do seu navegador. As mudanças valem até fechar a aba.",
@@ -45,6 +51,8 @@
 "„{0}“ ist keine Adresse oder Domain.": "“{0}” não é um endereço nem um domínio.",
 "Diese Seite gehört zum Programm und beschreibt den Filter, nicht die Demo.": "Esta página faz parte do programa e descreve o filtro, não a demo.",
 "Dieses Impressum ist echt und gilt für die Demo und das Spiel.": "Este aviso legal é verdadeiro e vale para a demo e os jogos.",
-"Ein lernender Spamfilter für IMAP-Postfächer, zum Ausprobieren mit erfundenen Mails.": "Um filtro de spam que aprende, para caixas IMAP. Experimente com e-mails inventados."
+"Ein lernender Spamfilter für IMAP-Postfächer, zum Ausprobieren mit erfundenen Mails.": "Um filtro de spam que aprende, para caixas IMAP. Experimente com e-mails inventados.",
+"Installieren": "Instalar",
+"Tippe auf „Teilen“, dann auf „Zum Home-Bildschirm“.": "Toque em “Compartilhar” e depois em “Adicionar à Tela de Início”."
 }
 }

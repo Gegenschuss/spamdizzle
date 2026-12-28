@@ -257,7 +257,7 @@ unencrypted. For an encrypted connection use Tailscale or the reverse proxy, bot
 - **On the home network:** `spamdizzle listen 192.168.1.20` with the address of the machine. The password then travels unencrypted.
   `spamdizzle listen 127.0.0.1` takes it back.
 
-On a phone you can add it to the home screen; it then opens like an app.
+On a phone you can add it to the home screen; it then opens like an app. Android requires an encrypted connection (HTTPS) for that.
 
 Do not make it reachable from the internet: anyone with the password can see the senders and subjects of your mail. For other
 people's mailboxes this can be restricted, see [below](#mailboxes-of-family-and-colleagues).

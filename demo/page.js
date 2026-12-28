@@ -2,6 +2,7 @@
 
 import { $, ask, complain, el, lang, number, plural, state, t, toast } from "./core.js";
 import { dress, hop, placeDieter, surface, swallow, wakeDieter } from "./dieter.js";
+import { installable } from "./install.js";
 import { chapters, checked, kept, lasting, news, playing, replace, tins, wipe } from "./saves.js";
 
 const HATS = ["", "pot#a9b4bd", "captain#ffffff", "viking#a9b4bd", "crown#f7c232", "straw#f0cf7a", "party#e23f83", "cap#2f6fde", "propeller#d8342f", "halo#f7c232"];
@@ -11,6 +12,10 @@ for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(n
 for (const name of ["title", "aria-label"]) for (const node of document.querySelectorAll(`[${name}]`)) node.setAttribute(name, t(node.getAttribute(name)));
 document.title = t("Dosenrausch");
 $("nav").querySelector(`[lang="${lang}"]`).setAttribute("aria-current", "page");
+$("manifest").href = `app-${lang}.webmanifest`;
+installable($("app-offer"), $("install"), () => {
+  $("how").textContent = t("Tippe auf „Teilen“, dann auf „Zum Home-Bildschirm“. Dort beginnt ein eigener Spielstand, den bisherigen nimmst du als Datei mit.");
+});
 $("filter").href = lang === "en" ? "../" : `../${lang}.html`;
 if ($("imprint")) $("imprint").href = `../impressum-${lang}.html`;
 

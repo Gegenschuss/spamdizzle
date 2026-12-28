@@ -2,6 +2,7 @@
 // zuerst und fängt ab, was sonst an den Server ginge. Es verlässt den Browser nicht, auch kein Passwort, das jemand versehentlich eintippt.
 
 import { office } from "./answers.js";
+import { installable } from "./install.js";
 import { stylesheet } from "./palette.js";
 import { answer as game } from "./saves.js";
 
@@ -23,7 +24,7 @@ async function go(address) {
   location.replace(address + location.hash);
   await never;
 }
-if (!kept && part === "index" && lang === "en" && serious && liked !== "en") await go(page("index", liked, true));   // die Startseite ist englisch, ab hier geht es in der eigenen Sprache weiter
+if (!kept && !location.search && part === "index" && lang === "en" && serious && liked !== "en") await go(page("index", liked, true));   // die Startseite ist englisch, ab hier geht es in der eigenen Sprache weiter. Wer sie auf Englisch installiert hat, bleibt dabei
 kept ??= {};
 kept.general ??= {};
 if (kept.wish) {   // in den Einstellungen umgeschaltet: Das Programm liefert dann eine andere Seite, hier ist sie eine eigene Datei
@@ -44,9 +45,13 @@ keep();
 
 // --- Die Leiste oben ---
 
-const bar = document.querySelector(".demo");
+const bar = document.querySelector(".demo"), install = bar.querySelector("[data-install]");
+installable(install, install, () => {
+  bar.querySelector("p").hidden = true;
+  bar.querySelector("[data-how]").hidden = false;
+});
 bar.querySelector("[data-look]").addEventListener("click", () => { kept.note = { switched: true }; keep(); });
-bar.querySelector("button").addEventListener("click", () => {
+bar.querySelector("[data-reset]").addEventListener("click", () => {
   try { sessionStorage.removeItem(KEY); } catch { /* war ohnehin leer */ }
   kept = {};
   keep();   // leer, aber da: Sonst ginge es auf der englischen Startseite gleich in die Sprache des Browsers

@@ -3385,18 +3385,18 @@ class WebTest(TempCase):
         self.login()
         build = self.ask("/api/overview")[1]["build"]   # daran merkt eine offene Seite, dass der Filter aktualisiert wurde
         self.assertEqual((len(build), web.Site(self.service).build), (20, build))
-        for serious, picture in ((False, "/symbol.png"), (True, "/symbol-schlicht.png")):
+        for serious in False, True:
             self.assertEqual(self.ask("/api/settings", {"serious": serious})[0].status, 200)
             for page in ("/", "/hilfe"):
                 links = re.findall(r'(?:href|src)="(/[^"#]*)"', self.ask(page)[1].decode())
-                self.assertIn(picture, links)
+                self.assertIn("/symbol.png", links)
                 for link in links:
                     self.assertEqual(self.ask(link)[0].status, 200, link)
                 answer, about = self.ask(next(link for link in links if link.endswith(".webmanifest")))
                 self.assertIn("manifest-src 'self'", answer.getheader("Content-Security-Policy"))
                 for icon in about["icons"]:
                     answer, image = self.ask(icon["src"])
-                    self.assertEqual((icon["src"], answer.getheader("Content-Type"), image[:8]), (picture, "image/png", b"\x89PNG\r\n\x1a\n"))
+                    self.assertEqual((icon["src"], answer.getheader("Content-Type"), image[:8]), ("/symbol.png", "image/png", b"\x89PNG\r\n\x1a\n"))
 
     def test_large_answers_are_packed(self):
         self.login()

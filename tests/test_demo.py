@@ -189,6 +189,20 @@ class AppDemoTest(unittest.TestCase):
             self.assertEqual("Muster &amp;" in text or "Muster &" in text, name.startswith("impressum-"), name)
         self.assertIn('href="../impressum-en.html"', demo.read(os.path.join(self.dir, "game"), "index.html"))
 
+    def test_to_install(self):
+        """Filter und Spiel sind zwei Apps, jede in allen Sprachen dieselbe"""
+        for folder, base, pages in (self.dir, "/spam/", [demo.page_name("index", code, serious) for code in language.LANGUAGES for serious in (True, False)]), (os.path.join(self.dir, "game"), "/spam/game/", ["index.html"]):
+            for page in pages:
+                name, = re.findall(r'rel="manifest" href="([^"]+)"', demo.read(folder, page))
+                about = json.loads(demo.read(folder, name))
+                self.assertEqual((about["id"], about["scope"], about["display"]), (base, "./", "standalone"))
+                self.assertIn(about["start_url"].partition("?")[0], (page, "./"))
+                self.assertEqual({icon["src"] for icon in about["icons"]}, {"symbol.png"})
+        with open(os.path.join(self.dir, "symbol.png"), "rb") as app, open(os.path.join(self.dir, "game", "symbol.png"), "rb") as game:
+            self.assertNotEqual(app.read(), game.read())
+        self.assertEqual(json.loads(demo.read(self.dir, "app-en.webmanifest"))["start_url"], "index.html?lang=en")   # ohne das ginge es in der Sprache des Browsers los
+        self.assertEqual(json.loads(demo.read(os.path.join(self.dir, "game"), "app-en.webmanifest"))["name"], "Tin Frenzy")
+
     def test_without_an_imprint(self):
         plain = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, plain)
