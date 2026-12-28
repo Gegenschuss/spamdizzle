@@ -11,7 +11,7 @@ import time
 import zlib
 from types import SimpleNamespace
 
-from spamdizzle import engine, mascot, palette, service, store, tokenizer, web
+from spamdizzle import engine, mascot, service, store, tokenizer, web
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DAY = 86400
