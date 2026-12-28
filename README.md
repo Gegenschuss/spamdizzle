@@ -6,6 +6,8 @@ A self-learning spam filter for IMAP mailboxes. It runs on your NAS or workstati
 [package for Synology](#synology-package), as a [container](#with-docker) or directly with Python 3.8 or later. It needs no database server and no extra packages.
 It uses about 100 MB of memory, so a Raspberry Pi from model 3 on should do as well, but nobody has tried that yet.
 
+**[Try the demo](https://gegenschuss.github.io/spamdizzle/)**: the web interface with made-up emails, right in your browser, nothing to install.
+
 ![The overview: 109 of 534 emails filtered out, every email a dot placed by its spam score, below it the mail per day](docs/overview.png)
 
 The emails in the pictures are made up.
@@ -260,7 +262,7 @@ On a phone you can add it to the home screen; it then opens like an app.
 Do not make it reachable from the internet: anyone with the password can see the senders and subjects of your mail. For other
 people's mailboxes this can be restricted, see [below](#mailboxes-of-family-and-colleagues).
 
-Too serious? The settings also offer a silly version with spammy games. [Try the demo](https://gegenschuss.github.io/spamdizzle/).
+Too serious? The settings also offer a silly version with spammy games. [Try the games](https://gegenschuss.github.io/spamdizzle/game/).
 
 ## Address book
 
@@ -528,8 +530,8 @@ emails, a German encyclopedia or a novel, it was 64 to 66.
 One process per machine (`spamdizzle/service.py`) runs the mailboxes and the web interface (`spamdizzle/web.py`,
 `spamdizzle/static/`).
 
-`demo/build.py TARGET` builds the game's demo page from the same files; it needs no server. On GitHub,
-`.github/workflows/demo.yml` does this.
+`demo/build.py TARGET` builds both demo pages from the same files; they need no server. The program itself supplies the pages and
+the first answers, after that `demo/app/answers.js` answers in the browser. On GitHub, `.github/workflows/demo.yml` does this.
 
 Everything is written in German, and every German text is the key to its translation in `spamdizzle/static/en.json` and so
 on. Another language needs such a file, the three long pages and an entry in `spamdizzle/language.py`.

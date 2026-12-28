@@ -1,0 +1,287 @@
+{
+"de": {
+  "ham": [
+    ["anna.berger@filmhaus.example", "Rohschnitt Folge 3, bitte bis Freitag", "Drehplan für nächste Woche", "Re: Farbkorrektur", "Angebot Tonmischung"],
+    ["jonas.keller@agentur-west.example", "Re: Angebot Imagefilm", "Kurze Rückfrage zum Vertrag", "Termin am Donnerstag"],
+    ["buchhaltung@lieferant.example", "Rechnung 40-1187", "Zahlungseingang bestätigt"],
+    ["team@projekt.example", "Protokoll vom Dienstag", "Zugang für die Schnittplätze"],
+    ["service@bahnticket.example", "Ihre Buchung: München nach Hamburg", "Ihre Reservierung"],
+    ["noreply@hosting.example", "Ihre monatliche Rechnung", "Wartung am Sonntag ab 3 Uhr"],
+    ["bestellung@buero-bedarf.example", "Ihre Bestellung ist unterwegs", "Bestellbestätigung 40218"],
+    ["praxis@zahnarzt-am-markt.example", "Erinnerung an Ihren Termin"],
+    ["mira.vogt@post.example", "Fotos vom Wochenende", "Kommt ihr am Samstag?"]
+  ],
+  "club": [
+    ["vorstand@ruderclub.example", "Einladung zur Jahresversammlung", "Sommerfest: Wer bringt was mit?"],
+    ["kasse@ruderclub.example", "Beiträge für dieses Jahr", "Quittung für die neuen Ruder"],
+    ["tom.lang@post.example", "Re: Dienstplan Bootshaus", "Schlüssel liegt im Kasten"]
+  ],
+  "news": [
+    ["newsletter@kameraverleih.example", "Neue Objektive im Verleih", "Aktionswochen im Verleih"],
+    ["rundbrief@filmverband.example", "Neues aus dem Verband", "Förderung: Fristen und Formulare"]
+  ],
+  "spam": [
+    ["service@paket-status.example", "Ihr Paket konnte nicht zugestellt werden", "Zollgebühr offen: 1,99 € nachzahlen"],
+    ["promo@gewinn-heute.example", "Ihr Gewinn wartet: 5.000 € sichern!", "Letzte Chance: Bonus läuft heute ab"],
+    ["invest@krypto-plus.example", "Verdoppeln Sie Ihr Kapital in 14 Tagen", "Dieser Trick macht Banken nervös"],
+    ["sicherheit@konto-pruefung.example", "Ihr Konto wurde eingeschränkt", "Bestätigen Sie Ihre Daten innerhalb von 24 Stunden"],
+    ["seo@rank-first.example", "We can bring your website to page one", "Quick question about your website"],
+    ["info@wunderkapseln.example", "Ohne Diät schlank in drei Wochen", "Ärzte sind sprachlos"],
+    ["rechnung@inkasso-zentrale.example", "MAHNUNG: Letzte Frist vor Pfändung", "Offene Forderung, Anhang beachten"],
+    ["nachlass@erbschaft-online.example", "Sie sind als Erbe eingetragen", "Vertraulich: 8,5 Mio. warten auf Sie"]
+  ],
+  "blocked": ["kredit@sofort-geld.example", "Kredit ohne Schufa, sofort ausgezahlt", "Noch heute 10.000 € aufs Konto"],
+  "unsure": [
+    ["kontakt@messe-kontakte.example", "Kurze Frage zu Ihrem Auftritt auf der Messe", "Teilnehmerliste der Fachmesse"],
+    ["vertrieb@led-wand.example", "LED-Wände zu Sonderkonditionen für Agenturen"],
+    ["info@webinar-akademie.example", "Einladung zum Webinar am Donnerstag", "Ihr Platz ist noch frei"],
+    ["hello@design-tools.example", "Your design workflow, simplified"],
+    ["umfrage@studie-digital.example", "Wie zufrieden sind Sie mit Ihrem Büro?"]
+  ],
+  "fresh": [
+    [12, "spam", "studio", "service@paket-status.example", "Ihr Paket konnte nicht zugestellt werden", 0.987],
+    [41, "known", "studio", "anna.berger@filmhaus.example", "Rohschnitt Folge 3, bitte bis Freitag", 0],
+    [96, "twin", "studio", "buchhaltung@1ieferant.example", "Neue Bankverbindung, bitte beachten", 0.62],
+    [152, "unsure", "studio", "vertrieb@led-wand.example", "LED-Wände zu Sonderkonditionen für Agenturen", 0.71],
+    [208, "news", "studio", "newsletter@kameraverleih.example", "Neue Objektive im Verleih", 0.06],
+    [263, "spam", "club", "invest@krypto-plus.example", "Verdoppeln Sie Ihr Kapital in 14 Tagen", 0.999],
+    [327, "ham", "studio", "jonas.keller@agentur-west.example", "Re: Angebot Imagefilm", 0.02],
+    [398, "unsure", "club", "info@webinar-akademie.example", "Einladung zum Webinar am Donnerstag", 0.64],
+    [471, "spam", "studio", "sicherheit@konto-pruefung.example", "Ihr Konto wurde eingeschränkt", 0.994],
+    [545, "ham", "studio", "service@bahnticket.example", "Ihre Buchung: München nach Hamburg", 0.03]
+  ],
+  "doubts": [
+    ["spam", "termine@kulturamt.example", "Drehgenehmigung: Rückfrage zum Antrag"],
+    ["ham", "angebote@druck-billig.example", "Nur heute: 1.000 Flyer fast geschenkt"],
+    ["spam", "newsletter@tontechnik.example", "Workshop: Sprache sauber aufnehmen"]
+  ]
+},
+"en": {
+  "ham": [
+    ["anna.berger@filmhouse.example", "Rough cut of episode 3, please by Friday", "Shooting schedule for next week", "Re: Colour grading", "Quote for the sound mix"],
+    ["jonas.keller@agency-west.example", "Re: Quote for the image film", "Quick question about the contract", "Meeting on Thursday"],
+    ["accounts@supplier.example", "Invoice 40-1187", "Payment received"],
+    ["team@project.example", "Minutes from Tuesday", "Access to the edit suites"],
+    ["service@train-tickets.example", "Your booking: London to Edinburgh", "Your seat reservation"],
+    ["noreply@hosting.example", "Your monthly invoice", "Maintenance on Sunday from 3 am"],
+    ["orders@office-supplies.example", "Your order is on its way", "Order confirmation 40218"],
+    ["reception@market-dental.example", "Reminder of your appointment"],
+    ["mira.vogt@post.example", "Photos from the weekend", "Are you coming on Saturday?"]
+  ],
+  "club": [
+    ["committee@rowing-club.example", "Invitation to the annual meeting", "Summer party: who brings what?"],
+    ["treasurer@rowing-club.example", "Fees for this year", "Receipt for the new oars"],
+    ["tom.lang@post.example", "Re: Boathouse rota", "The key is in the box"]
+  ],
+  "news": [
+    ["newsletter@camera-hire.example", "New lenses for hire", "Special weeks on camera hire"],
+    ["bulletin@film-guild.example", "News from the guild", "Funding: deadlines and forms"]
+  ],
+  "spam": [
+    ["service@parcel-status.example", "Your parcel could not be delivered", "Customs fee outstanding: pay €1.99"],
+    ["promo@win-today.example", "Your prize is waiting: claim €5,000 now!", "Last chance: your bonus expires today"],
+    ["invest@crypto-plus.example", "Double your money in 14 days", "This trick makes banks nervous"],
+    ["security@account-review.example", "Your account has been restricted", "Confirm your details within 24 hours"],
+    ["seo@rank-first.example", "We can bring your website to page one", "Quick question about your website"],
+    ["info@wonder-capsules.example", "Slim in three weeks without a diet", "Doctors are speechless"],
+    ["claims@debt-office.example", "FINAL NOTICE before legal action", "Outstanding claim, see attachment"],
+    ["estate@inheritance-online.example", "You are listed as an heir", "Confidential: 8.5 million are waiting for you"]
+  ],
+  "blocked": ["loans@fast-money.example", "Loan without credit check, paid out today", "€10,000 in your account by tonight"],
+  "unsure": [
+    ["contact@fair-contacts.example", "Quick question about your booth at the fair", "Attendee list of the trade fair"],
+    ["sales@led-wall.example", "LED walls at special rates for agencies"],
+    ["info@webinar-academy.example", "Invitation to Thursday’s webinar", "Your seat is still free"],
+    ["hello@design-tools.example", "Your design workflow, simplified"],
+    ["survey@digital-study.example", "How happy are you with your office?"]
+  ],
+  "fresh": [
+    [12, "spam", "studio", "service@parcel-status.example", "Your parcel could not be delivered", 0.987],
+    [41, "known", "studio", "anna.berger@filmhouse.example", "Rough cut of episode 3, please by Friday", 0],
+    [96, "twin", "studio", "accounts@supp1ier.example", "New bank details, please note", 0.62],
+    [152, "unsure", "studio", "sales@led-wall.example", "LED walls at special rates for agencies", 0.71],
+    [208, "news", "studio", "newsletter@camera-hire.example", "New lenses for hire", 0.06],
+    [263, "spam", "club", "invest@crypto-plus.example", "Double your money in 14 days", 0.999],
+    [327, "ham", "studio", "jonas.keller@agency-west.example", "Re: Quote for the image film", 0.02],
+    [398, "unsure", "club", "info@webinar-academy.example", "Invitation to Thursday’s webinar", 0.64],
+    [471, "spam", "studio", "security@account-review.example", "Your account has been restricted", 0.994],
+    [545, "ham", "studio", "service@train-tickets.example", "Your booking: London to Edinburgh", 0.03]
+  ],
+  "doubts": [
+    ["spam", "permits@city-culture.example", "Filming permit: a question about your application"],
+    ["ham", "offers@cheap-print.example", "Today only: 1,000 flyers for next to nothing"],
+    ["spam", "newsletter@sound-tech.example", "Workshop: recording clean speech"]
+  ]
+},
+"es": {
+  "ham": [
+    ["anna.berger@casa-cine.example", "Primer montaje del episodio 3, por favor antes del viernes", "Plan de rodaje para la próxima semana", "Re: Corrección de color", "Presupuesto de la mezcla de sonido"],
+    ["jonas.keller@agencia-oeste.example", "Re: Presupuesto del vídeo corporativo", "Una duda rápida sobre el contrato", "Reunión del jueves"],
+    ["contabilidad@proveedor.example", "Factura 40-1187", "Pago recibido"],
+    ["equipo@proyecto.example", "Acta del martes", "Acceso a las salas de montaje"],
+    ["servicio@billetes-tren.example", "Su reserva: Madrid a Barcelona", "Su asiento reservado"],
+    ["noreply@hosting.example", "Su factura mensual", "Mantenimiento el domingo a partir de las 3"],
+    ["pedidos@material-oficina.example", "Su pedido está en camino", "Confirmación del pedido 40218"],
+    ["recepcion@dentista-plaza.example", "Recordatorio de su cita"],
+    ["mira.vogt@correo.example", "Fotos del fin de semana", "¿Venís el sábado?"]
+  ],
+  "club": [
+    ["junta@club-remo.example", "Invitación a la asamblea anual", "Fiesta de verano: ¿quién trae qué?"],
+    ["tesoreria@club-remo.example", "Cuotas de este año", "Recibo de los remos nuevos"],
+    ["tom.lang@correo.example", "Re: Turnos del embarcadero", "La llave está en la caja"]
+  ],
+  "news": [
+    ["boletin@alquiler-camaras.example", "Nuevos objetivos en alquiler", "Semanas de ofertas en alquiler"],
+    ["circular@gremio-cine.example", "Novedades del gremio", "Ayudas: plazos y formularios"]
+  ],
+  "spam": [
+    ["servicio@estado-paquete.example", "No se ha podido entregar su paquete", "Tasa de aduana pendiente: pague 1,99 €"],
+    ["promo@gana-hoy.example", "Su premio le espera: ¡consiga 5.000 €!", "Última oportunidad: su bono caduca hoy"],
+    ["invest@cripto-plus.example", "Duplique su dinero en 14 días", "Este truco pone nerviosos a los bancos"],
+    ["seguridad@revision-cuenta.example", "Su cuenta ha sido restringida", "Confirme sus datos en 24 horas"],
+    ["seo@rank-first.example", "We can bring your website to page one", "Quick question about your website"],
+    ["info@capsulas-milagro.example", "Delgado en tres semanas sin dieta", "Los médicos se quedan sin palabras"],
+    ["cobros@central-deudas.example", "ÚLTIMO AVISO antes del embargo", "Deuda pendiente, vea el archivo adjunto"],
+    ["legado@herencia-online.example", "Usted figura como heredero", "Confidencial: 8,5 millones le esperan"]
+  ],
+  "blocked": ["creditos@dinero-ya.example", "Crédito sin aval, pagado al momento", "Hoy mismo 10.000 € en su cuenta"],
+  "unsure": [
+    ["contacto@contactos-feria.example", "Una pregunta rápida sobre su stand en la feria", "Lista de asistentes de la feria"],
+    ["ventas@pared-led.example", "Pantallas LED con condiciones especiales para agencias"],
+    ["info@academia-webinar.example", "Invitación al webinar del jueves", "Su plaza sigue libre"],
+    ["hello@design-tools.example", "Your design workflow, simplified"],
+    ["encuesta@estudio-digital.example", "¿Está satisfecho con su oficina?"]
+  ],
+  "fresh": [
+    [12, "spam", "studio", "servicio@estado-paquete.example", "No se ha podido entregar su paquete", 0.987],
+    [41, "known", "studio", "anna.berger@casa-cine.example", "Primer montaje del episodio 3, por favor antes del viernes", 0],
+    [96, "twin", "studio", "contabilidad@proveeclor.example", "Nueva cuenta bancaria, tome nota", 0.62],
+    [152, "unsure", "studio", "ventas@pared-led.example", "Pantallas LED con condiciones especiales para agencias", 0.71],
+    [208, "news", "studio", "boletin@alquiler-camaras.example", "Nuevos objetivos en alquiler", 0.06],
+    [263, "spam", "club", "invest@cripto-plus.example", "Duplique su dinero en 14 días", 0.999],
+    [327, "ham", "studio", "jonas.keller@agencia-oeste.example", "Re: Presupuesto del vídeo corporativo", 0.02],
+    [398, "unsure", "club", "info@academia-webinar.example", "Invitación al webinar del jueves", 0.64],
+    [471, "spam", "studio", "seguridad@revision-cuenta.example", "Su cuenta ha sido restringida", 0.994],
+    [545, "ham", "studio", "servicio@billetes-tren.example", "Su reserva: Madrid a Barcelona", 0.03]
+  ],
+  "doubts": [
+    ["spam", "permisos@cultura-ciudad.example", "Permiso de rodaje: una duda sobre su solicitud"],
+    ["ham", "ofertas@imprenta-barata.example", "Solo hoy: 1.000 folletos casi regalados"],
+    ["spam", "boletin@tecnica-sonido.example", "Taller: grabar la voz con limpieza"]
+  ]
+},
+"fr": {
+  "ham": [
+    ["anna.berger@maison-film.example", "Premier montage de l’épisode 3, avant vendredi SVP", "Plan de tournage de la semaine prochaine", "Re: Étalonnage", "Devis pour le mixage son"],
+    ["jonas.keller@agence-ouest.example", "Re: Devis pour le film institutionnel", "Petite question sur le contrat", "Rendez-vous de jeudi"],
+    ["compta@fournisseur.example", "Facture 40-1187", "Paiement bien reçu"],
+    ["equipe@projet.example", "Compte rendu de mardi", "Accès aux salles de montage"],
+    ["service@billets-train.example", "Votre réservation : Paris - Lyon", "Votre place assise"],
+    ["noreply@hosting.example", "Votre facture mensuelle", "Maintenance dimanche à partir de 3 h"],
+    ["commandes@fournitures-bureau.example", "Votre commande est en route", "Confirmation de commande 40218"],
+    ["accueil@dentiste-marche.example", "Rappel de votre rendez-vous"],
+    ["mira.vogt@courrier.example", "Photos du week-end", "Vous venez samedi ?"]
+  ],
+  "club": [
+    ["bureau@club-aviron.example", "Invitation à l’assemblée annuelle", "Fête d’été : qui apporte quoi ?"],
+    ["tresorerie@club-aviron.example", "Cotisations de cette année", "Reçu pour les nouvelles rames"],
+    ["tom.lang@courrier.example", "Re: Planning du hangar à bateaux", "La clé est dans la boîte"]
+  ],
+  "news": [
+    ["lettre@location-cameras.example", "Nouveaux objectifs en location", "Semaines promotionnelles en location"],
+    ["bulletin@syndicat-film.example", "Des nouvelles du syndicat", "Aides : délais et formulaires"]
+  ],
+  "spam": [
+    ["service@suivi-colis.example", "Votre colis n’a pas pu être livré", "Frais de douane impayés : réglez 1,99 €"],
+    ["promo@gagnez-vite.example", "Votre gain vous attend : 5 000 € à saisir !", "Dernière chance : votre bonus expire aujourd’hui"],
+    ["invest@crypto-plus.example", "Doublez votre capital en 14 jours", "Cette astuce rend les banques nerveuses"],
+    ["securite@verif-compte.example", "Votre compte a été restreint", "Confirmez vos données sous 24 heures"],
+    ["seo@rank-first.example", "We can bring your website to page one", "Quick question about your website"],
+    ["info@gelules-miracle.example", "Mince en trois semaines sans régime", "Les médecins restent sans voix"],
+    ["recouvrement@centrale-dettes.example", "DERNIER AVIS avant saisie", "Créance impayée, voir pièce jointe"],
+    ["legs@heritage-online.example", "Vous figurez parmi les héritiers", "Confidentiel : 8,5 millions vous attendent"]
+  ],
+  "blocked": ["credit@argent-express.example", "Crédit sans justificatif, versé aussitôt", "10 000 € sur votre compte dès ce soir"],
+  "unsure": [
+    ["contact@contacts-salon.example", "Petite question sur votre stand au salon", "Liste des participants du salon"],
+    ["ventes@mur-led.example", "Murs LED à tarif spécial pour les agences"],
+    ["info@academie-webinaire.example", "Invitation au webinaire de jeudi", "Votre place est encore libre"],
+    ["hello@design-tools.example", "Your design workflow, simplified"],
+    ["enquete@etude-digitale.example", "Êtes-vous satisfait de votre bureau ?"]
+  ],
+  "fresh": [
+    [12, "spam", "studio", "service@suivi-colis.example", "Votre colis n’a pas pu être livré", 0.987],
+    [41, "known", "studio", "anna.berger@maison-film.example", "Premier montage de l’épisode 3, avant vendredi SVP", 0],
+    [96, "twin", "studio", "compta@foumisseur.example", "Nouvelles coordonnées bancaires, merci de noter", 0.62],
+    [152, "unsure", "studio", "ventes@mur-led.example", "Murs LED à tarif spécial pour les agences", 0.71],
+    [208, "news", "studio", "lettre@location-cameras.example", "Nouveaux objectifs en location", 0.06],
+    [263, "spam", "club", "invest@crypto-plus.example", "Doublez votre capital en 14 jours", 0.999],
+    [327, "ham", "studio", "jonas.keller@agence-ouest.example", "Re: Devis pour le film institutionnel", 0.02],
+    [398, "unsure", "club", "info@academie-webinaire.example", "Invitation au webinaire de jeudi", 0.64],
+    [471, "spam", "studio", "securite@verif-compte.example", "Votre compte a été restreint", 0.994],
+    [545, "ham", "studio", "service@billets-train.example", "Votre réservation : Paris - Lyon", 0.03]
+  ],
+  "doubts": [
+    ["spam", "autorisations@culture-ville.example", "Autorisation de tournage : une question sur votre dossier"],
+    ["ham", "offres@impression-pas-chere.example", "Aujourd’hui seulement : 1 000 flyers presque offerts"],
+    ["spam", "lettre@technique-son.example", "Atelier : enregistrer une voix propre"]
+  ]
+},
+"pt": {
+  "ham": [
+    ["anna.berger@casa-filme.example", "Primeiro corte do episódio 3, por favor até sexta", "Plano de filmagem da próxima semana", "Re: Correção de cor", "Orçamento da mixagem de som"],
+    ["jonas.keller@agencia-oeste.example", "Re: Orçamento do vídeo institucional", "Uma dúvida rápida sobre o contrato", "Reunião de quinta-feira"],
+    ["financeiro@fornecedor.example", "Fatura 40-1187", "Pagamento recebido"],
+    ["equipe@projeto.example", "Ata de terça-feira", "Acesso às ilhas de edição"],
+    ["servico@passagens-trem.example", "Sua reserva: São Paulo a Campinas", "Seu assento reservado"],
+    ["noreply@hosting.example", "Sua fatura mensal", "Manutenção no domingo a partir das 3h"],
+    ["pedidos@material-escritorio.example", "Seu pedido está a caminho", "Confirmação do pedido 40218"],
+    ["recepcao@dentista-praca.example", "Lembrete da sua consulta"],
+    ["mira.vogt@correio.example", "Fotos do fim de semana", "Vocês vêm no sábado?"]
+  ],
+  "club": [
+    ["diretoria@clube-remo.example", "Convite para a assembleia anual", "Festa de verão: quem leva o quê?"],
+    ["tesouraria@clube-remo.example", "Mensalidades deste ano", "Recibo dos remos novos"],
+    ["tom.lang@correio.example", "Re: Escala da garagem de barcos", "A chave está na caixa"]
+  ],
+  "news": [
+    ["boletim@aluguel-cameras.example", "Novas lentes para alugar", "Semanas de ofertas no aluguel"],
+    ["circular@associacao-cinema.example", "Novidades da associação", "Incentivos: prazos e formulários"]
+  ],
+  "spam": [
+    ["servico@status-pacote.example", "Não foi possível entregar seu pacote", "Taxa alfandegária pendente: pague € 1,99"],
+    ["promo@ganhe-hoje.example", "Seu prêmio está esperando: garanta € 5.000!", "Última chance: seu bônus vence hoje"],
+    ["invest@cripto-plus.example", "Dobre seu dinheiro em 14 dias", "Este truque deixa os bancos nervosos"],
+    ["seguranca@revisao-conta.example", "Sua conta foi restringida", "Confirme seus dados em 24 horas"],
+    ["seo@rank-first.example", "We can bring your website to page one", "Quick question about your website"],
+    ["info@capsulas-milagre.example", "Magro em três semanas sem dieta", "Os médicos ficam sem palavras"],
+    ["cobranca@central-dividas.example", "ÚLTIMO AVISO antes da penhora", "Dívida em aberto, veja o anexo"],
+    ["espolio@heranca-online.example", "Você consta como herdeiro", "Confidencial: 8,5 milhões esperam por você"]
+  ],
+  "blocked": ["credito@dinheiro-ja.example", "Crédito sem consulta, pago na hora", "€ 10.000 na sua conta ainda hoje"],
+  "unsure": [
+    ["contato@contatos-feira.example", "Uma pergunta rápida sobre seu estande na feira", "Lista de participantes da feira"],
+    ["vendas@painel-led.example", "Painéis de LED com condições especiais para agências"],
+    ["info@academia-webinar.example", "Convite para o webinar de quinta-feira", "Sua vaga ainda está livre"],
+    ["hello@design-tools.example", "Your design workflow, simplified"],
+    ["pesquisa@estudo-digital.example", "Você está satisfeito com seu escritório?"]
+  ],
+  "fresh": [
+    [12, "spam", "studio", "servico@status-pacote.example", "Não foi possível entregar seu pacote", 0.987],
+    [41, "known", "studio", "anna.berger@casa-filme.example", "Primeiro corte do episódio 3, por favor até sexta", 0],
+    [96, "twin", "studio", "financeiro@fornececlor.example", "Nova conta bancária, favor anotar", 0.62],
+    [152, "unsure", "studio", "vendas@painel-led.example", "Painéis de LED com condições especiais para agências", 0.71],
+    [208, "news", "studio", "boletim@aluguel-cameras.example", "Novas lentes para alugar", 0.06],
+    [263, "spam", "club", "invest@cripto-plus.example", "Dobre seu dinheiro em 14 dias", 0.999],
+    [327, "ham", "studio", "jonas.keller@agencia-oeste.example", "Re: Orçamento do vídeo institucional", 0.02],
+    [398, "unsure", "club", "info@academia-webinar.example", "Convite para o webinar de quinta-feira", 0.64],
+    [471, "spam", "studio", "seguranca@revisao-conta.example", "Sua conta foi restringida", 0.994],
+    [545, "ham", "studio", "servico@passagens-trem.example", "Sua reserva: São Paulo a Campinas", 0.03]
+  ],
+  "doubts": [
+    ["spam", "licencas@cultura-cidade.example", "Autorização de filmagem: uma dúvida sobre seu pedido"],
+    ["ham", "ofertas@grafica-barata.example", "Só hoje: 1.000 panfletos quase de graça"],
+    ["spam", "boletim@tecnica-som.example", "Oficina: gravar a voz com clareza"]
+  ]
+}
+}

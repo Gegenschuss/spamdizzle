@@ -1,0 +1,46 @@
+{
+"en": {
+"Erfundene Mails, nichts verlässt deinen Browser. Änderungen gelten, bis du den Tab schließt.": "Made-up emails, and nothing leaves your browser. Changes last until you close the tab.",
+"Alberne Fassung": "Silly version",
+"Schlichte Fassung": "Plain version",
+"Zurücksetzen": "Reset",
+"Die Demo braucht JavaScript.": "The demo needs JavaScript.",
+"Das geht in der Demo nicht, dahinter steckt hier kein echter Filter.": "The demo can’t do that: there is no real filter behind it.",
+"„{0}“ ist keine Adresse oder Domain.": "“{0}” is not an address or domain.",
+"Diese Seite gehört zum Programm und beschreibt den Filter, nicht die Demo.": "This page is part of the program and describes the filter, not the demo.",
+"Ein lernender Spamfilter für IMAP-Postfächer, zum Ausprobieren mit erfundenen Mails.": "A self-learning spam filter for IMAP mailboxes, to try out with made-up emails."
+},
+"es": {
+"Erfundene Mails, nichts verlässt deinen Browser. Änderungen gelten, bis du den Tab schließt.": "Correos inventados y nada sale de tu navegador. Los cambios valen hasta cerrar la pestaña.",
+"Alberne Fassung": "Versión gamberra",
+"Schlichte Fassung": "Versión sobria",
+"Zurücksetzen": "Restablecer",
+"Die Demo braucht JavaScript.": "La demo necesita JavaScript.",
+"Das geht in der Demo nicht, dahinter steckt hier kein echter Filter.": "La demo no puede hacerlo: detrás no hay ningún filtro de verdad.",
+"„{0}“ ist keine Adresse oder Domain.": "«{0}» no es una dirección ni un dominio.",
+"Diese Seite gehört zum Programm und beschreibt den Filter, nicht die Demo.": "Esta página forma parte del programa y describe el filtro, no la demo.",
+"Ein lernender Spamfilter für IMAP-Postfächer, zum Ausprobieren mit erfundenen Mails.": "Un filtro de spam que aprende, para buzones IMAP. Pruébalo con correos inventados."
+},
+"fr": {
+"Erfundene Mails, nichts verlässt deinen Browser. Änderungen gelten, bis du den Tab schließt.": "Mails inventés, rien ne quitte ton navigateur. Les changements durent jusqu’à la fermeture de l’onglet.",
+"Alberne Fassung": "Version loufoque",
+"Schlichte Fassung": "Version sobre",
+"Zurücksetzen": "Réinitialiser",
+"Die Demo braucht JavaScript.": "La démo a besoin de JavaScript.",
+"Das geht in der Demo nicht, dahinter steckt hier kein echter Filter.": "La démo ne sait pas le faire : il n’y a pas de vrai filtre derrière.",
+"„{0}“ ist keine Adresse oder Domain.": "« {0} » n’est ni une adresse ni un domaine.",
+"Diese Seite gehört zum Programm und beschreibt den Filter, nicht die Demo.": "Cette page fait partie du programme et décrit le filtre, pas la démo.",
+"Ein lernender Spamfilter für IMAP-Postfächer, zum Ausprobieren mit erfundenen Mails.": "Un filtre antispam qui apprend, pour les boîtes IMAP, à essayer avec des mails inventés."
+},
+"pt": {
+"Erfundene Mails, nichts verlässt deinen Browser. Änderungen gelten, bis du den Tab schließt.": "E-mails inventados, e nada sai do seu navegador. As mudanças valem até fechar a aba.",
+"Alberne Fassung": "Versão engraçadinha",
+"Schlichte Fassung": "Versão sóbria",
+"Zurücksetzen": "Restaurar",
+"Die Demo braucht JavaScript.": "A demo precisa de JavaScript.",
+"Das geht in der Demo nicht, dahinter steckt hier kein echter Filter.": "A demo não consegue fazer isso: não há um filtro de verdade por trás.",
+"„{0}“ ist keine Adresse oder Domain.": "“{0}” não é um endereço nem um domínio.",
+"Diese Seite gehört zum Programm und beschreibt den Filter, nicht die Demo.": "Esta página faz parte do programa e descreve o filtro, não a demo.",
+"Ein lernender Spamfilter für IMAP-Postfächer, zum Ausprobieren mit erfundenen Mails.": "Um filtro de spam que aprende, para caixas IMAP. Experimente com e-mails inventados."
+}
+}

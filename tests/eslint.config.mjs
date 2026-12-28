@@ -1,7 +1,7 @@
 // Nur Regeln, hinter denen echte Fehler stecken. Braucht außer eslint nichts.
 const names = `AbortController AbortSignal AudioContext Blob CustomEvent DOMParser Event EventTarget FormData Image IntersectionObserver Intl Path2D URL URLSearchParams Response addEventListener cancelAnimationFrame
   clearInterval clearTimeout devicePixelRatio dispatchEvent console document fetch getComputedStyle history innerHeight innerWidth location matchMedia performance removeEventListener
-  requestAnimationFrame btoa crypto localStorage navigator scrollTo setInterval setTimeout window`;
+  requestAnimationFrame btoa crypto CSSStyleSheet MutationObserver NodeFilter sessionStorage structuredClone localStorage navigator scrollTo setInterval setTimeout window`;
 const rules = `array-callback-return constructor-super eqeqeq for-direction getter-return no-async-promise-executor no-class-assign no-compare-neg-zero no-cond-assign
   no-const-assign no-constant-binary-expression no-constant-condition no-debugger no-dupe-args no-dupe-class-members no-dupe-else-if no-dupe-keys no-duplicate-case
   no-empty-pattern no-eval no-ex-assign no-fallthrough no-func-assign no-global-assign no-implied-eval no-import-assign no-loss-of-precision no-new-func

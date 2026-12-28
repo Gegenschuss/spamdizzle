@@ -1,0 +1,14 @@
+/* Nur, was die Demo der Oberfläche hinzufügt oder wegnimmt. Alles andere kommt aus dem Programm. */
+.demo { background: #12151d; color: #fff; font-size: 15px; line-height: 1.35; }
+.demo .wrap { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; padding-top: 9px; padding-bottom: 9px; }
+.demo p { flex: 1 1 400px; max-width: none; margin: 0; color: #d6dae4; }
+.demo strong { margin-right: 6px; color: #fff; }
+.demo :is(a, button) { padding: 3px 0; border: 0; background: none; color: #fff; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.demo nav { display: flex; gap: 4px; }
+.demo nav a { padding: 3px 6px; border-radius: 4px; text-decoration: none; color: #d6dae4; }
+.demo nav a:hover { text-decoration: underline; }
+.demo nav [aria-current] { background: #fff; color: #12151d; }
+.demo :focus-visible { outline-color: #fff; }
+.foot span { max-width: 62ch; }
+#secret, #logout { display: none; }   /* hier gibt es keine Anmeldung */
+@media (max-width: 600px) { .demo { font-size: 14px; } .demo p { flex-basis: 100%; } .demo .wrap { gap: 2px 14px; } .demo button { display: none; } .demo nav a { padding: 3px 5px; } }   /* Tab schließen setzt auch zurück */

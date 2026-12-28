@@ -2,6 +2,16 @@
 
 Deutsch zuerst, English below.
 
+## Noch nicht veröffentlicht / Unreleased
+
+- **Einstellungen:** Unter den Reglern steht wieder, wie viele Mails der letzten 30 Tage mit der neuen Schwelle anders eingeordnet
+  worden wären. Seit Version 1.0 fehlte die Zahl.
+- **Demo:** Die Weboberfläche lässt sich mit erfundenen Mails im Browser ausprobieren, das Spiel hat dort eine eigene Seite.
+
+- **Settings:** the sliders show again how many emails of the last 30 days the new threshold would have sorted differently.
+  This had been missing since version 1.0.
+- **Demo:** the web interface can be tried out in the browser with made-up emails, and the game has its own page there.
+
 ## 1.2.1 (2026-12-28)
 
 - **Paket für Synology:** DSM 7 installiert den Filter jetzt über das Paket-Zentrum, mit eigenem Symbol im Hauptmenü. Kommandozeile und

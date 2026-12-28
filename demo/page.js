@@ -11,6 +11,7 @@ for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(n
 for (const name of ["title", "aria-label"]) for (const node of document.querySelectorAll(`[${name}]`)) node.setAttribute(name, t(node.getAttribute(name)));
 document.title = t("Dosenrausch");
 $("nav").querySelector(`[lang="${lang}"]`).setAttribute("aria-current", "page");
+$("filter").href = lang === "en" ? "../" : `../${lang}.html`;
 
 let hat = 0;
 try { hat = Math.max(0, HATS.indexOf(localStorage.getItem("dosenrausch-hut") || "")); } catch { /* dann eben ohne */ }

@@ -6,6 +6,8 @@ Lernender Spamfilter für IMAP-Postfächer. Er läuft auf dem NAS oder der Works
 Mailserver: als [Paket für Synology](#synology-paket), als [Container](#mit-docker) oder direkt mit Python ab 3.8. Einen Datenbankserver oder Zusatzpakete braucht er nicht.
 Er belegt rund 100 MB Arbeitsspeicher, da sollte auch ein Raspberry Pi ab Modell 3 reichen. Ausprobiert ist das noch nicht.
 
+**[Demo ausprobieren](https://gegenschuss.github.io/spamdizzle/de.html)**: die Weboberfläche mit erfundenen Mails, direkt im Browser, ohne Installation.
+
 ![Die Übersicht: 109 von 534 Mails aussortiert, jede Mail ein Punkt nach ihrem Spamwert, darunter die Post pro Tag](docs/uebersicht.png)
 
 Die Mails auf den Bildern sind erfunden.
@@ -261,7 +263,7 @@ Auf dem Handy lässt sie sich auf den Startbildschirm legen und öffnet sich dan
 Nicht aus dem Internet erreichbar machen: Wer das Passwort hat, sieht Absender und Betreff deiner Post. Für Postfächer
 von anderen lässt sich das einschränken, siehe [unten](#postfächer-von-familie-und-kollegen).
 
-Zu ernst? In den Einstellungen lässt sich eine alberne Fassung mit spammigen Spielen einschalten. [Hier geht es zur Demo](https://gegenschuss.github.io/spamdizzle/).
+Zu ernst? In den Einstellungen lässt sich eine alberne Fassung mit spammigen Spielen einschalten. [Hier geht es zu den Spielen](https://gegenschuss.github.io/spamdizzle/game/?lang=de).
 
 ## Adressbuch
 
@@ -536,8 +538,9 @@ oder einem Roman, waren es 64 bis 66.
 Ein Prozess je Maschine (`spamdizzle/service.py`) betreibt die Postfächer und die Weboberfläche (`spamdizzle/web.py`,
 `spamdizzle/static/`).
 
-`demo/build.py ZIEL` stellt aus denselben Dateien die Demoseite des Spiels zusammen, die ohne Server auskommt.
-Auf GitHub erledigt das `.github/workflows/demo.yml`.
+`demo/build.py ZIEL` stellt aus denselben Dateien beide Demoseiten zusammen, die ohne Server auskommen. Die Seiten und die
+ersten Antworten liefert das Programm selbst, danach antwortet im Browser `demo/app/answers.js`. Auf GitHub erledigt das
+`.github/workflows/demo.yml`.
 
 Geschrieben ist alles auf Deutsch, und jeder deutsche Text ist der Schlüssel für seine Übersetzung in
 `spamdizzle/static/en.json` und so weiter. Eine weitere Sprache braucht eine solche Datei, die drei langen Seiten und einen

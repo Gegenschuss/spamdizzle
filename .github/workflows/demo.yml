@@ -1,10 +1,10 @@
-# Stellt das Spiel als Demoseite auf GitHub Pages. Vorher einmal einschalten: Settings > Pages > Source: GitHub Actions.
+# Stellt die Demoseiten auf GitHub Pages: die Oberfläche mit erfundenen Mails, und unter /game/ das Spiel. Vorher einmal einschalten: Settings > Pages > Source: GitHub Actions.
 # Wer ein Impressum braucht, legt unter Settings > Variables die Variable IMPRINT mit dessen Adresse an.
 name: Demo
 on:
   push:
     branches: [main]
-    paths: [demo/**, spamdizzle/static/**, docs/tin-frenzy.png, .github/workflows/demo.yml]
+    paths: [demo/**, spamdizzle/**, docs/overview.png, docs/tin-frenzy.png, .github/workflows/demo.yml]
   workflow_dispatch:
 
 permissions: {}
