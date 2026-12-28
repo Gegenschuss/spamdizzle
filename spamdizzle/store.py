@@ -855,8 +855,8 @@ class Store:
         return dict(zip(names, rows[0]), clues=json.loads(rows[0][11])) if rows else None
 
     def outcomes(self, days=30):
-        """[(id, score, label, truth, action, ts, account, sender)] der letzten Tage, älteste zuerst"""
-        return self._rows("SELECT id, score, label, truth, action, ts, account, sender"
+        """[(id, score, label, truth, action, ts, account, sender, reason)] der letzten Tage, älteste zuerst"""
+        return self._rows("SELECT id, score, label, truth, action, ts, account, sender, reason"
                           + self._MAILS + "WHERE ts>? ORDER BY id",
                           (time.time() - days * 86400,))
 

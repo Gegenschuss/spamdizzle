@@ -433,13 +433,13 @@ class Site:
         }
 
     def dots(self, who=""):
-        """Je Mail nur, was die Übersicht zum Zeichnen und Zählen braucht. dry: im Probelauf beurteilt, hidden: gehört
-        jemand anderem"""
+        """Je Mail nur, was die Übersicht zum Zeichnen und Zählen braucht. dry: im Probelauf beurteilt, learned: nach dem
+        Wert und nicht nach einer Liste, daran rechnen die Regler in den Einstellungen vor. hidden: gehört jemand anderem"""
         hidden = self._hidden(who)
         return [{"id": id_, "score": round(score, 4), "label": label, "truth": truth, "ts": int(ts), "account": account,
-                 "dry": action == "Probelauf", "moved": label == "spam" and action in DONE, "hidden": account in hidden,
+                 "dry": action == "Probelauf", "moved": label == "spam" and action in DONE, "learned": reason == "gelernt", "hidden": account in hidden,
                  "from": tokenizer.base_domain(tokenizer.domain_of(sender)) if "spam" in (label, truth) and account not in hidden else ""}
-                for id_, score, label, truth, action, ts, account, sender in self.store.outcomes(DAYS) if who in ("", account)]
+                for id_, score, label, truth, action, ts, account, sender, reason in self.store.outcomes(DAYS) if who in ("", account)]
 
     def mails(self, query, who=""):
         kind, before = query.get("kind", "all"), query.get("before", "")
