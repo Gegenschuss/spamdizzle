@@ -6,9 +6,9 @@ Lernender Spamfilter für IMAP-Postfächer. Er läuft auf dem NAS oder der Works
 Mailserver, und braucht nur Python ab 3.8: kein Docker, kein Datenbankserver, keine Zusatzpakete.
 Er belegt rund 100 MB Arbeitsspeicher, da sollte auch ein Raspberry Pi ab Modell 3 reichen. Ausprobiert ist das noch nicht.
 
-| Mit Dieter | Schlicht |
+| Schlicht (voreingestellt) | Mit Dieter (`--morespam`) |
 |---|---|
-| ![Übersicht mit Dieter, der Dose: 109 von 534 Mails verputzt, darunter jede Mail als Symbol nach ihrem Spamwert](docs/uebersicht.png) | ![Dieselbe Übersicht in der schlichten Fassung](docs/uebersicht-schlicht.png) |
+| ![Die Übersicht in der schlichten Fassung](docs/uebersicht-schlicht.png) | ![Dieselbe Übersicht mit Dieter, der Dose: 109 von 534 Mails verputzt, darunter jede Mail als Symbol nach ihrem Spamwert](docs/uebersicht.png) |
 
 Beide Fassungen können dasselbe, umgeschaltet wird in den Einstellungen. Die Mails auf den Bildern sind erfunden.
 Das eingebaute Spiel gibt es auch [ohne Installation im Browser](https://gegenschuss.github.io/spamdizzle/).
@@ -99,7 +99,7 @@ Auf jeder Maschine, als normaler Nutzer (nicht root):
    ```sh
    git clone https://github.com/Gegenschuss/spamdizzle.git
    cd spamdizzle
-   deploy/install.sh              # --serious: schlichte Oberfläche, --lang en: Sprache festlegen
+   deploy/install.sh              # --morespam: bunt, mit Dieter und Spiel, --lang en: Sprache festlegen
    ```
 2. Den Filter starten:
    - **Workstation:** `systemctl --user enable --now spamdizzle`, dazu `loginctl enable-linger`,
@@ -115,8 +115,8 @@ Auf jeder Maschine, als normaler Nutzer (nicht root):
    eigenen Rechner aus `http://NAS:8377/`. Im Heimnetz ruf auf dem NAS `~/.local/bin/spamdizzle listen 192.168.1.20` auf, mit
    dessen Adresse, dann `http://192.168.1.20:8377/`. Mehr dazu unter [Weboberfläche](#weboberfläche).
 4. Ein paar Tage im Probelauf zusehen. Dabei ändert er am Postfach nichts, und die Übersicht zeigt, was er aussortiert
-   hätte. Passt das, oben rechts von „Nur schnuppern" auf „Fressen" stellen (im Serious Mode von „Probelauf" auf
-   „Aktiv"). Was er bis dahin an Spam gefunden hat und noch ungelesen ist, räumt er dabei gleich mit weg.
+   hätte. Passt das, oben rechts von „Probelauf" auf „Aktiv" stellen (mit Dieter von „Nur schnuppern" auf
+   „Fressen"). Was er bis dahin an Spam gefunden hat und noch ungelesen ist, räumt er dabei gleich mit weg.
 
 Ohne Browser geht es genauso: `~/.config/spamdizzle/config.ini` bearbeiten, dann `check`, `learn` und `evaluate`
 aufrufen, die am Postfach nichts ändern. Nach dem Probelauf `active = yes` setzen.
@@ -154,9 +154,9 @@ Konfiguration heraus.
 
 ## Weboberfläche
 
-Hier wohnt Dieter, die Dose: frisst Spam, kommentiert die Lage und verträgt Anstupsen. Was der Filter wirklich getan hat,
-steht immer in schlichten Worten daneben. Wem das zu bunt ist: Der **Serious Mode** zeigt dieselbe Oberfläche ohne Dose
-und ohne Witze. Einschalten lässt er sich in den Einstellungen, oder gleich beim Installieren: `deploy/install.sh --serious`.
+Voreingestellt ist der **Serious Mode**: schlicht und ohne Witze. Wem das zu ernst ist, der holt Dieter dazu, die Dose. Dieter
+frisst Spam, kommentiert die Lage und verträgt Anstupsen. Was der Filter wirklich getan hat, steht auch dann in schlichten Worten
+daneben. Umschalten geht jederzeit in den Einstellungen oder gleich beim Installieren mit `deploy/install.sh --morespam`.
 
 ![Die Umkleide: Dieter mit Zylinder und Umhang vor dem Spiegel, daneben das Hutregal, was noch nicht verdient ist, mit Schloss](docs/umkleide.png)
 
@@ -164,8 +164,8 @@ und ohne Witze. Einschalten lässt er sich in den Einstellungen, oder gleich bei
   pro Tag, Zustand der Postfächer und woher der Spam kommt.
 - **Mails:** Liste und Suche, dazu in Worten, was den Ausschlag gab. „Spam" und „Erwünscht" verschieben die Mail im
   Postfach, und beide Maschinen lernen daraus. Schneller geht es mit Pfeiltasten, `S` und `E`. Passt eine gelernte Mail
-  nicht zu ihrer Sorte, fragt der Filter unter „Magengrummeln" (schlicht: „Zweifel") nach. So findet sich, was der
-  Anbieter oder ein früherer Filter falsch einsortiert hat. Die „Riechprobe" (schlicht: „Mail prüfen") beurteilt eine
+  nicht zu ihrer Sorte, fragt der Filter unter „Zweifel" (mit Dieter: „Magengrummeln") nach. So findet sich, was der
+  Anbieter oder ein früherer Filter falsch einsortiert hat. „Mail prüfen" (mit Dieter: „Riechprobe") beurteilt eine
   einzelne eingeworfene Mail, ohne sie zu behalten.
 - **Postfächer:** hinzufügen, prüfen, ändern, umbenennen, entfernen. Mit dem Schalter bleibt ein einzelnes im Probelauf. Auf Wunsch
   liegt dort montags ab sieben ein Wochenbericht im Posteingang, sofern dort wirklich gefiltert wird: Zahlen und die
@@ -201,7 +201,7 @@ von anderen lässt sich das einschränken, siehe [unten](#postfächer-von-famili
 
 ### Umkleide, Medaillen und Dosenrausch
 
-Beim ersten Start entscheidet das Los, wie die Dose heißt, für jeden Zugang eigens: Klaus, Helga, Rainer, wer eben gerade
+Das alles gibt es nur mit Dieter, also nicht im Serious Mode. Beim ersten Start entscheidet das Los, wie die Dose heißt, für jeden Zugang eigens: Klaus, Helga, Rainer, wer eben gerade
 frei ist. In der **Umkleide** änderst du alles, vom Namen bis zu den Socken: Klaus mit Federboa, Helga mit Vollbart. Eigene
 Kostüme lassen sich aufheben und als kurzer Text weitergeben, und im Fotostudio wird ein Bild daraus (PNG bis 2048 Pixel
 oder SVG), etwa als Avatar.

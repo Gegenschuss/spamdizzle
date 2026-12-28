@@ -115,7 +115,7 @@ class Web:
     listen: str = "127.0.0.1"
     port: int = 8377
     password: str = ""
-    serious: bool = False
+    serious: bool = True   # no: mit Dieter, der Dose
     game: bool = True
     theme: str = "auto"
     color: str = ""

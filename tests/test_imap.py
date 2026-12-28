@@ -2158,6 +2158,7 @@ class ReportTest(ImapCase):
     def test_one_a_week(self):
         (a, box_a), (b, box_b) = self.machine("a"), self.machine("b")
         mascot.save(a.store, {"name": "Klaus", "on": {}, "looks": []})
+        a.cfg.web.serious = b.cfg.web.serious = False
         for worker, box in ((a, box_a), (b, box_b), (a, box_a), (b, box_b)):
             worker.report(box)
             self.assertEqual(len(self.reports()), 1)
@@ -2888,7 +2889,7 @@ class ServiceTest(ImapCase):
         account = "[account:büro]\nhost = localhost\nport = %d\nuser = %s2\npassword = geheim\nca_file = %s\n"
         one = self.one(account % (1, self.user, self.server.ca))
         mascot.save(one.store, {"name": "Dieter", "on": {}, "looks": []})
-        one.edit({"filter": {"alert": "t"}})
+        one.edit({"filter": {"alert": "t"}, "web": {"serious": "no"}})
 
         def titles():
             self.me.select("INBOX")

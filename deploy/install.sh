@@ -1,7 +1,8 @@
 #!/bin/sh
 # Installiert oder aktualisiert den Spamfilter für den aktuellen Nutzer (ohne root).
-# Aufruf: deploy/install.sh [--serious] [--lang de|en|es|fr|pt]
-#   --serious: schlichte Oberfläche ohne Dieter, die Dose    --lang: Sprache festlegen, sonst entscheiden Terminal und Browser
+# Aufruf: deploy/install.sh [--morespam|--serious] [--lang de|en|es|fr|pt]
+#   --morespam: bunte Oberfläche mit Dieter, der Dose, Witzen und Spiel    --serious: zurück zur schlichten, die sonst voreingestellt ist
+#   --lang: Sprache festlegen, sonst entscheiden Terminal und Browser
 # Workstation: richtet einen systemd-Nutzerdienst ein.  Synology: zeigt die Aufgabe für den Aufgabenplaner.
 set -eu
 
@@ -13,12 +14,13 @@ case $locale in
 esac
 say() { if [ "$german" ]; then echo "$1"; else echo "$2"; fi; }
 
-usage() { say "Aufruf: deploy/install.sh [--serious] [--lang de|en|es|fr|pt]" "Usage: deploy/install.sh [--serious] [--lang de|en|es|fr|pt]" >&2; exit 2; }
+usage() { say "Aufruf: deploy/install.sh [--morespam|--serious] [--lang de|en|es|fr|pt]" "Usage: deploy/install.sh [--morespam|--serious] [--lang de|en|es|fr|pt]" >&2; exit 2; }
 
 serious='' lang=''
 while [ $# -gt 0 ]; do
   case $1 in
-    --serious) serious=1 ;;
+    --morespam) serious=no ;;
+    --serious) serious=yes ;;
     --lang)
       shift
       case ${1:-} in
@@ -71,7 +73,7 @@ fi
 chmod 700 "$(dirname "$config")"
 chmod 600 "$config"
 [ -z "$serious$lang" ] || PYTHONPATH="$app" python3 -B -c 'import sys; from spamdizzle import config
-config.edit(sys.argv[1], {"web": {key: value for key, value in (("serious", sys.argv[2] and "yes"), ("language", sys.argv[3])) if value}})' "$config" "$serious" "$lang"
+config.edit(sys.argv[1], {"web": {key: value for key, value in (("serious", sys.argv[2]), ("language", sys.argv[3])) if value}})' "$config" "$serious" "$lang"
 # Manche Laufwerke führen keine Programme aus, dann springt Python ein.
 quoted() { case $1 in *[!A-Za-z0-9/._-]*) echo "'$1'" ;; *) echo "$1" ;; esac; }
 run=$(quoted "$bin")

@@ -63,7 +63,7 @@ function drawSettings() {
     drawAlert(g),
     el("section", { className: "group" }, el("h2", { tabIndex: -1, textContent: t("Aussehen") }),
       el("label", { className: "line" }, el("input", { type: "checkbox", name: "serious", checked: g.serious }), el("span", { textContent: t("Serious Mode") }),
-        el("small", { textContent: tone("Ohne Dieter, ohne Witze, ohne Schinken. Für Vorgesetzte und Bildschirmfotos.", "Schlichte Oberfläche. Ausgeschaltet kommen das Maskottchen und die Witze zurück.") })),
+        el("small", { textContent: tone("Ohne Dieter, ohne Witze, ohne Schinken. Für Vorgesetzte und Bildschirmfotos.", "Schlichte Oberfläche. Ausgeschaltet wird es bunt: mit Maskottchen, Witzen, Medaillen und einem Spiel.") })),
       serious ? null : el("p", { className: "help" }, t("Neue Frisur, neuer Hut?"), " ", el("a", { href: "#umkleide", textContent: t("Dieter umziehen") })),
       serious ? null : el("label", { className: "line" }, el("input", { type: "checkbox", name: "game", checked: g.game }), el("span", { textContent: t("Dosenrausch, das Spiel im Bauch") }),
         el("small", { textContent: t("Ausgeschaltet hängt kein Schild mehr an der Dose, und niemand wird verschluckt. Spielstände bleiben gespeichert.") })),

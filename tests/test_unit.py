@@ -2271,6 +2271,7 @@ class InstallTest(TempCase):
         path, app = os.path.join(home, ".config/spamdizzle/config.ini"), os.path.join(home, ".local/share/spamdizzle")
         password = re.search(r"Passwort: +(\S+)", out).group(1)
         self.assertEqual((config.load(path).web.password, config.load(path).web.language, os.stat(path).st_mode & 0o777), (password, "auto", 0o600))
+        self.assertTrue(config.load(path).web.serious)   # schlicht ist voreingestellt
         self.assertEqual(os.stat(os.path.dirname(path)).st_mode & 0o777, 0o700)
         self.assertIn("systemctl --user enable --now spamdizzle", out)
         self.assertIn("in den PATH", out)
@@ -2282,8 +2283,11 @@ class InstallTest(TempCase):
         self.assertGreaterEqual(len(password), 12)
         with open(os.path.join(app, "spamdizzle", "alt.py"), "w", encoding="utf-8"):
             pass
-        out = self.install("--serious", "--lang", "en")[1]
-        self.assertEqual((config.load(path).web.password, config.load(path).web.serious, config.load(path).web.language), (password, True, "en"))
+        for options, serious in ((("--morespam",), False), ((), False), (("--serious",), True), (("--morespam",), False)):   # ohne Angabe bleibt es, wie es war
+            self.install(*options)
+            self.assertEqual(config.load(path).web.serious, serious, options)
+        out = self.install("--lang", "en")[1]
+        self.assertEqual((config.load(path).web.password, config.load(path).web.serious, config.load(path).web.language), (password, False, "en"))
         self.assertFalse(os.path.exists(os.path.join(app, "spamdizzle", "alt.py")))   # vom vorigen Stand bleibt nichts
         self.assertEqual(sorted(os.listdir(app)), ["LICENSE", "bin", "config.example.en.ini", "config.example.ini", "spamdizzle"])
         self.assertIn("Installed: ", out)
@@ -2328,7 +2332,7 @@ class InstallTest(TempCase):
         self.assertNotIn("--lang en", again)
         self.assertNotIn("beende ihn zuerst", out)
         self.assertIn("stop it first", again)   # sonst läuft die alte Fassung weiter, und „run“ sagt nur, dass schon einer läuft
-        for wrong in (("--lang",), ("--lang", "xx"), ("--ernst",), ("--serious", "--lang", "")):
+        for wrong in (("--lang",), ("--lang", "xx"), ("--fun",), ("--morespam", "--lang", "")):
             self.assertIn("Aufruf: ", self.install(*wrong, code=2)[1])
 
 
@@ -3342,7 +3346,7 @@ class WebTest(TempCase):
 
     def write(self, password=PASSWORD, extra=""):
         with open(self.config, "w", encoding="utf-8") as f:
-            f.write("[filter]\nactive = no\n%s[web]\npassword = %s\n[account:t]\nhost = localhost\nuser = u@y.example\n"
+            f.write("[filter]\nactive = no\n%s[web]\nserious = no\npassword = %s\n[account:t]\nhost = localhost\nuser = u@y.example\n"
                     "password = geheim\n" % (extra, password))
         os.chmod(self.config, 0o600)
 

@@ -6,9 +6,9 @@ A learning spam filter for IMAP mailboxes. It runs on your NAS or workstation, n
 but Python 3.8 or later: no Docker, no database server, no extra packages.
 It uses about 100 MB of memory, so a Raspberry Pi from model 3 on should do as well, but nobody has tried that yet.
 
-| With Dieter | Plain |
+| Plain (the default) | With Dieter (`--morespam`) |
 |---|---|
-| ![Overview with Dieter the tin: 109 of 534 emails gobbled up, below it every email as a symbol sorted by its spam score](docs/overview.png) | ![The same overview in the plain look](docs/overview-serious.png) |
+| ![The overview in the plain look](docs/overview-serious.png) | ![The same overview with Dieter the tin: 109 of 534 emails gobbled up, below it every email as a symbol sorted by its spam score](docs/overview.png) |
 
 Both looks do the same thing; you switch between them in the settings. The emails in the pictures are made up.
 The built-in game also runs [in your browser, with nothing to install](https://gegenschuss.github.io/spamdizzle/).
@@ -99,7 +99,7 @@ On each machine, as a normal user (not root):
    ```sh
    git clone https://github.com/Gegenschuss/spamdizzle.git
    cd spamdizzle
-   deploy/install.sh              # --serious: plain interface, --lang en: fix the language
+   deploy/install.sh              # --morespam: colourful, with Dieter and a game, --lang en: fix the language
    ```
 2. Start the filter:
    - **Workstation:** `systemctl --user enable --now spamdizzle`, plus `loginctl enable-linger` so that it runs without
@@ -115,8 +115,8 @@ On each machine, as a normal user (not root):
    `http://NAS:8377/` on your own computer. On the home network, run `~/.local/bin/spamdizzle listen 192.168.1.20` on the NAS,
    with its own address, then open `http://192.168.1.20:8377/`. There is more under [Web interface](#web-interface).
 4. Leave it in trial mode for a few days. The mailbox is not changed during that time, and the overview shows what the filter
-   would have filtered out. If you are happy with it, switch from “Just sniff” to “Eat” at the top right (in serious mode
-   from “Trial mode” to “Active”). Spam it has found so far that is still unread is moved right away.
+   would have filtered out. If you are happy with it, switch from “Trial mode” to “Active” at the top right (with Dieter,
+   from “Just sniff” to “Eat”). Spam it has found so far that is still unread is moved right away.
 
 It works without a browser too: edit `~/.config/spamdizzle/config.ini`, then run `check`, `learn` and `evaluate`, none of
 which change anything in the mailbox. After trial mode, set `active = yes`.
@@ -152,10 +152,9 @@ names it when starting, and you have to take it out of the configuration.
 
 ## Web interface
 
-This is the home of Dieter, a tin of luncheon meat that eats spam, comments on the situation and doesn't mind being poked. What
-the filter actually did is always stated next to it in plain words. If that is too colourful for you: **serious mode** shows
-the same interface without the tin and without jokes. You find it in the settings, or right at installation:
-`deploy/install.sh --serious`.
+The default is **serious mode**: plain, no jokes. If that is too serious for you, bring in Dieter, a tin of luncheon meat that eats
+spam, comments on the situation and doesn't mind being poked. What the filter actually did is still stated next to it in plain
+words. Switch at any time in the settings, or right at installation with `deploy/install.sh --morespam`.
 
 ![The dressing room: Dieter in a top hat and cape in front of the mirror, next to the hat shelf, with padlocks on what is yet to be earned](docs/wardrobe.png)
 
@@ -163,8 +162,8 @@ the same interface without the tin and without jokes. You find it in the setting
   the state of the mailboxes and where the spam comes from.
 - **Emails:** list and search, with the reasons in words. “Spam” and “Wanted” move the email in the mailbox, and both machines
   learn from it. The arrow keys, `S` and `W` make it faster. If a learned email does not fit its kind, the filter asks about
-  it under “Tummy rumbles” (plain: “Doubts”). That is how you find what your provider or an earlier filter sorted wrongly.
-  The “Sniff test” (plain: “Check an email”) judges a single email you drop in, without keeping it.
+  it under “Doubts” (with Dieter: “Tummy rumbles”). That is how you find what your provider or an earlier filter sorted wrongly.
+  “Check an email” (with Dieter: “Sniff test”) judges a single email you drop in, without keeping it.
 - **Mailboxes:** add, check, change, rename, remove. The switch keeps a single one in trial mode. If you like, a weekly report is
   waiting in that inbox every Monday from seven o'clock, provided the filter is active there: figures and the closest calls.
   Nothing is sent for this: the filter puts the email there itself, and only once, even with two machines.
@@ -200,7 +199,7 @@ people's mailboxes this can be restricted, see [below](#mailboxes-of-family-and-
 
 ### Dressing room, medals and Tin Frenzy
 
-The first time it starts, the tin's name is drawn at random, separately for everyone with a password of their own: Klaus, Helga,
+All of this comes with Dieter only, not in serious mode. The first time it starts, the tin's name is drawn at random, separately for everyone with a password of their own: Klaus, Helga,
 Rainer, whoever happens to be free. In the **dressing room** you change everything, from the name down to the socks: Klaus
 with a feather boa, Helga with a full beard. You can keep your own costumes and pass them on as a short text, and the photo
 studio turns the result into a picture (PNG up to 2048 pixels, or SVG), for example as an avatar.

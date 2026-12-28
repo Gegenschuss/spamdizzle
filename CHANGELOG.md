@@ -2,6 +2,14 @@
 
 Deutsch zuerst, English below.
 
+## 1.1.0 (2026-12-28)
+
+- Neu eingerichtete Filter starten jetzt im Serious Mode, also schlicht. Dieter, Witze, Medaillen und Spiel holt
+  `deploy/install.sh --morespam` dazu oder der Schalter in den Einstellungen. Wer schon eingerichtet ist, behält seine Einstellung.
+
+- New installations now start in serious mode, the plain look. Dieter, jokes, medals and the game come with
+  `deploy/install.sh --morespam` or the switch in the settings. Existing installations keep their setting.
+
 ## 1.0.2 (2026-12-28)
 
 - Behoben: In 1.0.1 fehlte der Dose der Mund.
