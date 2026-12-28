@@ -1,6 +1,15 @@
 # Änderungen
 
-Deutsch unten, English below.
+Deutsch zuerst, English below.
+
+## 1.0.1 (2026-12-28)
+
+- Behoben: Mit neueren Fassungen von Python 3.14 (gesehen mit 3.14.11) wurde kein Spam verschoben.
+- Die Dose zieht zu einer neuen Medaille nichts mehr von selbst an. An Festtagen kommt ein Hut obendrauf, wenn der Kopf frei ist.
+
+- Fixed: with recent releases of Python 3.14 (seen with 3.14.11), no spam was moved.
+- The tin no longer puts on a new costume by itself when it wins a medal. On special days it gets a hat on top, unless it is already
+  wearing one.
 
 ## 1.0.0 (2026-12-28)
 
