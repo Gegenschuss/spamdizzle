@@ -248,7 +248,7 @@ class AppDemoTest(unittest.TestCase):
                 asked.update(re.sub(r"\$\{[^}]+\}|\?.*", "", one).strip("/") for one in re.findall(r"""\b(?:api|act)\(["`]([^"`]+)["`]""", demo.read(demo.STATIC, name)))
         self.assertTrue({"overview", "settings", "accounts/check", "books/sync", "mails"} <= asked, asked)
         script = demo.read(demo.APP, "answers.js")
-        known = {one.strip('"') for one in re.findall(r"""(?m)^    ("[a-z/]+"|[a-z]+): (?:\(|save|dress|account)""", script)} | {"overview", "dots", "settings", "mails", "doubts", "game", "met", "login", "logout", "accounts", "dieter"}
+        known = {one.strip('"') for one in re.findall(r"""(?m)^    ("[a-z/]+"|[a-z]+): (?:\(|save|dress|account)""", script)} | {"overview", "dots", "words", "settings", "mails", "doubts", "game", "met", "login", "logout", "accounts", "dieter"}
         self.assertEqual(asked - known - self.CANNOT - {"mails//sender"}, set())
 
     @unittest.skipUnless(shutil.which("node"), "node fehlt")
@@ -256,7 +256,7 @@ class AppDemoTest(unittest.TestCase):
         """Dieselben Fragen und Klicks hier und dort, danach muss auf beiden Seiten dasselbe stehen"""
         lists = ["mails?" + urlencode(query) for query in ({}, {"kind": "open"}, {"kind": "spam"}, {"kind": "wrong"}, {"kind": "ham", "account": "club"}, {"kind": "all", "before": "200"}, {"text": "paket ZUG"}, {"text": "@led", "kind": "open"}, {"account": "anna"},
                                                            {"kind": "all", "text": "100%"})]
-        looks = ["overview", "dots", "doubts", "settings", *lists, "mails/343", "mails/341", "mails/120"]
+        looks = ["overview", "dots", "words", "doubts", "settings", *lists, "mails/343", "mails/341", "mails/120"]
         with tempfile.TemporaryDirectory() as folder:
             site = demo.stand.opened("de", folder, self.made)
             self.addCleanup(site.store.close)
@@ -275,7 +275,7 @@ class AppDemoTest(unittest.TestCase):
                 way, _, query = path.partition("?")
                 if way.startswith("mails/"):
                     return site.mail(int(way[6:]), "", words)
-                return site.mails(dict(parse_qsl(query))) if way == "mails" else getattr(site, way)()
+                return site.mails(dict(parse_qsl(query))) if way == "mails" else getattr(site, {"words": "vocabulary"}.get(way, way))()
 
             def compare(answers, learned=0):
                 for look, (status, body) in zip(looks, answers):

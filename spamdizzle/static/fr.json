@@ -3751,7 +3751,17 @@
 "… Nanu? Die Maschine ist aus, und da kommt noch eine Mail. Der fehlt eine Ecke. Und sie riecht.": "… Tiens ? La machine est éteinte, et voilà encore un mail. Il manque le coin. Et cette odeur !",
 "… Nein.": "… Non.",
 "… Und ich bin Doktor. Seit fünf Minuten. Die Urkunde war im Angebot.": "… Et moi, je suis docteur. Depuis cinq minutes. Le diplôme était en promotion.",
-"−1 Klops": "−1 boulette"
+"−1 Klops": "−1 boulette",
+"in {0} der erwünschten Mails": "dans {0} des mails légitimes",
+"in {0} der Spam-Mails": "dans {0} des spams",
+"Wort": "Mot",
+"Post aus Postfächern, die jemand anderem gehören, ist nicht dabei.": "Le courrier des boîtes qui appartiennent à quelqu’un d’autre n’y figure pas.",
+"Gezählt sind die neuesten {0} Spam-Mails und {1} erwünschten.": "Sont comptés les {0} spams et les {1} mails légitimes les plus récents.",
+"Die Wörter, an denen der Filter Spam und erwünschte Mails am deutlichsten unterscheidet, die Zahlen stehen in der Tabelle darunter": "Les mots par lesquels le filtre distingue le plus nettement le spam des mails légitimes ; les chiffres sont dans le tableau ci-dessous",
+"Das schmeckt Dieter aus der gelernten Post heraus. Jede Blase ist ein Wort: links aus erwünschten Mails, rechts aus Spam, dazwischen aus beiden. Je größer, desto häufiger.": "Selon Dieter, voilà le goût du courrier appris. Chaque bulle est un mot : à gauche ceux des mails légitimes, à droite ceux du spam, au milieu ceux des deux. Plus elle est grosse, plus il est fréquent.",
+"Jede Blase ist ein Wort: links aus erwünschten Mails, rechts aus Spam, dazwischen aus beiden. Je größer, desto häufiger.": "Chaque bulle est un mot : à gauche ceux des mails légitimes, à droite ceux du spam, au milieu ceux des deux. Plus elle est grosse, plus il est fréquent.",
+"Was der Filter gelernt hat": "Ce que le filtre a appris",
+"Buchstabensuppe": "Soupe à l’alphabet"
 },
 "server": {
 "%d Postfächer sind nicht erreichbar": "%d boîtes mail sont injoignables",

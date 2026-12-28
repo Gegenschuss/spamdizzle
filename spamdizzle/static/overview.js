@@ -51,7 +51,17 @@ export function drawOverview() {
   if (serious) drawLearned(); else drawFacts(all);
   drawOrigins(all);
   drawWaiting(open);
+  $("words-box").hidden = !enough || tasteless;
 }
+
+/** Das Bild der gelernten Wörter steht ganz unten und kommt erst, wenn jemand bis dorthin rollt. Wo es nichts zu zeigen gibt, fehlt es ganz. */
+let tasteless = false;
+new IntersectionObserver(async ([entry], watch) => {
+  if (!entry.isIntersecting) return;
+  watch.disconnect();
+  tasteless = !await import("./bubbles.js").then(({ serve }) => serve()).catch(() => false);
+  if (tasteless) $("words-box").hidden = true;
+}).observe($("words-box"));
 
 /** Wer einen eigenen Zugang bekommen hat, sieht hier zum ersten Mal, was das ist und wer noch hineinsieht. */
 function drawHello() {

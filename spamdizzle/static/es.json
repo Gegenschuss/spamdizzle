@@ -3751,7 +3751,17 @@
 "… Nanu? Die Maschine ist aus, und da kommt noch eine Mail. Der fehlt eine Ecke. Und sie riecht.": "… ¿Y esto? La máquina está apagada y ahí llega otro correo. Le falta una esquina. Y huele.",
 "… Nein.": "… No.",
 "… Und ich bin Doktor. Seit fünf Minuten. Die Urkunde war im Angebot.": "… Y yo soy doctor. Desde hace cinco minutos. El título estaba de oferta.",
-"−1 Klops": "−1 albóndiga"
+"−1 Klops": "−1 albóndiga",
+"in {0} der erwünschten Mails": "en el {0} de los correos deseados",
+"in {0} der Spam-Mails": "en el {0} del spam",
+"Wort": "Palabra",
+"Post aus Postfächern, die jemand anderem gehören, ist nicht dabei.": "No se incluye el correo de cuentas que pertenecen a otra persona.",
+"Gezählt sind die neuesten {0} Spam-Mails und {1} erwünschten.": "Se cuentan los {0} correos de spam y los {1} deseados más recientes.",
+"Die Wörter, an denen der Filter Spam und erwünschte Mails am deutlichsten unterscheidet, die Zahlen stehen in der Tabelle darunter": "Las palabras con las que el filtro distingue más claramente el spam de los correos deseados; las cifras están en la tabla de abajo",
+"Das schmeckt Dieter aus der gelernten Post heraus. Jede Blase ist ein Wort: links aus erwünschten Mails, rechts aus Spam, dazwischen aus beiden. Je größer, desto häufiger.": "A esto le sabe a Dieter el correo aprendido. Cada burbuja es una palabra: a la izquierda, de correos deseados; a la derecha, de spam; en medio, de ambos. Cuanto más grande, más frecuente.",
+"Jede Blase ist ein Wort: links aus erwünschten Mails, rechts aus Spam, dazwischen aus beiden. Je größer, desto häufiger.": "Cada burbuja es una palabra: a la izquierda, de correos deseados; a la derecha, de spam; en medio, de ambos. Cuanto más grande, más frecuente.",
+"Was der Filter gelernt hat": "Lo que ha aprendido el filtro",
+"Buchstabensuppe": "Sopa de letras"
 },
 "server": {
 "%d Postfächer sind nicht erreichbar": "%d buzones no están accesibles",

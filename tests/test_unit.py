@@ -4624,6 +4624,46 @@ class WebTest(TempCase):
             self.assertEqual((answer.status, answer.getheader("Location")), (303, there), path)
         self.assertEqual((self.ask("/login")[0].status, self.ask("/api/nichts", headers=page)[0].status), (404, 401))
 
+    def test_the_words_it_has_learned(self):
+        """Alle Postfächer lernen gemeinsam. Im Bild der Wörter darf trotzdem nur stehen, was wer es ansieht auch lesen dürfte"""
+        self.login()
+        def learn(name, account, label, layer=store.LIVE, count=60):
+            mails = [("%s-%s-%d" % (name, label, n), {name + label, "s:" + name + "betreff", "url:x.example", "+ho:1", "abc", "mit4zahl"} | ({name + "selten"} if n < 2 and count > 2 else set()), label) for n in range(count)]
+            self.service.store.learn_all(mails, layer)
+            if account:
+                self.service.store.add_wanted(account, [key for key, _, _ in mails])
+        def seen(who=""):
+            self.site.vocabularies.clear()
+            found = self.site.vocabulary(who)
+            return found["spam"], found["ham"], {word: (spam, ham) for word, spam, ham in found["words"]}, found["others"]
+        names = [account.name for account in self.site.cfg.accounts]
+        mine, other = names[0], "fremd"
+        for label in "spam", "ham":
+            learn("eigen", mine, label)
+        self.assertEqual(seen(), (60, 60, {"eigenspam": (60, 0), "eigenham": (0, 60), "eigenbetreff": (60, 60)}, False))
+        for label in "spam", "ham":
+            learn("import", "", label, store.CORPUS)
+            learn("unbekannt", "", label)
+            learn("privat", other, label)
+        self.assertEqual({word[:6] for word in seen()[2]}, {"eigens", "eigenh", "eigenb", "import", "unbeka", "privat"})
+        self.service.store.set("private:" + other, "1")   # gehört jetzt jemand anderem, auch wenn es nicht mehr eingerichtet ist
+        spam, ham, found, others = seen()
+        self.assertEqual((spam, ham, others), (120, 120, True))
+        self.assertEqual({word[:6] for word in found}, {"eigens", "eigenh", "eigenb", "import"})
+        self.assertEqual({word[:5] for word in seen(mine)[2]}, {"eigen"})   # wer nur sein eigenes Postfach sieht, bekommt auch vom Import nichts mit
+        self.assertEqual(seen(other)[2].keys(), {"privatspam", "privatham", "privatbetreff"})
+        self.service.store.add_wanted(other, ["eigen-ham-%d" % n for n in range(20)])   # dieselbe Mail an beide
+        self.assertEqual(seen()[1], 100)
+        self.assertEqual(self.ask("/api/words")[1]["words"], self.site.vocabulary()["words"])
+        self.service.store.learn_all([("neu-%d" % n, {"nochneu"}, "spam") for n in range(60)], store.CORPUS)
+        self.assertNotIn("nochneu", [word for word, _, _ in self.site.vocabulary()["words"]])   # gezählt wird höchstens einmal in der Stunde
+        self.assertIn("nochneu", seen()[2])
+
+    def test_too_little_to_draw_words(self):
+        self.login()
+        self.service.store.learn_all([("%s-%d" % (label, n), {"wort" + label}, label) for label in ("spam", "ham") for n in range(web.FEW_MAILS - (label == "ham"))])
+        self.assertEqual(self.ask("/api/words")[1], {"spam": 50, "ham": 49, "words": [], "others": False})
+
     def test_doubts_in_the_browser(self):
         def learn(key, kind, label, layer=LIVE):
             self.db.learn(key, tokenizer.tokenize(tokenizer.parse(mail(kind, 3, subject="Rechnung für den Dreh im November"))), label, layer)

@@ -14,7 +14,7 @@ The emails in the pictures are made up.
 
 - **Learns from your folders** what is spam and what isn't. There are no built-in rules.
 - **Correcting means moving:** drag an email into the spam folder, or from there back to the inbox.
-- **Web interface** with an overview, the reasons behind every decision, mailboxes and settings, on your phone too.
+- **Web interface** with an overview, the reasons behind every decision, a picture of the words it has learned, mailboxes and settings, on your phone too.
   In English, German, Spanish, French and Portuguese.
 - **Never deletes your mail.** Spam goes to the spam folder, and only once you end trial mode.
 - **Reacts at once:** the server announces new mail via IDLE.

@@ -128,7 +128,7 @@ export function office(stand, kept, { say = text => text, now = () => Date.now()
   }
 
   const removed = (rows, name) => { const at = rows.findIndex(one => one.name === name); if (at >= 0) rows.splice(at, 1); return settings(); };
-  const GET = { overview, dots, settings, mails: list, doubts: () => doubts().map(doubt => ({ ...without(doubt, "id"), ts: when(doubt.ts, doubt.id) })) };
+  const GET = { overview, dots, settings, mails: list, words: () => stand.words, doubts: () => doubts().map(doubt => ({ ...without(doubt, "id"), ts: when(doubt.ts, doubt.id) })) };
   const POST = {
     settings: save, accounts: account, dieter: dress, met: () => ({}), login: () => ({}), logout: () => ({}),
     doubts: ({ key, spam }) => {

@@ -4,9 +4,13 @@ Deutsch zuerst, English below.
 
 ## Noch nicht veröffentlicht / Unreleased
 
+- **Übersicht:** Ganz unten zeigt ein Bild, was der Filter gelernt hat: jedes Wort eine Blase, links aus erwünschten Mails, rechts aus Spam.
+  Wörter aus Postfächern, die jemand anderem gehören, kommen darin nicht vor.
 - **Auf dem Handy:** Auf dem Startbildschirm und im Browser-Tab hat der Filter jetzt dasselbe Symbol wie auf der Synology.
 - **Demo:** Filter und Spiel lassen sich auf iPhone, iPad und Android als App installieren, dazu gibt es ein Impressum.
 
+- **Overview:** at the very bottom a picture shows what the filter has learned: each word a bubble, from wanted emails on the left, from spam
+  on the right. Words from mailboxes that belong to someone else do not appear in it.
 - **On your phone:** on the home screen and in the browser tab the filter now has the same icon as on the Synology.
 - **Demo:** the filter and the games can be installed as apps on iPhone, iPad and Android, and there is a legal notice.
 

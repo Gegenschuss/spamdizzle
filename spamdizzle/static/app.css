@@ -133,6 +133,13 @@ thead th { border: 0; color: var(--ink-2); }
 .origins b { font-weight: 500; font-variant-numeric: tabular-nums; }
 .origins div { grid-column: 1 / -1; height: 6px; }
 .origins i { display: block; height: 6px; min-width: 3px; border-radius: 0 3px 3px 0; background: var(--spam); }
+.words { grid-column: 1 / -1; }
+.words svg { display: block; width: 100%; min-height: 380px; margin-top: 10px; overflow: hidden; }
+.words g { cursor: default; }
+.words .ham circle { fill: var(--ham); stroke: var(--ham); } .words .spam circle { fill: var(--spam); stroke: var(--spam); }
+.words circle { stroke-width: 1.5; }
+.words g:hover circle { stroke-width: 3; }
+.words text { fill: var(--ink); font-family: Barlow, system-ui, sans-serif; font-weight: 500; pointer-events: none; }
 
 /* --- Liste und Begründung --- */
 .desk { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(340px, 1fr); gap: 32px; align-items: start; }

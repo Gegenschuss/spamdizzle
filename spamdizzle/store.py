@@ -508,6 +508,27 @@ class Store:
         rows = self._rows("SELECT tokens FROM learned WHERE key=?", (key,))
         return _unpack(rows[0][0]) if rows else []
 
+    def vocabulary(self, most, hidden=(), only=""):
+        """Merkmale der neuesten gelernten Mails, höchstens most je Sorte: [(ist es Spam?, merkmale)], eine nach der anderen.
+        hidden: Postfächer, aus denen nichts dabei sein darf. Dann fehlt auch, was zu ihnen gehören könnte. only: allein aus diesem"""
+        places, chosen = {}, []
+        if hidden or only:
+            for key, account in self._rows("SELECT key, account FROM wanted UNION SELECT key, account FROM junked UNION SELECT key, account FROM verdicts"):
+                places.setdefault(key, set()).add(account)
+        for label in ("spam", "ham"):
+            left = most
+            for key, layer in self._rows("SELECT key, layer FROM learned WHERE label=? ORDER BY rowid DESC", (label,)):
+                found = places.get(key, set())
+                if found == {only} if only else not found & set(hidden) and (found or layer == CORPUS or not hidden):
+                    chosen.append(key)
+                    left -= 1
+                    if not left:
+                        break
+        for i in range(0, len(chosen), _CHUNK):
+            part = chosen[i:i + _CHUNK]
+            for label, blob in self._rows("SELECT label, tokens FROM learned WHERE key IN (%s)" % ",".join("?" * len(part)), part):
+                yield label == "spam", _unpack(blob)
+
     def settle_doubt(self, key, label):
         """Ein Mensch hat entschieden. Danach fragt der Filter bei dieser Mail nie wieder."""
         found = self.learned_as(key)

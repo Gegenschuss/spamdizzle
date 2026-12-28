@@ -58,6 +58,8 @@ DAYS = 30
 PAGES = {"index": "", "hilfe": "Hilfe", "datenschutz": "Datenschutz", "impressum": "Impressum"}
 
 
+WORD = re.compile(r"[^\W\d_]{4,18}")   # was sich im Bild der gelernten Wörter lesen lässt
+LOOKED_AT, WORDS, FEW_MAILS = 1500, 60, 50   # dafür zählen so viele der neuesten Mails je Sorte, so viele Wörter je Sorte kommen vor, und mit weniger Mails wäre es Zufall
 NO_IMPRINT = ("Hier ist kein Impressum hinterlegt. Wer den Filter nur für sich selbst betreibt, braucht auch keines. Ist diese Seite für andere erreichbar und "
               "wird geschäftsmäßig betrieben, verlangt § 5 des Digitale-Dienste-Gesetzes Name, Anschrift und eine schnelle elektronische "
               "Kontaktmöglichkeit. Eintragen lässt sich das unter <a href=\"/#einstellungen\">Einstellungen</a>.")
@@ -231,6 +233,27 @@ def _photo(text):
     return text
 
 
+def telling(mails, most):
+    """Die Wörter, die Spam und Erwünschtes am deutlichsten trennen, je Sorte höchstens most.
+    mails: [(ist es Spam?, merkmale)] -> ([gezählter Spam, gezählte erwünschte], [[wort, in so viel Spam, in so vielen erwünschten]])"""
+    total, counts = [0, 0], {}
+    for is_spam, tokens in mails:
+        total[not is_spam] += 1
+        for word in {t[2:] if t.startswith("s:") else t for t in tokens}:   # im Betreff oder im Text, das ist hier gleich
+            if WORD.fullmatch(word):
+                counts.setdefault(word, [0, 0])[not is_spam] += 1
+    spam, ham = total
+    if min(total) < FEW_MAILS:
+        return total, []
+    lead = {}
+    for word, n in counts.items():
+        if sum(n) >= max(5, (spam + ham) / 200):   # Seltenes sagt wenig, und es verriete eher etwas über eine einzelne Mail
+            here, there = n[0] / spam, n[1] / ham
+            lead[word] = (here - there) ** 3 / (here + there) ** 2   # häufig allein genügt nicht, sonst stünden da lauter „und“ und „nicht“
+    ranked = sorted(lead, key=lambda word: (lead[word], word))
+    return total, [[word, *counts[word]] for word in dict.fromkeys(ranked[:most] + ranked[-most:])]
+
+
 class Site:
     def __init__(self, service):
         self.service, self.store = service, service.store
@@ -241,6 +264,8 @@ class Site:
         self.saving = threading.Lock()
         self.dressing = threading.Lock()
         self.playing = threading.Lock()
+        self.reading = threading.Lock()
+        self.vocabularies = {}   # {(wer, was er nicht sehen darf): (seit wann, Antwort)}
         self.secret = self.store.get("web-secret")
         if not self.secret:
             self.secret = secrets.token_hex(32)
@@ -440,6 +465,18 @@ class Site:
                  "dry": action == "Probelauf", "moved": label == "spam" and action in DONE, "learned": reason == "gelernt", "hidden": account in hidden,
                  "from": tokenizer.base_domain(tokenizer.domain_of(sender)) if "spam" in (label, truth) and account not in hidden else ""}
                 for id_, score, label, truth, action, ts, account, sender, reason in self.store.outcomes(DAYS) if who in ("", account)]
+
+    def vocabulary(self, who=""):
+        """Das Gelernte fürs Auge, einmal in der Stunde neu gezählt. others: Post aus Postfächern von jemand anderem fehlt darin"""
+        hidden = self._hidden(who)
+        mark = who, *hidden
+        with self.reading:   # wer gleichzeitig fragt, wartet auf dieselbe Zählung
+            then, answer = self.vocabularies.get(mark, (0, None))
+            if not 0 <= time.time() - then < 3600:
+                (spam, ham), found = telling(self.store.vocabulary(LOOKED_AT, hidden, who), WORDS)
+                answer = {"spam": spam, "ham": ham, "words": found, "others": bool(hidden)}
+                self.vocabularies = {**({} if len(self.vocabularies) > 50 else self.vocabularies), mark: (time.time(), answer)}
+        return answer
 
     def mails(self, query, who=""):
         kind, before = query.get("kind", "all"), query.get("before", "")
@@ -1094,7 +1131,7 @@ class Handler(BaseHTTPRequestHandler):
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
         one = re.fullmatch(r"/api/mails/([0-9]{1,15})", url.path)
         work = {"/api/overview": lambda: site.overview(who), "/api/dots": lambda: site.dots(who), "/api/settings": lambda: site.settings(who), "/api/game": lambda: site.game(who),
-                "/api/mails": lambda: site.mails(query, who), "/api/doubts": lambda: [] if who else site.doubts()}.get(url.path) or (one and (lambda: site.mail(int(one.group(1)), who, site.words[self.spoken])))
+                "/api/mails": lambda: site.mails(query, who), "/api/doubts": lambda: [] if who else site.doubts(), "/api/words": lambda: site.vocabulary(who)}.get(url.path) or (one and (lambda: site.mail(int(one.group(1)), who, site.words[self.spoken])))
         return self.answer(work, url.path == "/api/dots") if work else self.reply(404, {"error": "Diese Seite gibt es nicht."})
 
     def export(self):

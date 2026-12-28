@@ -3751,7 +3751,17 @@
 "… Nanu? Die Maschine ist aus, und da kommt noch eine Mail. Der fehlt eine Ecke. Und sie riecht.": "… Ué? A máquina está desligada, e lá vem mais um e-mail. Sem o cantinho. E que cheiro!",
 "… Nein.": "… Não.",
 "… Und ich bin Doktor. Seit fünf Minuten. Die Urkunde war im Angebot.": "… E eu sou doutor. Há cinco minutos. O diploma estava em promoção.",
-"−1 Klops": "−1 almôndega"
+"−1 Klops": "−1 almôndega",
+"in {0} der erwünschten Mails": "em {0} dos e-mails desejados",
+"in {0} der Spam-Mails": "em {0} dos spams",
+"Wort": "Palavra",
+"Post aus Postfächern, die jemand anderem gehören, ist nicht dabei.": "E-mails de caixas que pertencem a outra pessoa não estão incluídos.",
+"Gezählt sind die neuesten {0} Spam-Mails und {1} erwünschten.": "São contados os {0} spams e os {1} e-mails desejados mais recentes.",
+"Die Wörter, an denen der Filter Spam und erwünschte Mails am deutlichsten unterscheidet, die Zahlen stehen in der Tabelle darunter": "As palavras com que o filtro distingue mais claramente o spam dos e-mails desejados; os números estão na tabela abaixo",
+"Das schmeckt Dieter aus der gelernten Post heraus. Jede Blase ist ein Wort: links aus erwünschten Mails, rechts aus Spam, dazwischen aus beiden. Je größer, desto häufiger.": "Segundo Dieter, é esse o gosto dos e-mails aprendidos. Cada bolha é uma palavra: à esquerda, de e-mails desejados; à direita, de spam; no meio, de ambos. Quanto maior, mais frequente.",
+"Jede Blase ist ein Wort: links aus erwünschten Mails, rechts aus Spam, dazwischen aus beiden. Je größer, desto häufiger.": "Cada bolha é uma palavra: à esquerda, de e-mails desejados; à direita, de spam; no meio, de ambos. Quanto maior, mais frequente.",
+"Was der Filter gelernt hat": "O que o filtro aprendeu",
+"Buchstabensuppe": "Sopa de letrinhas"
 },
 "server": {
 "%d Postfächer sind nicht erreichbar": "%d contas estão inacessíveis",

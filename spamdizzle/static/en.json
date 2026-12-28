@@ -3751,7 +3751,17 @@
 "… Nanu? Die Maschine ist aus, und da kommt noch eine Mail. Der fehlt eine Ecke. Und sie riecht.": "… Hang on. The machine is off, and here comes another email. It’s missing a corner. And it smells.",
 "… Nein.": "… No.",
 "… Und ich bin Doktor. Seit fünf Minuten. Die Urkunde war im Angebot.": "… And I’m a doctor. For five minutes now. The diploma was on special offer.",
-"−1 Klops": "−1 meatball"
+"−1 Klops": "−1 meatball",
+"in {0} der erwünschten Mails": "in {0} of wanted emails",
+"in {0} der Spam-Mails": "in {0} of spam emails",
+"Wort": "Word",
+"Post aus Postfächern, die jemand anderem gehören, ist nicht dabei.": "Mail from mailboxes that belong to someone else is not included.",
+"Gezählt sind die neuesten {0} Spam-Mails und {1} erwünschten.": "Counted are the latest {0} spam emails and {1} wanted ones.",
+"Die Wörter, an denen der Filter Spam und erwünschte Mails am deutlichsten unterscheidet, die Zahlen stehen in der Tabelle darunter": "The words by which the filter tells spam and wanted emails apart most clearly; the figures are in the table below",
+"Das schmeckt Dieter aus der gelernten Post heraus. Jede Blase ist ein Wort: links aus erwünschten Mails, rechts aus Spam, dazwischen aus beiden. Je größer, desto häufiger.": "This is what Dieter tastes in the mail it has learned from. Each bubble is a word: from wanted emails on the left, from spam on the right, from both in between. The bigger, the more frequent.",
+"Jede Blase ist ein Wort: links aus erwünschten Mails, rechts aus Spam, dazwischen aus beiden. Je größer, desto häufiger.": "Each bubble is a word: from wanted emails on the left, from spam on the right, from both in between. The bigger, the more frequent.",
+"Was der Filter gelernt hat": "What the filter has learned",
+"Buchstabensuppe": "Alphabet soup"
 },
 "server": {
 "%d Postfächer sind nicht erreichbar": "%d mailboxes cannot be reached",

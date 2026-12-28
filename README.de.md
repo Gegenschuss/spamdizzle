@@ -14,7 +14,7 @@ Die Mails auf den Bildern sind erfunden.
 
 - **Lernt aus deinen Ordnern**, was Spam ist und was nicht. Es gibt keine mitgelieferten Regeln.
 - **Korrigieren heißt verschieben:** Mail in den Spamordner ziehen oder von dort zurück in den Posteingang.
-- **Weboberfläche** mit Übersicht, Begründung jeder Entscheidung, Postfächern und Einstellungen, auch fürs Telefon.
+- **Weboberfläche** mit Übersicht, Begründung jeder Entscheidung, einem Bild der gelernten Wörter, Postfächern und Einstellungen, auch fürs Telefon.
   Auf Deutsch, Englisch, Spanisch, Französisch und Portugiesisch.
 - **Löscht keine deiner Mails.** Spam wandert in den Spamordner, und das erst, wenn du den Probelauf beendest.
 - **Reagiert sofort:** Neue Post meldet der Server per IDLE.

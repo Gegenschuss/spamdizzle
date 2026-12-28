@@ -1,5 +1,8 @@
 {
 "de": {
+  "words": [["kostenlos", "gewinn", "sofort", "klicken", "angebot", "rabatt", "gratis", "konto", "bestätigen", "dringend", "kredit", "casino", "millionen", "exklusiv", "passwort", "garantiert", "abnehmen", "gutschein", "verlosung", "bitcoin", "gesperrt", "gewonnen", "testen", "erbschaft", "pillen", "wunder", "rendite", "nebenverdienst", "überweisung", "abgelaufen", "potenz", "schnäppchen", "lotterie", "zinsen"],
+    ["rechnung", "termin", "projekt", "grüsse", "schnitt", "team", "drehplan", "montag", "protokoll", "vertrag", "kamera", "freigabe", "rückfrage", "studio", "korrektur", "besprechung", "anhang", "danke", "fassung", "zugang", "termine", "untertitel", "ablauf", "storyboard", "tonmischung", "redaktion", "drehort", "probe", "urlaub", "kalender", "vorschlag", "feedback", "reisekosten", "sitzung"],
+    ["ihre", "bitte", "heute", "neue", "woche", "preis", "lieferung", "kunden", "online", "service"]],
   "ham": [
     ["anna.berger@filmhaus.example", "Rohschnitt Folge 3, bitte bis Freitag", "Drehplan für nächste Woche", "Re: Farbkorrektur", "Angebot Tonmischung"],
     ["jonas.keller@agentur-west.example", "Re: Angebot Imagefilm", "Kurze Rückfrage zum Vertrag", "Termin am Donnerstag"],
@@ -57,6 +60,9 @@
   ]
 },
 "en": {
+  "words": [["free", "winner", "instantly", "click", "offer", "discount", "prize", "account", "verify", "urgent", "credit", "casino", "millions", "exclusive", "password", "guaranteed", "weight", "voucher", "lottery", "bitcoin", "suspended", "congratulations", "trial", "inheritance", "pills", "miracle", "returns", "income", "transfer", "expired", "potency", "bargain", "jackpot", "interest"],
+    ["invoice", "meeting", "project", "regards", "edit", "team", "schedule", "monday", "minutes", "contract", "camera", "approval", "question", "studio", "correction", "review", "attached", "thanks", "version", "access", "dates", "subtitles", "timeline", "storyboard", "sound", "editorial", "location", "rehearsal", "holiday", "calendar", "proposal", "feedback", "travel", "session"],
+    ["your", "please", "today", "latest", "week", "price", "delivery", "customers", "online", "service"]],
   "ham": [
     ["anna.berger@filmhouse.example", "Rough cut of episode 3, please by Friday", "Shooting schedule for next week", "Re: Colour grading", "Quote for the sound mix"],
     ["jonas.keller@agency-west.example", "Re: Quote for the image film", "Quick question about the contract", "Meeting on Thursday"],
@@ -114,6 +120,9 @@
   ]
 },
 "es": {
+  "words": [["gratis", "ganador", "inmediato", "pulsa", "oferta", "descuento", "premio", "cuenta", "verificar", "urgente", "crédito", "casino", "millones", "exclusivo", "contraseña", "garantizado", "adelgazar", "cupón", "lotería", "bitcoin", "bloqueada", "enhorabuena", "prueba", "herencia", "pastillas", "milagro", "rentabilidad", "ingresos", "transferencia", "caducado", "potencia", "ganga", "sorteo", "intereses"],
+    ["factura", "reunión", "proyecto", "saludos", "montaje", "equipo", "rodaje", "lunes", "acta", "contrato", "cámara", "aprobación", "consulta", "estudio", "corrección", "revisión", "adjunto", "gracias", "versión", "acceso", "fechas", "subtítulos", "cronograma", "guion", "sonido", "redacción", "localización", "ensayo", "vacaciones", "calendario", "propuesta", "comentarios", "viaje", "sesión"],
+    ["para", "favor", "nuevo", "semana", "precio", "entrega", "clientes", "online", "servicio", "ahora"]],
   "ham": [
     ["anna.berger@casa-cine.example", "Primer montaje del episodio 3, por favor antes del viernes", "Plan de rodaje para la próxima semana", "Re: Corrección de color", "Presupuesto de la mezcla de sonido"],
     ["jonas.keller@agencia-oeste.example", "Re: Presupuesto del vídeo corporativo", "Una duda rápida sobre el contrato", "Reunión del jueves"],
@@ -171,6 +180,9 @@
   ]
 },
 "fr": {
+  "words": [["gratuit", "gagnant", "immédiat", "cliquez", "offre", "remise", "cadeau", "compte", "vérifier", "urgent", "crédit", "casino", "millions", "exclusif", "identifiants", "garanti", "maigrir", "coupon", "loterie", "bitcoin", "suspendu", "félicitations", "essai", "héritage", "pilules", "miracle", "rendement", "revenus", "virement", "expiré", "puissance", "aubaine", "tirage", "intérêts"],
+    ["facture", "réunion", "projet", "cordialement", "montage", "équipe", "tournage", "lundi", "rapport", "contrat", "caméra", "validation", "question", "studio", "correction", "relecture", "jointe", "merci", "version", "accès", "dates", "titrage", "planning", "scénario", "mixage", "rédaction", "repérage", "répétition", "vacances", "calendrier", "proposition", "retours", "déplacement", "séance"],
+    ["votre", "bonjour", "nouveau", "semaine", "prix", "livraison", "clients", "ligne", "service", "maintenant"]],
   "ham": [
     ["anna.berger@maison-film.example", "Premier montage de l’épisode 3, avant vendredi SVP", "Plan de tournage de la semaine prochaine", "Re: Étalonnage", "Devis pour le mixage son"],
     ["jonas.keller@agence-ouest.example", "Re: Devis pour le film institutionnel", "Petite question sur le contrat", "Rendez-vous de jeudi"],
@@ -228,6 +240,9 @@
   ]
 },
 "pt": {
+  "words": [["grátis", "ganhador", "imediato", "clique", "oferta", "desconto", "prêmio", "conta", "verificar", "urgente", "crédito", "cassino", "milhões", "exclusivo", "senha", "garantido", "emagrecer", "cupom", "loteria", "bitcoin", "bloqueada", "parabéns", "teste", "herança", "pílulas", "milagre", "rendimento", "renda", "transferência", "expirado", "potência", "pechincha", "sorteio", "juros"],
+    ["fatura", "reunião", "projeto", "abraços", "montagem", "equipe", "filmagem", "segunda", "relatório", "contrato", "câmera", "aprovação", "dúvida", "estúdio", "correção", "revisão", "anexo", "obrigado", "versão", "acesso", "datas", "legendas", "cronograma", "roteiro", "mixagem", "redação", "locação", "ensaio", "férias", "calendário", "proposta", "comentários", "viagem", "sessão"],
+    ["para", "favor", "novo", "semana", "preço", "entrega", "clientes", "online", "serviço", "agora"]],
   "ham": [
     ["anna.berger@casa-filme.example", "Primeiro corte do episódio 3, por favor até sexta", "Plano de filmagem da próxima semana", "Re: Correção de cor", "Orçamento da mixagem de som"],
     ["jonas.keller@agencia-oeste.example", "Re: Orçamento do vídeo institucional", "Uma dúvida rápida sobre o contrato", "Reunião de quinta-feira"],

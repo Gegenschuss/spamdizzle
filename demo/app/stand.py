@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DAY = 86400
 WORKED = 214   # so viele Tage ist der erfundene Filter schon im Dienst
 DEEDS = {"eaten": 1348, "kept": 3907, "night": 172}   # was er in dieser Zeit getan hat
+LESSONS = 420    # so viele gelernte Mails je Sorte stecken im Bild der Wörter
 OLD, FRESH = 330, 10   # so viele Mails aus den Wochen davor, und so viele aus den letzten Stunden
 
 CONFIG = """[filter]
@@ -123,6 +124,16 @@ def journal(told, made):
     return rows + fresh
 
 
+def lesson(told):
+    """Die gelernten Mails für das Bild der Wörter: Von jeder steht nur da, welche der erfundenen Wörter sie enthält. Vorne in der Liste stehen die häufigen"""
+    dice, spam, ham, both = random.Random(7), *told["words"]
+    chances = [(word, .4 / (1 + .13 * n) * dice.uniform(.8, 1.2), dice.uniform(.02, .3)) for words in (spam, ham) for n, word in enumerate(words)]
+    for n in range(2 * LESSONS):
+        is_spam = n % 2 == 0
+        words = [word for at, (word, often, rest) in enumerate(chances) if dice.random() < often * (1 if (at < len(spam)) == is_spam else rest)]
+        yield hashlib.sha256(b"lesson %d" % n).hexdigest(), "spam" if is_spam else "ham", store.CORPUS, zlib.compress(json.dumps(words + [word for word in both if dice.random() < .2]).encode())
+
+
 def fill(db, told, made):
     rows = journal(told, made)
     start = made - WORKED * DAY
@@ -133,6 +144,7 @@ def fill(db, told, made):
             key, = sql.execute("SELECT key FROM verdicts WHERE subject=?", (subject,)).fetchone()
             sql.execute("INSERT INTO learned VALUES(?,?,?,?)", (key, label, store.LIVE, zlib.compress(b"[]")))
             sql.execute("INSERT INTO doubts VALUES(?,?,?)", (key, label, .9 - n / 10))
+        sql.executemany("INSERT INTO learned VALUES(?,?,?,?)", lesson(told))
         sql.execute("INSERT INTO totals VALUES(?,?,?)", (store.LIVE, 1412, 4263))
         sql.executemany("INSERT INTO wanted VALUES(?,?)", [(name, "%s-%d" % (name, n)) for name, most in (("studio", 2690), ("club", 731), ("anna", 842)) for n in range(most)])
         for who, share in (("", 1), ("studio", .64), ("club", .19), ("anna", .17)):
@@ -197,7 +209,7 @@ def stand(code, made=None):
         settings = site.settings()
         settings.update(address="127.0.0.1 Port 8377", file="config.ini")
         settings["general"]["serious"] = True
-        found = {"made": made, "fresh": FRESH, "overview": overview, "settings": settings, "mails": out, "doubts": [dict(doubt, id=db.doubts()[n]["id"]) for n, doubt in enumerate(site.doubts())], "says": {text: words.say(text) for text in SAYS},
+        found = {"made": made, "fresh": FRESH, "overview": overview, "settings": settings, "mails": out, "doubts": [dict(doubt, id=db.doubts()[n]["id"]) for n, doubt in enumerate(site.doubts())], "words": site.vocabulary(), "says": {text: words.say(text) for text in SAYS},
                  "looks": {account.name: looks(account, db.wanted(account.name)) for account in site.cfg.accounts}, "colors": site.colors}
         db.close()
     return found
