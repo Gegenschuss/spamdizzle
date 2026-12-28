@@ -199,9 +199,11 @@ Konfiguration heraus.
 
 ## Sicherheit in Kürze
 
-- **Wo die Passwörter liegen:** im Klartext in `~/.config/spamdizzle/config.ini`. Lesen darf die Datei nur der Nutzer, unter dem
-  der Filter läuft (und root). Ist sie für andere lesbar, startet er nicht. Wer das Passwort lieber im Schlüsselbund hat, trägt
-  statt `password` einen Befehl ein, der es ausgibt: `password_command = secret-tool lookup service spamdizzle`.
+- **Wo die Passwörter liegen:** im Klartext in der Datei `config.ini`. Beim Synology-Paket liegt sie in
+  `/var/packages/spamdizzle/var/.config/spamdizzle/`, bei Docker im Speicher `spamdizzle`, sonst in `~/.config/spamdizzle/`. Lesen darf
+  sie nur der Nutzer, unter dem der Filter läuft (und root). Ist sie für andere lesbar, startet er nicht. Wer das Passwort auf der
+  Workstation lieber im Schlüsselbund hat, trägt statt `password` einen Befehl ein, der es ausgibt:
+  `password_command = secret-tool lookup service spamdizzle`.
 - **Was der Filter im Postfach darf:** alles, was dein Mailprogramm darf, denn IMAP kennt keine halben Rechte. Was er tut: Mails
   lesen, markieren (`sf-…`) und zwischen Posteingang, Spamordner und den Ordnern verschieben, die du ihm nennst. Er
   verschickt nichts. Auf Wunsch legt er einen Wochenbericht oder eine Störungsmeldung in den Posteingang und löscht von
@@ -209,10 +211,10 @@ Konfiguration heraus.
 - **Was nach draußen geht:** die Verbindung zum Mailserver, immer verschlüsselt und mit geprüftem Zertifikat. Nur wenn du es
   einschaltest: einmal am Tag lesend das Adressbuch, und Störungsmeldungen über ntfy mit dem Namen von Postfach und Maschine.
   Sonst nichts.
-- **Was das Installationsskript tut:** Es kopiert das Programm nach `~/.local/share/spamdizzle`, legt die Konfiguration an und
-  richtet mit systemd einen Dienst für deinen Nutzer ein. Kein root, kein sudo, kein Nachladen aus dem Netz.
-- **Die Weboberfläche** antwortet zunächst nur auf der Maschine selbst. Ihr Passwort steht ebenfalls in der Konfiguration.
-  Zugangsdaten zeigt sie nie an, und einen anderen Mailserver nimmt sie nur mit neu eingegebenem Passwort.
+- **Womit er läuft:** nie als root. Paket und Container haben einen eigenen Nutzer, der an deine übrigen Dateien nicht herankommt. Das
+  Installationsskript schreibt nur in dein Home-Verzeichnis und lädt nichts aus dem Netz nach.
+- **Die Weboberfläche** ist mit Paket und Docker im ganzen Heimnetz erreichbar, ohne beides zunächst nur auf der Maschine selbst. Immer
+  braucht sie ein Passwort, es steht ebenfalls in der Konfiguration. Zugangsdaten zeigt sie nie an, und einen anderen Mailserver nimmt sie nur mit neu eingegebenem Passwort.
 - **Lücke gefunden?** Bitte vertraulich melden, siehe [SECURITY.md](SECURITY.md).
 
 ## Weboberfläche
@@ -222,10 +224,10 @@ frisst Spam, kommentiert die Lage und verträgt Anstupsen. Was der Filter wirkli
 daneben. Umschalten geht jederzeit in den Einstellungen oder gleich beim Installieren: im Paket ankreuzen, `MORESPAM` in der
 `compose.yaml` oder `deploy/install.sh --morespam`.
 
-![Die Umkleide: Dieter mit Zylinder und Umhang vor dem Spiegel, daneben das Hutregal, was noch nicht verdient ist, mit Schloss](docs/umkleide.png)
+![Die Mails: links die Liste, rechts eine geöffnete Paket-Mail mit den Gründen, warum sie als Spam gilt](docs/mails.png)
 
-- **Übersicht:** jede Mail der letzten 30 Tage zwischen erwünscht (Brief), unsicher (Ei) und Spam (Fleisch), dazu Post
-  pro Tag, Zustand der Postfächer und woher der Spam kommt.
+- **Übersicht:** jede Mail der letzten 30 Tage als Punkt zwischen erwünscht (blau), unsicher (gelb) und Spam (rot), mit Dieter als
+  Brief, Ei und Fleisch. Dazu Post pro Tag, Zustand der Postfächer und woher der Spam kommt.
 - **Mails:** Liste und Suche, dazu in Worten, was den Ausschlag gab. „Spam" und „Erwünscht" verschieben die Mail im
   Postfach, und beide Maschinen lernen daraus. Schneller geht es mit Pfeiltasten, `S` und `E`. Passt eine gelernte Mail
   nicht zu ihrer Sorte, fragt der Filter unter „Zweifel" (mit Dieter: „Magengrummeln") nach. So findet sich, was der
@@ -246,7 +248,10 @@ Sie ist nur mit Passwort erreichbar, holt nichts aus dem Netz und zeigt gespeich
 Passwort setzt du in den Einstellungen oder, wenn es vergessen ist, mit `spamdizzle password`. Ohne Passwort in der
 Konfiguration startet sie nicht.
 
-Zunächst antwortet sie nur auf der Maschine selbst, unter `http://127.0.0.1:8377/`. Von anderen Geräten aus:
+**Mit Paket oder Docker** öffnest du sie von jedem Gerät im Heimnetz unter `http://NAS:8377/`. Das Passwort geht dabei unverschlüsselt
+durchs Netz. Verschlüsselt geht es über Tailscale oder den Reverse-Proxy, beides steht in der Liste.
+
+**Ohne beides** antwortet sie zunächst nur auf der Maschine selbst, unter `http://127.0.0.1:8377/`. Von anderen Geräten aus:
 
 - **SSH zur Workstation:** `ssh -L 8377:127.0.0.1:8377 RECHNER`, dann dieselbe Adresse öffnen. Auf der Synology geht das nicht,
   denn DSM verbietet solche Weiterleitungen ab Werk.
@@ -266,6 +271,8 @@ von anderen lässt sich das einschränken, siehe [unten](#postfächer-von-famili
 ### Umkleide und Medaillen
 
 Das alles gibt es nur mit Dieter, also nicht im Serious Mode.
+
+![Die Umkleide: Dieter mit Zylinder und Umhang vor dem Spiegel, daneben das Hutregal, was noch nicht verdient ist, mit Schloss](docs/umkleide.png)
 
 Beim ersten Start entscheidet das Los, wie die Dose heißt, für jeden Zugang eigens: Klaus, Helga, Rainer, wer eben gerade
 frei ist. In der **Umkleide** änderst du alles, vom Namen bis zu den Socken: Klaus mit Federboa, Helga mit Vollbart. Eigene
@@ -313,7 +320,13 @@ Konfiguration `ca_file` im Abschnitt `[addressbook:NAME]` angeben.
 | `restore DATEI` | eine solche Datei hier einspielen |
 | `import` | Rohmails als Startbestand einlernen (`--spam PFAD --ham PFAD`), dazu bekannte Absender (`--senders DATEI`) |
 
-Findet das Terminal `spamdizzle` nicht, liegt es unter `~/.local/bin/spamdizzle`. `check`, `learn`, `evaluate` und `explain`
+So rufst du sie auf:
+
+- **Synology-Paket**, per SSH: `sudo -u spamdizzle /var/packages/spamdizzle/target/filter BEFEHL`
+- **Docker:** `docker exec spamdizzle spamdizzle BEFEHL`
+- **Ohne beides:** `spamdizzle BEFEHL`. Findet das Terminal es nicht, liegt es unter `~/.local/bin/spamdizzle`.
+
+Im Folgenden steht nur die kurze Form. `check`, `learn`, `evaluate` und `explain`
 beschränkt `--account NAME` auf ein Postfach. `evaluate --max N` rechnet mit weniger oder mehr Mails, `status --last N` zeigt mehr
 Entscheidungen, und `explain -` liest die Mail von der Standardeingabe. Vor dem Befehl stehen `-v` (auch Erwünschtes
 protokollieren), `--log DATEI`, `--config` und `--state`. `spamdizzle BEFEHL --help` erklärt den Rest.
@@ -453,7 +466,7 @@ die Erlaubnis zurück, ohne Anmeldung zu laufen, falls sonst nichts sie braucht.
 
 ## Grenzen
 
-- Läuft unter Linux, macOS und Synology DSM, nicht unter Windows.
+- Läuft unter Linux, macOS und Synology DSM. Unter Windows geht es nur mit Docker, ausprobiert ist das noch nicht.
 - Anmeldung nur mit Benutzername und Passwort oder App-Passwort. Microsoft 365 und Outlook.com
   verlangen OAuth und gehen deshalb nicht, Gmail nur mit App-Passwort.
 - Kann der Server keine eigenen Markierungen speichern (`check` zeigt es an), merkt sich jede Maschine
@@ -557,7 +570,8 @@ Eintrag in `spamdizzle/language.py`. `python3 tests/test_language.py en` nennt, 
 und Protokoll richten sich nach der Sprache des Terminals (`LANG`), oder nach `language` in der Konfiguration, wenn es dort
 festgelegt ist. Steht nirgends etwas, sprechen sie Deutsch.
 
-Dateien: Konfiguration in `~/.config/spamdizzle/`, Lerndaten in `~/.local/state/spamdizzle/`.
+Dateien: Konfiguration in `~/.config/spamdizzle/`, Lerndaten in `~/.local/state/spamdizzle/`. Beim Synology-Paket liegen diese Ordner in
+`/var/packages/spamdizzle/var/`, bei Docker im Speicher `spamdizzle`.
 Beide sind nur für den eigenen Nutzer lesbar. Die Datenbank enthält die gelernten Wörter und Absender,
 alle Adressen, an die du geschrieben hast, und das Protokoll der letzten 90 Tage mit Betreffzeilen.
 

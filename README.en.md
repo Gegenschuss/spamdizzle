@@ -198,18 +198,21 @@ names it when starting, and you have to take it out of the configuration.
 
 ## Security in brief
 
-- **Where the passwords are:** in plain text in `~/.config/spamdizzle/config.ini`. Only the user running the filter (and root) may
-  read that file. If others can read it, the filter refuses to start. If you would rather keep the password in a keyring, enter a
-  command that prints it instead of `password`: `password_command = secret-tool lookup service spamdizzle`.
+- **Where the passwords are:** in plain text in the file `config.ini`. With the Synology package it is in
+  `/var/packages/spamdizzle/var/.config/spamdizzle/`, with Docker in the volume `spamdizzle`, otherwise in `~/.config/spamdizzle/`. Only
+  the user running the filter (and root) may read it. If others can read it, the filter refuses to start. If you would rather keep the
+  password in a keyring on your workstation, enter a command that prints it instead of `password`:
+  `password_command = secret-tool lookup service spamdizzle`.
 - **What the filter may do in the mailbox:** anything your mail app may do, because IMAP has no half permissions. What it does: read
   emails, flag them (`sf-…`) and move them between the inbox, the spam folder and the folders you name. It sends nothing. If you
   ask it to, it puts a weekly report or an outage alert into the inbox, and deletes the duplicate of these emails of its own if
   two machines were at it at the same time. It does not delete your mail.
 - **What goes out:** the connection to the mail server, always encrypted and with the certificate checked. Only if you switch it on:
   reading the address book once a day, and outage alerts via ntfy with the name of the mailbox and the machine. Nothing else.
-- **What the install script does:** it copies the program to `~/.local/share/spamdizzle`, creates the configuration and, with
-  systemd, sets up a service for your user. No root, no sudo, nothing fetched from the internet.
-- **The web interface** only answers on the machine itself at first. Its password is in the configuration too. It never shows
+- **What it runs as:** never as root. The package and the container have a user of their own that cannot get at your other files. The
+  install script only writes to your home directory and fetches nothing from the internet.
+- **The web interface** can be reached from the whole home network with the package and Docker, without them only on the machine itself at
+  first. It always needs a password, which is in the configuration too. It never shows
   credentials, and it only accepts a different mail server together with the password entered again.
 - **Found a hole?** Please report it privately, see [SECURITY.md](SECURITY.md).
 
@@ -220,10 +223,10 @@ spam, comments on the situation and doesn't mind being poked. What the filter ac
 words. Switch at any time in the settings, or right at installation: tick the box in the package, use
 `MORESPAM` in `compose.yaml`, or run `deploy/install.sh --morespam`.
 
-![The dressing room: Dieter in a top hat and cape in front of the mirror, next to the hat shelf, with padlocks on what is yet to be earned](docs/wardrobe.png)
+![The emails: the list on the left, on the right an opened parcel email with the reasons why it counts as spam](docs/emails.png)
 
-- **Overview:** every email of the last 30 days between wanted (letter), unsure (egg) and spam (meat), plus mail per day,
-  the state of the mailboxes and where the spam comes from.
+- **Overview:** every email of the last 30 days as a dot between wanted (blue), unsure (yellow) and spam (red), with Dieter as a
+  letter, an egg or meat. Also mail per day, the state of the mailboxes and where the spam comes from.
 - **Emails:** list and search, with the reasons in words. “Spam” and “Wanted” move the email in the mailbox, and both machines
   learn from it. The arrow keys, `S` and `W` make it faster. If a learned email does not fit its kind, the filter asks about
   it under “Doubts” (with Dieter: “Tummy rumbles”). That is how you find what your provider or an earlier filter sorted wrongly.
@@ -243,7 +246,10 @@ The interface is only accessible with a password, loads nothing from the interne
 You set a new password in the settings or, if you have forgotten it, with `spamdizzle password`. Without a password in the
 configuration it does not start.
 
-At first it only answers on the machine itself, at `http://127.0.0.1:8377/`. From other devices:
+**With the package or Docker** you open it from any device on your home network at `http://NAS:8377/`. The password then travels
+unencrypted. For an encrypted connection use Tailscale or the reverse proxy, both are in the list.
+
+**Without them** it only answers on the machine itself at first, at `http://127.0.0.1:8377/`. From other devices:
 
 - **SSH to a workstation:** `ssh -L 8377:127.0.0.1:8377 COMPUTER`, then open the same address. This does not work on a Synology,
   because DSM forbids such forwarding by default.
@@ -264,6 +270,8 @@ people's mailboxes this can be restricted, see [below](#mailboxes-of-family-and-
 ### Dressing room and medals
 
 All of this comes with Dieter only, not in serious mode.
+
+![The dressing room: Dieter in a top hat and cape in front of the mirror, next to the hat shelf, with padlocks on what is yet to be earned](docs/wardrobe.png)
 
 The first time it starts, the tin's name is drawn at random, separately for everyone with a password of their own: Klaus, Helga,
 Rainer, whoever happens to be free. In the **dressing room** you change everything, from the name down to the socks: Klaus
@@ -311,7 +319,13 @@ runs on the same machine (`http://localhost:...`). For a self-signed certificate
 | `restore FILE` | load such a file here |
 | `import` | learn raw emails to start with (`--spam PATH --ham PATH`), plus known senders (`--senders FILE`) |
 
-If the terminal can't find `spamdizzle`, it is at `~/.local/bin/spamdizzle`. `--account NAME` limits `check`, `learn`, `evaluate`
+This is how you run them:
+
+- **Synology package**, via SSH: `sudo -u spamdizzle /var/packages/spamdizzle/target/filter COMMAND`
+- **Docker:** `docker exec spamdizzle spamdizzle COMMAND`
+- **Without either:** `spamdizzle COMMAND`. If the terminal can't find it, it is at `~/.local/bin/spamdizzle`.
+
+Below you only find the short form. `--account NAME` limits `check`, `learn`, `evaluate`
 and `explain` to one mailbox. `evaluate --max N` uses fewer or more emails, `status --last N` shows more decisions, and `explain -`
 reads the email from standard input. `-v` (log wanted mail, too), `--log FILE`, `--config` and `--state` go before the
 command. `spamdizzle COMMAND --help` explains the rest.
@@ -449,7 +463,7 @@ without anyone being logged in, if nothing else needs it.
 
 ## Limits
 
-- Runs on Linux, macOS and Synology DSM, not on Windows.
+- Runs on Linux, macOS and Synology DSM. On Windows it only works with Docker, and nobody has tried that yet.
 - Sign-in only with username and password or app password. Microsoft 365 and Outlook.com require OAuth and therefore don't
   work, Gmail only works with an app password.
 - If the server cannot store custom flags (`check` shows this), each machine remembers for itself what is done. Spam may
@@ -548,8 +562,8 @@ on. Another language needs such a file, the three long pages and an entry in `sp
 Commands and log follow the language of the terminal (`LANG`), or `language` in the configuration if it is set. If neither is
 set, they speak German.
 
-Files: configuration in `~/.config/spamdizzle/`, learned data in `~/.local/state/spamdizzle/`. Both are readable only by your
-own user. The database contains the learned words and senders, all addresses you have written to, and the log of the last
+Files: configuration in `~/.config/spamdizzle/`, learned data in `~/.local/state/spamdizzle/`. With the Synology package these folders
+are in `/var/packages/spamdizzle/var/`, with Docker in the volume `spamdizzle`. Both are readable only by your own user. The database contains the learned words and senders, all addresses you have written to, and the log of the last
 90 days including subjects.
 
 Once a day the filter puts a backup next to it (`sicherung.db`, without the log). If the learned data is damaged after a power
