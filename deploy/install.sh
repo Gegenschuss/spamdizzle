@@ -129,7 +129,7 @@ Die Weboberfläche vom eigenen Rechner aus:
   Tailscale läuft auf dem NAS:  http://$(hostname):$port/
   sonst im Heimnetz:            $run listen IP-DES-NAS
                                 dann http://IP-DES-NAS:$port/
-Per HTTPS oder von unterwegs: siehe README unter \"Weboberfläche\"." "
+Per HTTPS oder von unterwegs: siehe README.de.md unter \"Weboberfläche\"." "
 The web interface from your own computer:
   Tailscale runs on the NAS:    http://$(hostname):$port/
   otherwise, at home:           $run listen IP-OF-THE-NAS

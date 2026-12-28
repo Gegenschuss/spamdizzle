@@ -1,572 +1,563 @@
 # spamdizzle
 
-[English](README.en.md)
+[Deutsch](README.de.md)
 
-Lernender Spamfilter für IMAP-Postfächer. Er läuft auf dem NAS oder der Workstation, nicht auf dem
-Mailserver: als [Paket für Synology](#synology-paket), als [Container](#mit-docker) oder direkt mit Python ab 3.8. Einen Datenbankserver oder Zusatzpakete braucht er nicht.
-Er belegt rund 100 MB Arbeitsspeicher, da sollte auch ein Raspberry Pi ab Modell 3 reichen. Ausprobiert ist das noch nicht.
+A self-learning spam filter for IMAP mailboxes. It runs on your NAS or workstation, not on the mail server: as a
+[package for Synology](#synology-package), as a [container](#with-docker) or directly with Python 3.8 or later. It needs no database server and no extra packages.
+It uses about 100 MB of memory, so a Raspberry Pi from model 3 on should do as well, but nobody has tried that yet.
 
-![Die Übersicht: 109 von 534 Mails aussortiert, jede Mail ein Punkt nach ihrem Spamwert, darunter die Post pro Tag](docs/uebersicht.png)
+![The overview: 109 of 534 emails filtered out, every email a dot placed by its spam score, below it the mail per day](docs/overview.png)
 
-Die Mails auf den Bildern sind erfunden.
+The emails in the pictures are made up.
 
-- **Lernt aus deinen Ordnern**, was Spam ist und was nicht. Es gibt keine mitgelieferten Regeln.
-- **Korrigieren heißt verschieben:** Mail in den Spamordner ziehen oder von dort zurück in den Posteingang.
-- **Weboberfläche** mit Übersicht, Begründung jeder Entscheidung, Postfächern und Einstellungen, auch fürs Telefon.
-  Auf Deutsch, Englisch, Spanisch, Französisch und Portugiesisch.
-- **Löscht keine deiner Mails.** Spam wandert in den Spamordner, und das erst, wenn du den Probelauf beendest.
-- **Reagiert sofort:** Neue Post meldet der Server per IDLE.
-- **Mehrere Maschinen** dürfen dasselbe Postfach gleichzeitig filtern.
-- **Schützt Kontakte:** Wem du selbst geschrieben hast oder wer in deinem [Adressbuch](#adressbuch) steht, der landet
-  nicht im Spam, außer der Absender ist nachweislich gefälscht. Dafür `auth_server` setzen, wenn `check` einen Wert
-  empfiehlt. Der Schutz endet, wenn du mehr Mails des Kontakts in den Spamordner gezogen als gelesen behalten hast,
-  oder sofort mit `block`.
-- **Warnt vor Doppelgängern:** Kommt eine Mail von `rnueller.example`, obwohl du nur `mueller.example` kennst, gilt sie als unsicher.
-  Im Versuch mit nachgemachten Absendern fielen 390 von 431 auf, bei 522 echten Mails gab es keinen Fehlalarm.
-- **Merkt sich Absender:** Von wem schon Erwünschtes und noch nie Spam kam, der bleibt im Posteingang, sofern
-  der Server die Echtheit bestätigt. Ist der Inhalt fast sicher Spam (ab 0,99), müssen es zwei erwünschte Mails
-  gewesen sein. Eine Mail dieses Absenders in den Spamordner ziehen beendet das, bloßes Löschen nicht.
-- **Bleibt privat:** Der Filter spricht nur mit deinem Mailserver. Ein Adressbuch und Störungsmeldungen über ntfy kommen
-  nur dazu, wenn du sie einschaltest. Keine Cloud, keine Statistik, keine Suche nach Updates. Mehr unter
-  [Sicherheit](#sicherheit-in-kürze).
+- **Learns from your folders** what is spam and what isn't. There are no built-in rules.
+- **Correcting means moving:** drag an email into the spam folder, or from there back to the inbox.
+- **Web interface** with an overview, the reasons behind every decision, mailboxes and settings, on your phone too.
+  In English, German, Spanish, French and Portuguese.
+- **Never deletes your mail.** Spam goes to the spam folder, and only once you end trial mode.
+- **Reacts at once:** the server announces new mail via IDLE.
+- **Several machines** may filter the same mailbox at the same time.
+- **Protects contacts:** anyone you have written to, or who is in your [address book](#address-book), does not end up in
+  spam unless the sender is proven to be fake. Set `auth_server` for this if `check` recommends a value. The protection
+  ends once you have dragged more of that contact's emails into the spam folder than you kept after reading, or
+  immediately with `block`.
+- **Warns about lookalikes:** an email from `rnueller.example`, when you only know `mueller.example`, counts as unsure. In a test with
+  imitated senders, 390 of 431 were spotted, with no false alarm among 522 genuine emails.
+- **Remembers senders:** if someone has sent you wanted mail and never spam, their mail stays in the inbox, provided the
+  server confirms the sender is genuine. If the content is almost certainly spam (0.99 or more), it takes two wanted
+  emails. Dragging one email from that sender into the spam folder ends this, merely deleting it does not.
+- **Stays private:** the filter talks to your mail server only. An address book and outage alerts via ntfy are added only if you
+  switch them on. No cloud, no statistics, no update check. More under [Security](#security-in-brief).
 
-Inhalt: [Einrichten](#einrichten) · [Sicherheit](#sicherheit-in-kürze) · [Weboberfläche](#weboberfläche) · [Adressbuch](#adressbuch) ·
-[Befehle](#befehle) · [Woraus gelernt wird](#woraus-gelernt-wird) ·
-[Startbestand](#startbestand-importieren) · [Mehrere Postfächer](#mehrere-postfächer-ein-filter) ·
-[Mehrere Maschinen](#mehrere-maschinen-ein-postfach) · [Umzug](#umzug-auf-eine-andere-maschine) ·
-[Deinstallieren](#deinstallieren) · [Grenzen](#grenzen) · [Alternativen](#alternativen) · [Trefferquote](#trefferquote) ·
-[Technik](#technik) · [Lizenz](#lizenz)
+The web interface, the commands and the log speak five languages. The comments in the code are in German.
 
-## So arbeitet er
+Contents: [Setup](#setup) · [Security](#security-in-brief) · [Web interface](#web-interface) · [Address book](#address-book) · [Commands](#commands) ·
+[What it learns from](#what-it-learns-from) · [Importing mail](#importing-mail-to-start-with) ·
+[Several mailboxes](#several-mailboxes-one-filter) · [Several machines](#several-machines-one-mailbox) ·
+[Moving](#moving-to-another-machine) · [Uninstalling](#uninstalling) · [Limits](#limits) · [Alternatives](#alternatives) ·
+[Accuracy](#accuracy) · [Internals](#internals) · [License](#license)
 
-1. Neue, ungelesene Mail holen, sofern sie noch keine Maschine beurteilt hat.
-2. Steht der Absender in `block`, ist es Spam. Steht er in `allow`, ist er ein Kontakt oder ein bekannter, nachweislich echter
-   Absender, bleibt sie. Sieht die Mail eines bekannten Absenders trotzdem klar nach Spam aus, gilt sie als unsicher. Eine
-   einzelne Adresse in `allow` sticht ihre Domain in `block`. Von selbst sperrt der Filter kaum jemanden: Nur wenn von genau
-   dieser Adresse mindestens zweimal nachweislich echter Spam kam, den du oder dein Anbieter einsortiert oder bestätigt hast, und nie
-   etwas Erwünschtes, genügt ihm schon ein leiser Verdacht. Wer sicher nichts mehr von jemandem will, trägt ihn in `block` ein.
-3. Sonst entscheidet ein Wert von 0 bis 1, zu dem drei Verfahren beitragen: eine Stützvektormaschine über alle
-   Wörter und Merkmale, der Vergleich mit den ähnlichsten schon gelernten Mails und die klassische Wortstatistik:
+## How it works
 
-| Wert | Folge |
+1. Fetch a new, unread email, unless one of the machines has already judged it.
+2. If the sender is in `block`, it is spam. If the sender is in `allow`, is a contact, or is a known sender verified as genuine,
+   the email stays. If an email from a known sender clearly looks like spam all the same, it counts as unsure. A single address in
+   `allow` beats its domain in `block`. The filter hardly ever blocks anyone by itself: only if this very address has sent spam at
+   least twice, verified as genuine and sorted or confirmed by you or your provider, and never anything wanted, is a faint
+   suspicion enough. To be sure of never hearing from someone again, add them to `block`.
+3. Otherwise a score from 0 to 1 decides. Three methods contribute to it: a support vector machine over all words and
+   features, a comparison with the most similar emails learned so far, and classic word statistics:
+
+| Score | Result |
 | --- | --- |
-| ab 0,9 (`spam_threshold`) | in den Spamordner |
-| ab 0,5 (`unsure_threshold`) | bleibt im Posteingang, gilt als unsicher und wartet in der Weboberfläche auf dich |
-| darunter | bleibt im Posteingang |
+| 0.9 or more (`spam_threshold`) | goes to the spam folder |
+| 0.5 or more (`unsure_threshold`) | stays in the inbox, counts as unsure and waits for you in the web interface |
+| below that | stays in the inbox |
 
-Wer lieber weniger Zweifelhaftes im Posteingang hat, legt je Postfach einen Zwischenordner fest (`maybe_folder`, in der
-Weboberfläche „Unsicheres beiseitelegen"). Dorthin kommen unsichere Mails, sofern von der Domain des Absenders noch nie etwas
-Erwünschtes kam. Im Test über elf Monate (siehe unten) kamen so nur noch 8 statt 16 von 100 Spam-Mails in den Posteingang.
-Im Ordner lagen 95 Spam-Mails und 15 erwünschte, hineinsehen muss man also. Voreingestellt ist er deshalb aus, und er
-braucht einen Server mit Markierungen.
+If you would rather have fewer borderline emails in the inbox, give a mailbox an extra folder (`maybe_folder`, in the web
+interface “Set aside unsure mail”). Unsure emails go there, provided nothing wanted has ever come from the sender's domain. In
+the eleven-month test described below, only 8 instead of 16 out of 100 spam emails still reached the inbox. The folder held
+95 spam emails and 15 wanted ones, so you do have to look inside. That is why it is off by default. It needs a server that
+stores custom flags (IMAP keywords).
 
-Auch erwünschte Newsletter dürfen auf Wunsch in einen eigenen Ordner (`news_folder`). Dorthin kommt, was sich abbestellen
-lässt und weder Rechnung, Termin, Code noch Antwort ist und nicht von einem Kontakt stammt. Liegt etwas falsch, zieht man es
-in den richtigen Ordner: Das gilt ab dann für diesen Absender, auf beiden Maschinen. Gelernt wird aus dem Ordner wie aus dem
-Posteingang, also erst, wenn etwas gelesen ist. Auch dieser Ordner braucht einen Server mit Markierungen.
+Wanted newsletters can have a folder of their own as well (`news_folder`). It takes everything that can be unsubscribed from
+and is not an invoice, appointment, code or reply and does not come from a contact. If something is in the wrong place, drag it
+to the right folder: from then on, this applies to that sender, on both machines. The filter learns from the folder as it does
+from the inbox, that is, only once an email has been read. This folder needs a server that stores custom flags, too.
 
-Kommt binnen einer Stunde Post aus 25 oder mehr Domains, von denen noch nie etwas Erwünschtes kam, ist das wohl eine
-Mailbombe: Betrüger melden eine Adresse bei Hunderten Verteilern an, damit eine einzelne Mail untergeht. Der Filter warnt
-dann in der Übersicht und auf Wunsch per Nachricht, und solange es anhält, gilt Post von Fremden als unsicher. Mails,
-deren Betreff von Geld, Bestellungen oder Passwörtern handelt, lässt er dabei liegen. In drei Jahren echter Post
-schrieben nie mehr als neun Fremde in einer Stunde, Spam eingerechnet. Schreiben in einem Postfach immer viele Fremde,
-liegt die Schwelle beim Vierfachen des Üblichen.
+If mail arrives within an hour from 25 or more domains that have never sent anything wanted, it is probably a mail bomb:
+fraudsters sign an address up for hundreds of mailing lists so that a single email gets lost. The filter then warns you
+in the overview and, if you like, with a message. While it lasts, mail from strangers counts as unsure, except when the
+subject is about money, orders or passwords. In three years of real mail, never more than nine strangers wrote within an
+hour, spam included. For a mailbox that always gets mail from many strangers, the threshold is four times the usual
+number.
 
-Schwankte der Filter bei einer Mail und lernt er danach Ähnliches als Spam, urteilt er noch einmal, solange sie ungelesen
-ist. Die Hürde liegt dann höher, bei 0,95 statt 0,9. So erwischt er auch die ersten Mails einer Welle.
-Im Zwischenordner gilt das in beide Richtungen: Erscheint ihm eine Mail inzwischen unverdächtig, legt er sie zurück in den
-Posteingang. Nach drei Tagen waren das im Test 9 der 15 erwünschten Mails und eine Spam-Mail.
+If the filter was undecided about an email and learns something similar as spam later on, it judges the email again as long as
+it is unread. The bar is higher then, 0.95 instead of 0.9. That is how it also catches the first emails of a wave.
+For the extra folder this works both ways: if an email no longer looks suspicious, it goes back to the inbox. After three days
+that was true of 9 of the 15 wanted emails in the test, and of one spam email.
 
-Gefiltert wird erst, wenn 100 Spam-Mails (`min_trained`) und 100 erwünschte aus dem jeweiligen Postfach gelernt sind.
-Ein später hinzugefügtes wartet also, bis der Filter es kennt.
+Filtering only starts once 100 spam emails (`min_trained`) and 100 wanted ones from the mailbox in question
+have been learned. A mailbox you add later therefore waits until the filter knows it.
 
-## Einrichten
+## Setup
 
-Es gibt drei Wege, alle mit denselben Möglichkeiten: als [Synology-Paket](#synology-paket), [mit Docker](#mit-docker) oder
-[ohne beides](#ohne-docker), dann genügt Python. Immer beginnt der Filter im Probelauf und ändert am Postfach nichts, bis du ihn
-auf „Aktiv" stellst.
+There are three ways, and all of them can do the same: as a [Synology package](#synology-package), [with Docker](#with-docker) or
+[without either](#without-docker), which only takes Python. The filter always starts in trial mode and changes nothing in your
+mailbox until you switch it to “Active”.
 
-### Synology-Paket
+### Synology package
 
-Für jedes Modell mit DSM 7, ganz ohne Kommandozeile:
+For every model with DSM 7, no command line needed:
 
-1. Die Datei `spamdizzle-….spk` der [neuesten Version](https://github.com/Gegenschuss/spamdizzle/releases/latest) herunterladen.
-2. Im Paket-Zentrum auf „Manuelle Installation" klicken und die Datei auswählen. DSM warnt dabei, weil das Paket nicht von
-   Synology kommt. Danach ein Passwort für die Weboberfläche festlegen.
-3. spamdizzle im DSM-Hauptmenü öffnen, anmelden, Postfächer hinzufügen, ein paar Tage zusehen. Fehlt es im Menü, die DSM-Seite
-   einmal neu laden. Mit Rechtsklick und „Zum Desktop hinzufügen" liegt es auch auf dem Desktop.
+1. Download the file `spamdizzle-….spk` of the [latest version](https://github.com/Gegenschuss/spamdizzle/releases/latest).
+2. In Package Center, click “Manual Install” and choose the file. DSM shows a warning because the package is not from Synology.
+   Then set a password for the web interface.
+3. Open spamdizzle in the DSM main menu, sign in, add your mailboxes and watch for a few days. If it is not in the menu, reload the
+   DSM page once. Right-click it and choose “Add to desktop” to have it on your desktop, too.
 
-- **Was es darf:** Es läuft unter einem eigenen Nutzer namens `spamdizzle`, nie als root, und kommt an keinen gemeinsamen Ordner.
-- **Wer herankommt:** Port 8377 ist im Heimnetz offen, geschützt durch das Passwort, aber unverschlüsselt. Verschlüsselt geht es
-  über den Reverse-Proxy von DSM oder Tailscale.
-- **Aktualisieren:** die neue Datei genauso installieren. Einstellungen und Gelerntes bleiben.
-- **Von einer Installation ohne Paket umziehen:** dort `spamdizzle export --with-passwords umzug.zip`, die alte Aufgabe im
-  Aufgabenplaner löschen und die Datei in der neuen Oberfläche unter Einstellungen einspielen. Postfächer, Passwörter und Gelerntes sind
-  dann da. Zum Schluss auf „Aktiv" stellen und die Datei löschen.
-- **Passwort vergessen** oder andere [Befehle](#befehle), per SSH: `sudo -u spamdizzle /var/packages/spamdizzle/target/filter password`.
-  Das Protokoll liegt in `/var/packages/spamdizzle/var/filter.log`.
-- **Wieder loswerden:** im Paket-Zentrum deinstallieren. Einstellungen und Gelerntes verschwinden nur, wenn du das dabei ankreuzt.
+- **What it may do:** it runs as a user of its own named `spamdizzle`, never as root, and has no access to any shared folder.
+- **Who can reach it:** port 8377 is open to your home network, protected by the password but not encrypted. For encryption, use
+  DSM's reverse proxy or Tailscale.
+- **Updating:** install the new file the same way. Settings and learned data are kept.
+- **Moving from an installation without the package:** there, run `spamdizzle export --with-passwords move.zip`, delete the old task in
+  the Task Scheduler and load the file in the settings of the new web interface. Mailboxes, passwords and learned data are then in
+  place. Finally switch to “Active” and delete the file.
+- **Forgotten the password**, or other [commands](#commands), via SSH: `sudo -u spamdizzle /var/packages/spamdizzle/target/filter password`.
+  The log is in `/var/packages/spamdizzle/var/filter.log`.
+- **Getting rid of it:** uninstall it in Package Center. Settings and learned data only go if you tick the box for that.
 
-### Mit Docker
+### With Docker
 
-Der Filter läuft abgeschlossen für sich: ohne root, sein eigenes Programm kann er nicht verändern, und von der Maschine sieht er
-nur einen einzigen Speicher namens `spamdizzle`. Darin liegen Einstellungen, Passwörter und alles Gelernte.
+The filter runs sealed off: without root, unable to change its own program, and all it sees of the machine is a single volume named
+`spamdizzle`. That holds the settings, the passwords and everything it has learned.
 
-**Synology (DSM ab 7.2), falls dir Docker lieber ist als das Paket:**
+**Synology (DSM 7.2 or later), if you prefer Docker to the package:**
 
-1. [compose.yaml](compose.yaml) herunterladen. Dort lassen sich Sprache, Zeitzone und Port ändern, nötig ist das nicht.
-2. Im Container Manager unter Projekt auf „Erstellen" klicken, einen Namen und einen leeren Ordner wählen und die Datei hochladen.
-3. Sobald der Container läuft, steht in seinem Protokoll das Passwort. Im Browser `http://NAS:8377/` öffnen, anmelden, Postfächer
-   hinzufügen, ein paar Tage zusehen.
+1. Download [compose.yaml](compose.yaml). You can change language, time zone and port in it, but you don't have to.
+2. In Container Manager, under Project, click “Create”, choose a name and an empty folder, and upload the file.
+3. Once the container is running, its log shows the password. Open `http://NAS:8377/` in your browser, sign in, add your mailboxes
+   and watch for a few days.
 
-**Überall sonst:** im Ordner mit der `compose.yaml`
+**Anywhere else:** in the folder with `compose.yaml`
 
 ```sh
 docker compose up -d
-docker logs spamdizzle                       # nennt beim ersten Start das Passwort
-docker exec spamdizzle spamdizzle status     # so gehen alle Befehle von unten
+docker logs spamdizzle                       # shows the password on the first start
+docker exec spamdizzle spamdizzle status     # this is how all the commands below work
 ```
 
-- **Selbst bauen:** Liegt neben der `compose.yaml` das ganze Projekt (auf GitHub „Code > Download ZIP"), baut Docker das Image
-  daraus, falls es kein fertiges findet. Auf dem Synology wählst du dann diesen Ordner aus.
-- **Wer herankommt:** Port 8377 ist im ganzen Heimnetz offen, geschützt durch das Passwort, aber unverschlüsselt. Mit
-  `"127.0.0.1:8377:8377"` unter `ports` antwortet er nur auf der Maschine selbst, etwa hinter dem Reverse-Proxy von DSM.
-- **Aktualisieren:** `docker compose pull && docker compose up -d`, selbst gebaut `docker compose up -d --build`. Einstellungen und
-  Gelerntes bleiben.
-- **Von einer Installation ohne Docker umziehen:** dort `spamdizzle export --with-passwords umzug.zip`, den alten Filter anhalten
-  (beide wollen Port 8377), den Container starten und die Datei unter Einstellungen einspielen. Postfächer, Passwörter und Gelerntes
-  sind dann da. Zum Schluss auf „Aktiv" stellen und die Datei löschen.
-- **Wieder loswerden:** `docker compose down -v`, oder im Container Manager das Projekt und dann den Speicher `spamdizzle` löschen. Mit
-  dem Speicher sind auch Einstellungen und Gelerntes weg, die Mails nicht.
+- **Build it yourself:** if the whole project is next to `compose.yaml` (on GitHub “Code > Download ZIP”), Docker builds the image
+  from it when it finds no ready-made one. On a Synology, choose that folder.
+- **Who can reach it:** port 8377 is open to your whole home network, protected by the password but not encrypted. With
+  `"127.0.0.1:8377:8377"` under `ports` it only answers on the machine itself, for example behind DSM's reverse proxy.
+- **Updating:** `docker compose pull && docker compose up -d`, or `docker compose up -d --build` if you build it yourself. Settings and
+  learned data are kept.
+- **Moving from an installation without Docker:** there, run `spamdizzle export --with-passwords move.zip`, stop the old filter (both
+  want port 8377), start the container and load the file in the settings. Mailboxes, passwords and learned data are then in place.
+  Finally switch to “Active” and delete the file.
+- **Getting rid of it:** `docker compose down -v`, or delete the project and then the volume `spamdizzle` in Container Manager. Settings
+  and learned data go with the volume, your emails don't.
 
-### Ohne Docker
+### Without Docker
 
-Gebraucht werden Linux, macOS oder Synology DSM 7, dazu Python ab 3.8 mit SQLite ab 3.24 (bei DSM 7 dabei). Git ist
-bequem, aber nicht nötig. Unter Windows geht es nur mit Docker, ausprobiert ist das
-dort noch nicht.
+You need Linux, macOS or Synology DSM 7, plus Python 3.8 or later with SQLite 3.24 or later (included in DSM 7). Git is
+convenient but not required. On Windows it only works with Docker, which has not been
+tried there yet.
 
-Das Installationsskript schreibt nur in dein Home-Verzeichnis: das Programm nach `~/.local/share/spamdizzle`, einen Verweis darauf
-nach `~/.local/bin`, die Konfiguration nach `~/.config/spamdizzle` und mit systemd einen Dienst für deinen Nutzer. Es braucht kein
-root, lädt nichts nach und startet beim ersten Mal nichts. Wie alles wieder verschwindet, steht unter [Deinstallieren](#deinstallieren).
+The install script only writes to your home directory: the program to `~/.local/share/spamdizzle`, a link to it in `~/.local/bin`,
+the configuration to `~/.config/spamdizzle` and, with systemd, a service for your user. It needs no root, downloads nothing and
+starts nothing the first time. How to remove it all again is under [Uninstalling](#uninstalling).
 
-**Synology vorbereiten:** Unter Systemsteuerung > Terminal & SNMP den SSH-Dienst einschalten, unter Systemsteuerung > Benutzer
-und Gruppe > Erweitert den Benutzer-Home-Dienst, und im Paket-Zentrum „Git Server" installieren. Dann vom eigenen Rechner aus
-`ssh DEIN-NAME@NAS`. Per SSH lässt DSM nur Konten der Gruppe „administrators" herein, root braucht es nicht. Ohne Git geht es
-auch: auf GitHub „Code > Download ZIP", auf dem NAS entpacken und dort `sh deploy/install.sh` aufrufen.
+**Preparing a Synology:** switch on the SSH service under Control Panel > Terminal & SNMP and the user home service under Control
+Panel > User & Group > Advanced, and install “Git Server” from the Package Center. Then, from your own computer,
+`ssh YOUR-NAME@NAS`. DSM only lets accounts of the “administrators” group in via SSH; root is not needed. It works without Git
+too: on GitHub choose “Code > Download ZIP”, unpack it on the NAS and run `sh deploy/install.sh` there.
 
-Auf jeder Maschine, als normaler Nutzer (nicht root):
+On each machine, as a normal user (not root):
 
-1. Holen und installieren. Am Ende stehen dort Adresse und Passwort der Weboberfläche:
+1. Fetch and install it. At the end you see the address and password of the web interface:
    ```sh
    git clone https://github.com/Gegenschuss/spamdizzle.git
    cd spamdizzle
-   deploy/install.sh              # --lang en: Sprache festlegen
+   deploy/install.sh              # --lang en: fix the language
    ```
-2. Den Filter starten:
-   - **Workstation:** `systemctl --user enable --now spamdizzle`, dazu `loginctl enable-linger`,
-     damit er auch ohne Anmeldung läuft. Protokoll: `journalctl --user -u spamdizzle`.
-   - **Synology:** Aufgabe im DSM-Aufgabenplaner anlegen, `install.sh` zeigt die Werte an. Zur nächsten Viertelstunde geht es
-     los. Von Hand auf „Ausführen" zu klicken bringt nur kurz etwas: Solange dieser Lauf dauert, überspringt DSM den nächsten
-     planmäßigen Start, und der Filter fehlt danach einige Minuten. Die Aufgabe startet ihn alle 15 Minuten für 895 Sekunden. So kommt er nach Neustart, Absturz oder DSM-Update von
-     selbst wieder, und DSM meldet Störungen per E-Mail, dieselbe höchstens einmal am Tag. Beim Wechsel ist er ein paar
-     Sekunden lang weg. Protokoll: `~/.local/state/spamdizzle/filter.log`, höchstens vier Dateien zu 1 MB.
-   - **Ohne systemd:** `spamdizzle run`, oder alle 15 Minuten `spamdizzle run --for 895` von cron.
-3. In der Weboberfläche die Postfächer hinzufügen. Sie prüft die Verbindung und zeigt, woraus der Filter lernt.
-   Läuft der Filter auf einem NAS, antwortet die angezeigte Adresse `127.0.0.1` nur dort. Mit Tailscale auf dem NAS geht vom
-   eigenen Rechner aus `http://NAS:8377/`. Im Heimnetz ruf auf dem NAS `~/.local/bin/spamdizzle listen 192.168.1.20` auf, mit
-   dessen Adresse, dann `http://192.168.1.20:8377/`. Mehr dazu unter [Weboberfläche](#weboberfläche).
-4. Ein paar Tage im Probelauf zusehen. Dabei ändert er am Postfach nichts, und die Übersicht zeigt, was er aussortiert
-   hätte. Passt das, oben rechts von „Probelauf" auf „Aktiv" stellen. Was er bis dahin an Spam
-   gefunden hat und noch ungelesen ist, räumt er dabei gleich mit weg.
+2. Start the filter:
+   - **Workstation:** `systemctl --user enable --now spamdizzle`, plus `loginctl enable-linger` so that it runs without
+     anyone being logged in. Log: `journalctl --user -u spamdizzle`.
+   - **Synology:** create a task in the DSM Task Scheduler; `install.sh` shows the values. It begins at the next
+     quarter of an hour. Clicking “Run” yourself only helps for a moment: while that run lasts, DSM skips the next scheduled
+     start, and the filter is then missing for a few minutes. The task starts it every 15 minutes for 895 seconds. That way it comes back by itself after a restart, a crash or a DSM update, and DSM reports
+     problems by email, the same one once a day at most. During the handover it is away for a few seconds.
+     Log: `~/.local/state/spamdizzle/filter.log`, four files of 1 MB at most.
+   - **Without systemd:** `spamdizzle run`, or `spamdizzle run --for 895` from cron every 15 minutes.
+3. Add your mailboxes in the web interface. It checks the connection and shows what the filter will learn from.
+   If the filter runs on a NAS, the address shown, `127.0.0.1`, only answers there. With Tailscale on the NAS, open
+   `http://NAS:8377/` on your own computer. On the home network, run `~/.local/bin/spamdizzle listen 192.168.1.20` on the NAS,
+   with its own address, then open `http://192.168.1.20:8377/`. There is more under [Web interface](#web-interface).
+4. Leave it in trial mode for a few days. The mailbox is not changed during that time, and the overview shows what the filter
+   would have filtered out. If you are happy with it, switch from “Trial mode” to “Active” at the top right. Spam it has
+   found so far that is still unread is moved right away.
 
-Ohne Browser geht es genauso: `~/.config/spamdizzle/config.ini` bearbeiten, dann `check`, `learn` und `evaluate`
-aufrufen, die am Postfach nichts ändern. Nach dem Probelauf `active = yes` setzen.
+It works without a browser too: edit `~/.config/spamdizzle/config.ini`, then run `check`, `learn` and `evaluate`, none of
+which change anything in the mailbox. After trial mode, set `active = yes`.
 
-Änderungen gelten sofort, wenn sie aus der Weboberfläche kommen, und nach etwa zehn Sekunden, wenn die Datei von Hand
-geändert wurde. Enthält sie einen Fehler, läuft der Filter mit den alten Werten weiter und meldet das.
-Beim Start gibt es keine alten Werte: Dann startet er nicht, und systemd versucht es auch nicht erneut. `spamdizzle status`
-nennt den Fehler, danach hilft `systemctl --user restart spamdizzle`.
-Auf dem Synology beginnt er alle 15 Minuten neu. Dort hält ihn ein Fehler in der Datei also spätestens dann an, samt
-Weboberfläche, und nach der Korrektur läuft er zur nächsten Viertelstunde wieder. Den Grund nennt auch `filter.log`.
+Changes take effect immediately when made in the web interface, and after about ten seconds when the file was edited by
+hand. If it contains a mistake, the filter keeps running with the old values and says so.
+At startup there are no old values: it does not start then, and systemd does not try again either. `spamdizzle status` names
+the mistake; afterwards run `systemctl --user restart spamdizzle`.
+On a Synology it starts anew every 15 minutes. A mistake in the file therefore stops it by then at the latest, web interface
+included, and once corrected it is back at the next quarter of an hour. `filter.log` names the reason too.
 
-Aktualisieren: `git pull` (ohne Git: das ZIP neu laden und entpacken), dann `deploy/install.sh` erneut ausführen. Konfiguration und Lerndaten bleiben erhalten. Was neu ist, steht in [CHANGELOG.md](CHANGELOG.md). Wertet die
-neue Version Mails anders aus, steht das in `status` und im Protokoll: Sie lernt die Ordner noch einmal und behält,
-was dort nicht mehr liegt. Einen Import dann mit `import --replace` wiederholen.
-Zurück zu einer älteren Version geht auch. Kennt sie eine Einstellung noch nicht, nennt sie die beim Start; sie muss dann aus der
-Konfiguration heraus.
+To update, run `git pull` (without Git: download and unpack the ZIP again), then `deploy/install.sh` again. Configuration and learned data are kept. [CHANGELOG.md](CHANGELOG.md) lists what is new. If the new version evaluates emails
+differently, `status` and the log say so: it learns the folders again and keeps what is no longer there. Repeat an import
+with `import --replace` in that case. You can also go back to an older version. If it doesn't know one of your settings yet, it
+names it when starting, and you have to take it out of the configuration.
 
-## Sicherheit in Kürze
+## Security in brief
 
-- **Wo die Passwörter liegen:** im Klartext in der Datei `config.ini`. Beim Synology-Paket liegt sie in
-  `/var/packages/spamdizzle/var/.config/spamdizzle/`, bei Docker im Speicher `spamdizzle`, sonst in `~/.config/spamdizzle/`. Lesen darf
-  sie nur der Nutzer, unter dem der Filter läuft (und root). Ist sie für andere lesbar, startet er nicht. Wer das Passwort auf der
-  Workstation lieber im Schlüsselbund hat, trägt statt `password` einen Befehl ein, der es ausgibt:
+- **Where the passwords are:** in plain text in the file `config.ini`. With the Synology package it is in
+  `/var/packages/spamdizzle/var/.config/spamdizzle/`, with Docker in the volume `spamdizzle`, otherwise in `~/.config/spamdizzle/`. Only
+  the user running the filter (and root) may read it. If others can read it, the filter refuses to start. If you would rather keep the
+  password in a keyring on your workstation, enter a command that prints it instead of `password`:
   `password_command = secret-tool lookup service spamdizzle`.
-- **Was der Filter im Postfach darf:** alles, was dein Mailprogramm darf, denn IMAP kennt keine halben Rechte. Was er tut: Mails
-  lesen, markieren (`sf-…`) und zwischen Posteingang, Spamordner und den Ordnern verschieben, die du ihm nennst. Er
-  verschickt nichts. Auf Wunsch legt er einen Wochenbericht oder eine Störungsmeldung in den Posteingang und löscht von
-  diesen eigenen Mails das Doppel, falls zwei Maschinen gleichzeitig dran waren. Deine Mails löscht er nicht.
-- **Was nach draußen geht:** die Verbindung zum Mailserver, immer verschlüsselt und mit geprüftem Zertifikat. Nur wenn du es
-  einschaltest: einmal am Tag lesend das Adressbuch, und Störungsmeldungen über ntfy mit dem Namen von Postfach und Maschine.
-  Sonst nichts.
-- **Womit er läuft:** nie als root. Paket und Container haben einen eigenen Nutzer, der an deine übrigen Dateien nicht herankommt. Das
-  Installationsskript schreibt nur in dein Home-Verzeichnis und lädt nichts aus dem Netz nach.
-- **Die Weboberfläche** ist mit Paket und Docker im ganzen Heimnetz erreichbar, ohne beides zunächst nur auf der Maschine selbst. Immer
-  braucht sie ein Passwort, es steht ebenfalls in der Konfiguration. Zugangsdaten zeigt sie nie an, und einen anderen Mailserver nimmt sie nur mit neu eingegebenem Passwort.
-- **Lücke gefunden?** Bitte vertraulich melden, siehe [SECURITY.md](SECURITY.md).
+- **What the filter may do in the mailbox:** anything your mail app may do, because IMAP has no half permissions. What it does: read
+  emails, flag them (`sf-…`) and move them between the inbox, the spam folder and the folders you name. It sends nothing. If you
+  ask it to, it puts a weekly report or an outage alert into the inbox, and deletes the duplicate of these emails of its own if
+  two machines were at it at the same time. It does not delete your mail.
+- **What goes out:** the connection to the mail server, always encrypted and with the certificate checked. Only if you switch it on:
+  reading the address book once a day, and outage alerts via ntfy with the name of the mailbox and the machine. Nothing else.
+- **What it runs as:** never as root. The package and the container have a user of their own that cannot get at your other files. The
+  install script only writes to your home directory and fetches nothing from the internet.
+- **The web interface** can be reached from the whole home network with the package and Docker, without them only on the machine itself at
+  first. It always needs a password, which is in the configuration too. It never shows
+  credentials, and it only accepts a different mail server together with the password entered again.
+- **Found a hole?** Please report it privately, see [SECURITY.md](SECURITY.md).
 
-## Weboberfläche
+## Web interface
 
-![Die Mails: links die Liste, rechts eine geöffnete Paket-Mail mit den Gründen, warum sie als Spam gilt](docs/mails.png)
+![The emails: the list on the left, on the right an opened parcel email with the reasons why it counts as spam](docs/emails.png)
 
-- **Übersicht:** jede Mail der letzten 30 Tage als Punkt zwischen erwünscht (blau), unsicher (gelb) und Spam (rot), dazu
-  Post pro Tag, Zustand der Postfächer und woher der Spam kommt.
-- **Mails:** Liste und Suche, dazu in Worten, was den Ausschlag gab. „Spam" und „Erwünscht" verschieben die Mail im
-  Postfach, und beide Maschinen lernen daraus. Schneller geht es mit Pfeiltasten, `S` und `E`. Passt eine gelernte Mail
-  nicht zu ihrer Sorte, fragt der Filter unter „Zweifel" nach. So findet sich, was der
-  Anbieter oder ein früherer Filter falsch einsortiert hat. „Mail prüfen" beurteilt eine
-  einzelne eingeworfene Mail, ohne sie zu behalten.
-- **Postfächer:** hinzufügen, prüfen, ändern, umbenennen, entfernen. Mit dem Schalter bleibt ein einzelnes im Probelauf. Auf Wunsch
-  liegt dort montags ab sieben ein Wochenbericht im Posteingang, sofern dort wirklich gefiltert wird: Zahlen und die
-  knappsten Urteile. Verschickt wird dafür nichts, der Filter legt die Mail selbst ab, auch bei zwei Maschinen nur einmal.
-- **Einstellungen:** Strenge mit Vorschau, was sie an der letzten Post geändert hätte, Sperr- und Freigabeliste, Fristen,
-  Farbe (sieben Vorschläge oder eine eigene, hell, dunkel oder wie das Gerät), Sprache, Adressbuch, Umzug, Impressum.
-  Auf Wunsch kommt eine Nachricht, wenn ein Postfach länger als drei Stunden nicht geht: als Mail in ein anderes Postfach
-  oder über [ntfy](https://ntfy.sh) aufs Handy. Darin stehen der Grund und die Namen von Postfach und
-  Maschine, nichts aus den Mails.
-- **Hilfe, Datenschutz, Impressum:** wie alles funktioniert, was gespeichert wird und wer die Installation betreibt.
-  Diese drei Seiten gibt es auch ohne Anmeldung.
+- **Overview:** every email of the last 30 days as a dot between wanted (blue), unsure (yellow) and spam (red), plus mail per
+  day, the state of the mailboxes and where the spam comes from.
+- **Emails:** list and search, with the reasons in words. “Spam” and “Wanted” move the email in the mailbox, and both machines
+  learn from it. The arrow keys, `S` and `W` make it faster. If a learned email does not fit its kind, the filter asks about
+  it under “Doubts”. That is how you find what your provider or an earlier filter sorted wrongly.
+  “Check an email” judges a single email you drop in, without keeping it.
+- **Mailboxes:** add, check, change, rename, remove. The switch keeps a single one in trial mode. If you like, a weekly report is
+  waiting in that inbox every Monday from seven o'clock, provided the filter is active there: figures and the closest calls.
+  Nothing is sent for this: the filter puts the email there itself, and only once, even with two machines.
+- **Settings:** strictness, with a preview of what it would have changed for your recent mail, block and allow lists,
+  timing, colour (seven suggestions or your own; light, dark or like the device), language, address book, moving, legal notice.
+  If you like, you get a message when a mailbox is down for more than three hours: as an email in another mailbox, or on your
+  phone via [ntfy](https://ntfy.sh). It contains the reason and the names of the mailbox and the
+  machine, nothing from your emails.
+- **Help, privacy, legal notice:** how everything works, what is stored and who runs this installation. These three pages are
+  available without signing in.
 
-Sie ist nur mit Passwort erreichbar, holt nichts aus dem Netz und zeigt gespeicherte Passwörter nie an. Ein neues
-Passwort setzt du in den Einstellungen oder, wenn es vergessen ist, mit `spamdizzle password`. Ohne Passwort in der
-Konfiguration startet sie nicht.
+The interface is only accessible with a password, loads nothing from the internet and never shows stored passwords.
+You set a new password in the settings or, if you have forgotten it, with `spamdizzle password`. Without a password in the
+configuration it does not start.
 
-**Mit Paket oder Docker** öffnest du sie von jedem Gerät im Heimnetz unter `http://NAS:8377/`. Das Passwort geht dabei unverschlüsselt
-durchs Netz. Verschlüsselt geht es über Tailscale oder den Reverse-Proxy, beides steht in der Liste.
+**With the package or Docker** you open it from any device on your home network at `http://NAS:8377/`. The password then travels
+unencrypted. For an encrypted connection use Tailscale or the reverse proxy, both are in the list.
 
-**Ohne beides** antwortet sie zunächst nur auf der Maschine selbst, unter `http://127.0.0.1:8377/`. Von anderen Geräten aus:
+**Without them** it only answers on the machine itself at first, at `http://127.0.0.1:8377/`. From other devices:
 
-- **SSH zur Workstation:** `ssh -L 8377:127.0.0.1:8377 RECHNER`, dann dieselbe Adresse öffnen. Auf der Synology geht das nicht,
-  denn DSM verbietet solche Weiterleitungen ab Werk.
-- **Tailscale auf der Synology:** geht ohne Einstellung, `http://NAS:8377/`. Das Paket reicht Anfragen aus dem Tailnet an
-  die Maschine selbst durch, sie ist dort also für alle Geräte im Tailnet sichtbar, natürlich nur mit Passwort.
-  Antwortet nichts, hat Tailscale dort ein eigenes Netzwerkgerät: `spamdizzle listen` mit der Tailscale-Adresse des NAS.
-- **Tailscale auf der Workstation:** `spamdizzle listen $(tailscale ip -4)`, der Weg ist verschlüsselt. Oder `tailscale serve --bg 8377`, dann per HTTPS.
-- **Synology:** Systemsteuerung > Anmeldeportal > Erweitert > Reverse Proxy, Quelle HTTPS, Ziel `http://localhost:8377`.
-- **Im Heimnetz:** `spamdizzle listen 192.168.1.20` mit der Adresse der Maschine. Das Passwort geht dann unverschlüsselt durchs
-  Netz. `spamdizzle listen 127.0.0.1` nimmt es zurück.
+- **SSH to a workstation:** `ssh -L 8377:127.0.0.1:8377 COMPUTER`, then open the same address. This does not work on a Synology,
+  because DSM forbids such forwarding by default.
+- **Tailscale on a Synology:** works without any setup, `http://NAS:8377/`. The package passes requests from the tailnet on
+  to the machine itself, so the interface is visible to all devices in the tailnet there, with a password of course.
+  If nothing answers, Tailscale has its own network device there: run `spamdizzle listen` with the Tailscale address of the NAS.
+- **Tailscale on a workstation:** `spamdizzle listen $(tailscale ip -4)`, the connection is encrypted. Or
+  `tailscale serve --bg 8377`, then via HTTPS.
+- **Synology:** Control Panel > Login Portal > Advanced > Reverse Proxy, source HTTPS, destination `http://localhost:8377`.
+- **On the home network:** `spamdizzle listen 192.168.1.20` with the address of the machine. The password then travels unencrypted.
+  `spamdizzle listen 127.0.0.1` takes it back.
 
-Auf dem Handy lässt sie sich auf den Startbildschirm legen und öffnet sich dann wie eine App.
+On a phone you can add it to the home screen; it then opens like an app.
 
-Nicht aus dem Internet erreichbar machen: Wer das Passwort hat, sieht Absender und Betreff deiner Post. Für Postfächer
-von anderen lässt sich das einschränken, siehe [unten](#postfächer-von-familie-und-kollegen).
+Do not make it reachable from the internet: anyone with the password can see the senders and subjects of your mail. For other
+people's mailboxes this can be restricted, see [below](#mailboxes-of-family-and-colleagues).
 
-Zu ernst? In den Einstellungen lässt sich eine alberne Fassung mit spammigen Spielen einschalten. [Hier geht es zur Demo](https://gegenschuss.github.io/spamdizzle/).
+Too serious? The settings also offer a silly version with spammy games. [Try the demo](https://gegenschuss.github.io/spamdizzle/).
 
-## Adressbuch
+## Address book
 
-Unter Einstellungen lässt sich ein Adressbuch per CardDAV abonnieren. Wer darin steht, gilt als Kontakt, auch wenn du ihm
-noch nie geschrieben hast. Einmal am Tag gleicht der Filter ab, nur lesend, und merkt sich allein die Mailadressen.
-Ist der Server gestört, gilt der letzte Stand weiter.
+In the settings you can subscribe to an address book via CardDAV. Anyone in it counts as a contact, even if you have never
+written to them. The filter syncs once a day, read-only, and remembers nothing but the email addresses. If the server is down,
+the last synced version stays in use.
 
-| Anbieter | Adresse | Passwort |
+| Provider | Address | Password |
 | --- | --- | --- |
-| Synology Contacts | steht dort unter „CardDAV-Konto" | das des DSM-Kontos |
-| iCloud | `contacts.icloud.com` | app-spezifisch, anzulegen unter account.apple.com |
-| Nextcloud | die des Servers | App-Passwort aus den Sicherheitseinstellungen |
+| Synology Contacts | shown there under “CardDAV account” | that of the DSM account |
+| iCloud | `contacts.icloud.com` | app-specific, created at account.apple.com |
+| Nextcloud | that of the server | app password from the security settings |
 
-Google verlangt für Adressbücher eine eigene App-Anmeldung, das geht hier nicht. Verschlüsselung ist Pflicht, außer der
-Server läuft auf derselben Maschine (`http://localhost:...`). Bei einem selbst ausgestellten Zertifikat in der
-Konfiguration `ca_file` im Abschnitt `[addressbook:NAME]` angeben.
+Google requires its own app sign-in for address books, which is not supported here. Encryption is mandatory unless the server
+runs on the same machine (`http://localhost:...`). For a self-signed certificate, set `ca_file` in the section
+`[addressbook:NAME]` of the configuration.
 
-## Befehle
+## Commands
 
-| Befehl | Zweck |
+| Command | Purpose |
 | --- | --- |
-| `check` | Verbindung, Ordner und Fähigkeiten des Servers anzeigen |
-| `learn` | einmal aus den Ordnern lernen |
-| `evaluate` | Probe an den jüngeren Mails der eigenen Post: erkannter Spam und Fehlalarme je Schwelle |
-| `run` | Dauerbetrieb mit Weboberfläche: filtern und laufend lernen (`--once` ein Durchgang, `--for S` nach S Sekunden beenden) |
-| `status` | Lernstand und letzte Entscheidungen |
-| `explain NR` | eine Entscheidung aus `status` begründen, alternativ eine `.eml`-Datei |
-| `password` | neues Passwort für die Weboberfläche setzen und anzeigen |
-| `listen ADRESSE` | festlegen, unter welcher Adresse der Maschine die [Weboberfläche](#weboberfläche) antwortet |
-| `export DATEI` | alles Gelernte und die Einstellungen für einen [Umzug](#umzug-auf-eine-andere-maschine) in eine Datei schreiben |
-| `restore DATEI` | eine solche Datei hier einspielen |
-| `import` | Rohmails als Startbestand einlernen (`--spam PFAD --ham PFAD`), dazu bekannte Absender (`--senders DATEI`) |
+| `check` | show the connection, folders and capabilities of the server |
+| `learn` | learn from the folders once |
+| `evaluate` | test run on the more recent part of your own mail: detected spam and false alarms for each threshold |
+| `run` | continuous operation with the web interface: filter and keep learning (`--once` one pass, `--for S` stop after S seconds) |
+| `status` | what has been learned, and the latest decisions |
+| `explain NO` | give the reasons for a decision from `status`, or for an `.eml` file |
+| `password` | set and show a new password for the web interface |
+| `listen ADDRESS` | set which address of the machine the [web interface](#web-interface) answers on |
+| `export FILE` | write everything learned and the settings to a file, for [moving](#moving-to-another-machine) |
+| `restore FILE` | load such a file here |
+| `import` | learn raw emails to start with (`--spam PATH --ham PATH`), plus known senders (`--senders FILE`) |
 
-So rufst du sie auf:
+This is how you run them:
 
-- **Synology-Paket**, per SSH: `sudo -u spamdizzle /var/packages/spamdizzle/target/filter BEFEHL`
-- **Docker:** `docker exec spamdizzle spamdizzle BEFEHL`
-- **Ohne beides:** `spamdizzle BEFEHL`. Findet das Terminal es nicht, liegt es unter `~/.local/bin/spamdizzle`.
+- **Synology package**, via SSH: `sudo -u spamdizzle /var/packages/spamdizzle/target/filter COMMAND`
+- **Docker:** `docker exec spamdizzle spamdizzle COMMAND`
+- **Without either:** `spamdizzle COMMAND`. If the terminal can't find it, it is at `~/.local/bin/spamdizzle`.
 
-Im Folgenden steht nur die kurze Form. `check`, `learn`, `evaluate` und `explain`
-beschränkt `--account NAME` auf ein Postfach. `evaluate --max N` rechnet mit weniger oder mehr Mails, `status --last N` zeigt mehr
-Entscheidungen, und `explain -` liest die Mail von der Standardeingabe. Vor dem Befehl stehen `-v` (auch Erwünschtes
-protokollieren), `--log DATEI`, `--config` und `--state`. `spamdizzle BEFEHL --help` erklärt den Rest.
+Below you only find the short form. `--account NAME` limits `check`, `learn`, `evaluate`
+and `explain` to one mailbox. `evaluate --max N` uses fewer or more emails, `status --last N` shows more decisions, and `explain -`
+reads the email from standard input. `-v` (log wanted mail, too), `--log FILE`, `--config` and `--state` go before the
+command. `spamdizzle COMMAND --help` explains the rest.
 
-## Woraus gelernt wird
+## What it learns from
 
-| Ordner | gilt als |
+| Folder | counts as |
 | --- | --- |
-| Spamordner, vom Nutzer oder Anbieter dorthin gelegt | Spam, sofort |
-| Spamordner, vom Filter dorthin gelegt | Spam, frühestens nach `confirm_days` ohne Widerspruch. Gegen den Absender zählt es nicht, und Neues erst, wenn es auch von einer zweiten Domain kam. Bestätigt es jemand, auch später, zählt alles |
-| Posteingang oder `news_folder`, seit `ham_days` gelesen | erwünscht |
-| Archiv und eigene `ham_folders` | erwünscht |
-| Posteingang, aus dem Spamordner oder `maybe_folder` zurückgeholt | erwünscht, sofort |
-| `maybe_folder` | nichts, bis du die Mail von dort in den Posteingang oder den Spamordner ziehst |
+| Spam folder, put there by you or your provider | spam, at once |
+| Spam folder, put there by the filter | spam, after `confirm_days` without objection at the earliest. It does not count against the sender, and anything new only counts once it has also come from a second domain. If someone confirms it, even later, all of it counts |
+| Inbox or `news_folder`, read for `ham_days` | wanted |
+| Archive and your own `ham_folders` | wanted |
+| Inbox, taken back from the spam folder or `maybe_folder` | wanted, at once |
+| `maybe_folder` | nothing, until you drag the email to the inbox or the spam folder |
 
-Korrekturen in der Weboberfläche lernt der Filter sofort, solche im Mailprogramm meist binnen einer Minute, spätestens nach 15 Minuten.
+Corrections in the web interface are learned immediately, those made in a mail app usually within a minute, at the latest after 15 minutes.
 
-Fünf Dinge halten die Lerndaten sauber:
+Five things keep the learned data clean:
 
-- **Durchgerutschten Spam in den Spamordner ziehen** oder löschen. Gelesen im Posteingang gilt er nach
-  `ham_days` als erwünscht.
-- **Einmal pro Woche in den Spamordner sehen.** Was der Filter dorthin verschoben hat und niemand zurückholt,
-  lernt er nach `confirm_days` als Spam. Holst du es später zurück, lernt er um.
-- **Ablageordner eintragen.** Newsletter, Belege und Benachrichtigungen, die du nach dem Lesen löschst oder
-  woanders ablegst, lernt der Filter nie kennen und hält sie leicht für Werbung. `check` nennt die Ordner, die
-  er nicht nutzt: Wo nur Erwünschtes liegt, gehört der Name in `ham_folders`. Im Probelauf zeigt `status`, was
-  er verschoben hätte.
-- **Spamfilter im Mailprogramm abschalten**, etwa den Werbefilter von Apple Mail oder Thunderbird. Was sie
-  verschieben, hält der Filter für deine Entscheidung und lernt es sofort, auch ihre Fehler.
-- **Newsletter von Shops, bei denen du kaufst, nicht als Spam markieren.** Der Filter merkt sich dabei auch den Absender. Im
-  Versuch mit echter Post landeten danach 49 von 63 Bestell- und Servicemails (am Betreff erkannt) derselben Adresse im Spam, und
-  noch 7 von 23, wenn er schon zwei solche kannte. Besser abbestellen oder den Newsletter-Ordner (`news_folder`) einschalten.
+- **Drag missed spam into the spam folder**, or delete it. If it stays in the inbox after being read, it counts as wanted
+  after `ham_days`.
+- **Look into the spam folder once a week.** What the filter moved there and nobody takes back is learned as spam after
+  `confirm_days`. If you take it back later, the filter relearns.
+- **List your filing folders.** The filter never gets to know newsletters, receipts and notifications that you delete after
+  reading or file elsewhere, and easily takes them for advertising. `check` names the folders it does not use: if a folder
+  holds only wanted mail, add its name to `ham_folders`. In trial mode, `status` shows what would have been moved.
+- **Turn off the spam filter in your mail app**, such as the junk filter in Apple Mail or Thunderbird. The filter takes
+  whatever they move for your decision and learns it at once, including their mistakes.
+- **Don't mark newsletters as spam if you buy from that shop.** The filter remembers the sender, too. In a test with real mail,
+  49 of 63 order and service emails (picked by subject) from the same address then ended up as spam, and still 7 of 23 when it already knew two of
+  them. Unsubscribe instead, or turn on the newsletter folder (`news_folder`).
 
-## Startbestand importieren
+## Importing mail to start with
 
-`import` liest Ordner mit `.eml` oder `.emlx`, Maildir und mbox, auch den Postfach-Export von Apple Mail.
-Doppelte, widersprüchlich einsortierte und leere Mails werden aussortiert, `--dry-run` zählt nur. Der Import
-liegt in einer eigenen Schicht und lässt sich mit `--replace` austauschen, ohne das selbst Gelernte zu
-verlieren. Er ist auf jeder Maschine einmal nötig.
+`import` reads folders with `.eml` or `.emlx` files, Maildir and mbox, including mailboxes exported from Apple Mail.
+Duplicate, contradictory and empty emails are dropped, `--dry-run` only counts. The import is kept in a layer of its own and
+can be exchanged with `--replace` without losing what the filter learned by itself. It is needed once on each machine.
 
-`--senders` nimmt eine Textdatei mit einer Adresse je Zeile: Absender, die schon früher erwünscht waren.
-Was über sie aus Mails gelernt wurde, hat Vorrang.
+`--senders` takes a text file with one address per line: senders that were wanted in the past. Whatever was learned about
+them from emails takes precedence.
 
 ```sh
-spamdizzle import --spam privat/spam --ham privat/erwuenscht --senders privat/absender.txt
+spamdizzle import --spam privat/spam --ham privat/wanted --senders privat/senders.txt
 ```
 
-Der Ordner `privat` ist für eigene Mails gedacht, Git ignoriert ihn.
+The folder `privat` is meant for your own emails; Git ignores it.
 
-**Auf saubere Einstufungen achten.** Wenige falsche genügen, um die Erkennung zu halbieren. Der Filter sucht sie selbst
-und fragt in der Weboberfläche nach, die auffälligsten zuerst. Von einem Prozent absichtlich vertauschter Mails standen
-in Versuchen 89 bis 93 % unter den ersten 60 Fragen.
+**Make sure the emails are sorted correctly.** A few in the wrong pile are enough to halve detection. The filter looks for them itself
+and asks in the web interface, the most conspicuous first. In tests with one per cent of the emails deliberately swapped,
+89 to 93% of those were among the first 60 questions.
 
-**Aus einem anderen Filter umsteigen:** Gebraucht werden die Mails selbst, je Sorte ein Ordner. Exporte, die nur
-Wortzählungen enthalten, lassen sich nicht übernehmen.
+**Switching from another filter:** what you need are the emails themselves, one folder for each kind. Exports that contain only
+word counts cannot be used.
 
-## Mehrere Postfächer, ein Filter
+## Several mailboxes, one filter
 
-Alle Postfächer laufen in einem Prozess, jedes mit eigener Verbindung: Fällt eines aus, laufen die anderen weiter. Sie
-lernen gemeinsam, auch Kontakte und bekannte Absender gelten überall. Gemessen an vier Wochen echter Post:
+All mailboxes run in one process, each with its own connection: if one fails, the others keep running. They learn together, and
+contacts and known senders apply everywhere. Measured on four weeks of real mail:
 
-| Postfach | gemeinsam: erkannt, falsch | getrennt: erkannt, falsch |
+| Mailbox | together: detected, wrong | separate: detected, wrong |
 | --- | --- | --- |
-| groß, viel Spam | 253 von 264, 0 von 295 | 244 von 264, 1 von 295 |
-| mittel, wenig Gelerntes | 76 von 93, 1 von 128 | 74 von 93, 2 von 128 |
-| klein | 12 von 17, 0 von 186 | 8 von 17, 0 von 186 |
+| large, lots of spam | 253 of 264, 0 of 295 | 244 of 264, 1 of 295 |
+| medium, little learned | 76 of 93, 1 of 128 | 74 of 93, 2 of 128 |
+| small | 12 of 17, 0 of 186 | 8 of 17, 0 of 186 |
 
-Gemeinsam findet er also in jedem Postfach mehr Spam und irrt sich seltener. Wer Postfächer trotzdem trennen will,
-startet den Filter mit `--config` und `--state` ein zweites Mal.
+So learning together finds more spam in every mailbox, with fewer mistakes. If you want to keep mailboxes separate anyway,
+start the filter a second time with `--config` and `--state`.
 
-### Postfächer von Familie und Kollegen
+### Mailboxes of family and colleagues
 
-Damit du beim Mitfiltern keine fremde Post siehst, gibt es je Postfach zwei Einstellungen:
+So that you don't see other people's mail when you filter for them, there are two settings per mailbox:
 
-- **Gehört jemand anderem** (`private = yes`): Die Weboberfläche zeigt davon nur Zahlen. Absender und Betreff erwünschter
-  Mails kommen in kein Protokoll, auch nicht in das des Systems, und was davon schon dasteht, wird gelöscht. Gelernt wird aus ihnen
-  trotzdem: Wer die Datenbank oder eine Umzugsdatei hat, könnte beides aus den Merkmalen wieder zusammensetzen.
-- **Eigener Zugang** (`web_password`): ein zweites Passwort für dieselbe Adresse. Es zeigt nur dieses Postfach, dort lassen
-  sich Mails als Spam oder erwünscht einordnen. Alles andere bleibt verborgen. Das Passwort wird einmal angezeigt.
+- **Belongs to someone else** (`private = yes`): the web interface shows only figures for it. Senders and subjects of wanted
+  mail are not logged, not even by the system, and what is already there is deleted. The filter still learns from them: whoever has
+  the database or a transfer file could piece both together again from the clues.
+- **Separate login** (`web_password`): a second password for the same address. It shows only this mailbox, and emails can be marked
+  as spam or wanted there. Everything else stays hidden. The password is shown once.
 
-Das gilt je Maschine, also auf beiden einstellen. Technisch kommt an die Postfächer immer heran, wer die Maschine betreibt,
-denn ihre Passwörter liegen dort. Mehr dazu steht auf der Datenschutzseite der Weboberfläche.
+This applies per machine, so set it on both. Technically, whoever runs the machine can always get into the mailboxes, because
+their passwords are stored there. The privacy page of the web interface has more on this.
 
-## Mehrere Maschinen, ein Postfach
+## Several machines, one mailbox
 
-Jede Maschine hat eigene Lerndaten, lernt aber aus denselben Ordnern. Was beurteilt ist, steht als
-IMAP-Markierung (`sf-ham`, `sf-unsure`, `sf-claim`, `sf-spam`, `sf-maybe`, `sf-news`) an der Mail und gilt für alle. Vor dem
-Verschieben reserviert eine Maschine die Mail, damit sie nicht doppelt im Spamordner landet. `status`
-zeigt dann bei der anderen „andere Maschine". Das genaue Zusammenspiel steht oben in `spamdizzle/engine.py`.
+Each machine has its own learned data but learns from the same folders. What has been judged is recorded on the email as an
+IMAP keyword (`sf-ham`, `sf-unsure`, `sf-claim`, `sf-spam`, `sf-maybe`, `sf-news`) and applies to all of them. Before moving an email, a machine
+reserves it so that it doesn't end up in the spam folder twice. `status` then shows “other machine” on the
+other one. The exact interplay is described at the top of `spamdizzle/engine.py`.
 
-Kommt eine Maschine später dazu, gib ihr das Gelernte per [Umzug](#umzug-auf-eine-andere-maschine) mit. Aus den Ordnern allein
-lernt sie weniger, wenn den Spamordner fast nur der Filter gefüllt hat, denn eigenen Funden traut er nur halb. In einem Versuch
-mit 1.749 Spammails erkannte sie danach 371 von 570 neuen. Waren 30 % davon von Hand einsortiert, waren es 401, und mit allen 417.
-Dasselbe gilt, wenn die Lerndaten verloren sind und es keine Sicherung gibt.
+If a machine joins later, give it what has been learned by [moving](#moving-to-another-machine) it. From the folders alone it learns
+less if it was almost only the filter that filled the spam folder, because the filter only half trusts its own finds. In a test with
+1,749 spam emails it then recognised 371 of 570 new ones. If 30% of them had been sorted by hand, it was 401, and with all of
+them 417. The same applies if the learned data is lost and there is no backup.
 
-Beide Konfigurationen sollten gleich sein, vor allem `active`, `allow` und `block`. Die Weboberfläche ändert nur die der
-eigenen Maschine.
+Both configurations should be the same, above all `active`, `allow` and `block`. The web interface only changes that of its own
+machine.
 
-## Umzug auf eine andere Maschine
+## Moving to another machine
 
-Eine Datei enthält alles Gelernte, die Einstellungen und das Protokoll. So spart sich auch eine zweite Maschine das
-Lernen und den Startbestand. Am einfachsten in der Weboberfläche unter Einstellungen: hier exportieren, dort einspielen,
-Passwörter der Postfächer eingeben, fertig. Auf der Kommandozeile:
+One file contains everything learned, the settings and the log. It also saves a second machine the learning and the import. The
+easiest way is the settings page of the web interface: export here, load there, enter the mailbox passwords, done. On the
+command line:
 
 ```sh
-spamdizzle export umzug.zip          # alte Maschine, auch im laufenden Betrieb
-spamdizzle restore umzug.zip         # neue Maschine, Filter vorher anhalten
+spamdizzle export move.zip          # old machine, even while it is running
+spamdizzle restore move.zip         # new machine, stop the filter first
 ```
 
-- **Passwörter** sind nicht darin, die ntfy-Adresse für Störungsmeldungen auch nicht: Die trägst du auf der neuen Maschine
-  neu ein. `export --with-passwords` nimmt beides mit, dann ist die Datei so vertraulich wie die
-  Postfächer selbst. Auch ohne sie enthält sie Absender und Betreffzeilen, also nach dem Umzug löschen.
-- **Einspielen ersetzt**, was die neue Maschine schon gelernt hat. Der alte Stand bleibt daneben 90 Tage als `vorher.db` liegen.
-  Was sie seit dem Export selbst verschoben hat, zählt im Protokoll danach als Arbeit der anderen.
-  Postfächer, die dort schon eingerichtet sind, bleiben unverändert.
-- **Gefiltert wird erst**, wenn du es auf der neuen Maschine einschaltest.
-- Beide Maschinen brauchen eine Version, die Mails gleich auswertet, sonst lehnt `restore` die Datei ab.
-- **Als Sicherung** auf einer anderen Platte taugt dieselbe Datei auch, am besten mit `--with-passwords`. Zurück kommt sie mit
-  `restore`. Eine tägliche Sicherung des Gelernten auf derselben Platte legt der Filter selbst an.
+- **Passwords** are not included, and neither is the ntfy address for outage alerts: enter that again on the new machine.
+  `export --with-passwords` adds both, and the file is then as confidential as the mailboxes
+  themselves. Even without them it contains senders and subjects, so delete it after moving.
+- **Loading replaces** what the new machine has learned so far. The old state is kept next to it as `vorher.db` for 90 days.
+  What it has moved itself since the export then counts as the other machine's work in the log.
+  Mailboxes already set up there remain unchanged.
+- **Filtering only starts** when you switch it on on the new machine.
+- Both machines need a version that evaluates emails the same way, otherwise `restore` rejects the file.
+- **As a backup** on another disk the same file works too, preferably with `--with-passwords`. `restore` brings it back. The
+  filter itself makes a daily backup of what it has learned on the same disk.
 
-## Deinstallieren
+## Uninstalling
 
-Für [Paket](#synology-paket) und [Docker](#mit-docker) steht es oben. Ohne beides:
+For the [package](#synology-package) and [Docker](#with-docker), see above. Without either:
 
 ```sh
-systemctl --user disable --now spamdizzle      # Synology: stattdessen die Aufgabe löschen, cron: die Zeile mit "crontab -e"
-pkill -u "$(id -un)" -f 'spamdizzle.* run'     # ohne systemd: Er liefe sonst weiter. Trifft auch einen zweiten mit --config
-pgrep -u "$(id -un)" -fl 'spamdizzle.* run'    # zeigt nichts mehr, wenn er steht
+systemctl --user disable --now spamdizzle      # Synology: delete the task instead, cron: remove the line with "crontab -e"
+pkill -u "$(id -un)" -f 'spamdizzle.* run'     # without systemd: it would keep running. Also hits a second one with --config
+pgrep -u "$(id -un)" -fl 'spamdizzle.* run'    # shows nothing once it has stopped
 rm -f ~/.config/systemd/user/spamdizzle.service ~/.local/bin/spamdizzle
-rm -r ~/.local/share/spamdizzle                # das Programm
-rm -r ~/.config/spamdizzle ~/.local/state/spamdizzle      # Einstellungen mit Passwörtern und alles Gelernte
+rm -r ~/.local/share/spamdizzle                # the program
+rm -r ~/.config/spamdizzle ~/.local/state/spamdizzle      # settings with passwords and everything learned
 ```
 
-Mails gehen dabei nicht verloren. In den Postfächern bleiben die unsichtbaren Markierungen `sf-…` an den Mails, sie stören
-niemanden, und die Ordner für Unsicheres und Newsletter, falls du welche eingerichtet hattest. `loginctl disable-linger` nimmt
-die Erlaubnis zurück, ohne Anmeldung zu laufen, falls sonst nichts sie braucht.
+No emails are lost. In the mailboxes, the invisible flags `sf-…` stay on the emails, where they bother nobody, and so do the
+folders for unsure mail and newsletters if you had set them up. `loginctl disable-linger` withdraws the permission to run
+without anyone being logged in, if nothing else needs it.
 
-## Grenzen
+## Limits
 
-- Läuft unter Linux, macOS und Synology DSM. Unter Windows geht es nur mit Docker, ausprobiert ist das noch nicht.
-- Anmeldung nur mit Benutzername und Passwort oder App-Passwort. Microsoft 365 und Outlook.com
-  verlangen OAuth und gehen deshalb nicht, Gmail nur mit App-Passwort.
-- Kann der Server keine eigenen Markierungen speichern (`check` zeigt es an), merkt sich jede Maschine
-  selbst, was erledigt ist. Dann kann Spam selten doppelt im Spamordner liegen, aus dem Spamordner wird
-  erst nach `confirm_days` gelernt, und eine sofort zurückgeholte Mail kann von der zweiten Maschine
-  noch einmal verschoben werden. Was die andere Maschine verschoben hat, hält jede dann für deine Entscheidung und lernt es
-  ganz, auch einen Irrtum.
-- Wird der Spamordner schneller geleert als `confirm_days`, lernt der Filter aus seinen eigenen Treffern
-  nichts dazu, aus deinen Korrekturen schon.
-- Angefasst werden nur ungelesene Mails, die weder markiert noch beantwortet und höchstens `max_age_days` alt sind.
-- Holst du eine Mail zurück, die der Anbieter eben erst aussortiert hat, kann der Filter sie einmal erneut
-  verschieben. Beim zweiten Zurückholen bleibt sie.
-- Kann der Server Mails nur kopieren und löschen statt verschieben (`check` zeigt hinter „MOVE / IDLE" als Erstes „nein"), kann nach
-  einem Absturz mittendrin derselbe Spam doppelt im Spamordner liegen.
-- Manche Programme laden eine Mail beim Zurückholen neu hoch, statt sie zu verschieben, etwa zwischen zwei
-  Konten. Der Filter erkennt sie dann nicht wieder und kann sie erneut verschieben, solange sie ungelesen ist.
-- Lehnt der Server das Verschieben ab (etwa Speicherplatz voll), bleibt der Spam im Posteingang liegen.
+- Runs on Linux, macOS and Synology DSM. On Windows it only works with Docker, and nobody has tried that yet.
+- Sign-in only with username and password or app password. Microsoft 365 and Outlook.com require OAuth and therefore don't
+  work, Gmail only works with an app password.
+- If the server cannot store custom flags (`check` shows this), each machine remembers for itself what is done. Spam may
+  then occasionally end up in the spam folder twice, the spam folder is only learned from after `confirm_days`, and an email
+  you take back at once may be moved again by the second machine. Whatever the other machine has moved, each one then takes for
+  your decision and learns all of it, mistakes included.
+- If the spam folder is emptied faster than `confirm_days`, the filter learns nothing from its own hits, but still learns from
+  your corrections.
+- Only unread emails that are neither flagged nor answered and at most `max_age_days` old are touched.
+- If you take back an email your provider has only just filtered out, the filter may move it once more. It stays the second time.
+- If the server can only copy and delete instead of moving (`check` shows “no” first after “MOVE / IDLE”), the same spam may be in the spam folder
+  twice after a crash at the wrong moment.
+- Some programs upload an email again when you take it back instead of moving it, for example between two accounts. The filter
+  then doesn't recognise it and may move it again as long as it is unread.
+- If the server refuses to move an email (when storage is full, for example), the spam stays in the inbox.
 
-## Alternativen
+## Alternatives
 
-Stand Dezember 2026, nach den Angaben der Projekte. Wann etwas anderes besser passt:
+As of December 2026, based on information from the projects. When something else suits you better:
 
-| Bedarf | Passt besser | Preis dafür |
+| Need | Better choice | The price |
 | --- | --- | --- |
-| Outlook.com, Gmail per OAuth | [spamd](https://github.com/pulbhaba/spamd) (C), [mailguard](https://github.com/thomasbeckert-mab/mailguard) | beide noch jung (wie dieses hier), mailguard braucht Docker |
-| Online-Sperrlisten, Fuzzy-Prüfsummen | Rspamd über [imap-spamfilter](https://github.com/marcelverdult/imap-spamfilter) oder [rspamd-iscan](https://github.com/fho/rspamd-iscan) | eigener Rspamd-Server, beim ersten vier Container |
-| Mehrere Nutzer mit eigener Anmeldung | mailguard | Docker, Regeln und Listen statt Wortstatistik |
-| Eigener Mailserver | Rspamd direkt auf dem Server | Zugriff auf den Server nötig |
-| SpamAssassin-Regeln | [isbg](https://gitlab.com/isbg/isbg) | SpamAssassin nötig, letzte Version von 2020 |
+| Outlook.com, Gmail via OAuth | [spamd](https://github.com/pulbhaba/spamd) (C), [mailguard](https://github.com/thomasbeckert-mab/mailguard) | both still young (like this one), mailguard needs Docker |
+| Online block lists, fuzzy checksums | Rspamd via [imap-spamfilter](https://github.com/marcelverdult/imap-spamfilter) or [rspamd-iscan](https://github.com/fho/rspamd-iscan) | your own Rspamd server, four containers for the first one |
+| Several users with their own sign-in | mailguard | Docker, rules and lists instead of word statistics |
+| Your own mail server | Rspamd directly on the server | requires access to the server |
+| SpamAssassin rules | [isbg](https://gitlab.com/isbg/isbg) | needs SpamAssassin, last version from 2020 |
 
-Dieser Filter ist für den Fall dazwischen gebaut: ein normales IMAP-Postfach beim Anbieter, ein einziges
-Programm auf eigener Technik und mehrere Maschinen gleichzeitig.
+This filter is made for the case in between: a normal IMAP mailbox at a provider, a single program on your own hardware, and several
+machines at the same time.
 
-## Trefferquote
+## Accuracy
 
-Gemessen an echter Post mehrerer Geschäftspostfächer. Der Filter kannte jeweils nur die Mails der Vortage und hat
-dazugelernt, mit denselben Wartezeiten wie im Betrieb (`confirm_days`, `ham_days`):
+Measured on real mail from several business mailboxes. For each day the filter only knew the emails of the days before and
+kept learning, with the same waiting times as in operation (`confirm_days`, `ham_days`):
 
-| `spam_threshold` | 9. bis 24. Dezember 2026: erkannt, falsch | Februar bis Dezember 2026: erkannt, falsch |
+| `spam_threshold` | 9 to 24 December 2026: detected, wrong | February to December 2026: detected, wrong |
 | --- | --- | --- |
-| 0.80 | 90,9 %, 0 von 955 | 88,1 %, 4 von 2.538 |
-| **0.90** | **88,4 %, 0 von 955** | **84,5 %, 1 von 2.538** |
-| 0.95 | 84,9 %, 0 von 955 | 79,8 %, 1 von 2.538 |
+| 0.80 | 90.9%, 0 of 955 | 88.1%, 4 of 2,538 |
+| **0.90** | **88.4%, 0 of 955** | **84.5%, 1 of 2,538** |
+| 0.95 | 84.9%, 0 of 955 | 79.8%, 1 of 2,538 |
 
-So wenige Irrtümer verraten nur eine Obergrenze: Bei 0.90 trifft es auf Dauer höchstens 0,19 % der erwünschten Mails, mit 95 %
-Sicherheit gerechnet aus dem einen unter 2.538. Aus keinem unter 955 folgt nur: höchstens 0,31 %.
+So few mistakes only give an upper limit: at 0.90, at most 0.19% of wanted mail is hit in the long run, calculated with 95%
+confidence from the one in 2,538. None in 955 only means: at most 0.31%.
 
-Das ist das erste Urteil. Der zweite Blick auf noch Ungelesenes hebt die Erkennung über elf Monate auf 86,8 % nach einem Tag und
-87,7 % nach dreien, bei weiterhin 1 von 2.538.
+That is the first verdict. The second look at mail that is still unread raises detection over the eleven months to 86.8% after one
+day and 87.7% after three, still with 1 of 2,538.
 
-Die Wortstatistik allein, wie sie die meisten lernenden Filter verwenden, kam bei 0.90 auf 67,8 % und 14 von 2.538.
+Word statistics alone, as used by most learning filters, reached 67.8% and 14 of 2,538 at 0.90.
 
-Das gilt mit einigen tausend gelernten Mails. Wer mit nur je 100 anfängt und von da an dazulernt, kam über dieselben elf
-Monate auf 80 bis 82 % und 1 bis 3 Fehlalarme (vier Versuche mit verschiedenen Anfängen). Darunter beurteilt der Filter
-noch nichts (`min_trained`). Ist viel mehr Spam als Erwünschtes gelernt, wird er von selbst vorsichtiger.
+This applies with a few thousand learned emails. Starting with only 100 of each kind and learning from there on, it reached 80
+to 82% and 1 to 3 false alarms over the same eleven months (four runs with different starting sets). Below that the filter
+does not judge anything yet (`min_trained`). If far more spam than wanted mail has been learned, it becomes more careful by itself.
 
-Was durchrutscht, ist überwiegend Werbung und Kaltakquise von neuen Absendern. Als Spam oder erwünscht gelten
-die Einstufungen aus dem laufenden Betrieb, nachgebessert und ohne unklare Fälle. Beim Nachbessern halfen auch die
-Ausreißer dieses Filters, und welche Merkmale etwas taugen, wurde an derselben Post ausprobiert. Die Quote ist
-also eher etwas zu günstig.
+What slips through is mostly advertising and cold sales emails from new senders. What counts as spam or wanted is the classification
+from daily use, corrected and without unclear cases. The outliers of this very filter helped with the corrections, and which
+features are any good was tried out on the same mail. So the figures are probably a little too favourable.
 
-Zum Vergleich der öffentliche SpamAssassin-Bestand (6.046 Mails, frühe 2000er, englisch, fünffache
-Kreuzvalidierung): bei 0.90 werden 97 % erkannt und je nach Aufteilung der Mails 4 bis 6 von 4.150 fälschlich verschoben.
+For comparison, the public SpamAssassin corpus (6,046 emails, early 2000s, English, five-fold cross-validation): at 0.90,
+97% are detected and, depending on how the emails are split, 4 to 6 of 4,150 moved by mistake.
 
-Was für dein Postfach gilt, misst `evaluate`: Es beurteilt die jüngeren Mails, jede nur mit dem, was der Filter bis dahin gelernt
-hätte, und beginnt damit, sobald von beiden Sorten die Hälfte da war. An der Post von oben ergibt das 88 % und eine fälschlich
-verschobene von 1.493.
+`evaluate` measures what applies to your own mailbox: it judges the more recent emails, each one only with what the filter
+would have learned by then, starting once half of each kind was there. For the mail described above this gives 88%, with one of
+1,493 moved by mistake.
 
-## Technik
+## Internals
 
-Drei Verfahren urteilen gemeinsam (`spamdizzle/model.py`): eine lineare Stützvektormaschine, der Vergleich mit den fünf
-ähnlichsten gelernten Mails je Sorte und die Wortstatistik nach Robinson und Fisher wie in SpamBayes
-(`spamdizzle/bayes.py`). Alles ist selbst geschrieben und braucht keine Rechenbibliothek: 5.000 Mails sind auf einem
-aktuellen Rechner in weniger als drei Sekunden gelernt. Nach jedem Lernen wird neu gerechnet, höchstens ein Zwanzigstel der Zeit.
-Auffälligkeiten wie fehlgeschlagenes DMARC, versteckter Text, abweichende Linkziele, der Zustellweg oder das
-Urteil des Anbieters (`X-Spam-Flag`, `X-Spamd-Bar` und ähnliche) sind normale Merkmale, deren Gewicht gelernt
-wird (`spamdizzle/tokenizer.py`). Dazu kommt die Machart: die Reihenfolge der Kopfzeilen, Vorlage und Schriften, die
-Bauart der Links, die Anrede, eine vorgetäuschte Antwort oder der eigene Name als Absender. Einen Text schreibt heute
-jeder in Sekunden um, sein Versandprogramm wechselt kaum jemand.
+Three methods judge together (`spamdizzle/model.py`): a linear support vector machine, a comparison with the five most similar
+learned emails of each kind, and the word statistics by Robinson and Fisher as in SpamBayes (`spamdizzle/bayes.py`). All of it is
+written from scratch and needs no maths library: 5,000 emails are learned in less than three seconds on a current computer.
+The model is recalculated after learning, using at most a twentieth of the time. Peculiarities such as a failed DMARC check,
+hidden text, mismatched link targets, the delivery route or the provider's verdict (`X-Spam-Flag`, `X-Spamd-Bar` and the like)
+are normal features whose weight is learned (`spamdizzle/tokenizer.py`). In addition there is the way an email is built: the
+order of the headers, template and fonts, the shape of the links, the salutation, a faked reply or your own name as the
+sender. Anyone can rewrite a text in seconds these days, but hardly anyone changes their mailing software.
 
-Die üblichen Tricks laufen ins Leere: Unsichtbare Zeichen zwischen den Buchstaben fallen weg, kyrillische Buchstaben mitten im
-Wort fallen auf, und was nur in der Textfassung einer HTML-Mail steht, wo es kein Mensch liest, wird nicht mitgezählt.
+The usual tricks lead nowhere: invisible characters between the letters are dropped, Cyrillic letters in the middle of a word
+are noticed, and whatever is only in the plain text version of an HTML email, where nobody reads it, is not counted.
 
-Harmlosen Text kann aber jeder auch sichtbar unter seinen Spam schreiben. Deshalb übt der Filter jede Mail zusätzlich ohne die
-Wörter im Text, ab 1.000 gelernten erwünschten auch ohne die in Betreff und Absendername. Und die Verfahren urteilen ein zweites
-Mal, ohne diese Wörter zu lesen. Die strengere Meinung zählt, wenn sie sich sehr sicher ist (ab 1.000 gelernten erwünschten
-Mails). Im Versuch bekam Spam erwünschte Post desselben Postfachs angehängt, im Mittel rund 1.000 Zeichen. Davon erkannte der
-Filter noch 56 statt 10 von 100, ohne das Anhängsel sind es 72. Bei 3.000 Zeichen sind es nur noch 32. An diese Post kommt ein
-Spammer aber kaum: Mit 3.000 Zeichen fremdem Text, ob aus einer öffentlichen englischen Mailsammlung, einem deutschen Lexikon
-oder einem Roman, waren es 64 bis 66.
+But anyone can also write harmless text visibly below their spam. That is why the filter also trains on every email a second time
+without the words in the body, and from 1,000 learned wanted emails also without those in the subject and the sender name. And the methods judge a second time without reading those words; the stricter opinion counts if it is very sure
+(from 1,000 learned wanted emails). In a test, wanted mail from the same mailbox was appended to spam, about 1,000 characters on average.
+The filter still recognised 56 instead of 10 out of 100 of these; without the appended text it is 72. With 3,000 characters, only 32
+are left. But a spammer can hardly get hold of that mail: with 3,000 characters from elsewhere, be it a public collection of English
+emails, a German encyclopedia or a novel, it was 64 to 66.
 
-Ein Prozess je Maschine (`spamdizzle/service.py`) betreibt die Postfächer und die Weboberfläche (`spamdizzle/web.py`,
+One process per machine (`spamdizzle/service.py`) runs the mailboxes and the web interface (`spamdizzle/web.py`,
 `spamdizzle/static/`).
 
-`demo/build.py ZIEL` stellt aus denselben Dateien die Demoseite des Spiels zusammen, die ohne Server auskommt.
-Auf GitHub erledigt das `.github/workflows/demo.yml`.
+`demo/build.py TARGET` builds the game's demo page from the same files; it needs no server. On GitHub,
+`.github/workflows/demo.yml` does this.
 
-Geschrieben ist alles auf Deutsch, und jeder deutsche Text ist der Schlüssel für seine Übersetzung in
-`spamdizzle/static/en.json` und so weiter. Eine weitere Sprache braucht eine solche Datei, die drei langen Seiten und einen
-Eintrag in `spamdizzle/language.py`. `python3 tests/test_language.py en` nennt, was einer Sprache noch fehlt. Befehle
-und Protokoll richten sich nach der Sprache des Terminals (`LANG`), oder nach `language` in der Konfiguration, wenn es dort
-festgelegt ist. Steht nirgends etwas, sprechen sie Deutsch.
+Everything is written in German, and every German text is the key to its translation in `spamdizzle/static/en.json` and so
+on. Another language needs such a file, the three long pages and an entry in `spamdizzle/language.py`.
+`python3 tests/test_language.py en` names what a language is still missing.
+Commands and log follow the language of the terminal (`LANG`), or `language` in the configuration if it is set. If neither is
+set, they speak German.
 
-Dateien: Konfiguration in `~/.config/spamdizzle/`, Lerndaten in `~/.local/state/spamdizzle/`. Beim Synology-Paket liegen diese Ordner in
-`/var/packages/spamdizzle/var/`, bei Docker im Speicher `spamdizzle`.
-Beide sind nur für den eigenen Nutzer lesbar. Die Datenbank enthält die gelernten Wörter und Absender,
-alle Adressen, an die du geschrieben hast, und das Protokoll der letzten 90 Tage mit Betreffzeilen.
+Files: configuration in `~/.config/spamdizzle/`, learned data in `~/.local/state/spamdizzle/`. With the Synology package these folders
+are in `/var/packages/spamdizzle/var/`, with Docker in the volume `spamdizzle`. Both are readable only by your own user. The database contains the learned words and senders, all addresses you have written to, and the log of the last
+90 days including subjects.
 
-Einmal am Tag legt der Filter daneben eine Sicherung an (`sicherung.db`, ohne das Protokoll). Sind die Lerndaten nach
-einem Stromausfall oder Plattenfehler beschädigt, holt er sie beim nächsten Start von dort zurück und sagt in der
-Weboberfläche Bescheid. Der beschädigte Stand bleibt 90 Tage als `beschaedigt.db` liegen.
+Once a day the filter puts a backup next to it (`sicherung.db`, without the log). If the learned data is damaged after a power
+cut or a disk fault, the filter restores it from there the next time it starts and tells you in the web interface. The damaged
+state is kept as `beschaedigt.db` for 90 days.
 
-Tests: `DOVECOT=/usr/sbin/dovecot tests/run.sh` (Dovecot 2.3, wird als normaler Nutzer in `/tmp` gestartet), für den Container `tests/docker.sh`.
-Ohne `DOVECOT` laufen nur die Tests ohne Mailserver, ohne Node fehlen die des Spiels. `tests/lint.sh` prüft den
-Quelltext mit ruff, eslint und shellcheck, soweit sie da sind.
+Tests: `DOVECOT=/usr/sbin/dovecot tests/run.sh` (Dovecot 2.3, started as a normal user in `/tmp`), and `tests/docker.sh` for the container. Without `DOVECOT`,
+only the tests that need no mail server run; without Node, those of the game are skipped. `tests/lint.sh` checks the
+source with ruff, eslint and shellcheck, if they are installed.
 
-## Entstehung
+## How it came about
 
-spamdizzle ist im Dezember 2026 entstanden, zusammen mit einem KI-Assistenten (Claude). Das steht auch in jedem Commit. Die Zahlen
-unter [Trefferquote](#trefferquote) stammen aus Nachmessungen an archivierter Post, nicht aus monatelangem Betrieb. Deshalb beginnt
-alles mit dem Probelauf: Sieh dem Filter ein paar Tage zu, bevor er etwas verschieben darf.
+spamdizzle was written in December 2026, together with an AI assistant (Claude). Every commit says so, too. The figures under
+[Accuracy](#accuracy) come from tests on archived mail, not from months of operation. That is why everything starts in trial mode:
+watch the filter for a few days before you let it move anything.
 
-## Lizenz
+## License
 
-[MIT](LICENSE). Die Schriften Barlow und Shrikhand stehen unter der SIL Open Font License, die Texte liegen bei den Schriften.
+[MIT](LICENSE). The fonts Barlow and Shrikhand are under the SIL Open Font License, the texts are next to the fonts.
 
-SPAM® ist eine eingetragene Marke der Hormel Foods Corporation für Fleischkonserven. Dieses Projekt hat mit Hormel Foods
-nichts zu tun, „Spam" meint hier unerwünschte E-Mail.
+SPAM® is a registered trademark of Hormel Foods Corporation for canned meat. This project has nothing to do with Hormel Foods,
+“spam” here means unwanted email.
