@@ -6,6 +6,7 @@ Ordnern auf dem Server und kommen so zu fast dem gleichen Stand.
 
 import collections
 import json
+import logging
 import os
 import re
 import shutil
@@ -18,11 +19,15 @@ from contextlib import contextmanager
 
 from . import bayes, model, tokenizer
 
+LOG = logging.getLogger("spamdizzle")
+
 KEPT, BROKEN, BEFORE = "sicherung.db", "beschaedigt.db", "vorher.db"   # neben dem Bestand; BEFORE: vor einem Umzug
 KEEP_SECONDS, JOURNAL_SECONDS = 86400, 90 * 86400
 
 LIVE = 0     # aus den eigenen Postfächern gelernt
 PERSONAL = ("dieter:", "dieter-photo:", "game:", "game2:", "game3:", "tin:", "show:", "met:")   # was in meta nur dem Menschen hinter einem Postfach gehört
+STATE = ("ok:", "nomarks:", "flood:", "strangers:", "recent:", "report:")   # und was der Filter dort über das Postfach selbst vermerkt
+NOTES = ("wanted", "handled", "junked", "verdicts", "habits", "tally")   # Tabellen mit einer Spalte account
 CORPUS = 1   # importierter Fremdbestand, einzeln ersetz- und löschbar
 FORMER = 2   # aus den eigenen Postfächern, aber noch mit den Merkmalen einer früheren Version
 
@@ -270,15 +275,39 @@ class Store:
             return
         with self.transaction() as db:
             if before is not None:
-                for table in ("wanted", "handled", "junked", "verdicts", "habits", "tally"):
+                for table in NOTES:
                     db.execute("DELETE FROM %s WHERE account=?" % table, (account,))
                 boot = "boot:%s:" % account
-                db.executemany("DELETE FROM meta WHERE key=?", [(kind + account,) for kind in PERSONAL + ("ok:", "nomarks:", "flood:", "strangers:", "recent:")])
+                db.executemany("DELETE FROM meta WHERE key=?", [(kind + account,) for kind in PERSONAL + STATE])
                 db.execute("DELETE FROM meta WHERE substr(key,1,?)=?", (len(boot), boot))
                 db.execute("INSERT OR REPLACE INTO meta SELECT 'private:', '1' FROM meta WHERE key=? AND value='1'", ("private:" + account,))
             db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", ("owner:" + account, owner))
         if before is not None:
             self.wipe()
+
+    def follow(self, accounts):
+        """Steht ein bekanntes Postfach nur noch unter einer anderen Bezeichnung in der Konfiguration, ist es umbenannt: Dann
+        zieht alles mit um, was darüber vermerkt ist. Sonst finge der Filter dort von vorn an. Der bisherige Worker darf
+        nicht mehr laufen."""
+        here = {a.name: a.owner() for a in accounts}
+        for account in accounts:
+            new, owner = account.name, account.owner()
+            if self.get("owner:" + new) == owner:
+                continue
+            gone = [name for name, in self._rows("SELECT substr(key,7) FROM meta WHERE substr(key,1,6)='owner:' AND value=?", (owner,)) if here.get(name) != owner]
+            if not gone:
+                continue
+            old = max(gone, key=lambda name: float(self.get("ok:" + name) or 0))
+            if self.get("private:" + old) == "1" and not account.private:   # was bis hierher kam, geht den Betreiber nichts an
+                self.hush(old, ("ham", "unsure", "spam"))
+            self.settle(new, owner)   # räumt weg, was ein anderes Postfach unter dieser Bezeichnung hinterlassen hat
+            boot = "boot:%s:" % old
+            with self.transaction() as db:
+                for table in NOTES:
+                    db.execute("UPDATE OR REPLACE %s SET account=? WHERE account=?" % table, (new, old))
+                db.executemany("UPDATE OR REPLACE meta SET key=? WHERE key=?", [(kind + new, kind + old) for kind in PERSONAL + STATE + ("private:", "owner:")])
+                db.execute("UPDATE OR REPLACE meta SET key=? || substr(key,?) WHERE substr(key,1,?)=?", ("boot:%s:" % new, len(boot) + 1, len(boot), boot))
+            LOG.info("Postfach %s heißt jetzt %s", old, new)
 
     def admit(self, account):
         """Vor der Arbeit an einem Postfach: Wem gehört es, und was darf davon aufgeschrieben werden?"""

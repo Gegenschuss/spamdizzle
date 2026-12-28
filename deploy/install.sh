@@ -113,7 +113,7 @@ Synology: in DSM unter Systemsteuerung > Aufgabenplaner anlegen
   Einstellungen: Ausführungsdetails nur bei abnormaler Beendigung per E-Mail senden
   Skript:
     $task
-Danach die Aufgabe einmal ausführen, sonst beginnt sie erst zur nächsten Viertelstunde." "
+Sie beginnt zur nächsten Viertelstunde. Bitte nicht von Hand ausführen, sonst überspringt DSM den nächsten Start." "
 Synology: create this in DSM under Control Panel > Task Scheduler
   Create > Scheduled Task > User-defined script
   User:       $(id -un)   (not root)
@@ -121,7 +121,7 @@ Synology: create this in DSM under Control Panel > Task Scheduler
   Settings:   send run details by email only when the script terminates abnormally
   Script:
     $task
-Then run the task once, otherwise it only begins at the next quarter of an hour."
+It begins at the next quarter of an hour. Please do not run it by hand, or DSM skips the next start."
     say "
 Die Weboberfläche vom eigenen Rechner aus:
   Tailscale läuft auf dem NAS:  http://$(hostname):$port/

@@ -108,6 +108,7 @@ class Service:
         self.workers = keep
         for worker in keep:   # der Wochenbericht richtet sich nach dem Aussehen der Oberfläche
             worker.filter.cfg = dataclasses.replace(worker.filter.cfg, web=cfg.web)
+        self.store.follow(cfg.accounts)
         for name in self.store.private() - {a.name for a in cfg.accounts} - {""}:
             self.store.hush(name, ("ham", "unsure", "spam"))   # ausgezogen: Den Betreiber gingen die Mails nie etwas an
         for account in cfg.accounts:

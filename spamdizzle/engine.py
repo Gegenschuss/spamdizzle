@@ -1266,6 +1266,7 @@ class Worker(threading.Thread):
 
 def run_once(cfg, store):
     failed = sum(bool(addressbook.sync(store, book, trouble)) for book in addressbook.due(cfg, store))
+    store.follow(cfg.accounts)
     for account in cfg.accounts:
         box = None
         worker = Filter(cfg, account, store)

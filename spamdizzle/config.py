@@ -432,6 +432,10 @@ def _outline(lines):
 
 def _change(lines, section, values):
     outline = _outline(lines)
+    if isinstance(values, str):
+        start = outline[section][0]
+        lines[start] = lines[start].replace("[%s]" % section, "[%s]" % values, 1)
+        return
     if values is None:
         if section in outline:
             start, options = outline[section]
@@ -468,7 +472,7 @@ def raw(text):
 
 
 def edit(path, changes):
-    """changes: {abschnitt: {schlüssel: text, None entfernt ihn} oder None für den ganzen Abschnitt}
+    """changes: {abschnitt: {schlüssel: text, None entfernt ihn}, None für den ganzen Abschnitt oder sein neuer Name}
 
     Ersetzt wird die Datei erst, wenn die neue Fassung genau das Gewünschte enthält und gültig ist, und in einem
     Schritt: Niemand liest je eine halbe."""
@@ -479,8 +483,14 @@ def edit(path, changes):
         end = "\r\n" if "\r\n" in text else "\n"
         lines, wanted = text.replace("\r\n", "\n").split("\n"), raw(text)
         for section, values in changes.items():
-            if re.search(r"[\[\]\x00-\x1f\x7f]", section):
+            if re.search(r"[\[\]\x00-\x1f\x7f]", section + values if isinstance(values, str) else section):
                 raise ConfigError("Eckige Klammern und Steuerzeichen gehen in einer Bezeichnung nicht")
+            if isinstance(values, str):
+                if section not in wanted or values in wanted:
+                    raise ConfigError("Das lässt sich nicht automatisch eintragen, bitte in der Datei selbst ändern: %s" % path)
+                _change(lines, section, values)
+                wanted[values] = wanted.pop(section)
+                continue
             for value in (values or {}).values():
                 if value is not None and (value != value.strip() or re.search(r"[\x00-\x1f\x7f]", value)):
                     raise ConfigError("Leerzeichen am Rand und Steuerzeichen gehen in der Konfiguration nicht")

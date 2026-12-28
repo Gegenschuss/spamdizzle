@@ -181,7 +181,7 @@ function drawEditor() {
     field(t("Passwort"), el("input", { name: "password", type: "password", autocomplete: "new-password", required: !old,
       placeholder: old ? (old.command ? t("kommt aus einem Befehl") : t("gespeichert")) : "" }), old ? t("Leer lassen, um es zu behalten") : null),
     old ? null : el("small", { id: "password-hint", role: "status" }),
-    a.name ? null : field(t("Bezeichnung"), text("name", "", { required: true, maxLength: 40 }), t("Kurz, etwa „studio“. Sie lässt sich später nicht ändern.")),
+    moved ? null : field(t("Bezeichnung"), text("name", a.name, { required: true, maxLength: 40 }), old ? null : t("Kurz, etwa „studio“. Sie lässt sich auch später ändern.")),
     field(t("Server"), text("host", a.host, { required: true, placeholder: "imap.example.de" })),
     el("div", { className: "pair" },
       field(t("Verschlüsselung"), options("security", a.security, [["ssl", "SSL/TLS"], ["starttls", "STARTTLS"]])),
@@ -220,7 +220,7 @@ function changed(event) {
   if (event.target === at.user && !byName(editing) && !at.host.dataset.touched) {
     at.host.value = serverOf(at.user.value);
   }
-  if (event.target === at.user && at.name && !at.name.dataset.touched) at.name.value = nameFor(at.user.value);
+  if (event.target === at.user && !editing && !at.name.dataset.touched) at.name.value = nameFor(at.user.value);
   if (event.target === at.name) at.name.dataset.touched = "1";
   if (event.target === at.host) at.host.dataset.touched = "1";
   if (event.target === at.host || event.target === at.user) drawPasswordHint(form);
@@ -306,6 +306,7 @@ function values(form) {
     port: Number(at.port.value), security: at.security.value, private: at.private.checked, report: at.report.checked ? at.report.value : "", maybe_folder: at.maybe_folder.checked ? at.maybe_folder.value : "",
     news_folder: at.news_folder.checked ? at.news_folder.value : "",
     addresses: at.addresses.value.split(",").map(s => s.trim()).filter(Boolean) };
+  if (byName(editing) && at.name.value.trim() !== editing) data.rename = at.name.value.trim();
   if (at.password.value) data.password = at.password.value;
   if (at.auth_server) data.auth_server = at.auth_server.value.trim();
   if (at.spam_folder) {
@@ -332,7 +333,7 @@ async function look() {
 
 async function submit(event) {
   event.preventDefault();
-  const form = event.currentTarget, before = editing, fresh = !byName(editing), access = byName(editing)?.access, data = { ...values(form), new: fresh };
+  const form = event.currentTarget, before = editing, fresh = !byName(editing), access = byName(editing)?.access, data = { ...values(form), new: fresh }, name = data.rename || data.name;
   if (!fresh && data.report === ordered) delete data.report;   // den bestellt auch, wer den eigenen Zugang hat, vielleicht gerade eben
   trouble();
   if (byName(before)?.private && !data.private && !await ask(t("Absender und Betreff zeigen?"), sentences(t("Dann siehst du, von wem neue Mails in {0} kommen und worum es geht.", data.name),
@@ -350,11 +351,12 @@ async function submit(event) {
       }
       state.settings = await api("accounts", data);
     });
-    toast(!fresh ? access && !byName(data.name).access ? t("Gespeichert. Der eigene Zugang gilt nicht mehr, denn das Postfach ist jetzt ein anderes.") : t("Gespeichert.") : tone("Der Tisch ist gedeckt. Der Filter lernt jetzt aus deinen Ordnern.", "Postfach eingerichtet. Der Filter lernt jetzt aus deinen Ordnern."));
+    toast(!fresh ? access && !byName(name).access ? t("Gespeichert. Der eigene Zugang gilt nicht mehr, denn das Postfach ist jetzt ein anderes.") : t("Gespeichert.") : tone("Der Tisch ist gedeckt. Der Filter lernt jetzt aus deinen Ordnern.", "Postfach eingerichtet. Der Filter lernt jetzt aus deinen Ordnern."));
+    if (data.rename && state.account === before) state.account = name;   // die Ansicht bleibt bei diesem Postfach
     await refresh();
     if (editing === before) {
       const shown = $("editor").classList.contains("shown");
-      open(data.name);
+      open(name);
       if (fresh) scrollTo(0, 0);   // oben steht, was gefunden wurde
       if (shown) (fresh ? $("editor").querySelector("h2") : $("account-save"))?.focus({ preventScroll: true });
     } else drawList();   // inzwischen ein anderes geöffnet: dort nichts wegnehmen

@@ -104,8 +104,9 @@ On each machine, as a normal user (not root):
 2. Start the filter:
    - **Workstation:** `systemctl --user enable --now spamdizzle`, plus `loginctl enable-linger` so that it runs without
      anyone being logged in. Log: `journalctl --user -u spamdizzle`.
-   - **Synology:** create a task in the DSM Task Scheduler; `install.sh` shows the values. Then click “Run”
-     once, otherwise it only begins at the next quarter of an hour. The task starts the filter every 15 minutes for 895 seconds. That way it comes back by itself after a restart, a crash or a DSM update, and DSM reports
+   - **Synology:** create a task in the DSM Task Scheduler; `install.sh` shows the values. It begins at the next
+     quarter of an hour. Clicking “Run” yourself only helps for a moment: while that run lasts, DSM skips the next scheduled
+     start, and the filter is then missing for a few minutes. The task starts it every 15 minutes for 895 seconds. That way it comes back by itself after a restart, a crash or a DSM update, and DSM reports
      problems by email, the same one once a day at most. During the handover it is away for a few seconds.
      Log: `~/.local/state/spamdizzle/filter.log`, four files of 1 MB at most.
    - **Without systemd:** `spamdizzle run`, or `spamdizzle run --for 895` from cron every 15 minutes.
@@ -164,7 +165,7 @@ the same interface without the tin and without jokes. You find it in the setting
   learn from it. The arrow keys, `S` and `W` make it faster. If a learned email does not fit its kind, the filter asks about
   it under “Tummy rumbles” (plain: “Doubts”). That is how you find what your provider or an earlier filter sorted wrongly.
   The “Sniff test” (plain: “Check an email”) judges a single email you drop in, without keeping it.
-- **Mailboxes:** add, check, change, remove. The switch keeps a single one in trial mode. If you like, a weekly report is
+- **Mailboxes:** add, check, change, rename, remove. The switch keeps a single one in trial mode. If you like, a weekly report is
   waiting in that inbox every Monday from seven o'clock, provided the filter is active there: figures and the closest calls.
   Nothing is sent for this: the filter puts the email there itself, and only once, even with two machines.
 - **Settings:** strictness, with a preview of what it would have changed for your recent mail, block and allow lists,

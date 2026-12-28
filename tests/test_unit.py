@@ -1054,6 +1054,54 @@ class StoreTest(TempCase):
         s.settle("t", "ich@neu")
         self.assertEqual(state(), full)
 
+    def test_renamed_mailbox_keeps_everything(self):
+        s = self.store()
+        one = lambda name, user="ich", **more: config.Account(name, "imap.x.example", user, **more)
+
+        def rows():
+            tables = [s._rows("SELECT * FROM %s ORDER BY 1,2" % table) for table in store.NOTES]
+            return tables + [s._rows("SELECT key, value FROM meta ORDER BY key")]
+
+        def fill(account):
+            name = account.name
+            s.admit(account)
+            s.add_wanted(name, ["a"]), s.mark_handled("check", name, "INBOX", 1, [5]), s.learn_habits(name, {"blatt@x.example"}, True)
+            s.add_verdicts(name, [engine.Judged(1, "k", "", (), "a@x.example", "Befund", engine.Verdict("ham", .1, "gelernt", []))], "behalten")
+            with s.transaction() as db:
+                db.execute("INSERT INTO junked VALUES(?,'j','',1,7,0,1)", (name,))
+            for kind in store.PERSONAL + store.STATE + ("boot:%s:INBOX:" % name,):
+                s.set(kind + ("1" if kind[:5] == "boot:" else name), "17")
+            s.note_tally(name, ["spam"], 3)
+        fill(one("eins"))
+        fill(one("andere", "sie"))
+        before = rows()
+        s.follow([one("eins"), one("andere", "sie")])   # nichts umbenannt
+        s.follow([one("andere", "sie"), one("zwei", "wer")])   # ein fremdes ist nicht das umbenannte
+        self.assertEqual(rows(), before)
+        s.follow([one("zwei"), one("andere", "sie")])
+        self.assertNotIn("eins", repr(rows()))
+        self.assertEqual(repr(rows()).count("zwei"), repr(before).count("eins"))
+        s.follow([one("eins"), one("andere", "sie")])   # und zurück
+        self.assertEqual(rows(), before)
+        # Der bisherige Name gehört gleich einem anderen, und der neue gehörte einmal jemandem
+        for order in (1, -1):
+            s.follow([one("eins", "neuer Nutzer"), one("andere")][::order])
+            self.assertEqual((s.wanted("eins"), s.wanted("andere"), s.get("owner:andere")), (0, 1, "ich\nimap.x.example"))
+            self.assertEqual([m["account"] for m in s.mails()], ["andere"])
+            s.follow([one("eins")])
+
+    def test_renamed_mailbox_stays_private(self):
+        s = self.store()
+        for private, seen in ((True, "Befund"), (False, "")):
+            old, new = (config.Account(name, "h", "u%s" % private, private=True, web_password="x" * 8) for name in ("alt%s" % private, "neu%s" % private))
+            s.admit(old)
+            s.add_verdicts(old.name, [engine.Judged(1, "k", "", (), "a@x.example", "Befund", engine.Verdict("spam", .9, "gelernt", []))], "behalten")
+            new.private = private
+            s.follow([new])
+            s.admit(new)
+            self.assertEqual([m["subject"] for m in s.mails() if m["account"] == new.name], [seen])
+            self.assertEqual((new.name in s.private(), old.name in s.private()), (private, False))
+
     def test_learn_relearn_restores_counts(self):
         s = self.store()
         s.learn("x", {"b", "c"}, "ham")
@@ -1511,6 +1559,15 @@ class EditTest(TempCase):
         text = self.edit(text + "# Kommentar\n\n" + self.ACCOUNT + "# danach\n", {"account:Büro 1": None})
         self.assertEqual(text, "[filter]\nham_days = 4\n\n# Kommentar\n\n" + self.ACCOUNT + "# danach\n")
         self.assertEqual(self.edit(text, {"account:a": None}), "[filter]\nham_days = 4\n\n# Kommentar\n\n# danach\n")
+
+    def test_mailboxes_change_their_name(self):
+        text = "[filter]\nalert = a\n\n# meins\n[account:a]   ; so\nhost = h\n# Port\nuser = u\npassword = [account:a]\n\n[account:b]\nhost = h\nuser = v\npassword = p\n"
+        new = self.edit(text, {"account:a": "account:Büro 1", "account:Büro 1": {"active": "no"}, "filter": {"alert": "Büro 1"}})
+        self.assertEqual(new, text.replace("alert = a", "alert = Büro 1").replace("\n[account:a] ", "\n[account:Büro 1] ").replace("= [account:a]\n", "= [account:a]\nactive = no\n"))
+        for changes in ({"account:a": "account:b"}, {"account:weg": "account:c"}, {"account:a": "account:]x"}, {"account:a": "account:x\n[web"}, {"account:a": "quatsch"}):
+            with self.assertRaises(config.ConfigError):
+                self.edit(text, changes)
+            self.assertEqual(self.after, text)
 
     def test_what_is_refused_changes_nothing(self):
         for text, changes in (("[filter]\nactive = nein doch\n", {"filter": {"ham_days": "4"}}),
@@ -4327,6 +4384,33 @@ class WebTest(TempCase):
         self.assertEqual(self.ask("/api/accounts/delete", {"name": "Büro 2"})[0].status, 200)
         self.assertEqual([a.name for a in config.load(self.config).accounts], ["t"])
         self.assertEqual(self.ask("/api/accounts/delete", {"name": "Büro 2"})[0].status, 404)
+
+    def test_mailbox_gets_another_name(self):
+        with open(self.config, "a", encoding="utf-8") as f:
+            f.write("private = yes\nweb_password = nur-fuer-t\n[account:u]\nhost = localhost\nuser = u2@y.example\npassword = geheim\n")
+        config.edit(self.config, {"filter": {"alert": "t"}})
+        self.reload()
+        self.login()
+        self.db.admit(self.site.account("t"))
+        self.db.set("met:t", 1)
+        self.db.add_verdicts("t", [engine.Judged(1, "k", "", (), "a@x.example", "Betreff", engine.Verdict("spam", .9, "gelernt", []))], "behalten")
+        session = self.site.login("nur-fuer-t")
+        for name in ("u", "", " x", "a[b]", "x" * 41, 5, None):   # vergeben oder ungültig
+            self.assertEqual(self.ask("/api/accounts", {"name": "t", "rename": name})[0].status, 400)
+        with self.look():
+            answer, body = self.ask("/api/accounts", {"name": "t", "rename": "Büro 2", "active": False})
+        self.assertEqual((answer.status, [a["name"] for a in body["accounts"]], self.looked), (200, ["Büro 2", "u"], []))   # dafür braucht es keine Verbindung
+        account = self.site.account("Büro 2")
+        self.assertEqual((account.password, account.active, account.private, self.service.cfg.alert), ("geheim", False, True, "Büro 2"))
+        self.assertEqual(self.site.known(session), "Büro 2")   # der eigene Zugang gilt weiter
+        self.assertNotIn("Betreff", json.dumps(self.ask("/api/mails")[1]))   # auch nicht, solange der Umzug aussteht
+        self.db.follow(self.service.cfg.accounts)
+        self.assertEqual(([(m["account"], m["subject"]) for m in self.db.mails()], self.db.get("met:Büro 2")), ([("Büro 2", "Betreff")], "1"))
+        self.assertEqual(self.ask("/api/accounts", {"name": "t", "rename": "x"})[0].status, 400)   # gibt es nicht mehr
+        self.assertEqual(self.ask("/api/accounts", {"name": "Büro 2", "rename": "Büro 2"})[0].status, 200)
+        self.assertEqual(self.ask("/api/accounts", {"name": "Büro 2", "rename": "t", "private": False})[0].status, 200)
+        self.db.follow(self.service.cfg.accounts)
+        self.assertEqual([(m["account"], m["subject"]) for m in self.db.mails()], [("t", "")])   # was bis hierher kam, bleibt vertraulich
 
     def test_checked_port_is_the_saved_port(self):
         self.login()

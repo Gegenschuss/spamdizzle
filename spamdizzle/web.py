@@ -749,14 +749,16 @@ class Site:
         return self.wardrobe(who)
 
     def _mailbox(self, data):
-        """-> (bisheriges Konto oder None, neues Konto, was sich daran ändert)"""
+        """-> (bisheriges Konto oder None, neues Konto, was sich daran ändert). "rename" ist die neue Bezeichnung."""
         name = data.get("name")
         old = next((a for a in self.cfg.accounts if a.name == name), None)
         section = "account:%s" % name
         waiting = {} if old else transfer.waiting(self.store, self.cfg)   # beim Umzug mitgebracht
         packed = waiting.get(section, {})
-        if not old and section not in waiting and not (isinstance(name, str) and re.fullmatch(r"[^\W_][\w .@+-]{0,39}", name) and name == name.strip()):
-            raise Problem(400, "Die Bezeichnung darf aus Buchstaben, Ziffern, Leerzeichen und . - _ @ + bestehen.")
+        title = data.get("rename", name) if old else name
+        if title != name if old else section not in waiting:
+            if not (isinstance(title, str) and re.fullmatch(r"[^\W_][\w .@+-]{0,39}", title) and title == title.strip()):
+                raise Problem(400, "Die Bezeichnung darf aus Buchstaben, Ziffern, Leerzeichen und . - _ @ + bestehen.")
         base = old or config.unpack(section, packed)
         texts = {key: _text(config.Account, key, data[key]) for key in MAILBOX if key in data}
         changed = {key: value for key, value in texts.items()
@@ -786,7 +788,15 @@ class Site:
             account = dataclasses.replace(account, web_password="")
         if not account.host or not account.user:
             raise Problem(400, "Bitte Server und Benutzer angeben.")
+        if old and title != name:
+            account = dataclasses.replace(account, name=title, section="account:" + title)
+            self._free(account)
         return old, account, changed
+
+    def _free(self, account):
+        """Trägt noch kein anderes Postfach diese Bezeichnung, auch keins, das vom Umzug her wartet?"""
+        if any(a.name == account.name for a in self.cfg.accounts) or account.section in transfer.waiting(self.store, self.cfg):
+            raise Problem(400, "Ein Postfach mit dieser Bezeichnung gibt es schon.")
 
     def look(self, account):
         """Verbindet sich und berichtet, was der Filter dort vorfindet. Ändert nichts."""
@@ -820,12 +830,19 @@ class Site:
             if found["problem"]:
                 raise Problem(400, found["problem"])
         with self.saving:
-            if next((a for a in self.cfg.accounts if a.name == account.name), None) != old:
+            before = old or account
+            if next((a for a in self.cfg.accounts if a.name == before.name), None) != old:
                 raise Problem(409, "Das Postfach wurde gerade anderswo geändert. Bitte noch einmal speichern.")
-            if changed:
-                self.save({account.section: changed})
+            changes = {account.section: changed} if changed else {}
+            if before.name != account.name:   # was darüber vermerkt ist, zieht um, sobald der bisherige Worker beendet ist: store.follow
+                self._free(account)
+                changes = dict({old.section: account.section}, **changes)
+                if self.cfg.alert == old.name:
+                    changes["filter"] = {"alert": account.name}
+            if changes:
+                self.save(changes)
             if old and old.private and not account.private:   # was bis hierher kam, war nur für den eigenen Zugang bestimmt
-                self.store.hush(account.name, EVERY)
+                self.store.hush(old.name, EVERY)
             transfer.forget(self.store, account.section)
         LOG.info("Weboberfläche: Postfach %s gespeichert", account.name)
         return self.settings()

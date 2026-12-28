@@ -3102,6 +3102,17 @@ class ServiceTest(ImapCase):
                 self.ask("accounts/delete", {"name": "kaputt"})
                 self.wait(lambda: not running.worker("kaputt"))
 
+                def noted():   # umbenannt: Der Filter kennt es noch und liest nichts neu ein
+                    return [store._rows("SELECT count(*) FROM %s" % table)[0][0] for table in ("wanted", "junked", "verdicts", "learned")]
+                before = noted()
+                self.ask("accounts", {"name": "studio", "rename": "Büro 2"})
+                self.wait(lambda: running.worker("Büro 2") and state("Büro 2")["healthy"])
+                self.assertEqual((noted(), {m["account"] for m in self.ask("mails")}, store.get("ok:studio")), (before, {"Büro 2"}, None))
+                self.ask("accounts", {"name": "Büro 2", "rename": "studio"})
+                self.wait(lambda: running.worker("studio") and state()["healthy"])
+                self.assertEqual(noted(), before)
+                second = running.worker("studio")
+
                 mine = next(m["id"] for m in self.ask("mails?kind=spam"))   # eine Korrektur wird gleich gelernt, nicht erst in 15 min
                 self.assertEqual(self.ask("mails/%d" % mine, {"spam": False}), {"result": "moved"})
                 self.wait(lambda: self.ask("overview")["learned"]["ham"] == 31)

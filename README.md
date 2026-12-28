@@ -104,8 +104,9 @@ Auf jeder Maschine, als normaler Nutzer (nicht root):
 2. Den Filter starten:
    - **Workstation:** `systemctl --user enable --now spamdizzle`, dazu `loginctl enable-linger`,
      damit er auch ohne Anmeldung läuft. Protokoll: `journalctl --user -u spamdizzle`.
-   - **Synology:** Aufgabe im DSM-Aufgabenplaner anlegen, `install.sh` zeigt die Werte an. Danach einmal auf „Ausführen"
-     klicken, sonst geht es erst zur nächsten Viertelstunde los. Die Aufgabe startet den Filter alle 15 Minuten für 895 Sekunden. So kommt er nach Neustart, Absturz oder DSM-Update von
+   - **Synology:** Aufgabe im DSM-Aufgabenplaner anlegen, `install.sh` zeigt die Werte an. Zur nächsten Viertelstunde geht es
+     los. Von Hand auf „Ausführen" zu klicken bringt nur kurz etwas: Solange dieser Lauf dauert, überspringt DSM den nächsten
+     planmäßigen Start, und der Filter fehlt danach einige Minuten. Die Aufgabe startet ihn alle 15 Minuten für 895 Sekunden. So kommt er nach Neustart, Absturz oder DSM-Update von
      selbst wieder, und DSM meldet Störungen per E-Mail, dieselbe höchstens einmal am Tag. Beim Wechsel ist er ein paar
      Sekunden lang weg. Protokoll: `~/.local/state/spamdizzle/filter.log`, höchstens vier Dateien zu 1 MB.
    - **Ohne systemd:** `spamdizzle run`, oder alle 15 Minuten `spamdizzle run --for 895` von cron.
@@ -166,7 +167,7 @@ und ohne Witze. Einschalten lässt er sich in den Einstellungen, oder gleich bei
   nicht zu ihrer Sorte, fragt der Filter unter „Magengrummeln" (schlicht: „Zweifel") nach. So findet sich, was der
   Anbieter oder ein früherer Filter falsch einsortiert hat. Die „Riechprobe" (schlicht: „Mail prüfen") beurteilt eine
   einzelne eingeworfene Mail, ohne sie zu behalten.
-- **Postfächer:** hinzufügen, prüfen, ändern, entfernen. Mit dem Schalter bleibt ein einzelnes im Probelauf. Auf Wunsch
+- **Postfächer:** hinzufügen, prüfen, ändern, umbenennen, entfernen. Mit dem Schalter bleibt ein einzelnes im Probelauf. Auf Wunsch
   liegt dort montags ab sieben ein Wochenbericht im Posteingang, sofern dort wirklich gefiltert wird: Zahlen und die
   knappsten Urteile. Verschickt wird dafür nichts, der Filter legt die Mail selbst ab, auch bei zwei Maschinen nur einmal.
 - **Einstellungen:** Strenge mit Vorschau, was sie an der letzten Post geändert hätte, Sperr- und Freigabeliste, Fristen,
