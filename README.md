@@ -128,7 +128,7 @@ nennt den Fehler, danach hilft `systemctl --user restart spamdizzle`.
 Auf dem Synology beginnt er alle 15 Minuten neu. Dort hält ihn ein Fehler in der Datei also spätestens dann an, samt
 Weboberfläche, und nach der Korrektur läuft er zur nächsten Viertelstunde wieder. Den Grund nennt auch `filter.log`.
 
-Aktualisieren: `git pull` (ohne Git: das ZIP neu laden und entpacken), dann `deploy/install.sh` erneut ausführen. Konfiguration und Lerndaten bleiben erhalten. Wertet die
+Aktualisieren: `git pull` (ohne Git: das ZIP neu laden und entpacken), dann `deploy/install.sh` erneut ausführen. Konfiguration und Lerndaten bleiben erhalten. Was neu ist, steht in [CHANGELOG.md](CHANGELOG.md). Wertet die
 neue Version Mails anders aus, steht das in `status` und im Protokoll: Sie lernt die Ordner noch einmal und behält,
 was dort nicht mehr liegt. Einen Import dann mit `import --replace` wiederholen.
 Zurück zu einer älteren Version geht auch. Kennt sie eine Einstellung noch nicht, nennt sie die beim Start; sie muss dann aus der
@@ -201,10 +201,13 @@ von anderen lässt sich das einschränken, siehe [unten](#postfächer-von-famili
 
 ### Umkleide, Medaillen und Dosenrausch
 
-Das alles gibt es nur mit Dieter, also nicht im Serious Mode. Beim ersten Start entscheidet das Los, wie die Dose heißt, für jeden Zugang eigens: Klaus, Helga, Rainer, wer eben gerade
+Das alles gibt es nur mit Dieter, also nicht im Serious Mode.
+
+Beim ersten Start entscheidet das Los, wie die Dose heißt, für jeden Zugang eigens: Klaus, Helga, Rainer, wer eben gerade
 frei ist. In der **Umkleide** änderst du alles, vom Namen bis zu den Socken: Klaus mit Federboa, Helga mit Vollbart. Eigene
 Kostüme lassen sich aufheben und als kurzer Text weitergeben, und im Fotostudio wird ein Bild daraus (PNG bis 2048 Pixel
-oder SVG), etwa als Avatar.
+oder SVG), etwa als Avatar. Von selbst zieht sich die Dose nicht um. Nur an ein paar Festtagen kommt ein passender Hut obendrauf,
+etwa zu Weihnachten oder Halloween, und auch der nur auf einen freien Kopf.
 
 ![Die Medaillen: Dosendeckel an bunten Bändern, die noch fehlenden als gestrichelter Umriss](docs/medaillen.png)
 
@@ -308,7 +311,7 @@ protokollieren), `--log DATEI`, `--config` und `--state`. `spamdizzle BEFEHL --h
 
 Korrekturen in der Weboberfläche lernt der Filter sofort, solche im Mailprogramm meist binnen einer Minute, spätestens nach 15 Minuten.
 
-Vier Dinge halten die Lerndaten sauber:
+Fünf Dinge halten die Lerndaten sauber:
 
 - **Durchgerutschten Spam in den Spamordner ziehen** oder löschen. Gelesen im Posteingang gilt er nach
   `ham_days` als erwünscht.
@@ -320,6 +323,9 @@ Vier Dinge halten die Lerndaten sauber:
   er verschoben hätte.
 - **Spamfilter im Mailprogramm abschalten**, etwa den Werbefilter von Apple Mail oder Thunderbird. Was sie
   verschieben, hält der Filter für deine Entscheidung und lernt es sofort, auch ihre Fehler.
+- **Newsletter von Shops, bei denen du kaufst, nicht als Spam markieren.** Der Filter merkt sich dabei auch den Absender. Im
+  Versuch mit echter Post landeten danach 49 von 63 Bestell- und Servicemails (am Betreff erkannt) derselben Adresse im Spam, und
+  noch 7 von 23, wenn er schon zwei solche kannte. Besser abbestellen oder den Newsletter-Ordner (`news_folder`) einschalten.
 
 ## Startbestand importieren
 

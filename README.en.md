@@ -128,7 +128,7 @@ the mistake; afterwards run `systemctl --user restart spamdizzle`.
 On a Synology it starts anew every 15 minutes. A mistake in the file therefore stops it by then at the latest, web interface
 included, and once corrected it is back at the next quarter of an hour. `filter.log` names the reason too.
 
-To update, run `git pull` (without Git: download and unpack the ZIP again), then `deploy/install.sh` again. Configuration and learned data are kept. If the new version evaluates emails
+To update, run `git pull` (without Git: download and unpack the ZIP again), then `deploy/install.sh` again. Configuration and learned data are kept. [CHANGELOG.md](CHANGELOG.md) lists what is new. If the new version evaluates emails
 differently, `status` and the log say so: it learns the folders again and keeps what is no longer there. Repeat an import
 with `import --replace` in that case. You can also go back to an older version. If it doesn't know one of your settings yet, it
 names it when starting, and you have to take it out of the configuration.
@@ -199,10 +199,13 @@ people's mailboxes this can be restricted, see [below](#mailboxes-of-family-and-
 
 ### Dressing room, medals and Tin Frenzy
 
-All of this comes with Dieter only, not in serious mode. The first time it starts, the tin's name is drawn at random, separately for everyone with a password of their own: Klaus, Helga,
+All of this comes with Dieter only, not in serious mode.
+
+The first time it starts, the tin's name is drawn at random, separately for everyone with a password of their own: Klaus, Helga,
 Rainer, whoever happens to be free. In the **dressing room** you change everything, from the name down to the socks: Klaus
 with a feather boa, Helga with a full beard. You can keep your own costumes and pass them on as a short text, and the photo
-studio turns the result into a picture (PNG up to 2048 pixels, or SVG), for example as an avatar.
+studio turns the result into a picture (PNG up to 2048 pixels, or SVG), for example as an avatar. The tin never changes clothes by
+itself. Only on a few special days, such as Christmas or Halloween, does it get a matching hat on top, and only if its head is bare.
 
 ![The medals: tin lids on colourful ribbons, the missing ones as dashed outlines](docs/medals.png)
 
@@ -306,7 +309,7 @@ command. `spamdizzle COMMAND --help` explains the rest.
 
 Corrections in the web interface are learned immediately, those made in a mail app usually within a minute, at the latest after 15 minutes.
 
-Four things keep the learned data clean:
+Five things keep the learned data clean:
 
 - **Drag missed spam into the spam folder**, or delete it. If it stays in the inbox after being read, it counts as wanted
   after `ham_days`.
@@ -317,6 +320,9 @@ Four things keep the learned data clean:
   holds only wanted mail, add its name to `ham_folders`. In trial mode, `status` shows what would have been moved.
 - **Turn off the spam filter in your mail app**, such as the junk filter in Apple Mail or Thunderbird. The filter takes
   whatever they move for your decision and learns it at once, including their mistakes.
+- **Don't mark newsletters as spam if you buy from that shop.** The filter remembers the sender, too. In a test with real mail,
+  49 of 63 order and service emails (picked by subject) from the same address then ended up as spam, and still 7 of 23 when it already knew two of
+  them. Unsubscribe instead, or turn on the newsletter folder (`news_folder`).
 
 ## Importing mail to start with
 
