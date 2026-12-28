@@ -95,7 +95,8 @@ Für jedes Modell mit DSM 7, ganz ohne Kommandozeile:
 1. Die Datei `spamdizzle-….spk` der [neuesten Version](https://github.com/Gegenschuss/spamdizzle/releases/latest) herunterladen.
 2. Im Paket-Zentrum auf „Manuelle Installation" klicken und die Datei auswählen. DSM warnt dabei, weil das Paket nicht von
    Synology kommt. Danach ein Passwort für die Weboberfläche festlegen.
-3. spamdizzle im DSM-Hauptmenü öffnen, anmelden, Postfächer hinzufügen, ein paar Tage zusehen.
+3. spamdizzle im DSM-Hauptmenü öffnen, anmelden, Postfächer hinzufügen, ein paar Tage zusehen. Fehlt es im Menü, die DSM-Seite
+   einmal neu laden. Mit Rechtsklick und „Zum Desktop hinzufügen" liegt es auch auf dem Desktop.
 
 - **Was es darf:** Es läuft unter einem eigenen Nutzer namens `spamdizzle`, nie als root, und kommt an keinen gemeinsamen Ordner.
 - **Wer herankommt:** Port 8377 ist im Heimnetz offen, geschützt durch das Passwort, aber unverschlüsselt. Verschlüsselt geht es

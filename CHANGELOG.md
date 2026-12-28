@@ -2,7 +2,7 @@
 
 Deutsch zuerst, English below.
 
-## 1.2.0 (2026-12-28)
+## 1.2.1 (2026-12-28)
 
 - **Paket für Synology:** DSM 7 installiert den Filter jetzt über das Paket-Zentrum, mit eigenem Symbol im Hauptmenü. Kommandozeile und
   Aufgabenplaner braucht es dafür nicht mehr.

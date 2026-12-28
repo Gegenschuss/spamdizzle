@@ -95,7 +95,8 @@ For every model with DSM 7, no command line needed:
 1. Download the file `spamdizzle-….spk` of the [latest version](https://github.com/Gegenschuss/spamdizzle/releases/latest).
 2. In Package Center, click “Manual Install” and choose the file. DSM shows a warning because the package is not from Synology.
    Then set a password for the web interface.
-3. Open spamdizzle in the DSM main menu, sign in, add your mailboxes and watch for a few days.
+3. Open spamdizzle in the DSM main menu, sign in, add your mailboxes and watch for a few days. If it is not in the menu, reload the
+   DSM page once. Right-click it and choose “Add to desktop” to have it on your desktop, too.
 
 - **What it may do:** it runs as a user of its own named `spamdizzle`, never as root, and has no access to any shared folder.
 - **Who can reach it:** port 8377 is open to your home network, protected by the password but not encrypted. For encryption, use

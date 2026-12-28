@@ -40,9 +40,9 @@ P
 )
 mv "$config.neu" "$config"
 if [ "$made" ]; then
-  say "Passwort für spamdizzle: $made   Bitte notieren, es wird nur jetzt angezeigt. Dann spamdizzle im DSM-Hauptmenü öffnen und die Postfächer hinzufügen." \
-    "Password for spamdizzle: $made   Please write it down, it is only shown now. Then open spamdizzle in the DSM main menu and add your mailboxes."
+  say "Passwort für spamdizzle: $made   Bitte notieren, es wird nur jetzt angezeigt. Dann spamdizzle im DSM-Hauptmenü öffnen und die Postfächer hinzufügen. Ein Rechtsklick dort legt das Symbol auf den Desktop." \
+    "Password for spamdizzle: $made   Please write it down, it is only shown now. Then open spamdizzle in the DSM main menu and add your mailboxes. Right-click it there to put the icon on your desktop."
 else
-  say "Jetzt spamdizzle im DSM-Hauptmenü öffnen, mit deinem Passwort anmelden und die Postfächer hinzufügen." \
-    "Now open spamdizzle in the DSM main menu, sign in with your password and add your mailboxes."
+  say "Jetzt spamdizzle im DSM-Hauptmenü öffnen, mit deinem Passwort anmelden und die Postfächer hinzufügen. Ein Rechtsklick dort legt das Symbol auf den Desktop." \
+    "Now open spamdizzle in the DSM main menu, sign in with your password and add your mailboxes. Right-click it there to put the icon on your desktop."
 fi >"$SYNOPKG_TEMP_LOGFILE"
