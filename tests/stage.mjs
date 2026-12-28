@@ -1,5 +1,5 @@
 // Eine Bühne aus Pappe für test_play.mjs: gerade so viel Browser, dass game.js läuft, mit eigener Uhr und einem nachgestellten Server
-import { cpSync, mkdtempSync, readdirSync, rmSync, appendFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, mkdtempSync, readdirSync, rmSync, appendFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -7,7 +7,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 export const errors = [];
 process.on("unhandledRejection", e => { errors.push("unhandledRejection: " + (e?.stack || e)); });
 const realImmediate = setImmediate;
-export const flush = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => realImmediate(r)); };
+/** Solange noch ein Modul nachlädt, steht die Uhr. Sonst hinge es am Tempo des Rechners, was wann passiert. */
+let loading = 0;
+globalThis.loads = async module => { loading++; try { return await module; } finally { loading--; } };
+export const flush = async (n = 3) => { for (let i = 0; i < n || loading; i++) await new Promise(r => realImmediate(r)); };
 
 class Style { setProperty(k, v) { this[k] = v; } }
 class Events {
@@ -144,7 +147,8 @@ let shows = 0;
 export async function load(stand, { eaten = 0, instead = {}, asked = false } = {}) {
   laps = 0;
   const folder = join(temporary, String(++shows));
-  for (const name of readdirSync(source)) if (name.endsWith(".js")) cpSync(join(source, name), join(folder, name));
+  mkdirSync(folder);
+  for (const name of readdirSync(source)) if (name.endsWith(".js")) writeFileSync(join(folder, name), readFileSync(join(source, name), "utf8").replace(/\bimport\(("[^"]+")\)/g, "loads(import($1))"));
   for (const [name, text] of Object.entries(instead)) writeFileSync(join(folder, name), text);
   appendFileSync(join(folder, "game.js"), "\nexport const peek = () => ({ run, match, saved, dishes, dirty, eatMail, chat, say, closed, touch: (save = true) => { dirty = true; if (save) keep(); } });\n");
   appendFileSync(join(folder, "noise.js"), "\nexport const peek = () => ({ audio, next, playing, beat, song: Object.keys(SONGS).find(name => SONGS[name] === song) });\n");

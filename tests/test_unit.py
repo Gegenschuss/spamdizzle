@@ -3935,7 +3935,7 @@ class WebTest(TempCase):
     def test_game_rules(self):
         for part in ("test_match.mjs", "test_micro.mjs", "test_noise.mjs", "test_cannon.mjs", "test_clicker.mjs", "test_belt.mjs", "test_year.mjs", "test_sheet.mjs", "test_play.mjs"):
             done = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), part)], capture_output=True, text=True, encoding="utf-8", timeout=120)
-            self.assertEqual((done.returncode, done.stdout + done.stderr), (0, ""))
+            self.assertEqual((done.returncode, done.stdout + done.stderr), (0, ""), done.stdout + done.stderr)   # sonst kürzt unittest gerade das Wichtige weg
 
     def test_wardrobe(self):
         """Was das Maskottchen trägt und welche Kostüme im Schrank hängen, hat jeder Zugang für sich"""
