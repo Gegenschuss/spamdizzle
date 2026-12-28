@@ -3,7 +3,7 @@
 
 import { $, api, busy, complain, el, graft, grown, keepFocus, lang, locale, number, once, percent, playful, plural, state, svg, t } from "./core.js";
 import { calm, dress, fanfare, hop, placeDieter } from "./dieter.js";
-import { COSTUMES, INK, SOURCES, TINS, sketch, split } from "./parts.js";
+import { COSTUMES, INK, SOURCES, TINS, draw, sketch, split } from "./parts.js";
 
 /** Der Name des Kostüms und der Medaille dazu */
 export const NAMES = {
@@ -147,8 +147,8 @@ async function party(costumes, again = false) {
   const { sample, save } = await import("./wardrobe.js");
   if (document.querySelector("dialog[open]")) return;
   const one = costumes.length === 1, last = costumes.at(-1), [, what, goal] = rowOf(last), [dressed, title] = NAMES[last];
-  const leave = el("button", { type: "button", className: "plain", textContent: t("Weiter"), on: { click: () => box.close() } });
-  const main = el("button", { type: "button", className: "solid", autofocus: true, textContent: one ? t("Anziehen") : t("Medaillen ansehen"), on: { click: async () => {
+  const leave = el("button", { type: "button", className: "plain", autofocus: one, textContent: t("Weiter"), on: { click: () => box.close() } });
+  const main = el("button", { type: "button", className: "solid", autofocus: !one, textContent: one ? t("Anziehen") : t("Medaillen ansehen"), on: { click: async () => {
     if (one) {
       try {
         await busy(main, () => save(COSTUMES[last]));
@@ -164,7 +164,7 @@ async function party(costumes, again = false) {
       el("div", { className: one ? "hung" : "hung many" }, ...costumes.map(costume => lid(costume, rowOf(costume)[2], true)))),
     el("h2", { id: "party-title", textContent: one ? title : t("{0} Medaillen auf einmal", number.format(costumes.length)) }),
     el("p", { textContent: one ? t("{0}. Dafür gibt es das Kostüm „{1}“ und neue Einzelteile:", DEEDS[what](goal), dressed) : t("Da hat sich einiges angesammelt. Die Kostüme und Einzelteile dazu hängen schon in der Umkleide.") }),
-    one ? el("ul", { className: "loot" }, ...loot(last).map(([slot, part]) => {
+    one ? el("ul", { className: "loot" }, el("li", { className: "whole", title: dressed }, graft(svg("svg", { viewBox: "-30 -44 300 300", role: "img", "aria-label": dressed }), draw(COSTUMES[last], "happy"))), ...loot(last).map(([slot, part]) => {
       const { name, value } = sample(slot, part), [view, drawing] = sketch(slot, value, {});
       return el("li", { title: name }, graft(svg("svg", { viewBox: view, role: "img", "aria-label": name }), drawing));
     })) : null,
@@ -173,12 +173,11 @@ async function party(costumes, again = false) {
   document.body.append(box);
   box.showModal();
   const home = placeDieter("podium");
-  dress(COSTUMES[last]);
   hop();
   if (!again) shred(box, costumes.includes("olympus"));
   box.addEventListener("close", () => {
     placeDieter(home);
-    dress(state.settings.dieter.on);
+    dress(state.settings.dieter.on);   // hat nur etwas Neues an, wenn es gerade jemand angezogen hat
     box.remove();
   });
 }

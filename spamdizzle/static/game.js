@@ -98,7 +98,7 @@ const MAGIC = {
 /** Der Hut hilft mit: In jedem Level ist damit einmal dieser Zauber gratis. Verdient werden Hüte mit den Medaillen. */
 export const PERKS = { search: "flat cap headphones cat bunny", move: "post captain cowboy propeller", expunge: "viking horns pot chef", store: "party santa beret tiara",
   idle: "beanie straw sunhat headband halo flowers", sort: "crown topper ribbon laurel" };
-const perk = () => { const hat = state.settings?.dieter?.on.hat?.split("#")[0] || $("dieter").classList.contains("xmas") && "santa"; return hat && Object.keys(PERKS).find(name => PERKS[name].split(" ").includes(hat)) || ""; };
+const perk = () => { const hat = state.settings?.dieter?.on.hat?.split("#")[0] || $("dieter").dataset.cap; return hat && Object.keys(PERKS).find(name => PERKS[name].split(" ").includes(hat)) || ""; };
 const NOTHING = [t("Nichts getan, wie bestellt."), t("Immer noch nichts. Läuft super."), t("Du weißt, wofür NOOP steht?"), t("Ich spüre, da kommt gleich was."), t("Nein. Doch nicht."), t("Na gut. Von allem eins, aber verrat mich nicht.")];
 
 /** Der Laden: [Name, Züge, Preis in Cent, Aufkleber]. Es gibt keine Kasse, bezahlt wird nie etwas. Mit jedem Kauf wird alles zehnmal so teuer. */

@@ -313,7 +313,7 @@ export function draw(look, mood = "") {
     (top ? clip("b", path(COLLAR, cloth, 0) + clip("c", put(PATTERNS, z.pattern)) + path(COLLAR)) : "") + clip("b", some(name => ON_BODY.includes(name))) + (top || extras.length ? path(BODY) : "") +
     oval(120, 76, 68, 20, rim) + oval(120, 76, 59, 14, THROAT, 0) + path(MEAT, z.meat) + `<path d="M82 66c6-6 14-9 24-10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/>` +
     [[140, 66, 3], [156, 74, 2.5], [112, 76, 2.5]].map(([x, y, r]) => oval(x, y, r, r, z.meat === BASE.meat ? "#d8405f" : darker(z.meat), 0)).join("") +
-    `<g class="hair">${put(HAIR, z.hair)}</g>` + (hat && !BEHIND_HEAD.includes(hat) ? `<g class="own-hat">${put(HATS, z.hat)}</g>` : "") + face([], "hat", HATS.santa("#c01038")) +
+    `<g class="hair">${put(HAIR, z.hair)}</g>` + (hat && !BEHIND_HEAD.includes(hat) ? `<g class="own-hat">${put(HATS, z.hat)}</g>` : "") +
     (UNDER_MOUTH.includes(beard) ? put(BEARDS, z.beard) : "") + some(name => ON_FACE.includes(name)) + face(["happy", "laugh", "wink"], "cheeks", both(oval(74, 170, 11, 7, z.cheeks || cheeksOf(z.can), 0))) +
     (glasses === "mask" ? MASK(frame) : "") +
     face(["happy", "wink", "hungry", "sniff", "learn", "sick"], "eyes", (mood === "wink" ? "" : oval(143, 146, 18, 21, "#fff")) + oval(97, 146, 18, 21, "#fff")) +

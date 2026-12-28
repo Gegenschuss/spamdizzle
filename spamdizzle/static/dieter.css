@@ -80,11 +80,10 @@
 @keyframes pop { from { transform: scale(.2) rotate(-8deg); } }
 .dieter { display: block; width: 100%; height: auto; overflow: visible; }
 .pupils { transform: translate(var(--x, 0px), var(--y, 0px)); transition: transform .12s; }
-.dieter :is(.shut, .glasses, .hat, .sniffs, .cheeks, [class^="mouth"]) { display: none; }
+.dieter :is(.shut, .glasses, .sniffs, .cheeks, [class^="mouth"]) { display: none; }
 .dieter[data-mood="happy"] :is(.mouth-happy, .cheeks), .dieter[data-mood="hungry"] .mouth-hungry, .dieter[data-mood="sniff"] :is(.mouth-flat, .sniffs),
 .dieter[data-mood="learn"] :is(.mouth-flat, .glasses), .dieter[data-mood="sick"] .mouth-sick, .dieter[data-mood="shy"] :is(.mouth-flat, .shut),
-.dieter.xmas .hat { display: inline; }
-.dieter.xmas .lid, .dieter[data-mood="shy"] :is(.eyes, .pupils) { display: none; }
+.dieter[data-mood="shy"] :is(.eyes, .pupils) { display: none; }
 .dieter[data-mood="sick"] .label { fill: #b9cf5a; }
 .dieter[data-mood="sick"] .shade { fill: #8fa632; }
 .dieter[data-mood="learn"] .own-glasses { display: none; }
@@ -339,8 +338,9 @@ button.dress { font: inherit; font-weight: 600; cursor: pointer; }
 .party { width: min(540px, calc(100vw - 32px)); text-align: center; }
 .party h2 { font-size: 34px; }
 .party p { margin: 8px auto 0; max-width: 42ch; }
-.loot { margin: 12px 0 14px; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.loot { margin: 12px 0 14px; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
 .loot li { width: 46px; aspect-ratio: 1; padding: 3px; border-radius: 12px; overflow: hidden; background: color-mix(in srgb, var(--band) 42%, #fff); }
+.loot .whole { width: 104px; }
 .loot svg { display: block; width: 100%; height: 100%; border-radius: 8px; }
 .party .speech { color: var(--ink); font-weight: 500; }
 :lang(fr) q { quotes: "« " " »"; }

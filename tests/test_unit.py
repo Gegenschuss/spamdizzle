@@ -4123,8 +4123,9 @@ class WebTest(TempCase):
         with open(os.path.join(web.STATIC, "dieter.html"), encoding="utf-8") as f:
             drawing = f.read()
         ElementTree.fromstring(drawing.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ', 1))
-        for part in ("limbs", "fork", "can", "lid", "label", "shade", "hair", "hat", "cheeks", "eyes", "pupils", "shut", "glasses", "mouth-happy", "mouth-flat", "mouth-sick", "mouth-hungry", "sniffs"):
+        for part in ("limbs", "fork", "can", "lid", "label", "shade", "hair", "cheeks", "eyes", "pupils", "shut", "glasses", "mouth-happy", "mouth-flat", "mouth-sick", "mouth-hungry", "sniffs"):
             self.assertIn('class="%s"' % part, drawing)   # davon leben dieter.css und snacks.js
+        self.assertNotIn("hat", drawing)   # keine Mütze auf Vorrat: Von selbst zieht es nichts an
         node = shutil.which("node")
         if node:
             code = ("import(process.argv[1]).then(({ draw, clean, COSTUMES }) => { process.stdout.write(draw({})); for (const look of Object.values(COSTUMES)) if (JSON.stringify(clean(look)) !== JSON.stringify(clean(clean(look))) || "

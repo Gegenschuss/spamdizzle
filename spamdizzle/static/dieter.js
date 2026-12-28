@@ -2,7 +2,8 @@
 // Was der Filter wirklich getan hat, steht immer auch in schlichten Worten daneben. Im Serious Mode fehlt er auf der Seite,
 // dann tut hier nichts etwas.
 
-import { $, chosen, el, graft, isOpen, isWrong, kindOf, number, playful, state, t } from "./core.js";
+import { feast } from "./feast.js";
+import { $, chosen, el, graft, isOpen, isWrong, kindOf, number, playful, state, svg, t } from "./core.js";
 
 export const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const dieter = $("dieter");
@@ -262,11 +263,23 @@ export function advertise() {
 // --- Kleidung ---
 
 let worn = "{}";
-const festive = today.getMonth() === 11 && today.getDate() >= 24 && today.getDate() <= 26;
-/** Die Weihnachtsmütze trägt er nur, wenn er nichts anderes auf dem Kopf hat und nicht gerade vor dem Spiegel oder auf dem Podest steht */
-const festoon = () => dieter.classList.toggle("xmas", festive && !dieter.querySelector(".own-hat") && !dieter.closest("#mirror, #podium"));
 
-/** look: ein Aussehen aus parts.js. Das ist erst nötig, wenn es vom Original in dieter.html abweicht. */
+/** An Festtagen kommt ein Hut obendrauf. Das Übrige bleibt, wie es ist, und gespeichert wird davon nichts. */
+const CAPS = { xmas: ["santa", "#c01038"], party: ["party", "#23c4c0"], easter: ["bunny", "#ffffff"], fools: ["propeller", "#3f7be0"], halloween: ["horns", "#d8342f"] };
+const early = { xmas: 24, halloween: 31 }[feast(today)] > today.getDate(), cap = early ? null : CAPS[feast(today)];   // im Spiel fängt das Fest früher an
+/** Wer schon etwas auf dem Kopf hat, behält das. Vor dem Spiegel und auf dem Podest gibt es auch keinen. */
+const bald = () => !dieter.querySelector(".own-hat") && !dieter.closest("#mirror, #podium");
+async function festoon() {
+  if (!cap) return;
+  dieter.querySelector(".hat")?.remove();
+  if (!bald()) { delete dieter.dataset.cap; return; }
+  dieter.dataset.cap = cap[0];
+  const { HATS } = await import("./parts.js");
+  if (dieter.dataset.cap && !dieter.querySelector(".hat")) dieter.querySelector(".can > .hair")?.after(graft(svg("g", { class: "hat" }), HATS[cap[0]](cap[1])));
+}
+
+/** Sonst zieht es von selbst nie etwas an, auch nicht zur Medaille: Das entscheidet, wem die Dose gehört.
+ * look: ein Aussehen aus parts.js. Das ist erst nötig, wenn es vom Original in dieter.html abweicht. */
 export async function dress(look) {
   const next = JSON.stringify(look || {});
   if (!dieter || next === worn) return;
@@ -318,7 +331,7 @@ if (dieter) {
 
   $("password").addEventListener("input", () => { dieter.dataset.mood = $("password").value ? "shy" : "happy"; });
 
-  if (festive) {
+  if (cap?.[0] === "santa") {
     JOKES.splice(start, 0, t("Frohe Weihnachten! Der Gewinnspiel-Weihnachtsmann war zäh, aber lecker."));
   }
 }
