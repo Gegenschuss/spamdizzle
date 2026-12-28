@@ -1,5 +1,6 @@
 """Das Paket für Synology: Steckt alles darin, und tun seine Skripte beim Installieren, Starten, Aktualisieren und Entfernen das Richtige?"""
 
+import http.client
 import importlib.util
 import io
 import json
@@ -12,7 +13,6 @@ import tarfile
 import tempfile
 import time
 import unittest
-import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -121,9 +121,10 @@ class PackageTest(unittest.TestCase):
         def answers():
             for _ in range(150):
                 try:
-                    with urllib.request.urlopen("http://127.0.0.1:%d/" % self.port, timeout=5) as page:
-                        return page.status
-                except OSError:
+                    page = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+                    page.request("GET", "/")
+                    return page.getresponse().status
+                except (OSError, http.client.HTTPException):
                     time.sleep(.1)
         self.assertEqual(answers(), 200)
         self.assertEqual(self.script("start-stop-status status")[0], 0)

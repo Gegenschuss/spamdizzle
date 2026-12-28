@@ -9,8 +9,8 @@ case ${1:-} in
   start)
     running && exit 0
     umask 077
-    set -m   # eine eigene Prozessgruppe, damit sich im Notfall alles auf einmal beenden lässt
-    sh "$SYNOPKG_PKGDEST/dauerlauf" </dev/null >/dev/null 2>&1 &
+    # eine eigene Prozessgruppe, damit sich im Notfall alles auf einmal beenden lässt
+    $(command -v setsid) sh "$SYNOPKG_PKGDEST/dauerlauf" </dev/null >/dev/null 2>&1 &
     echo $! >"$note"
     ;;
   stop)
@@ -18,7 +18,7 @@ case ${1:-} in
     kill -TERM "$pid"
     left=45
     while running && [ "$left" -gt 0 ]; do sleep 1; left=$((left - 1)); done
-    running && kill -KILL "-$pid"
+    running && { kill -KILL "-$pid" 2>/dev/null || kill -KILL "$pid"; }
     rm -f "$note"
     ;;
   status)

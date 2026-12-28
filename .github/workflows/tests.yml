@@ -13,7 +13,7 @@ jobs:
         python: ["3.8", "3.12", "3.14"]
     container: python:${{ matrix.python }}-slim-bookworm   # dort ist Dovecot 2.3 dabei
     steps:
-      - run: apt-get update && apt-get install -y --no-install-recommends dovecot-imapd git nodejs openssl
+      - run: apt-get update && apt-get install -y --no-install-recommends dovecot-imapd git nodejs openssl procps
       - uses: actions/checkout@v5
       - run: useradd -m tester && chown -R tester . && su tester -c "PATH=$PATH DOVECOT=/usr/sbin/dovecot tests/run.sh python3"
 
