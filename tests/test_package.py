@@ -24,6 +24,12 @@ package = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(package)
 
 
+def alive(pid):
+    """Die Zeile aus der Prozessliste, leer wenn er beendet ist. In Containern bleiben beendete Prozesse als Zombie (Z) stehen, weil sie niemand abholt."""
+    row = subprocess.run(["ps", "-p", str(pid), "-o", "stat=,args="], stdout=subprocess.PIPE, text=True).stdout.strip()
+    return "" if row.startswith("Z") else row
+
+
 class PackageTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -150,8 +156,7 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(self.script("start-stop-status stop")[0], 0)
         self.assertLess(time.monotonic() - start, 44)   # danach griffe das Skript hart durch
         for one in filters + [int(first)]:
-            with self.assertRaises(ProcessLookupError):
-                os.kill(one, 0)
+            self.assertEqual(alive(one), "")
         self.assertEqual(self.script("start-stop-status status")[0], 3)
         with open(os.path.join(self.var, "filter.log"), encoding="utf-8") as f:
             self.assertIn("beendet", f.read().splitlines()[-1])
