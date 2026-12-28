@@ -2,6 +2,14 @@
 
 Deutsch zuerst, English below.
 
+## 1.2.0 (2026-12-28)
+
+- **Docker:** Der Filter läuft jetzt auch als Container, auf einem Synology ganz ohne Kommandozeile über den Container Manager.
+  Von einer Installation ohne Docker zieht er mit der Umzugsdatei um, mitsamt Postfächern, Passwörtern und Gelerntem.
+
+- **Docker:** the filter now also runs as a container, on a Synology through Container Manager without any command line.
+  It moves over from an installation without Docker with the moving file, including mailboxes, passwords and learned data.
+
 ## 1.1.0 (2026-12-28)
 
 - Neu eingerichtete Filter starten jetzt im Serious Mode, also schlicht. Dieter, Witze, Medaillen und Spiel holt

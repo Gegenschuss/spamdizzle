@@ -2,8 +2,8 @@
 
 [Deutsch](README.md)
 
-A learning spam filter for IMAP mailboxes. It runs on your NAS or workstation, not on the mail server, and needs nothing
-but Python 3.8 or later: no Docker, no database server, no extra packages.
+A self-learning spam filter for IMAP mailboxes. It runs on your NAS or workstation, not on the mail server, as a
+[container](#with-docker) or directly with Python 3.8 or later. It needs no database server and no extra packages.
 It uses about 100 MB of memory, so a Raspberry Pi from model 3 on should do as well, but nobody has tried that yet.
 
 | Plain (the default) | With Dieter (`--morespam`) |
@@ -85,8 +85,51 @@ have been learned. A mailbox you add later therefore waits until the filter know
 
 ## Setup
 
+There are two ways, and both can do the same: [with Docker](#with-docker), the easier one on a NAS, or [without](#without-docker),
+which only takes Python. Either way the filter starts in trial mode and changes nothing in your mailbox until you switch it to
+“Active”.
+
+### With Docker
+
+The filter runs sealed off: without root, unable to change its own program, and all it sees of the machine is a single volume named
+`spamdizzle`. That holds the settings, the passwords and everything it has learned.
+
+**Synology (DSM 7.2 or later), no command line needed:**
+
+1. Download [compose.yaml](compose.yaml). You can change language, time zone and port in it, but you don't have to.
+2. In Container Manager, under Project, click “Create”, choose a name and an empty folder, and upload the file.
+3. Once the container is running, its log shows the password. Open `http://NAS:8377/` in your browser, sign in, add your mailboxes
+   and watch for a few days.
+
+**Anywhere else:** in the folder with `compose.yaml`
+
+```sh
+docker compose up -d
+docker logs spamdizzle                       # shows the password on the first start
+docker exec spamdizzle spamdizzle status     # this is how all the commands below work
+```
+
+- **Build it yourself:** if the whole project is next to `compose.yaml` (on GitHub “Code > Download ZIP”), Docker builds the image
+  from it when it finds no ready-made one. On a Synology, choose that folder.
+- **Who can reach it:** port 8377 is open to your whole home network, protected by the password but not encrypted. With
+  `"127.0.0.1:8377:8377"` under `ports` it only answers on the machine itself, for example behind DSM's reverse proxy.
+- **Updating:** `docker compose pull && docker compose up -d`, or `docker compose up -d --build` if you build it yourself. Settings and
+  learned data are kept.
+- **Moving from an installation without Docker:** there, run `spamdizzle export --with-passwords move.zip`, stop the old filter (both
+  want port 8377), start the container and load the file in the settings. Mailboxes, passwords and learned data are then in place.
+  Finally switch to “Active” and delete the file.
+- **Getting rid of it:** `docker compose down -v`, or delete the project and then the volume `spamdizzle` in Container Manager. Settings
+  and learned data go with the volume, your emails don't.
+
+### Without Docker
+
 You need Linux, macOS or Synology DSM 7, plus Python 3.8 or later with SQLite 3.24 or later (included in DSM 7). Git is
-convenient but not required. The filter does not run on Windows.
+convenient but not required. On Windows it only works with Docker, which has not been
+tried there yet.
+
+The install script only writes to your home directory: the program to `~/.local/share/spamdizzle`, a link to it in `~/.local/bin`,
+the configuration to `~/.config/spamdizzle` and, with systemd, a service for your user. It needs no root, downloads nothing and
+starts nothing the first time. How to remove it all again is under [Uninstalling](#uninstalling).
 
 **Preparing a Synology:** switch on the SSH service under Control Panel > Terminal & SNMP and the user home service under Control
 Panel > User & Group > Advanced, and install “Git Server” from the Package Center. Then, from your own computer,
@@ -154,7 +197,8 @@ names it when starting, and you have to take it out of the configuration.
 
 The default is **serious mode**: plain, no jokes. If that is too serious for you, bring in Dieter, a tin of luncheon meat that eats
 spam, comments on the situation and doesn't mind being poked. What the filter actually did is still stated next to it in plain
-words. Switch at any time in the settings, or right at installation with `deploy/install.sh --morespam`.
+words. Switch at any time in the settings, or right at installation with `deploy/install.sh --morespam`; with Docker, use
+`MORESPAM` in `compose.yaml`.
 
 ![The dressing room: Dieter in a top hat and cape in front of the mirror, next to the hat shelf, with padlocks on what is yet to be earned](docs/wardrobe.png)
 
@@ -412,6 +456,8 @@ spamdizzle restore move.zip         # new machine, stop the filter first
 
 ## Uninstalling
 
+With Docker, see [above](#with-docker). Without:
+
 ```sh
 systemctl --user disable --now spamdizzle      # Synology: delete the task instead, cron: remove the line with "crontab -e"
 pkill -u "$(id -un)" -f 'spamdizzle.* run'     # without systemd: it would keep running. Also hits a second one with --config
@@ -456,7 +502,7 @@ As of December 2026, based on information from the projects. When something else
 | Your own mail server | Rspamd directly on the server | requires access to the server |
 | SpamAssassin rules | [isbg](https://gitlab.com/isbg/isbg) | needs SpamAssassin, last version from 2020 |
 
-This filter is made for the case in between: a normal IMAP mailbox at a provider, your own hardware without Docker, and several
+This filter is made for the case in between: a normal IMAP mailbox at a provider, a single program on your own hardware, and several
 machines at the same time.
 
 ## Accuracy
@@ -534,7 +580,7 @@ Once a day the filter puts a backup next to it (`sicherung.db`, without the log)
 cut or a disk fault, the filter restores it from there the next time it starts and tells you in the web interface. The damaged
 state is kept as `beschaedigt.db` for 90 days.
 
-Tests: `DOVECOT=/usr/sbin/dovecot tests/run.sh` (Dovecot 2.3, started as a normal user in `/tmp`). Without `DOVECOT`,
+Tests: `DOVECOT=/usr/sbin/dovecot tests/run.sh` (Dovecot 2.3, started as a normal user in `/tmp`), and `tests/docker.sh` for the container. Without `DOVECOT`,
 only the tests that need no mail server run; without Node, those of the game are skipped. `tests/lint.sh` checks the
 source with ruff, eslint and shellcheck, if they are installed.
 
