@@ -1,5 +1,5 @@
 # Stellt die Demoseiten auf GitHub Pages: die Oberfläche mit erfundenen Mails, und unter /game/ das Spiel. Vorher einmal einschalten: Settings > Pages > Source: GitHub Actions.
-# Wer ein Impressum braucht, legt unter Settings > Variables die Variable IMPRINT mit dessen Adresse an.
+# Das Impressum unten gilt nur für dieses Projekt. Wer eine eigene Kopie veröffentlicht, legt unter Settings > Variables die Variable IMPRINT an, die Zeilen mit | getrennt.
 name: Demo
 on:
   push:
@@ -24,7 +24,10 @@ jobs:
         env:
           OWNER: ${{ github.repository_owner }}
           NAME: ${{ github.event.repository.name }}
-          IMPRINT: ${{ vars.IMPRINT }}
+          IMPRINT: >-
+            ${{ vars.IMPRINT || github.repository == 'Gegenschuss/spamdizzle' &&
+            'GEGENSCHUSS Doberenz, Enders & Grund eGbR|Mauenheimer Straße 127|50733 Köln|Deutschland / Germany||Vertreten durch / Represented by: Moritz Grund, Philipp Enders, Patrick Doberenz||E-Mail: info@gegenschuss.com|Telefon / Phone: +49 221 78966436||USt-IdNr. / VAT ID: DE270397896'
+            || '' }}
       - uses: actions/upload-pages-artifact@v5
 
   deploy:

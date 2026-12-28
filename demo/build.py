@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Stellt die Demoseiten zusammen, die ohne Server auskommen, etwa für GitHub Pages.
 
-    demo/build.py ZIEL [--base https://...] [--imprint https://...]
+    demo/build.py ZIEL [--base https://...] [--imprint "Name|Anschrift|Mailadresse"]
     python3 -m http.server -d ZIEL        # zum Ansehen, dann http://localhost:8000
 
 In ZIEL liegt danach die Oberfläche mit erfundenen Mails (Ordner app), in ZIEL/game das Spiel Dosenrausch. Beide kommen aus
 spamdizzle/static, kopiert wird nur, was sie brauchen. --base ist die Adresse, unter der alles stehen wird: Damit gibt es ein Bild,
-wenn jemand den Link teilt. --imprint verlinkt ein Impressum."""
+wenn jemand den Link teilt. --imprint sind die Zeilen des Impressums, ohne sie gibt es keines."""
 
 import argparse
 import html
@@ -34,8 +34,11 @@ CARD = '<meta property="og:title" content="%s">\n<meta property="og:image" conte
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'")
 FOOT = ("Keine Cookies, keine Zählung, kein Konto. Ausgeliefert wird die Seite von GitHub.", "Datenschutz bei GitHub")   # übersetzt in texts.json des Spiels
 PRIVACY = "https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement"
-# Was in den Skripten des Programms auf den Server zeigt. Mit einem eigenen Zugang meldet sich hier niemand an, und das Impressum steht unten.
+# Was in den Skripten des Programms auf den Server zeigt. Mit einem eigenen Zugang meldet sich hier niemand an, und das Impressum aus den Einstellungen bekäme niemand zu sehen.
 MOVED = {'"/farbe.css': '"farbe.css', '"/hilfe#gast"': '"#uebersicht"', '"/impressum"': '"#einstellungen"'}
+
+# Was oben steht, wo „Erfundene Mails“ nicht passt
+NOTES = {"datenschutz": "Diese Seite gehört zum Programm und beschreibt den Filter, nicht die Demo.", "impressum": "Dieses Impressum ist echt und gilt für die Demo und das Spiel."}
 
 
 def read(folder, name):
@@ -101,7 +104,7 @@ def game(target, base="", imprint=""):
     page = read(HERE, "index.html").replace("<!--dieter-->", read(STATIC, "dieter.html"))
     page = page.replace("<!--vorschau-->", card(target, base, "Dosenrausch / Tin Frenzy", "tin-frenzy.png"))
     if imprint:
-        page = page.replace("<!--impressum-->", '\n  <a href="%s" data-t>Impressum</a>' % html.escape(imprint))
+        page = page.replace("<!--impressum-->", '\n  <a id="imprint" href="../%s" data-t>Impressum</a>' % page_name("impressum", "en", True))
     page = re.sub(r"\n?<!--[a-z]+-->", "", page)
     for name in OWN:
         write(target, name, page if name == "index.html" else read(HERE, name))
@@ -127,9 +130,11 @@ def app(target, base="", imprint=""):
         start["says"].update({text: say(text) for text in ("Das geht in der Demo nicht, dahinter steckt hier kein echter Filter.", "„{0}“ ist keine Adresse oder Domain.")})
         with tempfile.TemporaryDirectory() as folder:
             site = stand.opened(code, folder)
-            for part in ("index", "hilfe", "datenschutz"):
+            site.cfg.web.imprint = imprint
+            legal = site.imprint(site.words[code])
+            for part in ("index", "hilfe", "datenschutz", "impressum") if imprint else ("index", "hilfe", "datenschutz"):
                 for serious in (True, False):
-                    pages[page_name(part, code, serious)] = dressed(site.page(part, code, serious).replace(stand.web.NAME, b"Dieter").decode(), part, code, serious, say, site.words[code].page_words, imprint)
+                    pages[page_name(part, code, serious)] = dressed(site.page(part, code, serious).replace(stand.web.NAME, b"Dieter").replace(b"<!--impressum-->", legal).decode(), part, code, serious, say, site.words[code].page_words, imprint)
             site.store.close()
         os.makedirs(target, exist_ok=True)
         write(target, "stand-%s.json" % code, json.dumps(start, ensure_ascii=False, separators=(",", ":")))
@@ -147,11 +152,11 @@ def app(target, base="", imprint=""):
 
 def dressed(page, part, code, serious, say, catalog, imprint):
     """Aus einer Seite des Programms eine, die ohne Server auskommt: Verweise zeigen auf Dateien, oben sagt eine Leiste, dass es eine Demo ist"""
-    legal = '<a href="%s">%s</a>' % (html.escape(imprint), catalog.get("Impressum", "Impressum")) if imprint else ""
     page = re.sub(r'<link rel="manifest"[^>]*>\n', "", page)
-    page = re.sub(r'(?s)<(nav id="nav"|footer).*?</(nav|footer)>', lambda m: re.sub(r'\s*<a href="/impressum">[^<]*</a>', legal, m[0]), page)
-    page = re.sub(r'<a href="/impressum">([^<]*)</a>', r'<a href="%s">\1</a>' % html.escape(imprint) if imprint else r"\1", page)   # mitten in einem Satz
-    page = re.sub(r'href="/(hilfe|datenschutz)?(#[\w-]+)?"', lambda m: 'href="%s%s"' % (page_name(m[1] or "index", code, serious), m[2] or ""), page)
+    if not imprint:
+        page = re.sub(r'(?s)<(nav id="nav"|footer).*?</(nav|footer)>', lambda m: re.sub(r'\s*<a href="/impressum">[^<]*</a>', "", m[0]), page)
+        page = re.sub(r'<a href="/impressum">([^<]*)</a>', r"\1", page)   # mitten in einem Satz
+    page = re.sub(r'href="/(hilfe|datenschutz|impressum)?(#[\w-]+)?"', lambda m: 'href="%s%s"' % (page_name(m[1] or "index", code, serious), m[2] or ""), page)
     page = page.replace('href="/api/export" download', 'href="#einstellungen"').replace('<script type="module" src="/app.js"></script>\n', "")
     page = re.sub(r'\b(href|src)="/([\w-]+\.\w+)"', r'\1="\2"', page)
     head = ('<meta http-equiv="Content-Security-Policy" content="%s">\n<meta name="description" content="%s">\n<!--vorschau-->\n<link rel="stylesheet" href="demo.css">\n'
@@ -159,14 +164,14 @@ def dressed(page, part, code, serious, say, catalog, imprint):
     tongues = "".join('<a href="%s" lang="%s" title="%s"%s>%s</a>' % (page_name(part, one, serious), one, name, ' aria-current="page"' if one == code else "", one.upper()) for one, name in LANGUAGES.items())
     bar = read(APP, "bar.html").replace("<!--sprachen-->", tongues).replace("<!--andere-->", page_name(part, code, not serious)).replace("<!--fassung-->", say("Alberne Fassung" if serious else "Schlichte Fassung"))
     bar = bar.replace('aria-label="Sprache"', 'aria-label="%s"' % catalog.get("Sprache", "Sprache"))
-    if part == "datenschutz":
-        bar = re.sub(r"</strong> [^<]*<", "</strong> Diese Seite gehört zum Programm und beschreibt den Filter, nicht die Demo.<", bar)
+    if part in NOTES:
+        bar = re.sub(r"</strong> [^<]*<", "</strong> %s<" % NOTES[part], bar)
     bar = re.sub(r">(\s*)([^<>]*\w[^<>]*)<", lambda m: ">" + m[1] + say(m[2]) + "<", bar)
     foot = '<span>%s</span><a href="%s">%s</a>' % (say(FOOT[0]), PRIVACY, say(FOOT[1]))
     if '<footer class="wrap foot">' in page:
         page = page.replace("</footer>", foot + "</footer>", 1)
     else:
-        page = page.replace("</body>", '<footer class="wrap foot">%s</footer>\n</body>' % (legal + foot), 1)
+        page = page.replace("</body>", '<footer class="wrap foot">%s</footer>\n</body>' % foot, 1)
     return page.replace("<html ", '<html data-part="%s" ' % part, 1).replace("</head>", head, 1).replace("<body>\n", "<body>\n" + bar, 1)
 
 

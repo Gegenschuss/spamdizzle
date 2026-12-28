@@ -26,6 +26,8 @@ _spec.loader.exec_module(demo)
 STAND = dict(level=7, stars="321303", mails=[0, 5, 23], spells={"search": 2, "idle": 0}, sound=True, music=False, ways=[6, 0, 0, 0], told=[4, 0, 0, 0, 0], fails=[2, 0, 0, 0], endless=[0, 0, 0, 0], chapter=0, moves=99, counted=1234, spent=999999, day=20812, streak=3, plain=True, seen=6,
              wins=4, pig=30, wheel=20812, season=24323, meat=17, gold=True, lore=[0, 5], poems=[2, 12, 40, 41], firm=None, best=[[12340, 5, 20812]])
 
+IMPRINT = "Muster & Söhne|Musterweg 1||post@muster.example"
+
 
 def texts_in(folder):
     return {name: demo.read(folder, name) for name in os.listdir(folder) if name.endswith((".html", ".js", ".css", ".json", ".svg"))}
@@ -35,7 +37,7 @@ class DemoTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.dir = tempfile.mkdtemp()
-        demo.game(cls.dir, "https://example.org/spiel/", "https://example.org/impressum")
+        demo.game(cls.dir, "https://example.org/spiel/", IMPRINT)
         cls.texts = texts_in(cls.dir)
 
     @classmethod
@@ -46,7 +48,7 @@ class DemoTest(unittest.TestCase):
         names = set(os.listdir(self.dir))
         for name, text in self.texts.items():
             for pattern in (r'(?:\bfrom|\bimport|\bimport\()\s*"\./([^"]+)"', r"url\(([^)#]+)\)", r'(?:href|src)="([^"#?:]+)"'):
-                for found in set(re.findall(pattern, text)) - {"../"}:   # eins höher liegt der Spamfilter
+                for found in set(re.findall(pattern, text)) - {"../", "../impressum-en.html"}:   # eins höher liegt der Spamfilter
                     self.assertIn(found, names, name)
         self.assertEqual(names & {"app.js", "book.js", "wardrobe.js", "medals.js", "hilfe.html", "seite.html"}, set())   # nur das Spiel, nicht das Programm
         for font in {re.split("[-.]", name)[0] for name in names if name.endswith(".woff2")}:   # ihre Lizenz verlangt, dass der Text dabei liegt
@@ -57,7 +59,7 @@ class DemoTest(unittest.TestCase):
         for name, text in self.texts.items():
             found = set(re.findall(r"https?://[^\s\"'`)<]+", text)) - {"http://www.w3.org/2000/svg"}
             self.assertEqual(found, {"https://github.com/Gegenschuss/spamdizzle", "https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement",
-                                     "https://example.org/spiel/preview.png", "https://example.org/impressum"} if name == "index.html" else set(), name)
+                                     "https://example.org/spiel/preview.png"} if name == "index.html" else set(), name)
             self.assertNotRegex(text, r'(?:href|src)="/|url\(/')
         self.assertEqual(re.findall("<!--.*?-->", self.texts["index.html"]), [])
         plain = tempfile.mkdtemp()
@@ -144,7 +146,7 @@ class AppDemoTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.dir = tempfile.mkdtemp()
-        demo.build(cls.dir, "https://example.org/spam/", "https://example.org/impressum")
+        demo.build(cls.dir, "https://example.org/spam/", IMPRINT)
         cls.texts = texts_in(cls.dir)
         cls.made = int(time.time()) // 86400 * 86400 + 12 * 3600   # mittags: So rutscht keine der älteren Mails einen Tag nach hinten
 
@@ -171,11 +173,21 @@ class AppDemoTest(unittest.TestCase):
         for name, text in self.texts.items():
             if name.endswith(".html"):
                 self.assertEqual(re.findall("<!--.*?-->|{{|\ue000", text), [], name)
-                self.assertEqual(set(re.findall(r'(?:href|src)="(https?://[^"]+)', text)), {"https://github.com/Gegenschuss/spamdizzle", demo.PRIVACY, "https://example.org/impressum"}, name)
+                self.assertEqual(set(re.findall(r'(?:href|src)="(https?://[^"]+)', text)), {"https://github.com/Gegenschuss/spamdizzle", demo.PRIVACY}, name)
                 self.assertEqual(len(re.findall('<aside class="demo"', text)), 1, name)
                 self.assertEqual(text.count('<script'), 1, name)
                 for target, place in re.findall(r'href="([\w-]+\.html)#([\w-]+)"', text):
                     self.assertIn('id="%s"' % (place if place not in ("mails", "postfaecher", "einstellungen") else "view-" + place), self.texts[target], name)
+
+    def test_imprint(self):
+        for code in language.LANGUAGES:
+            for name in "impressum-%s.html" % code, "impressum-%s-morespam.html" % code:
+                self.assertIn('<p>Muster &amp; Söhne<br>\nMusterweg 1<br>\n<br>\n<a href="mailto:post@muster.example">post@muster.example</a></p>', self.texts[name])
+            for page in demo.page_name("index", code, True), "hilfe-%s.html" % code, "datenschutz-%s.html" % code:
+                self.assertIn('href="impressum-%s.html"' % code, self.texts[page].partition("</main>")[0 if page[0] in "dh" and "-" in page else 2], page)
+        for name, text in self.texts.items():
+            self.assertEqual("Muster &amp;" in text or "Muster &" in text, name.startswith("impressum-"), name)
+        self.assertIn('href="../impressum-en.html"', demo.read(os.path.join(self.dir, "game"), "index.html"))
 
     def test_without_an_imprint(self):
         plain = tempfile.mkdtemp()
@@ -185,6 +197,7 @@ class AppDemoTest(unittest.TestCase):
         for name, text in texts_in(plain).items():
             if name.endswith(".html"):
                 self.assertNotIn("og:image", text)
+                self.assertNotIn("impressum-", text)
                 self.assertNotIn("/impressum", text)
                 self.assertNotRegex(text.partition("<footer")[2], "Impressum|Legal notice")
         self.assertIn("steht im Impressum, falls", texts_in(plain)["datenschutz-de.html"])   # mitten im Satz bleibt das Wort stehen

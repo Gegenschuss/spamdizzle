@@ -12,6 +12,7 @@ for (const name of ["title", "aria-label"]) for (const node of document.querySel
 document.title = t("Dosenrausch");
 $("nav").querySelector(`[lang="${lang}"]`).setAttribute("aria-current", "page");
 $("filter").href = lang === "en" ? "../" : `../${lang}.html`;
+if ($("imprint")) $("imprint").href = `../impressum-${lang}.html`;
 
 let hat = 0;
 try { hat = Math.max(0, HATS.indexOf(localStorage.getItem("dosenrausch-hut") || "")); } catch { /* dann eben ohne */ }
