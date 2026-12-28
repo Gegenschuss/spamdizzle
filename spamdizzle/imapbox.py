@@ -417,8 +417,8 @@ class Mailbox:
                 return True
             self.imap.response("MODIFIED")
             self.imap.response("FETCH")
-            data = self._ok(self.imap.uid("STORE", str(uid), "(UNCHANGEDSINCE %d)" % modseq,
-                                          "+FLAGS.SILENT", "(%s)" % keyword), "STORE")
+            # Bedingung und Befehl als eine Angabe: Neuere Fassungen von imaplib (gesehen in Python 3.14.11) nehmen bei STORE genau drei
+            data = self._ok(self.imap.uid("STORE", str(uid), "(UNCHANGEDSINCE %d) +FLAGS.SILENT" % modseq, "(%s)" % keyword), "STORE")
             if self.imap.response("MODIFIED")[1] == [None]:
                 # Dovecot lässt bei weniger als einer Millisekunde Abstand beide gewinnen, meldet dem
                 # Zweiten aber trotz .SILENT die fremde Änderung: die Markierung war also schon da.
