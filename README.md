@@ -11,7 +11,6 @@ Er belegt rund 100 MB Arbeitsspeicher, da sollte auch ein Raspberry Pi ab Modell
 | ![Die Übersicht in der schlichten Fassung](docs/uebersicht-schlicht.png) | ![Dieselbe Übersicht mit Dieter, der Dose: 109 von 534 Mails verputzt, darunter jede Mail als Symbol nach ihrem Spamwert](docs/uebersicht.png) |
 
 Beide Fassungen können dasselbe, umgeschaltet wird in den Einstellungen. Die Mails auf den Bildern sind erfunden.
-Das eingebaute Spiel gibt es auch [ohne Installation im Browser](https://gegenschuss.github.io/spamdizzle/).
 
 - **Lernt aus deinen Ordnern**, was Spam ist und was nicht. Es gibt keine mitgelieferten Regeln.
 - **Korrigieren heißt verschieben:** Mail in den Spamordner ziehen oder von dort zurück in den Posteingang.
@@ -243,7 +242,7 @@ Auf dem Handy lässt sie sich auf den Startbildschirm legen und öffnet sich dan
 Nicht aus dem Internet erreichbar machen: Wer das Passwort hat, sieht Absender und Betreff deiner Post. Für Postfächer
 von anderen lässt sich das einschränken, siehe [unten](#postfächer-von-familie-und-kollegen).
 
-### Umkleide, Medaillen und Dosenrausch
+### Umkleide und Medaillen
 
 Das alles gibt es nur mit Dieter, also nicht im Serious Mode.
 
@@ -259,51 +258,7 @@ Die Garderobe muss sich die Dose verdienen: Jede der 20 **Medaillen** bringt ein
 mit Konfetti aus geschreddertem Spam. Gezählt wird nur, was der Filter wirklich getan hat, vom ersten gefressenen Spam bis zu
 10.000 durchgelassenen guten Mails. Die schwerste verlangt alle anderen und tausend Arbeitstage.
 
-[![Das Spiel Dosenrausch: ein Blech mit Frühstücksfleisch, Kronen, Pumpen, Jetons und Phishing-Fischen, daneben Zauberbefehle und ein Terminal](docs/dosenrausch.png)](https://gegenschuss.github.io/spamdizzle/)
-
-**[Dosenrausch gleich im Browser spielen](https://gegenschuss.github.io/spamdizzle/)**, ohne Installation und Konto. Der Spielstand bleibt im Browser.
-
-Für die Pause gibt es **Dosenrausch**: drei Spiele im Bauch einer Dose, gebaut aus allem, was in Spam so vorkommt. Einen Knopf
-„Spielen“ sucht man vergeblich. Es hängt nur ein Schild „Nicht in den Mund fassen!“ an der Dose. Jedes Kapitel hat ein
-eigenes Spiel, eine eigene gezeichnete Weltkarte zum Ziehen und Zoomen und 36 Level. Du kannst mit jedem anfangen:
-
-- **Das Spam-Meer: Dreierlei.** Drei Gleiche in eine Reihe, und weg damit. Dazwischen kleben Spammails, Kettenbriefe und Sülze.
-  Du sagst Dieter, welche Sorte Spam ist, und nach ein paar Reihen frisst Dieter sie von allein. Manchmal samt Omas Brief.
-- **Bad Klischee: Fleischbeschau.** Hier bist du der Filter. Die Post kommt auf dem Fließband: Spam wird gefressen, Omas Brief
-  darf durch. Dienstanweisungen gibt es auch, und sie ändern sich ständig.
-- **Verdauung: Klopskanone.** Zielen, schießen, abräumen. Was ein Klops alles trifft, reimt sich von allein zu einer Betreffzeile.
-  Fällt er daneben, hilft ein Rülpser im richtigen Augenblick.
-
-![Die erste Weltkarte: Inseln, Leuchtturm, Eisberg und Vulkan im Spam-Meer, dazwischen die Level als Stationen](docs/weltkarte.png)
-
-Nach zwölf geschafften Leveln gibt es dazu jeden Tag ein Tagesgericht: eine Runde aus einem der drei Spiele, für alle
-dieselbe, montags leicht und sonntags zäh. Gewertet wird nur der erste Teller, und das Ergebnis lässt sich zum Angeben
-weiterschicken.
-
-Wer ein Kapitel schafft, spielt dessen Spiel danach endlos weiter. Nach der ersten und dann nach jeder dritten Runde macht dort die Kantine auf: Zwei
-Beilagen stehen zur Wahl, eine davon hilft bis zum Ende des Laufs. Wer alle drei Kapitel schafft, bekommt **Das große Püree**
-vorgesetzt: Klickbetrug, ein einziges Level mit zwölf Spam-Firmen, die du der Reihe nach pleite klickst. Bald klicken Oma,
-Praktikanten und ein Rechenzentrum mit. Der Betrieb gehört dir und bleibt: Er arbeitet weiter, wenn du gehst, und am Ende ist
-lächerlich viel los. Zwischen den Leveln suchen eine Dose, ein Briefkasten und ein Prinz mit Geldsorgen den, der den ganzen Spam eigentlich
-verschickt. Mit der Antwort rechnet keiner der drei.
-
-Die Zauberbefehle heißen EXPUNGE oder SEARCH, laufen aber nirgends und fassen kein Postfach an. Vor jedem Zauber steht eins von
-fünfzig Minispielen, drei Sekunden lang, spielbar mit Maus, Finger oder Tastatur. Wie es ausgeht, bestimmt die Stärke. Auch
-jeder Endgegner bekommt den letzten Schlag in einem eigenen Minispiel: Das Modem verliert seine Stecker, dem
-Wikingerchor wird im Takt das Maul gestopft. Jede echte Spammail, die der Filter frisst, bringt Nachschub.
-
-Die Spiele passen sich an, wie viele solcher Spiele, nur geben diese es zu: Bei Dreierlei zeigt ein Zeiger, ob gerade für oder
-gegen dich geschummelt wird. Dazu kommt, was Handyspiele sonst so auffahren: Siegesserie, Glücksrad, Sparschwein,
-Monatspass, Überraschungsdosen, Feiertage und eine Reklame, deren X wegläuft. Hier kostet das alles nichts, niemand muss warten,
-der Laden tut nur so, als nähme er Geld, und das Glücksrad sagt selbst, dass es geschoben ist.
-
-Jeder Zugang hat drei Spielstände. Sie liegen auf dem Server, also geht es auf jedem Gerät dort weiter, wo du aufgehört hast.
-Wer mag, vergleicht den Highscore mit den anderen Zugängen auf derselben Maschine. Das Spiel läuft nur im Browser: Klemmt es,
-arbeitet der Filter weiter. Wer nur die Dose will, schaltet das Spiel in den Einstellungen ab.
-
-![Das Finale: Hunderte Helfer klicken auf einen Abmeldeknopf, ein Schwarzes Loch frisst die Post, darunter die Leiste mit Oma, Praktikant, Bot-Farm und Zeitmaschine](docs/klickbetrug.png)
-
-![Eine Szene aus der Geschichte: Dieter und ein Fisch mit Kopfhörer, der sagt: Klicken Sie zur Bestätigung einfach auf diesen Haken](docs/geschichte.png)
+Und ja: Spammige Spiele gibt es auch! [Hier geht es zur Demo](https://gegenschuss.github.io/spamdizzle/).
 
 ## Adressbuch
 

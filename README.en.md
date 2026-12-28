@@ -11,7 +11,6 @@ It uses about 100 MB of memory, so a Raspberry Pi from model 3 on should do as w
 | ![The overview in the plain look](docs/overview-serious.png) | ![The same overview with Dieter the tin: 109 of 534 emails gobbled up, below it every email as a symbol sorted by its spam score](docs/overview.png) |
 
 Both looks do the same thing; you switch between them in the settings. The emails in the pictures are made up.
-The built-in game also runs [in your browser, with nothing to install](https://gegenschuss.github.io/spamdizzle/).
 
 - **Learns from your folders** what is spam and what isn't. There are no built-in rules.
 - **Correcting means moving:** drag an email into the spam folder, or from there back to the inbox.
@@ -241,7 +240,7 @@ On a phone you can add it to the home screen; it then opens like an app.
 Do not make it reachable from the internet: anyone with the password can see the senders and subjects of your mail. For other
 people's mailboxes this can be restricted, see [below](#mailboxes-of-family-and-colleagues).
 
-### Dressing room, medals and Tin Frenzy
+### Dressing room and medals
 
 All of this comes with Dieter only, not in serious mode.
 
@@ -257,51 +256,7 @@ The wardrobe has to be earned: each of the 20 **medals** brings a costume and ne
 made of shredded spam. Only what the filter really did counts, from the first spam eaten to 10,000 good emails let through. The
 hardest one takes all the others plus a thousand working days.
 
-[![The game Tin Frenzy: a tray of luncheon meat, crowns, pumps, casino chips and phishing fish, with magic commands and a terminal beside it](docs/tin-frenzy.png)](https://gegenschuss.github.io/spamdizzle/)
-
-**[Play Tin Frenzy in your browser](https://gegenschuss.github.io/spamdizzle/)**, with nothing to install and no account. Your game is saved in the browser.
-
-For a break there is **Tin Frenzy**: three games in the belly of a tin, built from everything that turns up in spam. There is no
-play button, just a sign on the tin saying "Keep hands out of mouth!". Every chapter has a game of its own, a drawn world map
-of its own that you can drag and zoom, and 36 levels. Start with whichever you like:
-
-- **The Spam Sea: Triple Treat.** Line up three of a kind and away they go. Spam emails, chain letters and aspic get in the way.
-  You tell Dieter which kind is spam, and after a few rows Dieter eats it without being asked. Sometimes Grandma's letter goes too.
-- **Cliché Springs: Meat Inspection.** Here you are the filter. The mail arrives on a conveyor belt: spam gets eaten, Grandma's
-  letter goes through. There are standing orders too, and they keep changing.
-- **Digestion: Meatball Cannon.** Aim, fire, clear the board. Whatever one meatball hits turns into a subject line all by itself.
-  If it is about to miss, a well-timed burp helps.
-
-![The first world map: islands, a lighthouse, an iceberg and a volcano in the Spam Sea, with the levels as stops in between](docs/world-map.png)
-
-Once you have finished twelve levels, there is also a dish of the day: one round from one of the three games, the same
-for everyone, light on Mondays and tough on Sundays. Only the first plate counts, and you can pass the result on to show
-off.
-
-Finish a chapter and you can go on playing its game endlessly. After the first and then every third round the canteen opens there: pick one of
-two side dishes, and it helps you until the run is over. Finish all three chapters and **The Big Mash** is served: Click
-Fraud, one single level with twelve spam companies that you click into bankruptcy one after the other. Soon Grandma, interns
-and a whole data centre are clicking along. The business is yours to keep: it goes on working while you are away, and by the
-end there is a ridiculous amount going on. Between the levels, a tin, a letterbox and a prince with money troubles go
-looking for whoever is really sending all that spam. None of the three sees the answer coming.
-
-The magic commands have names like EXPUNGE and SEARCH, but they don't actually run anywhere and touch no mailbox. Before every
-spell comes one of fifty mini-games, three seconds long, playable with mouse, finger or keyboard. How it goes decides how strong
-the spell is. Every boss gets its final blow in a mini-game of its own, too: the modem loses its plugs, and the Viking
-choir gets its mouths stuffed in time to the beat. Every real spam email the filter eats brings fresh supplies.
-
-The games adapt to you, as many such games do, except that these admit it: in Triple Treat a pointer shows whether it is
-currently cheating for you or against you. It all comes with everything else mobile games like to throw in: winning streak, prize wheel,
-piggy bank, monthly pass, surprise tins, holidays and an advert whose X runs away. Here none of it costs anything, nobody has
-to wait, the shop only pretends to take money, and the prize wheel tells you itself that it is rigged.
-
-Every login has three saved games. They live on the server, so you can carry on where you left off on any device. If you like,
-you can compare your high score with the other logins on the same machine. The game runs in the browser only: if it gets stuck,
-the filter keeps working. If you just want the tin, turn the game off in the settings.
-
-![The finale: hundreds of helpers clicking an unsubscribe button, a black hole eating the mail, and below them the shelf with Grandma, interns, a bot farm and a time machine](docs/click-fraud.png)
-
-![A scene from the story: Dieter and a fish wearing a headset who says: To confirm, simply click on this hook](docs/story.png)
+And yes, there are spammy games, too! [Try the demo](https://gegenschuss.github.io/spamdizzle/).
 
 ## Address book
 
