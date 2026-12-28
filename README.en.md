@@ -2,8 +2,8 @@
 
 [Deutsch](README.md)
 
-A self-learning spam filter for IMAP mailboxes. It runs on your NAS or workstation, not on the mail server, as a
-[container](#with-docker) or directly with Python 3.8 or later. It needs no database server and no extra packages.
+A self-learning spam filter for IMAP mailboxes. It runs on your NAS or workstation, not on the mail server: as a
+[package for Synology](#synology-package), as a [container](#with-docker) or directly with Python 3.8 or later. It needs no database server and no extra packages.
 It uses about 100 MB of memory, so a Raspberry Pi from model 3 on should do as well, but nobody has tried that yet.
 
 | Plain (the default) | With Dieter (`--morespam`) |
@@ -84,16 +84,36 @@ have been learned. A mailbox you add later therefore waits until the filter know
 
 ## Setup
 
-There are two ways, and both can do the same: [with Docker](#with-docker), the easier one on a NAS, or [without](#without-docker),
-which only takes Python. Either way the filter starts in trial mode and changes nothing in your mailbox until you switch it to
-“Active”.
+There are three ways, and all of them can do the same: as a [Synology package](#synology-package), [with Docker](#with-docker) or
+[without either](#without-docker), which only takes Python. The filter always starts in trial mode and changes nothing in your
+mailbox until you switch it to “Active”.
+
+### Synology package
+
+For every model with DSM 7, no command line needed:
+
+1. Download the file `spamdizzle-….spk` of the [latest version](https://github.com/Gegenschuss/spamdizzle/releases/latest).
+2. In Package Center, click “Manual Install” and choose the file. DSM shows a warning because the package is not from Synology.
+   Then set a password for the web interface.
+3. Open spamdizzle in the DSM main menu, sign in, add your mailboxes and watch for a few days.
+
+- **What it may do:** it runs as a user of its own named `spamdizzle`, never as root, and has no access to any shared folder.
+- **Who can reach it:** port 8377 is open to your home network, protected by the password but not encrypted. For encryption, use
+  DSM's reverse proxy or Tailscale.
+- **Updating:** install the new file the same way. Settings and learned data are kept.
+- **Moving from an installation without the package:** there, run `spamdizzle export --with-passwords move.zip`, delete the old task in
+  the Task Scheduler and load the file in the settings of the new web interface. Mailboxes, passwords and learned data are then in
+  place. Finally switch to “Active” and delete the file.
+- **Forgotten the password**, or other [commands](#commands), via SSH: `sudo -u spamdizzle /var/packages/spamdizzle/target/filter password`.
+  The log is in `/var/packages/spamdizzle/var/filter.log`.
+- **Getting rid of it:** uninstall it in Package Center. Settings and learned data only go if you tick the box for that.
 
 ### With Docker
 
 The filter runs sealed off: without root, unable to change its own program, and all it sees of the machine is a single volume named
 `spamdizzle`. That holds the settings, the passwords and everything it has learned.
 
-**Synology (DSM 7.2 or later), no command line needed:**
+**Synology (DSM 7.2 or later), if you prefer Docker to the package:**
 
 1. Download [compose.yaml](compose.yaml). You can change language, time zone and port in it, but you don't have to.
 2. In Container Manager, under Project, click “Create”, choose a name and an empty folder, and upload the file.
@@ -196,8 +216,8 @@ names it when starting, and you have to take it out of the configuration.
 
 The default is **serious mode**: plain, no jokes. If that is too serious for you, bring in Dieter, a tin of luncheon meat that eats
 spam, comments on the situation and doesn't mind being poked. What the filter actually did is still stated next to it in plain
-words. Switch at any time in the settings, or right at installation with `deploy/install.sh --morespam`; with Docker, use
-`MORESPAM` in `compose.yaml`.
+words. Switch at any time in the settings, or right at installation: tick the box in the package, use
+`MORESPAM` in `compose.yaml`, or run `deploy/install.sh --morespam`.
 
 ![The dressing room: Dieter in a top hat and cape in front of the mirror, next to the hat shelf, with padlocks on what is yet to be earned](docs/wardrobe.png)
 
@@ -411,7 +431,7 @@ spamdizzle restore move.zip         # new machine, stop the filter first
 
 ## Uninstalling
 
-With Docker, see [above](#with-docker). Without:
+For the [package](#synology-package) and [Docker](#with-docker), see above. Without either:
 
 ```sh
 systemctl --user disable --now spamdizzle      # Synology: delete the task instead, cron: remove the line with "crontab -e"

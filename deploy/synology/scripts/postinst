@@ -1,0 +1,48 @@
+#!/bin/sh
+# Legt beim ersten Mal die Konfiguration an und nennt das Passwort. Bei einem Update bleibt alles, wie es ist.
+set -eu
+umask 077
+case ${SYNOPKG_DSM_LANGUAGE:-} in
+  ger) lang=de ;;
+  fre) lang=fr ;;
+  spn) lang=es ;;
+  ptb|ptg) lang=pt ;;
+  *) lang=en ;;
+esac
+say() { if [ "$lang" = de ]; then echo "$1"; else echo "$2"; fi; }
+folder="$SYNOPKG_PKGVAR/.config/spamdizzle" config="$SYNOPKG_PKGVAR/.config/spamdizzle/config.ini"
+[ -e "$SYNOPKG_PKGVAR/sprache" ] || echo "$lang" >"$SYNOPKG_PKGVAR/sprache"
+[ "${SYNOPKG_PKG_STATUS:-INSTALL}" = INSTALL ] || exit 0
+if [ -e "$config" ]; then
+  say "Einstellungen und Gelerntes von früher sind wieder da, auch das alte Passwort gilt." \
+    "Your earlier settings and learned data are back, and the old password is still valid." >"$SYNOPKG_TEMP_LOGFILE"
+  exit 0
+fi
+mkdir -p "$folder"
+chmod 700 "$SYNOPKG_PKGVAR/.config" "$folder"   # wo Synology eigene Zugriffslisten führt, gilt umask nicht
+cp "$SYNOPKG_PKGDEST/$(say config.example.ini config.example.en.ini)" "$config.neu"
+chmod 600 "$config.neu"
+# Das gewünschte Passwort, wenn es taugt, sonst ein ausgedachtes. Es kommt über die Umgebung, denn Argumente sieht jeder in der Prozessliste.
+made=$(PYTHONPATH="$SYNOPKG_PKGDEST" PYTHONDONTWRITEBYTECODE=1 python3 - "$config.neu" <<'P'
+import os, secrets, sys
+from spamdizzle import config
+web = {"listen": "0.0.0.0", "serious": "no" if os.environ.get("wizard_morespam") == "true" else "yes"}
+wanted = os.environ.get("wizard_password", "")
+try:
+    if len(wanted) < 8:
+        raise config.ConfigError
+    config.edit(sys.argv[1], {"web": dict(web, password=wanted)})
+except config.ConfigError:
+    made = secrets.token_urlsafe(9)
+    config.edit(sys.argv[1], {"web": dict(web, password=made)})
+    print(made)
+P
+)
+mv "$config.neu" "$config"
+if [ "$made" ]; then
+  say "Passwort für spamdizzle: $made   Bitte notieren, es wird nur jetzt angezeigt. Dann spamdizzle im DSM-Hauptmenü öffnen und die Postfächer hinzufügen." \
+    "Password for spamdizzle: $made   Please write it down, it is only shown now. Then open spamdizzle in the DSM main menu and add your mailboxes."
+else
+  say "Jetzt spamdizzle im DSM-Hauptmenü öffnen, mit deinem Passwort anmelden und die Postfächer hinzufügen." \
+    "Now open spamdizzle in the DSM main menu, sign in with your password and add your mailboxes."
+fi >"$SYNOPKG_TEMP_LOGFILE"

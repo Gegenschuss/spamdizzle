@@ -15,5 +15,5 @@ check() {
 }
 check ruff check --no-cache --quiet .
 check eslint --config tests/eslint.config.mjs spamdizzle/static demo
-check shellcheck -S warning deploy/*.sh tests/*.sh
+check shellcheck -S warning deploy/*.sh deploy/synology/filter deploy/synology/dauerlauf deploy/synology/scripts/* tests/*.sh
 exit $bad

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Löscht Einstellungen und Gelerntes nur, wenn es beim Deinstallieren angekreuzt war. Auch ein Update ruft das hier auf, dabei bleibt alles.
+[ "${SYNOPKG_PKG_STATUS:-}" = UNINSTALL ] && [ "${wizard_delete_data:-}" = true ] || exit 0
+rm -rf "${SYNOPKG_PKGVAR:?}/.config" "${SYNOPKG_PKGVAR:?}/.local"
+rm -f "${SYNOPKG_PKGVAR:?}"/filter.log* "${SYNOPKG_PKGVAR:?}/filter.pid" "${SYNOPKG_PKGVAR:?}/sprache"
+exit 0

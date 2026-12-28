@@ -1,0 +1,8 @@
+#!/bin/sh
+# Passt das Python von DSM? Sonst bricht die Installation hier ab, bevor etwas angelegt ist.
+python3 -c 'import sys, sqlite3, ssl; sys.exit(sys.version_info < (3, 8) or sqlite3.sqlite_version_info < (3, 24))' 2>/dev/null && exit 0
+case ${SYNOPKG_DSM_LANGUAGE:-} in
+  ger) echo "spamdizzle braucht Python 3.8 oder neuer mit SQLite 3.24. Das ist bei DSM 7 dabei, bitte DSM aktualisieren." ;;
+  *) echo "spamdizzle needs Python 3.8 or later with SQLite 3.24. DSM 7 includes it, please update DSM." ;;
+esac >"$SYNOPKG_TEMP_LOGFILE"
+exit 1

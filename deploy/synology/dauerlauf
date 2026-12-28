@@ -1,0 +1,18 @@
+#!/bin/sh
+# Hält den Filter am Laufen, denn DSM startet ein abgestürztes Paket nicht neu. Beendet sich mit SIGTERM, der Filter zuerst.
+here=$(dirname "$(readlink -f "$0")")
+child=
+finish() {
+  trap '' TERM INT
+  [ -z "$child" ] || { kill -TERM "$child" 2>/dev/null; wait "$child"; }
+  exit 0
+}
+trap finish TERM INT
+while :; do
+  nice -n 10 sh "$here/filter" --log "$SYNOPKG_PKGVAR/filter.log" run >/dev/null 2>&1 &
+  child=$!
+  wait "$child"
+  sleep "${PAUSE:-60}" &
+  child=$!
+  wait "$child"
+done

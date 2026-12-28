@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.." || exit 1
 out=$(mktemp -d) || exit 1
 trap 'rm -rf "$out"' EXIT
 for py in "$@"; do
-  for part in test_unit test_language test_demo $(sed -nE 's/^class ([A-Za-z]+Test)\((ImapCase|[A-Za-z]+Test)\).*/test_imap.\1/p' tests/test_imap.py); do
+  for part in test_unit test_language test_demo test_package $(sed -nE 's/^class ([A-Za-z]+Test)\((ImapCase|[A-Za-z]+Test)\).*/test_imap.\1/p' tests/test_imap.py); do
     ( "$py" -W ignore::ResourceWarning -m unittest "tests.$part" >"$out/$(basename "$py")-$part" 2>&1 || touch "$out/failed" ) &
   done
   wait

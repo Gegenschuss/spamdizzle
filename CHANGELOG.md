@@ -4,9 +4,13 @@ Deutsch zuerst, English below.
 
 ## 1.2.0 (2026-12-28)
 
+- **Paket für Synology:** DSM 7 installiert den Filter jetzt über das Paket-Zentrum, mit eigenem Symbol im Hauptmenü. Kommandozeile und
+  Aufgabenplaner braucht es dafür nicht mehr.
 - **Docker:** Der Filter läuft jetzt auch als Container, auf einem Synology ganz ohne Kommandozeile über den Container Manager.
   Von einer Installation ohne Docker zieht er mit der Umzugsdatei um, mitsamt Postfächern, Passwörtern und Gelerntem.
 
+- **Package for Synology:** DSM 7 now installs the filter through Package Center, with its own icon in the main menu. Neither the command
+  line nor the Task Scheduler is needed any more.
 - **Docker:** the filter now also runs as a container, on a Synology through Container Manager without any command line.
   It moves over from an installation without Docker with the moving file, including mailboxes, passwords and learned data.
 

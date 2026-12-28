@@ -1,0 +1,30 @@
+#!/bin/sh
+# DSM ruft das auf: beim Hochfahren, beim Herunterfahren und wenn jemand im Paket-Zentrum auf Ausführen oder Anhalten klickt
+note="$SYNOPKG_PKGVAR/filter.pid"
+running() {
+  [ -r "$note" ] && read -r pid <"$note" && [ -n "$pid" ] || return 1
+  case $(ps -p "$pid" -o args= 2>/dev/null) in *dauerlauf*) ;; *) return 1 ;; esac   # nach einem Stromausfall gehört die Nummer jemand anderem
+}
+case ${1:-} in
+  start)
+    running && exit 0
+    umask 077
+    set -m   # eine eigene Prozessgruppe, damit sich im Notfall alles auf einmal beenden lässt
+    sh "$SYNOPKG_PKGDEST/dauerlauf" </dev/null >/dev/null 2>&1 &
+    echo $! >"$note"
+    ;;
+  stop)
+    running || { rm -f "$note"; exit 0; }
+    kill -TERM "$pid"
+    left=45
+    while running && [ "$left" -gt 0 ]; do sleep 1; left=$((left - 1)); done
+    running && kill -KILL "-$pid"
+    rm -f "$note"
+    ;;
+  status)
+    running && exit 0
+    [ ! -e "$note" ] || exit 1
+    exit 3
+    ;;
+esac
+exit 0

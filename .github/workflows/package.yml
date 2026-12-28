@@ -1,0 +1,23 @@
+# Packt zu jeder Version das Paket für Synology und hängt es an eine Veröffentlichung.
+name: Paket
+on:
+  push:
+    tags: ["v*"]
+permissions: {}
+
+jobs:
+  package:
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          python3 deploy/synology/build.py out
+          test -e "out/spamdizzle-${TAG#v}.spk"
+          awk -v v="## ${TAG#v} " 'index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          gh release create "$TAG" out/*.spk --verify-tag --title "spamdizzle ${TAG#v}" --notes-file notes.md
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}

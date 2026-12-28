@@ -1,0 +1,7 @@
+#!/bin/sh
+# Der Filter mit den Einstellungen und dem Gelernten des Pakets. Für Befehle auf dem NAS, immer als Nutzer des Pakets:
+#   sudo -u spamdizzle /var/packages/spamdizzle/target/filter status
+export HOME="${SYNOPKG_PKGVAR:-/var/packages/spamdizzle/var}" PYTHONDONTWRITEBYTECODE=1
+[ ! -r "$HOME/sprache" ] || LANG=$(cat "$HOME/sprache")
+export LANG
+exec python3 "$(dirname "$(readlink -f "$0")")/bin/spamdizzle" "$@"
