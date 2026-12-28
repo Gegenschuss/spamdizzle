@@ -2,7 +2,7 @@
 
 Deutsch zuerst, English below.
 
-## Noch nicht veröffentlicht / Unreleased
+## 1.2.2 (2026-12-29)
 
 - **Einstellungen:** Unter den Reglern steht wieder, wie viele Mails der letzten 30 Tage mit der neuen Schwelle anders eingeordnet
   worden wären. Seit Version 1.0 fehlte die Zahl.
