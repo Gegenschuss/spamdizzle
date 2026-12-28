@@ -6,11 +6,9 @@ Lernender Spamfilter für IMAP-Postfächer. Er läuft auf dem NAS oder der Works
 Mailserver: als [Paket für Synology](#synology-paket), als [Container](#mit-docker) oder direkt mit Python ab 3.8. Einen Datenbankserver oder Zusatzpakete braucht er nicht.
 Er belegt rund 100 MB Arbeitsspeicher, da sollte auch ein Raspberry Pi ab Modell 3 reichen. Ausprobiert ist das noch nicht.
 
-| Schlicht (voreingestellt) | Mit Dieter (`--morespam`) |
-|---|---|
-| ![Die Übersicht in der schlichten Fassung](docs/uebersicht-schlicht.png) | ![Dieselbe Übersicht mit Dieter, der Dose: 109 von 534 Mails verputzt, darunter jede Mail als Symbol nach ihrem Spamwert](docs/uebersicht.png) |
+![Die Übersicht: 109 von 534 Mails aussortiert, jede Mail ein Punkt nach ihrem Spamwert, darunter die Post pro Tag](docs/uebersicht.png)
 
-Beide Fassungen können dasselbe, umgeschaltet wird in den Einstellungen. Die Mails auf den Bildern sind erfunden.
+Die Mails auf den Bildern sind erfunden.
 
 - **Lernt aus deinen Ordnern**, was Spam ist und was nicht. Es gibt keine mitgelieferten Regeln.
 - **Korrigieren heißt verschieben:** Mail in den Spamordner ziehen oder von dort zurück in den Posteingang.
@@ -162,7 +160,7 @@ Auf jeder Maschine, als normaler Nutzer (nicht root):
    ```sh
    git clone https://github.com/Gegenschuss/spamdizzle.git
    cd spamdizzle
-   deploy/install.sh              # --morespam: bunt, mit Dieter und Spiel, --lang en: Sprache festlegen
+   deploy/install.sh              # --lang en: Sprache festlegen
    ```
 2. Den Filter starten:
    - **Workstation:** `systemctl --user enable --now spamdizzle`, dazu `loginctl enable-linger`,
@@ -178,8 +176,8 @@ Auf jeder Maschine, als normaler Nutzer (nicht root):
    eigenen Rechner aus `http://NAS:8377/`. Im Heimnetz ruf auf dem NAS `~/.local/bin/spamdizzle listen 192.168.1.20` auf, mit
    dessen Adresse, dann `http://192.168.1.20:8377/`. Mehr dazu unter [Weboberfläche](#weboberfläche).
 4. Ein paar Tage im Probelauf zusehen. Dabei ändert er am Postfach nichts, und die Übersicht zeigt, was er aussortiert
-   hätte. Passt das, oben rechts von „Probelauf" auf „Aktiv" stellen (mit Dieter von „Nur schnuppern" auf
-   „Fressen"). Was er bis dahin an Spam gefunden hat und noch ungelesen ist, räumt er dabei gleich mit weg.
+   hätte. Passt das, oben rechts von „Probelauf" auf „Aktiv" stellen. Was er bis dahin an Spam
+   gefunden hat und noch ungelesen ist, räumt er dabei gleich mit weg.
 
 Ohne Browser geht es genauso: `~/.config/spamdizzle/config.ini` bearbeiten, dann `check`, `learn` und `evaluate`
 aufrufen, die am Postfach nichts ändern. Nach dem Probelauf `active = yes` setzen.
@@ -219,19 +217,14 @@ Konfiguration heraus.
 
 ## Weboberfläche
 
-Voreingestellt ist der **Serious Mode**: schlicht und ohne Witze. Wem das zu ernst ist, der holt Dieter dazu, die Dose. Dieter
-frisst Spam, kommentiert die Lage und verträgt Anstupsen. Was der Filter wirklich getan hat, steht auch dann in schlichten Worten
-daneben. Umschalten geht jederzeit in den Einstellungen oder gleich beim Installieren: im Paket ankreuzen, `MORESPAM` in der
-`compose.yaml` oder `deploy/install.sh --morespam`.
-
 ![Die Mails: links die Liste, rechts eine geöffnete Paket-Mail mit den Gründen, warum sie als Spam gilt](docs/mails.png)
 
-- **Übersicht:** jede Mail der letzten 30 Tage als Punkt zwischen erwünscht (blau), unsicher (gelb) und Spam (rot), mit Dieter als
-  Brief, Ei und Fleisch. Dazu Post pro Tag, Zustand der Postfächer und woher der Spam kommt.
+- **Übersicht:** jede Mail der letzten 30 Tage als Punkt zwischen erwünscht (blau), unsicher (gelb) und Spam (rot), dazu
+  Post pro Tag, Zustand der Postfächer und woher der Spam kommt.
 - **Mails:** Liste und Suche, dazu in Worten, was den Ausschlag gab. „Spam" und „Erwünscht" verschieben die Mail im
   Postfach, und beide Maschinen lernen daraus. Schneller geht es mit Pfeiltasten, `S` und `E`. Passt eine gelernte Mail
-  nicht zu ihrer Sorte, fragt der Filter unter „Zweifel" (mit Dieter: „Magengrummeln") nach. So findet sich, was der
-  Anbieter oder ein früherer Filter falsch einsortiert hat. „Mail prüfen" (mit Dieter: „Riechprobe") beurteilt eine
+  nicht zu ihrer Sorte, fragt der Filter unter „Zweifel" nach. So findet sich, was der
+  Anbieter oder ein früherer Filter falsch einsortiert hat. „Mail prüfen" beurteilt eine
   einzelne eingeworfene Mail, ohne sie zu behalten.
 - **Postfächer:** hinzufügen, prüfen, ändern, umbenennen, entfernen. Mit dem Schalter bleibt ein einzelnes im Probelauf. Auf Wunsch
   liegt dort montags ab sieben ein Wochenbericht im Posteingang, sofern dort wirklich gefiltert wird: Zahlen und die
@@ -268,25 +261,7 @@ Auf dem Handy lässt sie sich auf den Startbildschirm legen und öffnet sich dan
 Nicht aus dem Internet erreichbar machen: Wer das Passwort hat, sieht Absender und Betreff deiner Post. Für Postfächer
 von anderen lässt sich das einschränken, siehe [unten](#postfächer-von-familie-und-kollegen).
 
-### Umkleide und Medaillen
-
-Das alles gibt es nur mit Dieter, also nicht im Serious Mode.
-
-![Die Umkleide: Dieter mit Zylinder und Umhang vor dem Spiegel, daneben das Hutregal, was noch nicht verdient ist, mit Schloss](docs/umkleide.png)
-
-Beim ersten Start entscheidet das Los, wie die Dose heißt, für jeden Zugang eigens: Klaus, Helga, Rainer, wer eben gerade
-frei ist. In der **Umkleide** änderst du alles, vom Namen bis zu den Socken: Klaus mit Federboa, Helga mit Vollbart. Eigene
-Kostüme lassen sich aufheben und als kurzer Text weitergeben, und im Fotostudio wird ein Bild daraus (PNG bis 2048 Pixel
-oder SVG), etwa als Avatar. Von selbst zieht sich die Dose nicht um. Nur an ein paar Festtagen kommt ein passender Hut obendrauf,
-etwa zu Weihnachten oder Halloween, und auch der nur auf einen freien Kopf.
-
-![Die Medaillen: Dosendeckel an bunten Bändern, die noch fehlenden als gestrichelter Umriss](docs/medaillen.png)
-
-Die Garderobe muss sich die Dose verdienen: Jede der 20 **Medaillen** bringt ein Kostüm und neue Einzelteile, überreicht
-mit Konfetti aus geschreddertem Spam. Gezählt wird nur, was der Filter wirklich getan hat, vom ersten gefressenen Spam bis zu
-10.000 durchgelassenen guten Mails. Die schwerste verlangt alle anderen und tausend Arbeitstage.
-
-Und ja: Spammige Spiele gibt es auch! [Hier geht es zur Demo](https://gegenschuss.github.io/spamdizzle/).
+Zu ernst? In den Einstellungen lässt sich eine alberne Fassung mit spammigen Spielen einschalten. [Hier geht es zur Demo](https://gegenschuss.github.io/spamdizzle/).
 
 ## Adressbuch
 
@@ -594,4 +569,4 @@ alles mit dem Probelauf: Sieh dem Filter ein paar Tage zu, bevor er etwas versch
 [MIT](LICENSE). Die Schriften Barlow und Shrikhand stehen unter der SIL Open Font License, die Texte liegen bei den Schriften.
 
 SPAM® ist eine eingetragene Marke der Hormel Foods Corporation für Fleischkonserven. Dieses Projekt hat mit Hormel Foods
-nichts zu tun, „Spam" meint hier unerwünschte E-Mail. Dieter ist frei erfunden.
+nichts zu tun, „Spam" meint hier unerwünschte E-Mail.

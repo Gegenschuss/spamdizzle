@@ -6,11 +6,9 @@ A self-learning spam filter for IMAP mailboxes. It runs on your NAS or workstati
 [package for Synology](#synology-package), as a [container](#with-docker) or directly with Python 3.8 or later. It needs no database server and no extra packages.
 It uses about 100 MB of memory, so a Raspberry Pi from model 3 on should do as well, but nobody has tried that yet.
 
-| Plain (the default) | With Dieter (`--morespam`) |
-|---|---|
-| ![The overview in the plain look](docs/overview-serious.png) | ![The same overview with Dieter the tin: 109 of 534 emails gobbled up, below it every email as a symbol sorted by its spam score](docs/overview.png) |
+![The overview: 109 of 534 emails filtered out, every email a dot placed by its spam score, below it the mail per day](docs/overview.png)
 
-Both looks do the same thing; you switch between them in the settings. The emails in the pictures are made up.
+The emails in the pictures are made up.
 
 - **Learns from your folders** what is spam and what isn't. There are no built-in rules.
 - **Correcting means moving:** drag an email into the spam folder, or from there back to the inbox.
@@ -162,7 +160,7 @@ On each machine, as a normal user (not root):
    ```sh
    git clone https://github.com/Gegenschuss/spamdizzle.git
    cd spamdizzle
-   deploy/install.sh              # --morespam: colourful, with Dieter and a game, --lang en: fix the language
+   deploy/install.sh              # --lang en: fix the language
    ```
 2. Start the filter:
    - **Workstation:** `systemctl --user enable --now spamdizzle`, plus `loginctl enable-linger` so that it runs without
@@ -178,8 +176,8 @@ On each machine, as a normal user (not root):
    `http://NAS:8377/` on your own computer. On the home network, run `~/.local/bin/spamdizzle listen 192.168.1.20` on the NAS,
    with its own address, then open `http://192.168.1.20:8377/`. There is more under [Web interface](#web-interface).
 4. Leave it in trial mode for a few days. The mailbox is not changed during that time, and the overview shows what the filter
-   would have filtered out. If you are happy with it, switch from “Trial mode” to “Active” at the top right (with Dieter,
-   from “Just sniff” to “Eat”). Spam it has found so far that is still unread is moved right away.
+   would have filtered out. If you are happy with it, switch from “Trial mode” to “Active” at the top right. Spam it has
+   found so far that is still unread is moved right away.
 
 It works without a browser too: edit `~/.config/spamdizzle/config.ini`, then run `check`, `learn` and `evaluate`, none of
 which change anything in the mailbox. After trial mode, set `active = yes`.
@@ -218,19 +216,14 @@ names it when starting, and you have to take it out of the configuration.
 
 ## Web interface
 
-The default is **serious mode**: plain, no jokes. If that is too serious for you, bring in Dieter, a tin of luncheon meat that eats
-spam, comments on the situation and doesn't mind being poked. What the filter actually did is still stated next to it in plain
-words. Switch at any time in the settings, or right at installation: tick the box in the package, use
-`MORESPAM` in `compose.yaml`, or run `deploy/install.sh --morespam`.
-
 ![The emails: the list on the left, on the right an opened parcel email with the reasons why it counts as spam](docs/emails.png)
 
-- **Overview:** every email of the last 30 days as a dot between wanted (blue), unsure (yellow) and spam (red), with Dieter as a
-  letter, an egg or meat. Also mail per day, the state of the mailboxes and where the spam comes from.
+- **Overview:** every email of the last 30 days as a dot between wanted (blue), unsure (yellow) and spam (red), plus mail per
+  day, the state of the mailboxes and where the spam comes from.
 - **Emails:** list and search, with the reasons in words. “Spam” and “Wanted” move the email in the mailbox, and both machines
   learn from it. The arrow keys, `S` and `W` make it faster. If a learned email does not fit its kind, the filter asks about
-  it under “Doubts” (with Dieter: “Tummy rumbles”). That is how you find what your provider or an earlier filter sorted wrongly.
-  “Check an email” (with Dieter: “Sniff test”) judges a single email you drop in, without keeping it.
+  it under “Doubts”. That is how you find what your provider or an earlier filter sorted wrongly.
+  “Check an email” judges a single email you drop in, without keeping it.
 - **Mailboxes:** add, check, change, rename, remove. The switch keeps a single one in trial mode. If you like, a weekly report is
   waiting in that inbox every Monday from seven o'clock, provided the filter is active there: figures and the closest calls.
   Nothing is sent for this: the filter puts the email there itself, and only once, even with two machines.
@@ -267,25 +260,7 @@ On a phone you can add it to the home screen; it then opens like an app.
 Do not make it reachable from the internet: anyone with the password can see the senders and subjects of your mail. For other
 people's mailboxes this can be restricted, see [below](#mailboxes-of-family-and-colleagues).
 
-### Dressing room and medals
-
-All of this comes with Dieter only, not in serious mode.
-
-![The dressing room: Dieter in a top hat and cape in front of the mirror, next to the hat shelf, with padlocks on what is yet to be earned](docs/wardrobe.png)
-
-The first time it starts, the tin's name is drawn at random, separately for everyone with a password of their own: Klaus, Helga,
-Rainer, whoever happens to be free. In the **dressing room** you change everything, from the name down to the socks: Klaus
-with a feather boa, Helga with a full beard. You can keep your own costumes and pass them on as a short text, and the photo
-studio turns the result into a picture (PNG up to 2048 pixels, or SVG), for example as an avatar. The tin never changes clothes by
-itself. Only on a few special days, such as Christmas or Halloween, does it get a matching hat on top, and only if its head is bare.
-
-![The medals: tin lids on colourful ribbons, the missing ones as dashed outlines](docs/medals.png)
-
-The wardrobe has to be earned: each of the 20 **medals** brings a costume and new pieces, presented with confetti
-made of shredded spam. Only what the filter really did counts, from the first spam eaten to 10,000 good emails let through. The
-hardest one takes all the others plus a thousand working days.
-
-And yes, there are spammy games, too! [Try the demo](https://gegenschuss.github.io/spamdizzle/).
+Too serious? The settings also offer a silly version with spammy games. [Try the demo](https://gegenschuss.github.io/spamdizzle/).
 
 ## Address book
 
@@ -585,4 +560,4 @@ watch the filter for a few days before you let it move anything.
 [MIT](LICENSE). The fonts Barlow and Shrikhand are under the SIL Open Font License, the texts are next to the fonts.
 
 SPAM® is a registered trademark of Hormel Foods Corporation for canned meat. This project has nothing to do with Hormel Foods,
-“spam” here means unwanted email. Dieter is entirely fictional.
+“spam” here means unwanted email.
