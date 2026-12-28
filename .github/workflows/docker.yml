@@ -1,0 +1,44 @@
+# Baut und prüft den Container. Ein fertiges Image gibt es zu jeder Version, sobald das Projekt öffentlich ist.
+name: Docker
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+    paths: [Dockerfile, .dockerignore, compose.yaml, deploy/container.sh, tests/docker.sh, bin/**, spamdizzle/**, config.example*.ini, .github/workflows/docker.yml]
+  pull_request:
+  workflow_dispatch:
+permissions: {}
+
+jobs:
+  test:
+    if: github.server_url == 'https://github.com'   # auf Forgejo gibt es nicht überall Docker
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - run: tests/docker.sh
+
+  image:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') && !github.event.repository.private
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - run: echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+      - run: |
+          name="ghcr.io/$(echo "$REPO" | tr '[:upper:]' '[:lower:]')"
+          docker buildx build --push --platform linux/amd64,linux/arm64 \
+            --label "org.opencontainers.image.source=https://github.com/$REPO" --label org.opencontainers.image.licenses=MIT \
+            -t "$name:${TAG#v}" -t "$name:latest" .
+        env:
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}

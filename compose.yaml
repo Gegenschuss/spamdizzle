@@ -1,0 +1,28 @@
+# Starten:  docker compose up -d       Synology: Container Manager > Projekt > Erstellen
+# Danach im Browser http://ADRESSE-DES-NAS:8377/ öffnen. Das Passwort steht im Protokoll des Containers.
+# Start it like this, then open http://ADDRESS-OF-THE-NAS:8377/ in your browser. The password is in the container's log.
+services:
+  spamdizzle:
+    image: ghcr.io/gegenschuss/spamdizzle:latest
+    build: .                          # nur, falls es das fertige Image nicht gibt / only if there is no ready-made image
+    container_name: spamdizzle
+    hostname: spamdizzle              # steht in Störungsmeldungen / shown in alerts
+    restart: unless-stopped
+    ports:
+      - "8377:8377"                   # nur diese Maschine / this machine only: "127.0.0.1:8377:8377"
+    environment:
+      TZ: Europe/Berlin
+      LANG: de                        # en, es, fr, pt
+      MORESPAM: "no"                  # yes: Beim ersten Start bunt, mit Dieter, der Dose, und Spiel / colourful, with Dieter the tin and a game
+    volumes:
+      - daten:/data                   # Einstellungen, Passwörter, Gelerntes / settings, passwords, everything learned
+    # Der Container sieht vom NAS nur diesen einen Speicher, darf nichts am System und lässt anderen den Vortritt
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpu_shares: 256
+    stop_grace_period: 45s
+
+volumes:
+  daten:
+    name: spamdizzle

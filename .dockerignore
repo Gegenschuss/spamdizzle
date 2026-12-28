@@ -1,0 +1,9 @@
+# Ins Image kommt nur das Programm, nie Mails, Lerndaten oder Passwörter aus diesem Ordner
+*
+!LICENSE
+!config.example.ini
+!config.example.en.ini
+!bin
+!spamdizzle
+!deploy/container.sh
+**/__pycache__
