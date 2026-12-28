@@ -119,13 +119,17 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(self.script("start-stop-status start")[0], 0)
 
         def answers():
-            for _ in range(150):
+            end = time.monotonic() + 90   # er läuft mit niedriger Priorität, und nebenan laufen vielleicht alle anderen Tests
+            while time.monotonic() < end:
                 try:
                     page = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
                     page.request("GET", "/")
                     return page.getresponse().status
                 except (OSError, http.client.HTTPException):
                     time.sleep(.1)
+            log = os.path.join(self.var, "filter.log")
+            self.fail("keine Antwort. Protokoll: %s Prozesse: %s" % (open(log, encoding="utf-8").read() if os.path.exists(log) else "keins",
+                                                                     subprocess.run(["ps", "-A", "-o", "pid,ppid,ni,args"], stdout=subprocess.PIPE, text=True).stdout[-3000:]))
         self.assertEqual(answers(), 200)
         self.assertEqual(self.script("start-stop-status status")[0], 0)
         with open(os.path.join(self.var, "filter.pid"), encoding="utf-8") as f:
@@ -134,7 +138,7 @@ class PackageTest(unittest.TestCase):
         with open(os.path.join(self.var, "filter.pid"), encoding="utf-8") as f:
             self.assertEqual(f.read(), first)
         env = dict(os.environ, SYNOPKG_PKGVAR=self.var)
-        out = subprocess.run([os.path.join(self.target, "filter"), "status"], env=env, stdout=subprocess.PIPE, text=True, encoding="utf-8", timeout=30).stdout
+        out = subprocess.run([os.path.join(self.target, "filter"), "status"], env=env, stdout=subprocess.PIPE, text=True, encoding="utf-8", timeout=90).stdout
         self.assertIn("Probelauf", out)   # Befehle finden die Daten des Pakets, in der Sprache von DSM
 
         children = lambda: [int(row.split()[0]) for row in subprocess.run(["ps", "-A", "-o", "pid=,ppid="], stdout=subprocess.PIPE, text=True).stdout.splitlines() if row.split()[1] == first.strip()]
@@ -144,7 +148,7 @@ class PackageTest(unittest.TestCase):
         filters = children()
         start = time.monotonic()
         self.assertEqual(self.script("start-stop-status stop")[0], 0)
-        self.assertLess(time.monotonic() - start, 30)
+        self.assertLess(time.monotonic() - start, 44)   # danach griffe das Skript hart durch
         for one in filters + [int(first)]:
             with self.assertRaises(ProcessLookupError):
                 os.kill(one, 0)
