@@ -1,6 +1,7 @@
 import argparse
 import base64
 import collections
+import concurrent.futures
 import contextlib
 import dataclasses
 import datetime
@@ -3957,9 +3958,12 @@ class WebTest(TempCase):
 
     @unittest.skipUnless(shutil.which("node"), "node fehlt")
     def test_game_rules(self):
-        for part in ("test_match.mjs", "test_micro.mjs", "test_noise.mjs", "test_cannon.mjs", "test_clicker.mjs", "test_belt.mjs", "test_year.mjs", "test_sheet.mjs", "test_play.mjs"):
-            done = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), part)], capture_output=True, text=True, encoding="utf-8", timeout=120)
-            self.assertEqual((done.returncode, done.stdout + done.stderr), (0, ""), done.stdout + done.stderr)   # sonst kürzt unittest gerade das Wichtige weg
+        def play(part):
+            return subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_%s.mjs" % part)], capture_output=True, text=True, encoding="utf-8", timeout=240)
+        parts = "clicker", "micro", "play", "match", "cannon", "belt", "noise", "year", "sheet"   # die langsamen zuerst, drei zugleich
+        with concurrent.futures.ThreadPoolExecutor(3) as pool:
+            for part, done in zip(parts, pool.map(play, parts)):
+                self.assertEqual((done.returncode, done.stdout + done.stderr), (0, ""), part + "\n" + done.stdout + done.stderr)   # sonst kürzt unittest gerade das Wichtige weg
 
     def test_wardrobe(self):
         """Was das Maskottchen trägt und welche Kostüme im Schrank hängen, hat jeder Zugang für sich"""
