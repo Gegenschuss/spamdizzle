@@ -2532,9 +2532,7 @@ class ConnectionTest(ImapCase):
                 imapbox.Mailbox(self.account(user=user, password=password))
 
     def test_trouble_in_words(self):
-        with socket.socket() as closed:
-            closed.bind(("127.0.0.1", 0))
-            refused = closed.getsockname()[1]
+        refused = 1   # Dort lauscht nie jemand. Einen gerade frei gewordenen Port bekäme womöglich ein anderer Test.
         site = web.Site.__new__(web.Site)
         for options, text in (({"port": refused}, "keine Verbindung an"), ({"port": self.server.plain}, "Passt die Verschlüsselung"),
                               ({"ca_file": ""}, "Zertifikat"), ({"host": "gibt-es-nicht.invalid"}, "nicht gefunden"),

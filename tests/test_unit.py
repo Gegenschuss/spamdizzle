@@ -1997,10 +1997,7 @@ class CommandTest(TempCase):
 
 
     def test_errors_are_words(self):
-        closed = socket.socket()
-        closed.bind(("127.0.0.1", 0))
-        port = closed.getsockname()[1]
-        closed.close()
+        port = 1   # Dort lauscht nie jemand. Einen gerade frei gewordenen Port bekäme womöglich ein anderer Test.
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeDav)
         threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()
         self.addCleanup(server.server_close)
