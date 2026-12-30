@@ -249,19 +249,20 @@ class AppDemoTest(unittest.TestCase):
         self.assertTrue({"overview", "settings", "accounts/check", "books/sync", "mails"} <= asked, asked)
         script = demo.read(demo.APP, "answers.js")
         known = {one.strip('"') for one in re.findall(r"""(?m)^    ("[a-z/]+"|[a-z]+): (?:\(|save|dress|account)""", script)} | {"overview", "dots", "words", "settings", "mails", "doubts", "game", "met", "login", "logout", "accounts", "dieter"}
-        self.assertEqual(asked - known - self.CANNOT - {"mails//sender"}, set())
+        self.assertEqual(asked - known - self.CANNOT - {"mails//sender", "text"}, set())
 
     @unittest.skipUnless(shutil.which("node"), "node fehlt")
     def test_the_same_answers_as_the_program(self):
         """Dieselben Fragen und Klicks hier und dort, danach muss auf beiden Seiten dasselbe stehen"""
         lists = ["mails?" + urlencode(query) for query in ({}, {"kind": "open"}, {"kind": "spam"}, {"kind": "wrong"}, {"kind": "ham", "account": "club"}, {"kind": "all", "before": "200"}, {"text": "paket ZUG"}, {"text": "@led", "kind": "open"}, {"account": "anna"},
                                                            {"kind": "all", "text": "100%"})]
-        looks = ["overview", "dots", "words", "doubts", "settings", *lists, "mails/343", "mails/341", "mails/120"]
+        looks = ["overview", "dots", "words", "doubts", "settings", *lists, "mails/343", "mails/341", "mails/120", "mails/343/text", "mails/120/text"]
         with tempfile.TemporaryDirectory() as folder:
             site = demo.stand.opened("de", folder, self.made)
             self.addCleanup(site.store.close)
             site.store.db.execute("UPDATE books SET ok=?", (self.made,))
             told, hers = site.doubts(), next(row[0] for row in site.store.outcomes() if row[5 + 1] == "anna")
+            looks += ["doubts/%s/text" % told[-1]["key"]]
             clicks = [("settings", {"spam_threshold": .95, "ham_days": 5, "color": "#1f5a43", "theme": "dark", "alert": "club"}), ("settings", {"block": {"add": ["neu.example"], "remove": ["kredit@sofort-geld.example"]}}),
                       ("mails/343", {"spam": False}), ("mails/340", {"spam": True}), ("mails/342/sender", {"list": "allow"}), ("mails/343/sender", {"list": "block"}), ("doubts", {"key": told[0]["key"], "spam": True}),
                       ("doubts", {"key": told[1]["key"], "spam": True}), ("accounts", {"name": "studio", "active": False, "news_folder": "", "report": "de"}), ("books/delete", {"name": "contacts.studio-nord.example"}),
@@ -273,6 +274,8 @@ class AppDemoTest(unittest.TestCase):
 
             def ask(path):
                 way, _, query = path.partition("?")
+                if way.endswith("/text"):
+                    return site.letter(int(way.split("/")[1])) if way[0] == "m" else site.doubted(way.split("/")[1])
                 if way.startswith("mails/"):
                     return site.mail(int(way[6:]), "", words)
                 return site.mails(dict(parse_qsl(query))) if way == "mails" else getattr(site, {"words": "vocabulary"}.get(way, way))()

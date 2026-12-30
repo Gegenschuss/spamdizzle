@@ -48,6 +48,8 @@ export function office(stand, kept, { say = text => text, now = () => Date.now()
     if (hidden(mail)) refuse(403, "Dieses Postfach gehört jemand anderem. Du siehst davon nur Zahlen.");
     return look(mail);
   };
+  /** Der Text einer Mail: Im Programm kommt er frisch aus dem Postfach */
+  const letter = mail => (mail.sender ? stand.texts[mail.sender] : refuse(403, "Von dieser Mail stehen Absender und Betreff nicht im Protokoll. Deshalb zeigt der Filter auch ihren Text nicht."));
   const doubts = () => stand.doubts.filter(({ key, id }) => !kept.settled.includes(key) && !kept.fixed[id]);
   /** Umsortieren -> lag sie schon dort? */
   const move = (mail, spam) => {
@@ -143,10 +145,12 @@ export function office(stand, kept, { say = text => text, now = () => Date.now()
   };
 
   return function answer(path, body) {
-    const [way, query] = path.split("?"), [, id, more] = way.match(/^mails\/(\d+)(\/sender)?$/) || [];
+    const [way, query] = path.split("?"), [, id, more] = way.match(/^mails\/(\d+)(\/sender)?$/) || [], [, seen, key] = way.match(/^(?:mails\/(\d+)|doubts\/(\w+))\/text$/) || [];
     try {
       if (way === "game") return game(way, body);
       if (body === undefined) {
+        if (seen) return [200, letter(find(seen))];
+        if (key) return [200, letter(find((doubts().find(one => one.key === key) || refuse(404, "Diese Entscheidung ist nicht mehr gespeichert.")).id))];
         if (id) { const mail = find(id); return [200, { ...shown(mail), clues: mail.clues }]; }
         return way in GET ? [200, GET[way](new URLSearchParams(query))] : cannot();
       }

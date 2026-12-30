@@ -501,7 +501,7 @@
 "Dann muss der Chor weg, sonst erfahren wir nie, ob der Knopf hält.": "Então o coro tem que sair, senão nunca vamos saber se o botão colou.",
 "Dann räumen wir weiter auf. Lad nach: Bei der Klopskanone kommt oben rein, was unten ankommen soll.": "Então vamos continuar arrumando. Recarregue: no canhão de almôndegas, entra em cima o que tem que chegar embaixo.",
 "Dann schaut Dieter weg, und du siehst von diesem Postfach nur Zahlen. Absender und Betreff erwünschter Mails kommen in kein Protokoll, vorhandene werden dort gelöscht.": "Aí Dieter olha para o outro lado, e você só vê números desta conta. Remetente e assunto de e-mails desejados não vão para nenhum registro, e os que já existem nele são apagados.",
-"Dann siehst du, von wem neue Mails in {0} kommen und worum es geht.": "Aí você vê de quem são os e-mails novos em {0} e do que tratam.",
+"Dann siehst du, von wem neue Mails in {0} kommen und worum es geht, und kannst sie lesen.": "Aí você vê de quem são os e-mails novos em {0} e do que tratam, e pode ler.",
 "Dann wird das Tagesgericht kalt. Bestellen kannst du es heute noch einmal.": "O prato do dia vai esfriar. Você ainda pode pedir de novo hoje.",
 "Dann wird es bunt, mit Maskottchen, Sprüchen und Medaillen. Am Filtern ändert sich nichts. Das gilt für alle Zugänge auf dieser Maschine.": "Tudo fica colorido, com mascote, piadas e medalhas. A filtragem não muda. Isso vale para todos os acessos desta máquina.",
 "Dann wirkt jeder Zauber normal stark, nie schwach und nie stark.": "Assim, todo feitiço tem força normal, nunca fraco nem forte.",
@@ -3763,7 +3763,20 @@
 "Was der Filter gelernt hat": "O que o filtro aprendeu",
 "Buchstabensuppe": "Sopa de letrinhas",
 "Wird geladen …": "A carregar …",
-"Das ließ sich gerade nicht laden. Gleich kommt von selbst der nächste Versuch.": "Não foi possível carregar agora. A próxima tentativa acontece sozinha."
+"Das ließ sich gerade nicht laden. Gleich kommt von selbst der nächste Versuch.": "Não foi possível carregar agora. A próxima tentativa acontece sozinha.",
+"Text der Mail": "Texto do e-mail",
+"Wird aus dem Postfach geholt …": "Buscando na conta …",
+"Weiter liest der Filter nicht. Die ganze Mail zeigt dein Mailprogramm.": "O filtro não lê mais adiante. O e-mail completo está no seu programa de e-mail.",
+"Mehr anzeigen": "Mostrar mais",
+"Weniger anzeigen": "Mostrar menos",
+"In dieser Mail steht kein Text, höchstens Bilder oder Anhänge.": "Este e-mail não contém texto, no máximo imagens ou anexos.",
+"Die Mail liegt nicht mehr dort, wo der Filter nachsehen kann. Diese Wörter hat er sich aus ihr gemerkt:": "O e-mail não está mais onde o filtro pode olhar. Estas são as palavras que ele guardou:",
+"Die Mail liegt nicht mehr dort, wo der Filter nachsehen kann. Ihr Text lässt sich deshalb nicht zeigen.": "O e-mail não está mais onde o filtro pode olhar, por isso o texto não pode ser mostrado.",
+"Anhänge: {0}": "Anexos: {0}",
+"Links führen zu: {0}": "Os links levam a: {0}",
+"{0} und {1} weiteren": "{0} e mais {1}",
+"Gelernt als Spam. Dem Inhalt nach sieht sie eher erwünscht aus.": "Aprendido como spam. Pelo conteúdo, parece mais desejado.",
+"Gelernt als erwünscht. Dem Inhalt nach sieht sie eher nach Spam aus.": "Aprendido como desejado. Pelo conteúdo, parece mais spam."
 },
 "server": {
 "%d Postfächer sind nicht erreichbar": "%d contas estão inacessíveis",
@@ -4077,7 +4090,10 @@
 "ähnelt gelerntem Spam": "parecido com spam aprendido",
 "ähnelt gelernten erwünschten Mails": "parecido com e-mails desejados aprendidos",
 "„%s“": "“%s”",
-"„%s“ ist keine Adresse oder Domain.": "“%s” não é um endereço nem um domínio."
+"„%s“ ist keine Adresse oder Domain.": "“%s” não é um endereço nem um domínio.",
+"Von dieser Mail stehen Absender und Betreff nicht im Protokoll. Deshalb zeigt der Filter auch ihren Text nicht.": "O remetente e o assunto deste e-mail não estão no registro. Por isso o filtro também não mostra o texto.",
+"Der Text ließ sich gerade nicht holen, dein Postfach ist nicht erreichbar.": "Não foi possível buscar o texto agora, sua conta está inacessível.",
+"Der Text ließ sich gerade nicht holen. %s": "Não foi possível buscar o texto agora. %s"
 },
 "terminal": {
 "           %d Spam, %d erwünscht aus dem Import": "           %d de spam, %d desejados da importação",
@@ -4290,6 +4306,7 @@
 "zurückgeholt": "recuperado",
 "zurückgelegt": "devolvido",
 "zusätzlich in diese Datei protokollieren (rotiert bei 1 MB)": "registrar também neste arquivo (rotação ao atingir 1 MB)",
-"Übernommen: %d Spam, %d erwünscht, %d Kontakte": "Incorporado: %d de spam, %d desejados, %d contatos"
+"Übernommen: %d Spam, %d erwünscht, %d Kontakte": "Incorporado: %d de spam, %d desejados, %d contatos",
+"Weboberfläche: [%s] Text einer Mail nicht geholt: %s": "Interface web: [%s] texto de um e-mail não obtido: %s"
 }
 }

@@ -168,7 +168,7 @@ select { min-height: 39px; }
 .open-mail .dot { margin: 7px 0 0; }
 .open-mail .title, .open-mail .from { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .open-mail .title { font-weight: 500; }
-.doubt .title { white-space: normal; overflow-wrap: anywhere; }   /* hier lässt sich nichts aufklappen */
+.doubt .title { white-space: normal; overflow-wrap: anywhere; }
 .doubt .at:empty { display: none; }
 .doubt .title:has(+ .at:empty) { grid-column: 2 / -1; }
 .open-mail .from { display: flex; }
@@ -202,6 +202,12 @@ a.verdict { text-decoration: none; }
 a.running { text-decoration: none; }
 a.running[href] { text-decoration: underline; text-underline-offset: 3px; }
 .ends { display: flex; justify-content: space-between; margin: 6px 0 4px; color: var(--ink-2); font-size: 14px; }
+.wording > .help { margin-top: 8px; font-size: 14px; overflow-wrap: anywhere; }
+.wording-text { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.5; }
+.wording-text.folded { max-height: 12em; overflow: hidden; }
+.wording-text.folded:not(.whole) { -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.wording-list { margin-top: 6px; font-size: 15px; overflow-wrap: anywhere; }
+.wording .plain { margin-top: 6px; }
 .clue { padding: 7px 0 6px; }
 .clue .what { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
 .clue .what span:first-child { overflow-wrap: anywhere; }

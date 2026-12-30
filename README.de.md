@@ -223,7 +223,8 @@ Konfiguration heraus.
 
 - **Übersicht:** jede Mail der letzten 30 Tage als Punkt zwischen erwünscht (blau), unsicher (gelb) und Spam (rot), dazu
   Post pro Tag, Zustand der Postfächer und woher der Spam kommt.
-- **Mails:** Liste und Suche, dazu in Worten, was den Ausschlag gab. „Spam" und „Erwünscht" verschieben die Mail im
+- **Mails:** Liste und Suche, dazu in Worten, was den Ausschlag gab, und der Text der Mail, erst gekürzt
+  und auf Wunsch ganz. Er kommt frisch aus dem Postfach und wird nicht gespeichert, Bilder lädt der Filter keine. „Spam" und „Erwünscht" verschieben die Mail im
   Postfach, und beide Maschinen lernen daraus. Schneller geht es mit Pfeiltasten, `S` und `E`. Passt eine gelernte Mail
   nicht zu ihrer Sorte, fragt der Filter unter „Zweifel" nach. So findet sich, was der
   Anbieter oder ein früherer Filter falsch einsortiert hat. „Mail prüfen" beurteilt eine
@@ -261,8 +262,8 @@ durchs Netz. Verschlüsselt geht es über Tailscale oder den Reverse-Proxy, beid
 Auf dem Handy lässt sie sich auf den Startbildschirm legen und öffnet sich dann wie eine App. Android verlangt dafür eine
 verschlüsselte Verbindung (HTTPS).
 
-Nicht aus dem Internet erreichbar machen: Wer das Passwort hat, sieht Absender und Betreff deiner Post. Für Postfächer
-von anderen lässt sich das einschränken, siehe [unten](#postfächer-von-familie-und-kollegen).
+Nicht aus dem Internet erreichbar machen: Wer das Passwort hat, sieht Absender und Betreff deiner Post und kann sie lesen.
+Für Postfächer von anderen lässt sich das einschränken, siehe [unten](#postfächer-von-familie-und-kollegen).
 
 Zu ernst? In den Einstellungen lässt sich eine alberne Fassung mit spammigen Spielen einschalten. [Hier geht es zu den Spielen](https://gegenschuss.github.io/spamdizzle/game/?lang=de).
 

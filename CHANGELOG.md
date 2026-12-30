@@ -2,6 +2,19 @@
 
 Deutsch zuerst, English below.
 
+## Noch nicht veröffentlicht / Unreleased
+
+- **Text der Mail:** Neben jeder Entscheidung steht jetzt der Text der Mail, erst gekürzt und mit „Mehr anzeigen“ ganz, dazu, wohin die Links
+  führen und wie die Anhänge heißen. Er kommt beim Öffnen frisch aus dem Postfach, die Mail bleibt dabei ungelesen, und gespeichert wird er nicht.
+  Bilder lädt der Filter keine, und Links lassen sich nicht anklicken. Bei Postfächern, die jemand anderem gehören, bleibt der Text verborgen.
+- **Zweifel:** Die Mails lassen sich jetzt öffnen und nachlesen. Liegt eine nicht mehr im Postfach, stehen dort die Wörter, die der Filter
+  aus ihr gelernt hat.
+
+- **Text of the email:** next to every decision there is now the text of the email, shortened at first and in full with “Show more”, plus where
+  its links lead and what its attachments are called. It is fetched from the mailbox when you open the email, which stays unread, and it is
+  not stored. The filter loads no pictures, and links cannot be clicked. For mailboxes that belong to someone else the text stays hidden.
+- **Doubts:** these emails can now be opened and read. If one is no longer in the mailbox, you see the words the filter has learned from it.
+
 ## 1.3.0 (2026-12-30)
 
 - **Übersicht:** Ganz unten zeigt ein Bild, was der Filter gelernt hat: jedes Wort eine Blase, links aus erwünschten Mails, rechts aus Spam.

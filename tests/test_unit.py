@@ -477,6 +477,50 @@ class TokenizerTest(unittest.TestCase):
         self.assertEqual(tokens(head + style.encode()), tokens(head + style.encode()))
 
 
+class ReadableTest(unittest.TestCase):
+    """Der Text einer Mail zum Lesen: was man im Mailprogramm sähe, und nichts, was man dort nicht sieht"""
+
+    @staticmethod
+    def read(body, kind="text/html", head=b""):
+        return tokenizer.readable(tokenizer.parse(b"From: a@x.example\r\nContent-Type: " + kind.encode() + b"; charset=utf-8\r\n" + head + b"\r\n" + body.encode()))
+
+    def test_lines_and_lists(self):
+        text, links, files = self.read("<html><head><title>weg</title><style>p{}</style></head><body><div>Hallo\n  <b>Anna</b>,</div><p>erste &amp; zweite<br>Zeile</p>"
+                                       "<ul><li>eins</li><li>zwei</li></ul><table><tr><td>links</td><td>rechts</td></tr></table></body></html>")
+        self.assertEqual(text, "Hallo Anna,\n\nerste & zweite\nZeile\n\n• eins\n• zwei\n\nlinks rechts")
+        self.assertEqual((links, files), ([], []))
+        self.assertEqual(self.read("<table><tr><td><div><div>eins</div></div></td></tr></table><div><table><tr><td>zwei<br></td></tr></table></div><div><br></div><div>drei</div>")[0], "eins\nzwei\n\ndrei")   # wie im Mailprogramm
+        self.assertEqual(self.read("eins\r\nzwei\r\n\r\n\r\n\r\ndrei \x01 vier", "text/plain")[0], "eins\nzwei\n\ndrei vier")
+
+    def test_what_nobody_sees_is_left_out(self):
+        self.assertEqual(self.read('<p>sichtbar</p><p style="display:none">versteckt</p><script>böse()</script><!-- Kommentar -->')[0], "sichtbar")
+        self.assertEqual(self.read("ge\u200bheim\u202etxt.exe\x07 \x1b[31mrot", "text/plain")[0], "geheimtxt.exe [31mrot")   # nichts, was die Schreibrichtung dreht oder ein Terminal steuert
+        both = (b"From: a@x.example\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nharmlos\r\n"
+                b"--b\r\nContent-Type: text/html\r\n\r\n<p>%s</p>\r\n--b--\r\n")
+        self.assertEqual(tokenizer.readable(tokenizer.parse(both % b"das sieht man"))[0], "das sieht man")
+        self.assertEqual(tokenizer.readable(tokenizer.parse(both % b"<img src=x>"))[0], "harmlos")   # sonst stünde dort gar nichts
+
+    def test_links_and_attachments(self):
+        text, links, _ = self.read('<a href="https://login.bank-pruefung.example/x?y=1">www.bank.example</a> <a href="http://10.0.0.1/">hier</a><img src="https://zaehler.example/1.gif">')
+        self.assertEqual((text, links), ("www.bank.example hier", ["IP", "bank-pruefung.example"]))   # wohin sie führen, nicht was dasteht. Bilder sind keine Links
+        text, links, _ = self.read("Hier: https://a.example/%s Ende" % ("x" * 300), "text/plain")
+        self.assertEqual((text, links), ("Hier: https://a.example/… Ende", ["a.example"]))
+        mixed = (b"From: a@x.example\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nText\r\n"
+                 b"--b\r\nContent-Type: application/pdf; name=\"rechnung.pdf.exe\"\r\n\r\nxx\r\n--b\r\nContent-Type: text/plain\r\nContent-Disposition: attachment; filename=notiz.txt\r\n\r\nin der Datei\r\n--b--\r\n")
+        self.assertEqual(tokenizer.readable(tokenizer.parse(mixed)), ("Text", [], ["rechnung.pdf.exe", "notiz.txt"]))
+
+    def test_nothing_breaks_it(self):
+        for name, raw in merkmale.MAILS.items():
+            text, links, files = tokenizer.readable(tokenizer.parse(raw))
+            text.encode("utf-8")
+            self.assertNotRegex(text, r"[\x00-\x08\x0b-\x1f\x7f]|\n\n\n|^\s|\s$", name)
+        self.assertEqual(tokenizer.readable(tokenizer.parse(b"")), ("", [], []))
+        start = time.time()
+        for part in ("<div>" * 30000, "<li>" * 40000, "\n \n" * 60000, "https://a.example/" + "x" * 190000, "<a href=" * 20000):
+            self.read(part)
+        self.assertLess(time.time() - start, 6)
+
+
 class NewsletterTest(unittest.TestCase):
     """Was in den Ordner für Newsletter gehört: abbestellbar, aber weder Vorgang noch Gespräch"""
     OFF = "List-Unsubscribe: <https://shop.example/weg>\r\n"
@@ -4724,6 +4768,96 @@ class WebTest(TempCase):
         self.cookie = admin
         self.assertEqual(self.ask("/api/doubts", {"key": "a" * 40, "spam": True})[1], {"result": "kept"})
         self.assertEqual([d["key"][0] for d in self.ask("/api/doubts")[1]], ["c"])
+
+    def test_the_text_of_a_mail(self):
+        """Der Text kommt frisch aus dem Postfach, und nur zu Mails, die man auch sonst sehen darf"""
+        raw = b"From: x@y.example\r\nSubject: Betreff\r\nContent-Type: text/html\r\n\r\n<p>Guten Tag</p><a href='https://weg.example/'>hier</a>"
+        asked, key = [], "a" * 40
+        id_ = self.judge("unsure", .6, "x@y.example", "Betreff", key)
+        path = "/api/mails/%d/text" % id_
+        self.assertEqual(self.ask(path)[0].status, 401)
+        self.login()
+        with mock.patch.object(self.site, "_raw", lambda account, *mail: asked.append((account.name, *mail)) or raw):
+            self.assertEqual(self.ask(path)[1], {"here": True, "text": "Guten Tag\n\nhier", "cut": False, "links": ["weg.example"], "files": [], "words": []})
+            self.assertEqual(asked, [("t", key, "", "x@y.example")])
+            self.assertEqual([self.ask(wrong)[0].status for wrong in ("/api/mails/99999/text", "/api/doubts/%s/text" % ("b" * 40), "/api/doubts/x/text", "/api/mails/x/text")], [404] * 4)
+            silent = self.judge("ham", .1, "", "", "c" * 40)
+            self.assertEqual(self.ask("/api/mails/%d/text" % silent)[0].status, 403)   # Absender und Betreff fehlen mit Absicht
+            with mock.patch.object(web, "LETTER", 5):
+                self.assertEqual([self.ask(path)[1][part] for part in ("text", "cut")], ["Guten", True])
+        self.assertEqual(len(asked), 3)   # verbotene Mails werden gar nicht erst geholt
+        with mock.patch.object(self.site, "_raw", side_effect=ConnectionRefusedError()), self.assertLogs("spamdizzle"):
+            answer, body = self.ask(path)
+        self.assertEqual((answer.status, body["error"]), (502, "Der Text ließ sich gerade nicht holen. Der Server nimmt auf diesem Port keine Verbindung an."))
+        # Nicht mehr im Postfach: Dann bleiben die Wörter, die er gelernt hat
+        with mock.patch.object(self.site, "_raw", return_value=b""):
+            self.assertEqual(self.ask(path)[1], {"here": False, "text": "", "cut": False, "links": [], "files": [], "words": []})
+            self.db.learn(key, {"casino", "s:gewinn", "ab", "x9y8z", "url:weg.example", "url:tld:example", "+an:name0"}, "spam")
+            self.assertEqual([self.ask(path)[1][part] for part in ("here", "words", "links")], [False, ["casino", "gewinn"], ["weg.example"]])
+
+    def test_nobody_reads_the_mail_of_others(self):
+        raw = b"From: x@y.example\r\n\r\nGeheimes"
+        with open(self.config, "a", encoding="utf-8") as f:
+            f.write("private = yes\nweb_password = nur-fuer-t\n[account:zwei]\nhost = localhost\nuser = z@y.example\npassword = geheim\n")
+        self.reload()
+        key = "d" * 40
+        mine = self.judge("unsure", .6, "x@y.example", "Betreff", key)
+        self.db.add_verdicts("zwei", [engine.Judged(1, "e" * 40, "", (), "x@y.example", "Anderes", engine.Verdict("unsure", .6, "gelernt", []))], "behalten")
+        other = self.db.verdicts(1)[0][0]
+        self.db.learn(key, {"wort"}, "spam")
+        with self.db.transaction() as db:
+            db.execute("INSERT INTO doubts VALUES(?,'spam',.95)", (key,))
+        with mock.patch.object(self.site, "_raw", return_value=raw) as fetched:
+            self.login()
+            self.assertEqual(self.ask("/api/mails/%d/text" % mine)[0].status, 403)   # privat, auch für den, der den Filter betreibt
+            self.assertEqual(self.ask("/api/doubts/%s/text" % key)[0].status, 404)
+            self.assertFalse(fetched.called)
+            self.assertEqual(self.ask("/api/mails/%d/text" % other)[1]["text"], "Geheimes")
+            self.cookie = self.ask("/api/login", {"password": "nur-fuer-t"})[0].getheader("Set-Cookie").partition(";")[0]
+            self.assertEqual(self.ask("/api/mails/%d/text" % mine)[1]["text"], "Geheimes")   # die eigene Post
+            self.assertEqual([self.ask(path)[0].status for path in ("/api/mails/%d/text" % other, "/api/doubts/%s/text" % key)], [404, 404])
+        with mock.patch.object(self.site, "_raw", side_effect=imapbox.LoginError("u@y.example abgelehnt")), self.assertLogs("spamdizzle"):
+            self.assertEqual(self.ask("/api/mails/%d/text" % mine)[1]["error"], "Der Text ließ sich gerade nicht holen, dein Postfach ist nicht erreichbar.")
+
+    def test_reading_on_keeps_the_connection(self):
+        """Eine Anmeldung für mehrere Mails. Ist die Verbindung inzwischen weg, gibt es eine neue, und nach einer Pause wird sie getrennt"""
+        opened, account = [], self.site.account("t")
+
+        class Box:
+            broken = closed = False
+
+            def __init__(self, account):
+                opened.append(self)
+
+            def close(self):
+                self.closed = True
+
+        def look_up(worker, box, *mail):
+            if box.broken:
+                raise imaplib.IMAP4.abort("weg")
+            return b"%d" % opened.index(box)
+        reader = web.Reader()
+        fetch = lambda account=account: reader.fetch(Box, self.site.cfg, account, self.db, "key", "", "")
+        with mock.patch.object(engine.Filter, "prepare", lambda worker, box: worker), mock.patch.object(engine.Filter, "look_up", look_up):
+            self.assertEqual([fetch(), fetch()], [b"0", b"0"])
+            opened[0].broken = True
+            self.assertEqual((fetch(), opened[0].closed), (b"1", True))
+            self.assertEqual((fetch(dataclasses.replace(account, user="neu@y.example")), opened[1].closed), (b"2", True))   # anders eingestellt
+            with mock.patch.object(web, "READER_RESTS", .05):
+                fetch()
+                end = time.time() + 5
+                while not opened[-1].closed and time.time() < end:
+                    time.sleep(.01)
+            self.assertEqual((opened[-1].closed, reader.box), (True, None))
+            Box.broken = True
+            with self.assertRaises(imaplib.IMAP4.abort):
+                fetch()
+            self.assertEqual((all(box.closed for box in opened), reader.box), (True, None))
+
+    def test_gist(self):
+        counts = {"überall": (90, 90), "casino": (9, 0), "s:gewinn": (3, 0), "gewinn": (4, 1), "selten": (1, 0)}
+        self.assertEqual(web.gist(["überall", "casino", "s:gewinn", "gewinn", "selten", "von:x", "ab", "+an:x", "a1b2c3"], counts, 200), ["casino", "gewinn", "selten"])
+        self.assertEqual(len(web.gist([a + b + "wort" for a in "abcdefghij" for b in "abcdefghij"], {}, 200)), web.GIST)
 
     def test_remembered(self):
         for subject, words in (("Ihre Rechnung", "ihre rechnung"), ("neu neu neu", "neu"), ("eins zwei drei zwei eins vier", None), ("", "")):

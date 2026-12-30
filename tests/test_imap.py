@@ -2421,6 +2421,27 @@ class WebTest(ImapCase):
         self.assertEqual(self.a.store.mails("wrong")[0]["fixed"], "ham")
         self.assertIn(start, self.content("INBOX"))
 
+        # Nachlesen: Die Mail bleibt ungelesen, und er findet sie auch, wenn sie inzwischen woanders liegt
+        id_, words = self.a.store.mails()[0]["id"], lambda text: set(text["text"].split())
+        self.me.select("INBOX")
+        self.me.uid("STORE", "1:*", "-FLAGS", r"(\Seen)")
+        before, first = self.content("INBOX"), site.letter(id_)
+        self.assertTrue(first["here"] and len(words(first)) > 5, first)
+        self.assertEqual(self.content("INBOX"), before)
+        self.user_move(start, "INBOX", "Junk")
+        self.assertEqual(site.letter(id_), first)
+        reader, = site.readers.values()
+        reader.box.imap.sock.shutdown(socket.SHUT_RDWR)   # getrennt, ohne dass es jemand gesagt hat
+        self.assertEqual(site.letter(id_), first)
+        entry = self.a.store.mail(id_)
+        self.assertEqual(site._raw(site.account("t"), entry["key"], entry["received"], ""), site._raw(site.account("t"), entry["key"], "", entry["sender"]))
+        self.assertEqual(site._raw(site.account("t"), "0" * 40, entry["received"], entry["sender"]), b"")
+        self.me.create("Abgelegt")
+        self.user_move(start, "Junk", "Abgelegt")
+        self.assertFalse(site.letter(id_)["here"])
+        self.user_move(start, "Abgelegt", "INBOX")
+        self.addCleanup(reader.close)
+
         # Zweifel an Gelerntem: eine erwünschte Mail, die jemand in den Spamordner gelegt hat
         self.put("Junk", mail("ham", 700))
         self.both_learn()
@@ -2431,6 +2452,7 @@ class WebTest(ImapCase):
             self.a.store.renew_model()
         doubt = [d for d in site.doubts() if d["label"] == "spam"][0]
         self.assertEqual(doubt["key"], tokenizer.message_key(tokenizer.parse(mail("ham", 700))))
+        self.assertEqual(site.doubted(doubt["key"])["text"], tokenizer.readable(tokenizer.parse(mail("ham", 700)))[0])
         self.assertEqual(site.settle({"key": doubt["key"], "spam": False}), {"result": "moved"})
         self.assertIn("ham-700@", self.content("INBOX"))
         self.assertNotIn(doubt["key"], [d["key"] for d in site.doubts()])

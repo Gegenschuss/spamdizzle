@@ -1,5 +1,55 @@
 {
 "de": {
+  "letters": {
+    "ham": [
+      "Hallo zusammen,\n\nanbei der Stand von heute. Schaut bitte bis Freitag drüber und schreibt eure Anmerkungen direkt ins Dokument, dann baue ich alles in einem Rutsch ein.\n\nViele Grüße\nAnna",
+      "Hi,\n\ndanke, das passt für uns so. Eine Kleinigkeit noch: Können wir den zweiten Drehtag um eine Woche schieben? Der Kunde ist am Donnerstag nicht im Haus.\n\nBeste Grüße\nJonas",
+      "Guten Tag,\n\nim Anhang finden Sie den Beleg zu Ihrem Auftrag. Zahlbar innerhalb von 14 Tagen auf das bekannte Konto.\n\nMit freundlichen Grüßen\nIhre Buchhaltung",
+      "Hallo Team,\n\ndie wichtigsten Punkte in Kürze:\n• Der Schnitt läuft nach Plan.\n• Die Tonmischung beginnt am Montag.\n• Offen ist noch die Musik.\n\nBis nächste Woche!",
+      "Vielen Dank für Ihre Buchung. Ihr Ticket hängt an dieser Mail. Bitte zeigen Sie es zusammen mit einem Ausweis vor.\n\nGute Reise!",
+      "Guten Tag,\n\ndiese Nachricht wurde automatisch erstellt. Einzelheiten finden Sie wie immer in Ihrem Kundenkonto.\n\nIhr Hosting-Team",
+      "Guten Tag,\n\nIhre Bestellung 40218 hat unser Lager verlassen und kommt voraussichtlich übermorgen an. Den Lieferschein finden Sie im Paket.",
+      "Guten Tag,\n\nwir erinnern Sie an Ihren Termin am Mittwoch um 9:30 Uhr. Wenn Sie verhindert sind, rufen Sie uns bitte einen Tag vorher an.\n\nIhr Praxisteam",
+      "Hallo ihr Lieben,\n\ndas war so schön mit euch! Die Bilder sind im Anhang, das mit dem Hund ist mein liebstes. Sehen wir uns am Samstag?\n\nMira"
+    ],
+    "club": [
+      "Liebe Mitglieder,\n\nwir laden euch herzlich ein. Tagesordnung und Anfahrt findet ihr im Anhang. Bitte sagt bis zum 15. Bescheid, ob ihr kommt.\n\nEuer Vorstand",
+      "Liebe Mitglieder,\n\nwie jedes Jahr ziehen wir den Betrag Anfang des Monats ein. Hat sich eure Bankverbindung geändert, meldet euch bitte bei mir.\n\nDie Kasse",
+      "Moin,\n\nSamstag kann ich, Sonntag leider nicht. Der Schlüssel liegt wie immer im Kasten neben der Tür.\n\nTom"
+    ],
+    "news": [
+      "Neu bei uns im Verleih: drei Festbrennweiten für Vollformat, dazu ein leichtes Stativ für unterwegs.\n\nBis Ende des Monats gibt es auf jedes Wochenende 20 % Nachlass.\n\nDu bekommst diesen Rundbrief, weil du Kunde bei uns bist. Abbestellen",
+      "Themen in dieser Ausgabe:\n• Neue Fristen der Filmförderung\n• Musterverträge für kleine Produktionen\n• Treffen der Landesgruppen im Frühjahr\n\nDen ganzen Rundbrief liest du auf unserer Seite. Abbestellen"
+    ],
+    "spam": [
+      "Sehr geehrter Kunde,\n\nIhr Paket liegt in unserem Lager und konnte wegen einer offenen Gebühr von 1,99 € nicht zugestellt werden.\n\nBitte bezahlen Sie innerhalb von 24 Stunden über den folgenden Link, sonst geht die Sendung an den Absender zurück:\n\nJETZT BEZAHLEN\n\nIhr Zustelldienst",
+      "HERZLICHEN GLÜCKWUNSCH!\n\nSie wurden unter 10.000 Teilnehmern ausgewählt. Ihr Gewinn von 5.000 € liegt bereit!\n\nKlicken Sie jetzt und sichern Sie sich Ihre Auszahlung. Das Angebot gilt nur noch HEUTE.\n\n>>> GEWINN ABHOLEN <<<",
+      "Hallo,\n\nich war auch skeptisch. Dann habe ich 250 € eingezahlt und nach zwei Wochen 1.140 € abgehoben. Die Software handelt vollautomatisch, Sie müssen nichts können.\n\nEs sind nur noch 9 Plätze frei. Tragen Sie sich ein, solange die Seite online ist.\n\nMartin K., Frührentner",
+      "Sehr geehrter Nutzer,\n\nwir haben ungewöhnliche Aktivitäten festgestellt. Ihr Konto ist vorübergehend eingeschränkt.\n\nBestätigen Sie innerhalb von 24 Stunden Ihre Identität, indem Sie Ihr Passwort und Ihre TAN eingeben. Andernfalls wird das Konto dauerhaft gesperrt.\n\nKONTO BESTÄTIGEN\n\nIhre Sicherheitsabteilung",
+      "Hi there,\n\nI was looking at your website and noticed it does not show up on page one for your most important keywords. That means customers are finding your competitors first.\n\nWe have helped more than 2,000 companies get to the top of Google within 30 days. No contract, no risk.\n\nCan I send you a free report and our price list?\n\nBest regards,\nKevin\nSEO Consultant",
+      "Ohne Sport, ohne Hunger, ohne Verzicht!\n\nDiese kleine Kapsel lässt das Fett schmelzen. 9 von 10 Anwendern haben in drei Wochen bis zu 12 Kilo verloren. Die Pharmaindustrie will das verbieten lassen.\n\nHeute 2 Packungen zum Preis von einer!",
+      "LETZTE MAHNUNG\n\nTrotz mehrfacher Aufforderung haben Sie den Betrag von 487,20 € nicht bezahlt. Unser Anwalt leitet morgen die Pfändung ein.\n\nEinzelheiten stehen in der Rechnung im Anhang. Zum Öffnen müssen Sie die Makros erlauben.",
+      "Lieber Freund,\n\nich bin Anwalt eines verstorbenen Kunden, der denselben Nachnamen trug wie Sie. Er hinterlässt 8,5 Millionen US-Dollar und keine Angehörigen.\n\nIch schlage vor, dass wir uns die Summe teilen. Antworten Sie vertraulich mit Ihrer Anschrift und einer Kopie Ihres Ausweises."
+    ],
+    "blocked": [
+      "Geld sofort, auch bei negativer Schufa!\n\nKein Nachweis, keine Fragen, Auszahlung in 15 Minuten. Überweisen Sie nur vorab die Bearbeitungsgebühr von 89 €."
+    ],
+    "unsure": [
+      "Guten Tag,\n\nich habe gesehen, dass Sie dieses Jahr als Aussteller auf der Messe sind. Wir haben die vollständige Teilnehmerliste mit 14.200 Kontakten, dazu Name, Funktion, Telefonnummer und Mailadresse.\n\nViele Aussteller nutzen sie, um schon vor der Messe Termine zu vereinbaren. Die Liste gibt es als Tabelle, sortiert nach Branche und Land.\n\nSoll ich Ihnen einen Auszug und den Preis schicken? Eine kurze Antwort genügt.\n\nMit freundlichen Grüßen\nLaura Stein\nVertrieb",
+      "Guten Tag,\n\nwir bauen seit zwölf Jahren LED-Wände für Bühnen, Studios und Messestände. Für Agenturen haben wir gerade besondere Konditionen:\n• 3 × 2 Meter, 2,6 mm Pixelabstand, ab 890 € am Tag\n• Aufbau und Technik vor Ort inbegriffen\n• 15 % Nachlass ab drei Drehtagen\n\nGern schicke ich Ihnen ein paar Beispiele aus vergleichbaren Produktionen oder komme mit einem Musterteil vorbei. Wann passt es Ihnen am besten?\n\nViele Grüße\nDaniel Roth\n\nSie möchten keine Angebote mehr von uns? Eine kurze Antwort genügt.",
+      "Hallo,\n\nam Donnerstag um 11 Uhr zeigen wir in 45 Minuten, wie kleine Teams ihre Projekte besser planen. Die Teilnahme ist kostenlos, eine Aufzeichnung gibt es hinterher per Mail.\n\nDas erwartet Sie:\n• Aufgaben sinnvoll verteilen\n• Fristen im Blick behalten\n• Fragen und Antworten zum Schluss\n\nEs sind noch Plätze frei. Zur Anmeldung genügt ein Klick.\n\nSie bekommen diese Einladung, weil Sie schon einmal an einem Webinar teilgenommen haben. Abmelden",
+      "Hi,\n\nstill sending files back and forth? With Design Tools your whole team works in one place: comments, versions and approvals included.\n\nWhat is new this month:\n• Shared libraries for every project\n• Faster previews for large files\n• A calmer dark mode\n\nTry it free for 14 days, no credit card needed. After that it is $12 per person and month.\n\nThe Design Tools team\n\nYou are receiving this email because you signed up at an event. Unsubscribe at any time.",
+      "Guten Tag,\n\nfür eine Studie über Arbeitsplätze befragen wir Menschen in kleinen Unternehmen. Die Umfrage dauert vier Minuten, Ihre Antworten werden nur zusammengefasst ausgewertet.\n\nUnter allen Teilnehmern verlosen wir drei Gutscheine über je 50 €.\n\nVielen Dank für Ihre Zeit!"
+    ],
+    "doubts": [
+      "Sehr geehrte Damen und Herren,\n\nzu Ihrem Antrag auf Drehgenehmigung am Marktplatz fehlt uns noch eine Angabe: Wie viele Fahrzeuge stellen Sie ab, und von wann bis wann?\n\nBitte antworten Sie bis Freitag, dann schaffen wir es rechtzeitig.\n\nMit freundlichen Grüßen\nKulturamt",
+      "NUR HEUTE: 1.000 Flyer für 9,90 €!\n\nGreifen Sie zu, bevor die Aktion endet. Gratis dazu: 100 Visitenkarten. Der Preis gilt für alle Bestellungen bis Mitternacht.\n\nJETZT BESTELLEN",
+      "In unserem nächsten Workshop geht es um saubere Sprachaufnahmen: Mikrofone richtig setzen, Störgeräusche vermeiden, Pegel einstellen.\n\nZwei Tage, höchstens acht Leute, viel Praxis. Anmelden kannst du dich auf unserer Seite."
+    ],
+    "twin": [
+      "Guten Tag,\n\nunsere Bank hat gewechselt. Bitte überweisen Sie alle offenen und künftigen Rechnungen ab sofort nur noch auf das neue Konto im Anhang. Das bisherige ist bereits geschlossen.\n\nBitte bestätigen Sie kurz, dass Sie die Daten übernommen haben. Telefonisch sind wir diese Woche leider nicht erreichbar.\n\nMit freundlichen Grüßen\nIhre Buchhaltung"
+    ]
+  },
   "words": [["kostenlos", "gewinn", "sofort", "klicken", "angebot", "rabatt", "gratis", "konto", "bestätigen", "dringend", "kredit", "casino", "millionen", "exklusiv", "passwort", "garantiert", "abnehmen", "gutschein", "verlosung", "bitcoin", "gesperrt", "gewonnen", "testen", "erbschaft", "pillen", "wunder", "rendite", "nebenverdienst", "überweisung", "abgelaufen", "potenz", "schnäppchen", "lotterie", "zinsen"],
     ["rechnung", "termin", "projekt", "grüsse", "schnitt", "team", "drehplan", "montag", "protokoll", "vertrag", "kamera", "freigabe", "rückfrage", "studio", "korrektur", "besprechung", "anhang", "danke", "fassung", "zugang", "termine", "untertitel", "ablauf", "storyboard", "tonmischung", "redaktion", "drehort", "probe", "urlaub", "kalender", "vorschlag", "feedback", "reisekosten", "sitzung"],
     ["ihre", "bitte", "heute", "neue", "woche", "preis", "lieferung", "kunden", "online", "service"]],
@@ -60,6 +110,56 @@
   ]
 },
 "en": {
+  "letters": {
+    "ham": [
+      "Hi all,\n\nattached is where we stand today. Please have a look by Friday and put your notes straight into the document, then I will work them all in at once.\n\nBest,\nAnna",
+      "Hi,\n\nthanks, that works for us. One small thing: could we move the second shooting day by a week? The client is out on Thursday.\n\nBest,\nJonas",
+      "Hello,\n\nplease find the document for your order attached. Payable within 14 days to our usual account.\n\nKind regards,\nAccounts",
+      "Hello team,\n\nthe main points in brief:\n• The edit is on schedule.\n• The sound mix starts on Monday.\n• The music is still open.\n\nSee you next week!",
+      "Thank you for your booking. Your ticket is attached to this email. Please show it together with your ID.\n\nHave a good trip!",
+      "Hello,\n\nthis message was created automatically. As always, you will find the details in your customer account.\n\nYour hosting team",
+      "Hello,\n\nyour order 40218 has left our warehouse and should arrive the day after tomorrow. The delivery note is in the parcel.",
+      "Hello,\n\nthis is a reminder of your appointment on Wednesday at 9:30. If you cannot make it, please call us a day ahead.\n\nYour dental team",
+      "Hello you lot,\n\nthat was such a lovely weekend! The pictures are attached, the one with the dog is my favourite. See you on Saturday?\n\nMira"
+    ],
+    "club": [
+      "Dear members,\n\nyou are warmly invited. The agenda and directions are attached. Please let us know by the 15th whether you are coming.\n\nYour committee",
+      "Dear members,\n\nas every year, we collect the fee at the beginning of the month. If your bank details have changed, please get in touch.\n\nThe treasurer",
+      "Hi,\n\nI can do Saturday, but not Sunday. The key is in the box next to the door as usual.\n\nTom"
+    ],
+    "news": [
+      "New for hire: three full-frame prime lenses and a light tripod for travelling.\n\nUntil the end of the month every weekend is 20% off.\n\nYou receive this newsletter because you are a customer. Unsubscribe",
+      "In this issue:\n• New deadlines for film funding\n• Sample contracts for small productions\n• Regional meetings in spring\n\nRead the whole bulletin on our website. Unsubscribe"
+    ],
+    "spam": [
+      "Dear customer,\n\nyour parcel is in our warehouse and could not be delivered because of an unpaid fee of €1.99.\n\nPlease pay within 24 hours using the link below, otherwise it will be returned to the sender:\n\nPAY NOW\n\nYour delivery service",
+      "CONGRATULATIONS!\n\nYou have been chosen from 10,000 participants. Your prize of €5,000 is ready!\n\nClick now to secure your payout. This offer ends TODAY.\n\n>>> CLAIM YOUR PRIZE <<<",
+      "Hello,\n\nI was sceptical too. Then I paid in €250 and took out €1,140 two weeks later. The software trades by itself, you do not need to know anything.\n\nOnly 9 places left. Sign up while the page is still online.\n\nMartin K., early retiree",
+      "Dear user,\n\nwe have noticed unusual activity. Your account is temporarily restricted.\n\nConfirm your identity within 24 hours by entering your password and security code. Otherwise the account will be closed for good.\n\nCONFIRM ACCOUNT\n\nYour security department",
+      "Hi there,\n\nI was looking at your website and noticed it does not show up on page one for your most important keywords. That means customers are finding your competitors first.\n\nWe have helped more than 2,000 companies get to the top of Google within 30 days. No contract, no risk.\n\nCan I send you a free report and our price list?\n\nBest regards,\nKevin\nSEO Consultant",
+      "No exercise, no hunger, no sacrifice!\n\nThis little capsule melts fat away. 9 out of 10 users lost up to 12 kilos in three weeks. The drug companies want it banned.\n\nToday: 2 packs for the price of one!",
+      "FINAL NOTICE\n\nDespite several reminders you have not paid the amount of €487.20. Our lawyer will start proceedings tomorrow.\n\nThe details are in the attached invoice. To open it you need to allow macros.",
+      "Dear friend,\n\nI am the lawyer of a late client who had the same surname as you. He leaves 8.5 million US dollars and no relatives.\n\nI suggest that we share the sum. Reply in confidence with your address and a copy of your ID."
+    ],
+    "blocked": [
+      "Cash at once, even with bad credit!\n\nNo proof, no questions, paid out in 15 minutes. All you need to do is transfer the handling fee of €89 first."
+    ],
+    "unsure": [
+      "Hello,\n\nI saw that you are exhibiting at the fair this year. We have the complete list of visitors with 14,200 contacts, including name, position, phone number and email address.\n\nMany exhibitors use it to arrange meetings before the fair even starts. The list comes as a spreadsheet, sorted by industry and country.\n\nShall I send you a sample and the price? A short reply is enough.\n\nKind regards,\nLaura Stein\nSales",
+      "Hello,\n\nwe have been building LED walls for stages, studios and trade fairs for twelve years. Right now we have special rates for agencies:\n• 3 × 2 metres, 2.6 mm pixel pitch, from €890 a day\n• Set-up and technician on site included\n• 15% off from three shooting days\n\nI would be happy to send you a few examples from similar productions or drop by with a sample panel. When would suit you best?\n\nBest regards,\nDaniel Roth\n\nNo more offers from us? A short reply is enough.",
+      "Hello,\n\non Thursday at 11 we will show in 45 minutes how small teams can plan their projects better. Taking part is free, and a recording follows by email.\n\nWhat to expect:\n• Sharing out tasks sensibly\n• Keeping an eye on deadlines\n• Questions and answers at the end\n\nThere are still places left. One click is enough to sign up.\n\nYou receive this invitation because you have taken part in a webinar before. Unsubscribe",
+      "Hi,\n\nstill sending files back and forth? With Design Tools your whole team works in one place: comments, versions and approvals included.\n\nWhat is new this month:\n• Shared libraries for every project\n• Faster previews for large files\n• A calmer dark mode\n\nTry it free for 14 days, no credit card needed. After that it is $12 per person and month.\n\nThe Design Tools team\n\nYou are receiving this email because you signed up at an event. Unsubscribe at any time.",
+      "Hello,\n\nfor a study about workplaces we are asking people in small companies. The survey takes four minutes, and your answers are only evaluated in summary.\n\nAmong all participants we are giving away three vouchers worth €50 each.\n\nThank you for your time!"
+    ],
+    "doubts": [
+      "Dear Sir or Madam,\n\nwe are missing one detail in your application to film on the market square: how many vehicles will you park there, and from when until when?\n\nPlease reply by Friday, then we can still make it in time.\n\nKind regards,\nCulture office",
+      "TODAY ONLY: 1,000 flyers for €9.90!\n\nGet yours before the offer ends. Free on top: 100 business cards. The price applies to all orders until midnight.\n\nORDER NOW",
+      "Our next workshop is about recording clean speech: placing microphones, avoiding noise, setting levels.\n\nTwo days, eight people at most, plenty of practice. You can sign up on our website."
+    ],
+    "twin": [
+      "Hello,\n\nwe have changed banks. From now on please pay all open and future invoices only to the new account in the attachment. The old one has already been closed.\n\nPlease confirm briefly that you have updated the details. Unfortunately we cannot be reached by phone this week.\n\nKind regards,\nAccounts"
+    ]
+  },
   "words": [["free", "winner", "instantly", "click", "offer", "discount", "prize", "account", "verify", "urgent", "credit", "casino", "millions", "exclusive", "password", "guaranteed", "weight", "voucher", "lottery", "bitcoin", "suspended", "congratulations", "trial", "inheritance", "pills", "miracle", "returns", "income", "transfer", "expired", "potency", "bargain", "jackpot", "interest"],
     ["invoice", "meeting", "project", "regards", "edit", "team", "schedule", "monday", "minutes", "contract", "camera", "approval", "question", "studio", "correction", "review", "attached", "thanks", "version", "access", "dates", "subtitles", "timeline", "storyboard", "sound", "editorial", "location", "rehearsal", "holiday", "calendar", "proposal", "feedback", "travel", "session"],
     ["your", "please", "today", "latest", "week", "price", "delivery", "customers", "online", "service"]],
@@ -120,6 +220,56 @@
   ]
 },
 "es": {
+  "letters": {
+    "ham": [
+      "Hola a todos:\n\nAdjunto lo que tenemos hasta hoy. Echadle un vistazo antes del viernes y poned vuestras notas directamente en el documento, así lo incorporo todo de una vez.\n\nUn saludo,\nAnna",
+      "Hola:\n\nGracias, nos parece bien así. Solo una cosa: ¿podemos pasar el segundo día de rodaje a la semana siguiente? El cliente no está el jueves.\n\nSaludos,\nJonas",
+      "Buenos días:\n\nAdjuntamos el documento de su pedido. El pago vence en 14 días, en la cuenta de siempre.\n\nAtentamente,\nContabilidad",
+      "Hola, equipo:\n\nLo más importante en breve:\n• El montaje va según lo previsto.\n• La mezcla de sonido empieza el lunes.\n• Queda pendiente la música.\n\n¡Hasta la semana que viene!",
+      "Gracias por su reserva. El billete va adjunto a este correo. Muéstrelo junto con un documento de identidad.\n\n¡Buen viaje!",
+      "Buenos días:\n\nEste mensaje se ha creado automáticamente. Encontrará los detalles, como siempre, en su cuenta de cliente.\n\nSu equipo de hosting",
+      "Buenos días:\n\nSu pedido 40218 ha salido de nuestro almacén y llegará previsiblemente pasado mañana. El albarán va dentro del paquete.",
+      "Buenos días:\n\nLe recordamos su cita del miércoles a las 9:30. Si no puede venir, llámenos un día antes.\n\nSu clínica dental",
+      "¡Hola a todos!\n\n¡Qué fin de semana tan bonito! Las fotos van adjuntas, la del perro es mi favorita. ¿Nos vemos el sábado?\n\nMira"
+    ],
+    "club": [
+      "Estimados socios:\n\nOs invitamos cordialmente. El orden del día y cómo llegar van adjuntos. Avisad antes del día 15 si vais a venir.\n\nLa junta",
+      "Estimados socios:\n\nComo cada año, cobraremos la cuota a principios de mes. Si habéis cambiado de banco, avisadnos.\n\nLa tesorería",
+      "Hola:\n\nEl sábado puedo, el domingo no. La llave está en la caja junto a la puerta, como siempre.\n\nTom"
+    ],
+    "news": [
+      "Novedades en alquiler: tres objetivos fijos para formato completo y un trípode ligero para viajes.\n\nHasta final de mes, un 20 % de descuento cada fin de semana.\n\nRecibes este boletín porque eres cliente. Darse de baja",
+      "En este número:\n• Nuevos plazos de las ayudas al cine\n• Contratos modelo para producciones pequeñas\n• Reuniones regionales en primavera\n\nPuedes leer la circular completa en nuestra web. Darse de baja"
+    ],
+    "spam": [
+      "Estimado cliente:\n\nSu paquete está en nuestro almacén y no se ha podido entregar por una tasa pendiente de 1,99 €.\n\nPague en las próximas 24 horas con el siguiente enlace o se devolverá al remitente:\n\nPAGAR AHORA\n\nSu servicio de reparto",
+      "¡ENHORABUENA!\n\nHa sido elegido entre 10.000 participantes. ¡Su premio de 5.000 € está listo!\n\nHaga clic ahora y asegure su cobro. La oferta termina HOY.\n\n>>> RECOGER EL PREMIO <<<",
+      "Hola:\n\nYo tampoco me lo creía. Puse 250 € y dos semanas después saqué 1.140 €. El programa opera solo, no hace falta saber nada.\n\nSolo quedan 9 plazas. Apúntese mientras la página siga en línea.\n\nMartín K., prejubilado",
+      "Estimado usuario:\n\nHemos detectado actividad inusual. Su cuenta está restringida temporalmente.\n\nConfirme su identidad en 24 horas introduciendo su contraseña y su código de seguridad. De lo contrario, la cuenta se cerrará para siempre.\n\nCONFIRMAR CUENTA\n\nSu departamento de seguridad",
+      "Hi there,\n\nI was looking at your website and noticed it does not show up on page one for your most important keywords. That means customers are finding your competitors first.\n\nWe have helped more than 2,000 companies get to the top of Google within 30 days. No contract, no risk.\n\nCan I send you a free report and our price list?\n\nBest regards,\nKevin\nSEO Consultant",
+      "¡Sin deporte, sin hambre, sin renuncias!\n\nEsta pequeña cápsula derrite la grasa. 9 de cada 10 usuarios perdieron hasta 12 kilos en tres semanas. La industria farmacéutica quiere prohibirla.\n\n¡Hoy, 2 cajas al precio de una!",
+      "ÚLTIMO AVISO\n\nPese a varios recordatorios, no ha pagado el importe de 487,20 €. Nuestro abogado iniciará mañana el embargo.\n\nLos detalles están en la factura adjunta. Para abrirla debe permitir las macros.",
+      "Querido amigo:\n\nSoy abogado de un cliente fallecido que tenía su mismo apellido. Deja 8,5 millones de dólares y ningún familiar.\n\nLe propongo que nos repartamos la suma. Responda en confianza con su dirección y una copia de su documento de identidad."
+    ],
+    "blocked": [
+      "¡Dinero al momento, aunque tenga deudas!\n\nSin justificantes, sin preguntas, en 15 minutos. Solo tiene que transferir antes los gastos de gestión de 89 €."
+    ],
+    "unsure": [
+      "Buenos días:\n\nHe visto que este año expone en la feria. Tenemos la lista completa de asistentes con 14.200 contactos: nombre, cargo, teléfono y correo electrónico.\n\nMuchos expositores la usan para concertar citas antes de que empiece la feria. La lista viene en una hoja de cálculo, ordenada por sector y país.\n\n¿Le envío una muestra y el precio? Basta con una respuesta breve.\n\nAtentamente,\nLaura Stein\nVentas",
+      "Buenos días:\n\nLlevamos doce años montando pantallas LED para escenarios, estudios y ferias. Ahora tenemos condiciones especiales para agencias:\n• 3 × 2 metros, 2,6 mm entre píxeles, desde 890 € al día\n• Montaje y técnico incluidos\n• 15 % de descuento a partir de tres días de rodaje\n\nCon gusto le envío ejemplos de producciones parecidas o me paso con un panel de muestra. ¿Cuándo le viene mejor?\n\nUn saludo,\nDaniel Roth\n\n¿No quiere más ofertas? Basta con una respuesta breve.",
+      "Hola:\n\nEl jueves a las 11 mostramos en 45 minutos cómo pueden planificar mejor sus proyectos los equipos pequeños. Participar es gratis y después enviamos la grabación por correo.\n\nQué veremos:\n• Repartir bien las tareas\n• No perder de vista los plazos\n• Preguntas y respuestas al final\n\nTodavía quedan plazas. Para apuntarse basta un clic.\n\nRecibe esta invitación porque ya participó en un webinar. Darse de baja",
+      "Hi,\n\nstill sending files back and forth? With Design Tools your whole team works in one place: comments, versions and approvals included.\n\nWhat is new this month:\n• Shared libraries for every project\n• Faster previews for large files\n• A calmer dark mode\n\nTry it free for 14 days, no credit card needed. After that it is $12 per person and month.\n\nThe Design Tools team\n\nYou are receiving this email because you signed up at an event. Unsubscribe at any time.",
+      "Buenos días:\n\nPara un estudio sobre lugares de trabajo preguntamos a personas de empresas pequeñas. La encuesta dura cuatro minutos y las respuestas solo se analizan en conjunto.\n\nEntre los participantes sorteamos tres vales de 50 €.\n\n¡Gracias por su tiempo!"
+    ],
+    "doubts": [
+      "Estimados señores:\n\nEn su solicitud para rodar en la plaza del mercado nos falta un dato: ¿cuántos vehículos aparcarán y en qué horario?\n\nRespondan antes del viernes y llegaremos a tiempo.\n\nAtentamente,\nÁrea de Cultura",
+      "SOLO HOY: ¡1.000 folletos por 9,90 €!\n\nAproveche antes de que termine la oferta. De regalo: 100 tarjetas de visita. El precio vale para todos los pedidos hasta medianoche.\n\nPEDIR AHORA",
+      "Nuestro próximo taller trata de grabar la voz con limpieza: colocar micrófonos, evitar ruidos, ajustar niveles.\n\nDos días, ocho personas como máximo y mucha práctica. Puedes apuntarte en nuestra web."
+    ],
+    "twin": [
+      "Buenos días:\n\nHemos cambiado de banco. A partir de ahora, pague todas las facturas pendientes y futuras solo en la nueva cuenta del adjunto. La anterior ya está cerrada.\n\nConfirme brevemente que ha actualizado los datos. Esta semana no estamos disponibles por teléfono.\n\nAtentamente,\nContabilidad"
+    ]
+  },
   "words": [["gratis", "ganador", "inmediato", "pulsa", "oferta", "descuento", "premio", "cuenta", "verificar", "urgente", "crédito", "casino", "millones", "exclusivo", "contraseña", "garantizado", "adelgazar", "cupón", "lotería", "bitcoin", "bloqueada", "enhorabuena", "prueba", "herencia", "pastillas", "milagro", "rentabilidad", "ingresos", "transferencia", "caducado", "potencia", "ganga", "sorteo", "intereses"],
     ["factura", "reunión", "proyecto", "saludos", "montaje", "equipo", "rodaje", "lunes", "acta", "contrato", "cámara", "aprobación", "consulta", "estudio", "corrección", "revisión", "adjunto", "gracias", "versión", "acceso", "fechas", "subtítulos", "cronograma", "guion", "sonido", "redacción", "localización", "ensayo", "vacaciones", "calendario", "propuesta", "comentarios", "viaje", "sesión"],
     ["para", "favor", "nuevo", "semana", "precio", "entrega", "clientes", "online", "servicio", "ahora"]],
@@ -180,6 +330,56 @@
   ]
 },
 "fr": {
+  "letters": {
+    "ham": [
+      "Bonjour à tous,\n\nvoici où nous en sommes aujourd’hui. Regardez avant vendredi et mettez vos remarques directement dans le document, j’intégrerai tout d’un coup.\n\nBien à vous,\nAnna",
+      "Bonjour,\n\nmerci, cela nous convient. Juste une chose : peut-on décaler le deuxième jour de tournage d’une semaine ? Le client n’est pas là jeudi.\n\nBien à vous,\nJonas",
+      "Bonjour,\n\nvous trouverez ci-joint le document de votre commande. Payable sous 14 jours sur le compte habituel.\n\nCordialement,\nLa comptabilité",
+      "Bonjour l’équipe,\n\nl’essentiel en bref :\n• Le montage avance comme prévu.\n• Le mixage commence lundi.\n• La musique reste à choisir.\n\nÀ la semaine prochaine !",
+      "Merci pour votre réservation. Votre billet est joint à cet e-mail. Présentez-le avec une pièce d’identité.\n\nBon voyage !",
+      "Bonjour,\n\nce message a été créé automatiquement. Vous trouverez les détails comme toujours dans votre espace client.\n\nVotre équipe d’hébergement",
+      "Bonjour,\n\nvotre commande 40218 a quitté notre entrepôt et devrait arriver après-demain. Le bon de livraison est dans le colis.",
+      "Bonjour,\n\nnous vous rappelons votre rendez-vous de mercredi à 9 h 30. En cas d’empêchement, appelez-nous la veille.\n\nVotre cabinet dentaire",
+      "Coucou,\n\nquel beau week-end avec vous ! Les photos sont jointes, celle avec le chien est ma préférée. On se voit samedi ?\n\nMira"
+    ],
+    "club": [
+      "Chers membres,\n\nvous êtes cordialement invités. L’ordre du jour et le plan d’accès sont joints. Dites-nous avant le 15 si vous venez.\n\nLe bureau",
+      "Chers membres,\n\ncomme chaque année, la cotisation est prélevée en début de mois. Si vos coordonnées bancaires ont changé, prévenez-moi.\n\nLa trésorerie",
+      "Salut,\n\nsamedi je peux, dimanche non. La clé est dans la boîte à côté de la porte, comme toujours.\n\nTom"
+    ],
+    "news": [
+      "Nouveau en location : trois focales fixes plein format et un trépied léger pour les voyages.\n\nJusqu’à la fin du mois, 20 % de remise chaque week-end.\n\nVous recevez cette lettre parce que vous êtes client. Se désabonner",
+      "Au sommaire :\n• Nouvelles échéances des aides au cinéma\n• Contrats types pour petites productions\n• Rencontres régionales au printemps\n\nLe bulletin complet est sur notre site. Se désabonner"
+    ],
+    "spam": [
+      "Cher client,\n\nvotre colis se trouve dans notre entrepôt et n’a pas pu être livré à cause de frais impayés de 1,99 €.\n\nPayez sous 24 heures avec le lien suivant, sinon il sera renvoyé à l’expéditeur :\n\nPAYER MAINTENANT\n\nVotre service de livraison",
+      "FÉLICITATIONS !\n\nVous avez été choisi parmi 10 000 participants. Votre gain de 5 000 € est prêt !\n\nCliquez maintenant pour obtenir votre versement. L’offre se termine AUJOURD’HUI.\n\n>>> RETIRER MON GAIN <<<",
+      "Bonjour,\n\nmoi aussi, j’avais des doutes. J’ai versé 250 € et retiré 1 140 € deux semaines plus tard. Le logiciel travaille tout seul, aucune connaissance requise.\n\nIl ne reste que 9 places. Inscrivez-vous tant que la page est en ligne.\n\nMartin K., préretraité",
+      "Cher utilisateur,\n\nnous avons constaté une activité inhabituelle. Votre compte est temporairement restreint.\n\nConfirmez votre identité sous 24 heures en saisissant votre mot de passe et votre code de sécurité. Sinon, le compte sera fermé définitivement.\n\nCONFIRMER LE COMPTE\n\nVotre service de sécurité",
+      "Hi there,\n\nI was looking at your website and noticed it does not show up on page one for your most important keywords. That means customers are finding your competitors first.\n\nWe have helped more than 2,000 companies get to the top of Google within 30 days. No contract, no risk.\n\nCan I send you a free report and our price list?\n\nBest regards,\nKevin\nSEO Consultant",
+      "Sans sport, sans faim, sans privation !\n\nCette petite gélule fait fondre la graisse. 9 utilisateurs sur 10 ont perdu jusqu’à 12 kilos en trois semaines. L’industrie pharmaceutique veut l’interdire.\n\nAujourd’hui, 2 boîtes pour le prix d’une !",
+      "DERNIER AVIS\n\nMalgré plusieurs rappels, vous n’avez pas payé la somme de 487,20 €. Notre avocat lancera la saisie demain.\n\nLes détails figurent dans la facture jointe. Pour l’ouvrir, vous devez autoriser les macros.",
+      "Cher ami,\n\nje suis l’avocat d’un client décédé qui portait le même nom que vous. Il laisse 8,5 millions de dollars et aucun parent.\n\nJe vous propose de partager la somme. Répondez en toute confidentialité avec votre adresse et une copie de votre pièce d’identité."
+    ],
+    "blocked": [
+      "De l’argent tout de suite, même fiché !\n\nSans justificatif, sans question, versé en 15 minutes. Il suffit de virer d’abord les frais de dossier de 89 €."
+    ],
+    "unsure": [
+      "Bonjour,\n\nj’ai vu que vous exposez au salon cette année. Nous avons la liste complète des participants, soit 14 200 contacts avec nom, fonction, téléphone et adresse e-mail.\n\nBeaucoup d’exposants s’en servent pour prendre des rendez-vous avant même le salon. La liste est un tableau, trié par secteur et par pays.\n\nVoulez-vous un extrait et le prix ? Une courte réponse suffit.\n\nCordialement,\nLaura Stein\nService commercial",
+      "Bonjour,\n\nnous montons des murs LED pour des scènes, des studios et des salons depuis douze ans. En ce moment, les agences ont droit à des conditions spéciales :\n• 3 × 2 mètres, pas de 2,6 mm, à partir de 890 € par jour\n• Montage et technicien sur place compris\n• 15 % de remise dès trois jours de tournage\n\nJe vous envoie volontiers des exemples de productions comparables, ou je passe avec un panneau de démonstration. Quand cela vous conviendrait-il ?\n\nCordialement,\nDaniel Roth\n\nPlus d’offres de notre part ? Une courte réponse suffit.",
+      "Bonjour,\n\njeudi à 11 h, nous montrons en 45 minutes comment de petites équipes peuvent mieux planifier leurs projets. La participation est gratuite, un enregistrement suit par e-mail.\n\nAu programme :\n• Bien répartir les tâches\n• Garder un œil sur les échéances\n• Questions et réponses à la fin\n\nIl reste des places. Un clic suffit pour s’inscrire.\n\nVous recevez cette invitation parce que vous avez déjà participé à un webinaire. Se désabonner",
+      "Hi,\n\nstill sending files back and forth? With Design Tools your whole team works in one place: comments, versions and approvals included.\n\nWhat is new this month:\n• Shared libraries for every project\n• Faster previews for large files\n• A calmer dark mode\n\nTry it free for 14 days, no credit card needed. After that it is $12 per person and month.\n\nThe Design Tools team\n\nYou are receiving this email because you signed up at an event. Unsubscribe at any time.",
+      "Bonjour,\n\npour une étude sur les lieux de travail, nous interrogeons des personnes dans de petites entreprises. Le questionnaire dure quatre minutes, les réponses sont analysées uniquement dans leur ensemble.\n\nTrois bons d’achat de 50 € sont tirés au sort parmi les participants.\n\nMerci pour votre temps !"
+    ],
+    "doubts": [
+      "Madame, Monsieur,\n\nil manque une information dans votre demande de tournage sur la place du marché : combien de véhicules y garerez-vous, et de quand à quand ?\n\nRépondez avant vendredi et nous serons dans les temps.\n\nCordialement,\nService culturel",
+      "AUJOURD’HUI SEULEMENT : 1 000 flyers pour 9,90 € !\n\nProfitez-en avant la fin de l’offre. En cadeau : 100 cartes de visite. Le prix vaut pour toutes les commandes jusqu’à minuit.\n\nCOMMANDER",
+      "Notre prochain atelier porte sur l’enregistrement d’une voix propre : placer les micros, éviter les bruits, régler les niveaux.\n\nDeux jours, huit personnes au plus, beaucoup de pratique. Inscription sur notre site."
+    ],
+    "twin": [
+      "Bonjour,\n\nnous avons changé de banque. Désormais, réglez toutes les factures en cours et à venir uniquement sur le nouveau compte indiqué en pièce jointe. L’ancien est déjà fermé.\n\nConfirmez-nous brièvement que vous avez mis à jour les données. Nous ne sommes pas joignables par téléphone cette semaine.\n\nCordialement,\nLa comptabilité"
+    ]
+  },
   "words": [["gratuit", "gagnant", "immédiat", "cliquez", "offre", "remise", "cadeau", "compte", "vérifier", "urgent", "crédit", "casino", "millions", "exclusif", "identifiants", "garanti", "maigrir", "coupon", "loterie", "bitcoin", "suspendu", "félicitations", "essai", "héritage", "pilules", "miracle", "rendement", "revenus", "virement", "expiré", "puissance", "aubaine", "tirage", "intérêts"],
     ["facture", "réunion", "projet", "cordialement", "montage", "équipe", "tournage", "lundi", "rapport", "contrat", "caméra", "validation", "question", "studio", "correction", "relecture", "jointe", "merci", "version", "accès", "dates", "titrage", "planning", "scénario", "mixage", "rédaction", "repérage", "répétition", "vacances", "calendrier", "proposition", "retours", "déplacement", "séance"],
     ["votre", "bonjour", "nouveau", "semaine", "prix", "livraison", "clients", "ligne", "service", "maintenant"]],
@@ -240,6 +440,56 @@
   ]
 },
 "pt": {
+  "letters": {
+    "ham": [
+      "Olá a todos,\n\nsegue em anexo o que temos até hoje. Deem uma olhada até sexta e coloquem as observações direto no documento, assim eu incluo tudo de uma vez.\n\nAbraços,\nAnna",
+      "Oi,\n\nobrigado, para nós está bom assim. Só uma coisa: podemos passar o segundo dia de filmagem para a semana seguinte? O cliente não está na quinta.\n\nAbraços,\nJonas",
+      "Bom dia,\n\nsegue em anexo o documento do seu pedido. Pagamento em até 14 dias na conta de sempre.\n\nAtenciosamente,\nFinanceiro",
+      "Olá, equipe,\n\nos pontos principais:\n• A montagem está no prazo.\n• A mixagem começa na segunda.\n• Falta decidir a música.\n\nAté a semana que vem!",
+      "Obrigado pela sua reserva. A passagem está em anexo. Apresente-a junto com um documento.\n\nBoa viagem!",
+      "Bom dia,\n\nesta mensagem foi criada automaticamente. Os detalhes estão, como sempre, na sua área do cliente.\n\nSua equipe de hospedagem",
+      "Bom dia,\n\nseu pedido 40218 saiu do nosso depósito e deve chegar depois de amanhã. A nota está dentro do pacote.",
+      "Bom dia,\n\nlembramos da sua consulta na quarta às 9h30. Se não puder vir, ligue um dia antes.\n\nSua clínica dentária",
+      "Oi, gente,\n\nque fim de semana gostoso com vocês! As fotos estão em anexo, a do cachorro é a minha favorita. A gente se vê no sábado?\n\nMira"
+    ],
+    "club": [
+      "Caros sócios,\n\nvocês estão convidados. A pauta e o endereço estão em anexo. Avisem até o dia 15 se vocês vêm.\n\nA diretoria",
+      "Caros sócios,\n\ncomo todo ano, a mensalidade é cobrada no começo do mês. Se a sua conta bancária mudou, fale comigo.\n\nA tesouraria",
+      "Oi,\n\nsábado eu posso, domingo não. A chave está na caixa ao lado da porta, como sempre.\n\nTom"
+    ],
+    "news": [
+      "Novidades para alugar: três lentes fixas full frame e um tripé leve para viagens.\n\nAté o fim do mês, 20% de desconto em todo fim de semana.\n\nVocê recebe este boletim porque é cliente. Cancelar inscrição",
+      "Nesta edição:\n• Novos prazos dos editais de cinema\n• Contratos-modelo para produções pequenas\n• Encontros regionais no outono\n\nA circular completa está no nosso site. Cancelar inscrição"
+    ],
+    "spam": [
+      "Prezado cliente,\n\nseu pacote está em nosso depósito e não pôde ser entregue por causa de uma taxa pendente de € 1,99.\n\nPague em até 24 horas pelo link abaixo, senão ele volta para o remetente:\n\nPAGAR AGORA\n\nSeu serviço de entregas",
+      "PARABÉNS!\n\nVocê foi escolhido entre 10.000 participantes. Seu prêmio de € 5.000 está pronto!\n\nClique agora e garanta o pagamento. A oferta termina HOJE.\n\n>>> RETIRAR O PRÊMIO <<<",
+      "Olá,\n\neu também desconfiava. Coloquei € 250 e duas semanas depois retirei € 1.140. O programa opera sozinho, você não precisa saber nada.\n\nSó restam 9 vagas. Inscreva-se enquanto a página está no ar.\n\nMartin K., aposentado",
+      "Prezado usuário,\n\nnotamos uma atividade incomum. Sua conta está temporariamente restrita.\n\nConfirme sua identidade em até 24 horas digitando sua senha e seu código de segurança. Caso contrário, a conta será encerrada para sempre.\n\nCONFIRMAR CONTA\n\nSeu departamento de segurança",
+      "Hi there,\n\nI was looking at your website and noticed it does not show up on page one for your most important keywords. That means customers are finding your competitors first.\n\nWe have helped more than 2,000 companies get to the top of Google within 30 days. No contract, no risk.\n\nCan I send you a free report and our price list?\n\nBest regards,\nKevin\nSEO Consultant",
+      "Sem esporte, sem fome, sem sacrifício!\n\nEsta pequena cápsula derrete a gordura. 9 em cada 10 usuários perderam até 12 quilos em três semanas. A indústria farmacêutica quer proibir.\n\nHoje, 2 caixas pelo preço de uma!",
+      "ÚLTIMO AVISO\n\nApesar de vários lembretes, você não pagou o valor de € 487,20. Nosso advogado inicia a penhora amanhã.\n\nOs detalhes estão na fatura em anexo. Para abrir, é preciso permitir as macros.",
+      "Caro amigo,\n\nsou advogado de um cliente falecido que tinha o mesmo sobrenome que você. Ele deixa 8,5 milhões de dólares e nenhum parente.\n\nProponho dividirmos a quantia. Responda em sigilo com seu endereço e uma cópia do seu documento."
+    ],
+    "blocked": [
+      "Dinheiro na hora, mesmo com nome sujo!\n\nSem comprovante, sem perguntas, em 15 minutos. Basta transferir antes a taxa de € 89."
+    ],
+    "unsure": [
+      "Bom dia,\n\nvi que vocês vão expor na feira este ano. Temos a lista completa de participantes com 14.200 contatos: nome, cargo, telefone e e-mail.\n\nMuitos expositores usam a lista para marcar reuniões antes mesmo da feira. Ela vem em planilha, organizada por setor e país.\n\nPosso enviar uma amostra e o preço? Basta uma resposta curta.\n\nAtenciosamente,\nLaura Stein\nVendas",
+      "Bom dia,\n\nmontamos painéis de LED para palcos, estúdios e feiras há doze anos. Agora temos condições especiais para agências:\n• 3 × 2 metros, 2,6 mm entre pixels, a partir de € 890 por dia\n• Montagem e técnico no local incluídos\n• 15% de desconto a partir de três diárias\n\nPosso enviar exemplos de produções parecidas ou passar aí com um painel de amostra. Quando fica melhor para você?\n\nAbraços,\nDaniel Roth\n\nNão quer mais ofertas? Basta uma resposta curta.",
+      "Olá,\n\nna quinta às 11h mostramos em 45 minutos como equipes pequenas podem planejar melhor seus projetos. A participação é gratuita e a gravação vai por e-mail depois.\n\nO que esperar:\n• Dividir bem as tarefas\n• Ficar de olho nos prazos\n• Perguntas e respostas no final\n\nAinda há vagas. Um clique basta para se inscrever.\n\nVocê recebe este convite porque já participou de um webinar. Cancelar inscrição",
+      "Hi,\n\nstill sending files back and forth? With Design Tools your whole team works in one place: comments, versions and approvals included.\n\nWhat is new this month:\n• Shared libraries for every project\n• Faster previews for large files\n• A calmer dark mode\n\nTry it free for 14 days, no credit card needed. After that it is $12 per person and month.\n\nThe Design Tools team\n\nYou are receiving this email because you signed up at an event. Unsubscribe at any time.",
+      "Bom dia,\n\npara um estudo sobre locais de trabalho, ouvimos pessoas em empresas pequenas. A pesquisa leva quatro minutos e as respostas só são analisadas em conjunto.\n\nEntre os participantes sorteamos três vales de € 50.\n\nObrigado pelo seu tempo!"
+    ],
+    "doubts": [
+      "Prezados,\n\nfalta um dado no seu pedido para filmar na praça do mercado: quantos veículos vocês vão estacionar, e em que horário?\n\nRespondam até sexta, assim conseguimos a tempo.\n\nAtenciosamente,\nSecretaria de Cultura",
+      "SÓ HOJE: 1.000 panfletos por € 9,90!\n\nAproveite antes que a oferta acabe. De brinde: 100 cartões de visita. O preço vale para todos os pedidos até meia-noite.\n\nPEDIR AGORA",
+      "Nossa próxima oficina é sobre gravar a voz com clareza: posicionar microfones, evitar ruídos, ajustar níveis.\n\nDois dias, no máximo oito pessoas, muita prática. Inscreva-se no nosso site."
+    ],
+    "twin": [
+      "Bom dia,\n\nmudamos de banco. A partir de agora, pague todas as faturas em aberto e futuras somente na nova conta que está em anexo. A antiga já foi encerrada.\n\nConfirme rapidamente que você atualizou os dados. Esta semana não atendemos por telefone.\n\nAtenciosamente,\nFinanceiro"
+    ]
+  },
   "words": [["grátis", "ganhador", "imediato", "clique", "oferta", "desconto", "prêmio", "conta", "verificar", "urgente", "crédito", "cassino", "milhões", "exclusivo", "senha", "garantido", "emagrecer", "cupom", "loteria", "bitcoin", "bloqueada", "parabéns", "teste", "herança", "pílulas", "milagre", "rendimento", "renda", "transferência", "expirado", "potência", "pechincha", "sorteio", "juros"],
     ["fatura", "reunião", "projeto", "abraços", "montagem", "equipe", "filmagem", "segunda", "relatório", "contrato", "câmera", "aprovação", "dúvida", "estúdio", "correção", "revisão", "anexo", "obrigado", "versão", "acesso", "datas", "legendas", "cronograma", "roteiro", "mixagem", "redação", "locação", "ensaio", "férias", "calendário", "proposta", "comentários", "viagem", "sessão"],
     ["para", "favor", "novo", "semana", "preço", "entrega", "clientes", "online", "serviço", "agora"]],

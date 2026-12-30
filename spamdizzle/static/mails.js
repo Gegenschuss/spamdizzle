@@ -12,6 +12,7 @@ let picked = null;
 let round = 0;             // nur die Antwort auf die letzte Suche zählt
 let stamp = "";
 let doubts = null;         // gelernte Mails, denen der Filter nicht traut, solange ihre Liste offen ist
+let asked = "";            // die davon, die gerade offen ist
 const settling = new Set();   // davon gerade entschieden, der Server weiß es noch nicht
 const deciding = new Map();   // ebenso bei beurteilten Mails: id -> "spam" oder "ham"
 const now = () => state.overview.stamp + "/" + state.overview.doubts;
@@ -37,8 +38,9 @@ const EMPTY = {
 /** all: auch eine offene Riechprobe schließen, etwa nach der Anmeldung */
 export function resetMails(all) {
   mails = [];
-  kind = shown = "";
+  kind = shown = asked = "";
   picked = null;
+  letters.clear();
   stamp = "";
   fresh ||= all;
   uncover();
@@ -90,6 +92,7 @@ export async function drawMails(entering, id) {
 }
 
 function select(next) {
+  if (kind !== next) asked = "";
   if (next === "doubt" && kind !== next) {   // dort steht die Frage schon in der Liste
     mails = [];
     picked = null;
@@ -195,6 +198,7 @@ async function load(more, quiet = false) {
 }
 
 async function loadDoubts(mine, then) {
+  const first = kind !== shown;
   try {
     const found = (await api("doubts")).filter(doubt => !settling.has(doubt.key));
     if (mine !== round) return;
@@ -202,7 +206,9 @@ async function loadDoubts(mine, then) {
     doubts = found;
     shown = kind;
     $("more").hidden = $("end").hidden = true;
+    if (asked && !doubts.some(doubt => doubt.key === asked)) close();   // anderswo beantwortet
     drawDoubtList();
+    if (first && !asked && doubts.length && !narrow() && !$("sniffed")) ask(doubts[0]);
   } catch (error) {
     if (mine === round) failed(error);
   } finally {
@@ -214,20 +220,36 @@ const drawDot = label => el("i", { className: "dot " + label, role: "img", "aria
 
 function drawDoubtList() {
   drawDoubts();
-  const rows = doubts.map(doubt => el("li", { className: "mail doubt", "data-id": doubt.key },
-    el("div", { className: "open-mail" },
+  const rows = doubts.map(doubt => el("li", { className: "mail doubt" + (doubt.key === asked ? " picked" : ""), "data-id": doubt.key },
+    el("button", { className: "open-mail", type: "button", on: { click: () => ask(doubt) } },
       drawDot(doubt.label),
       el("span", { className: "title", textContent: doubt.subject || t("(ohne Betreff)") }),
       el("span", { className: "at", textContent: doubt.ts ? shortDay.format(new Date(doubt.ts * 1000)) : "" }),
       el("span", { className: "from", textContent: doubt.sender || t("ohne Absender") }),
       el("span", { className: "note", textContent: doubt.label === "spam" ? t("gelernt als Spam") : t("gelernt als erwünscht") })),
-    el("div", { className: "quick" }, ...[[t("Spam"), true], [t("Erwünscht"), false]].map(([text, spam]) => el("button", {
-      className: "verdict", type: "button", textContent: text, on: { click: event => single(event) && settle(doubt, spam) },
-    })))));
+    el("div", { className: "quick" }, ...answers(doubt))));
   if (!keepFocus($("list"), () => $("list").replaceChildren(...rows))) $("kind-doubt").focus();
   $("list").hidden = !doubts.length;
   $("empty").hidden = doubts.length > 0;
   $("empty").textContent = EMPTY.doubt;
+}
+
+const answers = doubt => [[t("Spam"), true], [t("Erwünscht"), false]].map(([text, spam]) => el("button", {
+  className: "verdict", type: "button", textContent: text, on: { click: event => single(event) && settle(doubt, spam) },
+}));
+
+/** Einen Zweifel öffnen, um nachzulesen, worum es in der Mail geht */
+function ask(doubt) {
+  asked = doubt.key;
+  for (const row of $("list").querySelectorAll(".mail")) row.classList.toggle("picked", row.dataset.id === asked);
+  const when = doubt.ts && new Date(doubt.ts * 1000), from = doubt.sender || t("ohne Absender");
+  keepFocus($("detail"), () => open(
+    el("button", { className: "plain close", type: "button", textContent: t("Schließen"), on: { click: close } }),
+    el("h2", { textContent: doubt.subject || t("(ohne Betreff)") }),
+    el("p", { className: "from", textContent: when ? `${from}, ${dayName(when, true)}` : from }),
+    el("p", { className: "result", textContent: doubt.label === "spam" ? t("Gelernt als Spam. Dem Inhalt nach sieht sie eher erwünscht aus.") : t("Gelernt als erwünscht. Dem Inhalt nach sieht sie eher nach Spam aus.") }),
+    el("div", { className: "choice" }, ...answers(doubt)),
+    letter("doubts/" + doubt.key)));
 }
 
 /** Der zweite Klick eines Doppelklicks träfe schon die nächste Mail. */
@@ -239,11 +261,15 @@ function single(event) {
 }
 
 function settle(doubt, spam) {
-  const position = doubts.indexOf(doubt);
+  const position = doubts.findIndex(one => one.key === doubt.key);   // die Liste kann inzwischen neu geholt sein
   if (position < 0) return;
   doubts.splice(position, 1);
   settling.add(doubt.key);
   if (doubt.label !== (spam ? "spam" : "ham")) (spam ? chomp : spit)();
+  if (asked === doubt.key) {   // erledigt, weiter mit der nächsten
+    const next = doubts[Math.min(position, doubts.length - 1)];
+    if (next) ask(next); else close();
+  }
   drawDoubtList();
   queue = queue.then(async () => {
     try {
@@ -445,8 +471,9 @@ function redraw(id) {
 }
 
 function close() {
-  const last = picked;
+  const last = picked || asked;
   picked = null;
+  asked = "";
   uncover();
   remember();
   if (kind !== "doubt") drawStart();
@@ -494,7 +521,7 @@ function drawDetail(mail) {
     el("div", { className: "choice" }, ...verdictButtons(mail)),
     el("p", { className: "help", textContent: t("Spam kommt in den Spamordner, Erwünschtes in den Posteingang. Beides lernt der Filter.") }),
     mail.hushed && sealed() ? el("p", { className: "help", textContent: t("Dass Absender und Betreff fehlen, ist Absicht: Wer den Filter betreibt, soll deine Post nicht lesen können. An der Uhrzeit findest du die Mail im Mailprogramm wieder, dort kannst du sie in den richtigen Ordner ziehen.") }) : null,
-    senderLists(mail), ...ingredients(mail),
+    !mail.hushed && letter("mails/" + mail.id), senderLists(mail), ...ingredients(mail),
   ];
   open(...parts.filter(Boolean));
 }
@@ -506,6 +533,62 @@ function open(...parts) {
   box.scrollTop = 0;
   cover(close);
   if (covered) box.querySelector(".close").focus({ preventScroll: true });   // die Liste liegt jetzt darunter
+}
+
+// --- Der Text der Mail ---
+
+const letters = new Map();   // Weg -> Text oder die Anfrage danach, nur solange die Seite offen ist
+const unfolded = new Set();
+
+/** Nur Text: Bilder lädt hier niemand nach, und Links lassen sich nicht anklicken. Der Server holt ihn aus dem Postfach, das dauert einen Moment. */
+function letter(path) {
+  const box = el("section", { className: "wording", "aria-live": "off" });
+  const found = letters.get(path);
+  if (found && !(found instanceof Promise)) drawLetter(box, path, found); else fetchLetter(box, path);
+  return box;
+}
+
+async function fetchLetter(box, path) {
+  const head = el("h3", { textContent: t("Text der Mail") });
+  box.replaceChildren(head, el("p", { className: "help", textContent: t("Wird aus dem Postfach geholt …") }));
+  await new Promise(done => setTimeout(done, 200));   // wer mit den Pfeiltasten vorbeiläuft, holt nichts
+  if (!box.isConnected) return;
+  try {
+    if (!letters.has(path)) letters.set(path, api(`${path}/text`));
+    const found = await letters.get(path);
+    letters.set(path, found);
+    drawLetter(box, path, found);
+  } catch (error) {
+    letters.delete(path);
+    box.replaceChildren(head, el("p", { className: "help", textContent: error.message }),
+      el("button", { className: "plain", type: "button", textContent: t("Noch einmal versuchen"), on: { click: () => { box.tabIndex = -1; box.focus(); fetchLetter(box, path); } } }));
+  }
+}
+
+function drawLetter(box, path, { here, text, cut, links, files, words }) {
+  const parts = [el("h3", { textContent: t("Text der Mail") })], help = textContent => parts.push(el("p", { className: "help", textContent }));
+  if (text) {
+    const body = el("div", { className: "wording-text", dir: "auto", textContent: text });
+    const end = cut && el("p", { className: "help", textContent: t("Weiter liest der Filter nicht. Die ganze Mail zeigt dein Mailprogramm.") });
+    const more = el("button", { className: "plain", type: "button", on: { click: () => { if (!unfolded.delete(path)) unfolded.add(path); fold(); } } });
+    const fold = () => {
+      const all = unfolded.has(path);
+      body.classList.toggle("folded", !all);
+      more.textContent = all ? t("Weniger anzeigen") : t("Mehr anzeigen");
+      more.setAttribute("aria-expanded", all);
+      if (end) end.hidden = !all;
+    };
+    fold();
+    new ResizeObserver(() => { if (!unfolded.has(path)) more.hidden = body.scrollHeight <= body.clientHeight + 4 && !cut; body.classList.toggle("whole", more.hidden); }).observe(body);
+    parts.push(body, ...end ? [end] : [], more);
+  } else if (here) help(t("In dieser Mail steht kein Text, höchstens Bilder oder Anhänge."));
+  else if (words.length) {
+    help(t("Die Mail liegt nicht mehr dort, wo der Filter nachsehen kann. Diese Wörter hat er sich aus ihr gemerkt:"));
+    parts.push(el("p", { className: "wording-list", textContent: words.join(", ") }));
+  } else help(t("Die Mail liegt nicht mehr dort, wo der Filter nachsehen kann. Ihr Text lässt sich deshalb nicht zeigen."));
+  if (files.length) help(t("Anhänge: {0}", files.join(", ")));
+  if (links.length) help(t("Links führen zu: {0}", links.length > 8 ? t("{0} und {1} weiteren", links.slice(0, 8).join(", "), number.format(links.length - 8)) : links.join(", ")));
+  box.replaceChildren(...parts);
 }
 
 function ingredients(mail) {
@@ -593,10 +676,19 @@ addEventListener("keydown", event => {
   if ($("app").hidden || $("view-mails").hidden || $("confirm").open || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.key === "Escape") {
     if (event.target.matches("input, textarea")) event.target.blur();
-    else if (picked || $("sniffed")) close();
+    else if (picked || asked || $("sniffed")) close();
     return;
   }
   if (event.target.matches("input, select, textarea")) return;
+  if (kind === "doubt" && doubts && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+    const at = doubts.findIndex(doubt => doubt.key === asked), next = doubts[at < 0 ? 0 : at + (event.key === "ArrowDown" ? 1 : -1)];
+    if (!next) return;
+    event.preventDefault();
+    ask(next);
+    const row = $("list").querySelector(`[data-id="${next.key}"]`);
+    row.scrollIntoView({ block: "nearest" });
+    return row.querySelector(".open-mail").focus({ preventScroll: true });
+  }
   const position = mails.findIndex(m => m.id === picked), inside = $("detail").contains(document.activeElement);
   if (event.key === "ArrowRight" && picked && !inside) {
     event.preventDefault();

@@ -60,6 +60,8 @@ PAGES = {"index": "", "hilfe": "Hilfe", "datenschutz": "Datenschutz", "impressum
 
 WORD = re.compile(r"[^\W\d_]{4,18}")   # was sich im Bild der gelernten Wörter lesen lässt
 LOOKED_AT, WORDS, FEW_MAILS = 1500, 60, 50   # dafür zählen so viele der neuesten Mails je Sorte, so viele Wörter je Sorte kommen vor, und mit weniger Mails wäre es Zufall
+LETTER, GIST = 20_000, 60   # so viele Zeichen einer Mail zeigt die Oberfläche höchstens, und so viele Wörter, wenn es den Text nicht mehr gibt
+READER_RESTS = 90   # Sekunden ohne Nachfrage, dann trennt sich die Verbindung zum Lesen wieder
 NO_IMPRINT = ("Hier ist kein Impressum hinterlegt. Wer den Filter nur für sich selbst betreibt, braucht auch keines. Ist diese Seite für andere erreichbar und "
               "wird geschäftsmäßig betrieben, verlangt § 5 des Digitale-Dienste-Gesetzes Name, Anschrift und eine schnelle elektronische "
               "Kontaktmöglichkeit. Eintragen lässt sich das unter <a href=\"/#einstellungen\">Einstellungen</a>.")
@@ -254,6 +256,60 @@ def telling(mails, most):
     return total, [[word, *counts[word]] for word in dict.fromkeys(ranked[:most] + ranked[-most:])]
 
 
+def gist(tokens, counts, mails):
+    """Wovon eine gelernte Mail handelt, wenn ihr Text nicht mehr da ist: Wörter daraus, die häufigen zuerst, ohne solche, die überall stehen.
+    counts: {merkmal: (in so viel Spam, in so vielen erwünschten)}, mails: so viele sind insgesamt gelernt"""
+    often = {}
+    for token in tokens:
+        word = token[2:] if token.startswith("s:") else token
+        if WORD.fullmatch(word):
+            often[word] = max(often.get(word, 0), sum(counts.get(token, (0, 0))))
+    return sorted((word for word, n in often.items() if n <= max(5, mails / 12)), key=lambda word: (-often[word], word))[:GIST]
+
+
+class Reader:
+    """Holt Mails eines Postfachs zum Lesen. Die Verbindung bleibt danach kurz offen, denn wer eine Mail ansieht, sieht meist gleich die nächste an."""
+
+    def __init__(self):
+        self.lock, self.timer = threading.Lock(), None
+        self.account = self.box = self.worker = None
+
+    def fetch(self, connect, cfg, account, store, *mail):
+        """connect: öffnet ein Postfach, mail: siehe look_up in engine.py"""
+        with self.lock:
+            if self.timer:
+                self.timer.cancel()
+            if self.account != account:   # inzwischen anders eingestellt
+                self.close()
+            try:
+                if self.box:
+                    try:
+                        return self.worker.look_up(self.box, *mail)
+                    except (imaplib.IMAP4.error, engine.MailboxError, OSError):   # in der Pause getrennt, oder ein Ordner heißt jetzt anders
+                        self.close()
+                self.account, self.box = account, connect(account)
+                self.worker = engine.Filter(cfg, account, store).prepare(self.box)
+                return self.worker.look_up(self.box, *mail)
+            except BaseException:
+                self.close()
+                raise
+            finally:
+                if self.box:
+                    self.timer = threading.Timer(READER_RESTS, self.rest)
+                    self.timer.daemon = True
+                    self.timer.start()
+
+    def rest(self):
+        with self.lock:
+            if self.timer is threading.current_thread():   # sonst kam gerade noch jemand
+                self.close()
+
+    def close(self):
+        box, self.account, self.box, self.worker = self.box, None, None, None
+        if box:
+            box.close()
+
+
 class Site:
     def __init__(self, service):
         self.service, self.store = service, service.store
@@ -265,6 +321,7 @@ class Site:
         self.dressing = threading.Lock()
         self.playing = threading.Lock()
         self.reading = threading.Lock()
+        self.readers = {}   # {postfach: Reader}
         self.vocabularies = {}   # {(wer, was er nicht sehen darf): (seit wann, Antwort)}
         self.secret = self.store.get("web-secret")
         if not self.secret:
@@ -538,6 +595,40 @@ class Site:
         for private in ("key", "received"):
             del mail[private]
         return mail
+
+    # --- Der Text einer Mail. Er bleibt beim Mailserver, wird jedes Mal frisch geholt und nirgends gespeichert ---
+
+    def letter(self, id_, who=""):
+        mail = self._mail(id_, who)
+        if self._hushed(mail):   # Absender und Betreff stehen aus gutem Grund nirgends, also auch der Text nicht
+            raise Problem(403, "Von dieser Mail stehen Absender und Betreff nicht im Protokoll. Deshalb zeigt der Filter auch ihren Text nicht.")
+        return self._letter(mail["key"], {mail["account"]: mail["received"]}, mail["sender"], who)
+
+    def doubted(self, key):
+        """Dasselbe für eine gelernte Mail, an der gezweifelt wird"""
+        doubt = next((d for d in self._doubts(tokens=True) if d["key"] == key), None)
+        if not doubt:
+            raise Problem(404, "Diese Entscheidung ist nicht mehr gespeichert.")
+        return self._letter(key, doubt["places"], doubt["sender"] or _remembered(doubt["tokens"])[0])
+
+    def _letter(self, key, places, sender, who=""):
+        """here: Die Mail liegt noch im Postfach. Sonst bleiben nur die Wörter, die der Filter aus ihr gelernt hat"""
+        for name, received in places.items():
+            if any(a.name == name for a in self.cfg.accounts):
+                try:
+                    raw = self._raw(self.account(name), key, received or "", sender)
+                except engine.ERRORS as e:
+                    LOG.warning("Weboberfläche: [%s] Text einer Mail nicht geholt: %s", name, e)
+                    raise Problem(502, "Der Text ließ sich gerade nicht holen, dein Postfach ist nicht erreichbar." if who else "Der Text ließ sich gerade nicht holen. %s" % engine.trouble(e)) from None
+                if raw:
+                    text, links, files = tokenizer.readable(tokenizer.parse(raw))
+                    return {"here": True, "text": text[:LETTER], "cut": len(text) > LETTER or len(raw) >= tokenizer.MAX_BYTES, "links": links[:50],
+                            "files": [engine.clean(name) for name in files[:20]], "words": []}
+        tokens = self.store.learned_tokens(key)
+        return {"here": False, "text": "", "cut": False, "links": tokenizer.link_domains(tokens)[:50], "files": [], "words": gist(tokens, self.store.counts(tokens), sum(self.store.totals()))}
+
+    def _raw(self, account, *mail):
+        return self.readers.setdefault(account.name, Reader()).fetch(self.open, self.cfg, account, self.store, *mail)
 
     def sniff(self, raw, account, words=language.Catalog()):
         """Beurteilt eine eingeworfene Mail. Sie wird weder gespeichert noch gelernt."""
@@ -1129,6 +1220,9 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/export" and not who:
             return self.export()
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
+        text = re.fullmatch(r"/api/(?:mails/([0-9]{1,15})|doubts/([0-9a-f]{40}))/text", url.path)
+        if text and not (who and text.group(2)):
+            return self.answer(lambda: site.letter(int(text.group(1)), who) if text.group(1) else site.doubted(text.group(2)))
         one = re.fullmatch(r"/api/mails/([0-9]{1,15})", url.path)
         work = {"/api/overview": lambda: site.overview(who), "/api/dots": lambda: site.dots(who), "/api/settings": lambda: site.settings(who), "/api/game": lambda: site.game(who),
                 "/api/mails": lambda: site.mails(query, who), "/api/doubts": lambda: [] if who else site.doubts(), "/api/words": lambda: site.vocabulary(who)}.get(url.path) or (one and (lambda: site.mail(int(one.group(1)), who, site.words[self.spoken])))

@@ -2,6 +2,7 @@
 eingefroren. So sieht die Demo immer aus wie das Programm. Was danach jemand anklickt, rechnet answers.js im Browser weiter."""
 
 import hashlib
+import html
 import json
 import os
 import random
@@ -9,6 +10,7 @@ import re
 import tempfile
 import time
 import zlib
+from email.message import EmailMessage
 from types import SimpleNamespace
 
 from spamdizzle import engine, mascot, service, store, tokenizer, web
@@ -58,7 +60,7 @@ SIGNS = {
     "unsure": [("auth:pass", .12), ("hdr:list-unsubscribe", .71), ("+an:name0", .68), ("mid:other", .81), ("rpath:same", .28), ("like:spam", .74), ("img:tld:info", .63), ("+re:unsubscribe-click", .33)],
 }
 SAYS = ("Diese Entscheidung ist nicht mehr gespeichert.", "Dieses Postfach gehört jemand anderem. Du siehst davon nur Zahlen.", "Ein Postfach mit dieser Bezeichnung gibt es schon.",
-        "Ein Kostüm mit diesem Namen gibt es schon.", "Der Schrank ist voll. Wirf erst ein altes Kostüm weg.")   # Meldungen, die auch answers.js braucht
+        "Von dieser Mail stehen Absender und Betreff nicht im Protokoll. Deshalb zeigt der Filter auch ihren Text nicht.", "Ein Kostüm mit diesem Namen gibt es schon.", "Der Schrank ist voll. Wirf erst ein altes Kostüm weg.")   # Meldungen, die auch answers.js braucht
 
 
 def mails():
@@ -124,6 +126,30 @@ def journal(told, made):
     return rows + fresh
 
 
+# Wohin die Links in den erfundenen Mails führen und was daran hängt, je Gruppe in der Reihenfolge der Absender. None: weder noch
+LINKS = {"ham": [None] * 4 + ["bahnticket.example", "hosting.example"] + [None] * 3, "news": ["verleih.example", "verband.example"], "blocked": ["geld-schnell.example"],
+         "spam": ["paket-nachzahlung.example", "klick-gewinn.example", "trading-robot.example", "login-pruefung.example", "seo-report.example", "wunder-shop.example", None, None],
+         "unsure": [None, "led-wand.example", "webinar-anmeldung.example", "design-tools.example", "umfrage-portal.example"], "doubts": [None, "druck-billig.example", "tontechnik.example"]}
+FILES = {"ham": [None, None, "40-1187.pdf", None, "ticket.pdf", None, None, None, "bild-01.jpg"], "club": ["einladung.pdf", None, None], "spam": [None] * 6 + ["40-1187.pdf.docm", None], "twin": ["konto.pdf"]}
+
+
+def letters(told):
+    """-> {Absender: seine Mail, wie sie im Postfach läge}. Ein Absender schreibt in der Demo immer dasselbe"""
+    groups = {name: [row[name == "doubts"] for row in told[name]] for name in ("ham", "club", "news", "spam", "unsure", "doubts")}
+    groups.update(blocked=told["blocked"][:1], twin=[row[3] for row in told["fresh"] if row[1] == "twin"])
+    out = {}
+    for name, senders in groups.items():
+        for n, sender in enumerate(senders):
+            link, attached, mail = LINKS.get(name, {}) and LINKS[name][n], FILES.get(name, {}) and FILES[name][n], EmailMessage()
+            mail["From"], mail["Message-ID"] = sender, "<%s>" % sender
+            page = "".join("<p>%s</p>" % html.escape(part).replace("\n", "<br>") for part in told["letters"][name][n].split("\n\n"))
+            mail.set_content(page + ('<p><a href="https://%s/"></a></p>' % link if link else ""), subtype="html")
+            if attached:
+                mail.add_attachment(b"-", "application", "octet-stream", filename=attached)
+            out[sender] = mail.as_bytes()
+    return out
+
+
 def lesson(told):
     """Die gelernten Mails für das Bild der Wörter: Von jeder steht nur da, welche der erfundenen Wörter sie enthält. Vorne in der Liste stehen die häufigen"""
     dice, spam, ham, both = random.Random(7), *told["words"]
@@ -181,7 +207,9 @@ def opened(code, folder, made=None):
     for book in running.cfg.books:
         db.set_book(book.name, book.source(), ["adressbuch%d@post.example" % n for n in range(86)], "")
     running.workers = [SimpleNamespace(account=account, problem="", healthy=True) for account in running.cfg.accounts]
-    return web.Site(running)
+    site, post = web.Site(running), letters(told)
+    site._raw = lambda account, key, received, sender: post[sender]   # hier gibt es kein Postfach, in dem er nachsehen könnte
+    return site
 
 
 def looks(account, wanted):
@@ -202,6 +230,7 @@ def stand(code, made=None):
         for one in db.mails(limit=10 ** 6):
             one["clues"] = [[web.describe(token, words), p] for token, p in db.mail(one["id"])["clues"]]
             out.append(dict(one, ts=int(one["ts"]), domain=domains(one["sender"])))
+        texts = {sender: site._letter("", {"studio": ""}, sender) for sender in sorted({one["sender"] for one in out} - {""})}
         for book in site.cfg.books:
             db.db.execute("UPDATE books SET ok=? WHERE name=?", (made, book.name))
         site.cfg.web.serious = False   # nur so sind die Medaillen dabei
@@ -209,7 +238,7 @@ def stand(code, made=None):
         settings = site.settings()
         settings.update(address="127.0.0.1 Port 8377", file="config.ini")
         settings["general"]["serious"] = True
-        found = {"made": made, "fresh": FRESH, "overview": overview, "settings": settings, "mails": out, "doubts": [dict(doubt, id=db.doubts()[n]["id"]) for n, doubt in enumerate(site.doubts())], "words": site.vocabulary(), "says": {text: words.say(text) for text in SAYS},
+        found = {"made": made, "fresh": FRESH, "overview": overview, "settings": settings, "mails": out, "texts": texts, "doubts": [dict(doubt, id=db.doubts()[n]["id"]) for n, doubt in enumerate(site.doubts())], "words": site.vocabulary(), "says": {text: words.say(text) for text in SAYS},
                  "looks": {account.name: looks(account, db.wanted(account.name)) for account in site.cfg.accounts}, "colors": site.colors}
         db.close()
     return found

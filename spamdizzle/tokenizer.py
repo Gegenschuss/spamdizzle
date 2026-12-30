@@ -70,6 +70,10 @@ _AUTOCLOSE = frozenset("p li td th tr dt dd".split())
 _VOID = frozenset("area base br col embed hr img input link meta source track wbr".split())
 _INLINE = frozenset("a abbr b big code em font i s small span strike strong sub sup tt u wbr".split())
 _SKIP = frozenset("style script title head".split())
+# Wo beim Lesen eine neue Zeile beginnt. \1 steht für einen Kasten: Zehn ineinander ergeben trotzdem nur eine neue Zeile
+_BREAKS = dict({name: "\1" for name in "div tr dt dd table".split()}, br="\n", li="\1• ", **{name: "\n\n" for name in "p h1 h2 h3 h4 h5 h6 ul ol blockquote pre hr".split()})
+_CONTROL = re.compile("[\x00-\x08\x0e-\x1f\x7f-\x9f]")
+_LONG_LINK = re.compile(r"(https?://[^\s/<>\"]{1,255}/)[^\s<>\"]{40,}", re.I)
 
 _NOT_BASE64 = bytes(set(range(256)) - set(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/="))
 _SECOND_LEVEL = frozenset("ac co com edu gov ne net or org".split())
@@ -806,8 +810,8 @@ def _strip_comments(source):
             pos, last = start + 4, -1
 
 
-def html_to_text(source):
-    """-> (sichtbarer Text, Tokens über Aufbau und Links)."""
+def html_to_text(source, breaks=None):
+    """-> (sichtbarer Text, Tokens über Aufbau und Links). breaks: Zeilen wie im Mailprogramm, sonst steht alles hintereinander"""
     source = _strip_comments(source)
     tokens, out, hosts, harmless = set(), [], set(), set()
     skip = hidden = None
@@ -837,7 +841,7 @@ def html_to_text(source):
     for chunk, closing, name, attrs in zip(pieces[::4], pieces[1::4], pieces[2::4], pieces[3::4]):
         if chunk and not skip:
             if not hidden:
-                out.append(chunk)
+                out.append(re.sub(r"\s+", " ", chunk) if breaks else chunk)
                 if link_host:
                     link_text.append(chunk)
             elif chunk.strip():
@@ -866,7 +870,7 @@ def html_to_text(source):
                     hidden = None
                 continue
         if not hidden and name not in _INLINE:
-            out.append(" ")
+            out.append(breaks[name] if breaks and name in breaks and not (closing and name == "li") else " ")
             if link_host:
                 link_text.append(" ")
         if closing:
@@ -912,6 +916,24 @@ def _payload(part):
     return b"".join(base64.b64decode(d + b"=" * (-len(d) % 4)) for d in data)
 
 
+def _filename(part):
+    try:
+        return decoded(part.get_filename() or "")
+    except Exception:
+        return ""
+
+
+def _charset(part):
+    try:
+        return str(part.get_param("charset", "") or "").strip("'\" ").lower()
+    except Exception:
+        return ""
+
+
+def _attached(part, kind, filename):
+    return bool(filename and kind not in ("text/plain", "text/html")) or "attachment" in str(part.get("content-disposition", "")).lower()
+
+
 def _twins(parts):
     """Die Textfassungen, zu denen es dieselbe Mail noch einmal als HTML gibt. Die zeigt kein übliches Programm an."""
     found = set()
@@ -935,6 +957,47 @@ def _visible(texts, twins):
     return shown if len(seen) >= 20 and len(unseen - seen) >= max(10, len(unseen) / 2) else texts
 
 
+def link_domains(tokens):
+    """Wohin die Links einer Mail führen, aus ihren Merkmalen"""
+    return sorted({"IP" if t == "url:!ip-address" else base_domain(t[4:]) for t in tokens if t == "url:!ip-address" or t.startswith("url:") and "." in t and not t.startswith(("url:!", "url:tld:"))})
+
+
+def _gap(m):
+    """So viele Zeilen lässt auch ein Mailprogramm frei: eine nach einem Absatz und wo ein Kasten nur aus einem Umbruch besteht"""
+    run = m.group().strip(" ")
+    return "\n\n" if run.count("\n") > 1 or "\n" in run.strip("\1 ") and run[0] == run[-1] == "\1" else "\n"
+
+
+def readable(msg):
+    """-> (Text zum Lesen, Domains hinter den Links, Namen der Anhänge). Was man im Mailprogramm nicht sähe, fehlt auch hier: versteckter Text
+    und die Textfassung einer HTML-Mail. Bilder und Links werden dafür nicht angefasst."""
+    parts = list(msg.walk())
+    twins, shown, spare, found, files = _twins(parts), [], [], set(), []
+    for part in parts:
+        kind, filename = part.get_content_type().split()[0], _filename(part)
+        if part.is_multipart():
+            continue
+        if _attached(part, kind, filename):
+            files.append(filename or kind)
+        if _attached(part, kind, filename) or kind not in ("text/plain", "text/html"):
+            continue
+        try:
+            text = _CONTROL.sub(" ", _decode_bytes(_payload(part), _charset(part).replace("\0", "")))
+        except Exception:
+            continue
+        if kind == "text/html":
+            text, tokens = html_to_text(text, _BREAKS)
+            found |= tokens
+        else:
+            for url in _URL.finditer(text):
+                found.update(_url_tokens(url.group(1)))
+        (spare if id(part) in twins else shown).append(text)
+    text = "\n\n".join(shown if re.search(r"[^\s\1]", _INVISIBLE.sub("", "".join(shown))) else spare)
+    text = _LONG_LINK.sub(r"\1…", _INVISIBLE.sub("", text))
+    text = re.sub("[ \n\1]*[\n\1][ \n\1]*", _gap, re.sub(r"[^\S\n]+", " ", text))
+    return _storable(_CONTROL.sub(" ", text).strip()), link_domains(found), files
+
+
 def _body_tokens(msg):
     """-> (Merkmale, Text, HTML-Quelltext)"""
     add, texts, sources = set(), [], []
@@ -945,11 +1008,8 @@ def _body_tokens(msg):
         kind = part.get_content_type().split()[0]
         if part.is_multipart():
             continue
-        try:
-            filename = decoded(part.get_filename() or "")
-        except Exception:
-            filename = ""
-        if (filename and kind not in ("text/plain", "text/html")) or "attachment" in str(part.get("content-disposition", "")).lower():
+        filename = _filename(part)
+        if _attached(part, kind, filename):
             pieces = filename.lower().rsplit(".", 2)
             add.add("att:" + (pieces[-1][:10] if len(pieces) > 1 else "none"))
             if len(pieces) == 3 and 2 <= len(pieces[1]) <= 4 and pieces[1].isalpha():
@@ -963,10 +1023,7 @@ def _body_tokens(msg):
             data = _payload(part)
         except Exception:
             continue
-        try:
-            charset = str(part.get_param("charset", "") or "").strip("'\" ").lower()
-        except Exception:
-            charset = ""
+        charset = _charset(part)
         if charset not in ("", "utf-8", "us-ascii", "iso-8859-1", "iso-8859-15", "windows-1252"):
             add.add("charset:" + charset[:20])
         text = _decode_bytes(data, charset if "\0" not in charset else "")

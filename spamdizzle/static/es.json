@@ -501,7 +501,7 @@
 "Dann muss der Chor weg, sonst erfahren wir nie, ob der Knopf hält.": "Pues fuera el coro, o nunca sabremos si el botón aguanta.",
 "Dann räumen wir weiter auf. Lad nach: Bei der Klopskanone kommt oben rein, was unten ankommen soll.": "Pues seguimos recogiendo. Recarga: en el cañón de albóndigas se mete por arriba lo que tiene que llegar abajo.",
 "Dann schaut Dieter weg, und du siehst von diesem Postfach nur Zahlen. Absender und Betreff erwünschter Mails kommen in kein Protokoll, vorhandene werden dort gelöscht.": "Entonces Dieter mira para otro lado y tú solo ves cifras de este buzón. El remitente y el asunto de los correos deseados no van a ningún registro, y los que ya había allí se borran.",
-"Dann siehst du, von wem neue Mails in {0} kommen und worum es geht.": "Entonces verás quién envía los correos nuevos a {0} y de qué tratan.",
+"Dann siehst du, von wem neue Mails in {0} kommen und worum es geht, und kannst sie lesen.": "Entonces verás quién envía los correos nuevos a {0} y de qué tratan, y podrás leerlos.",
 "Dann wird das Tagesgericht kalt. Bestellen kannst du es heute noch einmal.": "El plato del día se enfriará. Hoy puedes volver a pedirlo.",
 "Dann wird es bunt, mit Maskottchen, Sprüchen und Medaillen. Am Filtern ändert sich nichts. Das gilt für alle Zugänge auf dieser Maschine.": "Todo se vuelve colorido, con mascota, bromas y medallas. El filtrado no cambia. Vale para todos los accesos de este equipo.",
 "Dann wirkt jeder Zauber normal stark, nie schwach und nie stark.": "Así cada hechizo tiene fuerza normal, nunca débil ni potente.",
@@ -3763,7 +3763,20 @@
 "Was der Filter gelernt hat": "Lo que ha aprendido el filtro",
 "Buchstabensuppe": "Sopa de letras",
 "Wird geladen …": "Cargando …",
-"Das ließ sich gerade nicht laden. Gleich kommt von selbst der nächste Versuch.": "No se ha podido cargar ahora mismo. El siguiente intento viene solo."
+"Das ließ sich gerade nicht laden. Gleich kommt von selbst der nächste Versuch.": "No se ha podido cargar ahora mismo. El siguiente intento viene solo.",
+"Text der Mail": "Texto del correo",
+"Wird aus dem Postfach geholt …": "Trayéndolo del buzón …",
+"Weiter liest der Filter nicht. Die ganze Mail zeigt dein Mailprogramm.": "El filtro no lee más. El correo completo está en tu programa de correo.",
+"Mehr anzeigen": "Mostrar más",
+"Weniger anzeigen": "Mostrar menos",
+"In dieser Mail steht kein Text, höchstens Bilder oder Anhänge.": "Este correo no contiene texto, como mucho imágenes o adjuntos.",
+"Die Mail liegt nicht mehr dort, wo der Filter nachsehen kann. Diese Wörter hat er sich aus ihr gemerkt:": "El correo ya no está donde el filtro puede mirar. Estas son las palabras que recuerda de él:",
+"Die Mail liegt nicht mehr dort, wo der Filter nachsehen kann. Ihr Text lässt sich deshalb nicht zeigen.": "El correo ya no está donde el filtro puede mirar, por eso no se puede mostrar su texto.",
+"Anhänge: {0}": "Adjuntos: {0}",
+"Links führen zu: {0}": "Los enlaces llevan a: {0}",
+"{0} und {1} weiteren": "{0} y {1} más",
+"Gelernt als Spam. Dem Inhalt nach sieht sie eher erwünscht aus.": "Aprendido como spam. Por su contenido parece más bien deseado.",
+"Gelernt als erwünscht. Dem Inhalt nach sieht sie eher nach Spam aus.": "Aprendido como deseado. Por su contenido parece más bien spam."
 },
 "server": {
 "%d Postfächer sind nicht erreichbar": "%d buzones no están accesibles",
@@ -4077,7 +4090,10 @@
 "ähnelt gelerntem Spam": "se parece a spam aprendido",
 "ähnelt gelernten erwünschten Mails": "se parece a correos deseados aprendidos",
 "„%s“": "«%s»",
-"„%s“ ist keine Adresse oder Domain.": "«%s» no es una dirección ni un dominio."
+"„%s“ ist keine Adresse oder Domain.": "«%s» no es una dirección ni un dominio.",
+"Von dieser Mail stehen Absender und Betreff nicht im Protokoll. Deshalb zeigt der Filter auch ihren Text nicht.": "El remitente y el asunto de este correo no están en el registro. Por eso el filtro tampoco muestra su texto.",
+"Der Text ließ sich gerade nicht holen, dein Postfach ist nicht erreichbar.": "No se ha podido traer el texto ahora, tu buzón no está accesible.",
+"Der Text ließ sich gerade nicht holen. %s": "No se ha podido traer el texto ahora. %s"
 },
 "terminal": {
 "           %d Spam, %d erwünscht aus dem Import": "           %d de spam, %d deseados de la importación",
@@ -4290,6 +4306,7 @@
 "zurückgeholt": "recuperado",
 "zurückgelegt": "devuelto",
 "zusätzlich in diese Datei protokollieren (rotiert bei 1 MB)": "registrar también en este archivo (rota al llegar a 1 MB)",
-"Übernommen: %d Spam, %d erwünscht, %d Kontakte": "Incorporado: %d de spam, %d deseados, %d contactos"
+"Übernommen: %d Spam, %d erwünscht, %d Kontakte": "Incorporado: %d de spam, %d deseados, %d contactos",
+"Weboberfläche: [%s] Text einer Mail nicht geholt: %s": "Interfaz web: [%s] texto de un correo no obtenido: %s"
 }
 }

@@ -501,7 +501,7 @@
 "Dann muss der Chor weg, sonst erfahren wir nie, ob der Knopf hält.": "Then the choir has to go, or we’ll never know if the button holds.",
 "Dann räumen wir weiter auf. Lad nach: Bei der Klopskanone kommt oben rein, was unten ankommen soll.": "Then we’ll keep tidying. Reload: with the Meatball Cannon, whatever should arrive at the bottom goes in at the top.",
 "Dann schaut Dieter weg, und du siehst von diesem Postfach nur Zahlen. Absender und Betreff erwünschter Mails kommen in kein Protokoll, vorhandene werden dort gelöscht.": "Dieter then looks away, and you only see numbers for this mailbox. Senders and subjects of wanted emails are not logged, and any already in the log are deleted.",
-"Dann siehst du, von wem neue Mails in {0} kommen und worum es geht.": "You will then see who sends new emails to {0} and what they are about.",
+"Dann siehst du, von wem neue Mails in {0} kommen und worum es geht, und kannst sie lesen.": "You will then see who sends new emails to {0} and what they are about, and you can read them.",
 "Dann wird das Tagesgericht kalt. Bestellen kannst du es heute noch einmal.": "The dish of the day will go cold. You can order it again today.",
 "Dann wird es bunt, mit Maskottchen, Sprüchen und Medaillen. Am Filtern ändert sich nichts. Das gilt für alle Zugänge auf dieser Maschine.": "Things will get colourful, with a mascot, jokes and medals. The filtering stays the same. This applies to every login on this machine.",
 "Dann wirkt jeder Zauber normal stark, nie schwach und nie stark.": "Every spell then has normal strength, never weak and never strong.",
@@ -3763,7 +3763,20 @@
 "Was der Filter gelernt hat": "What the filter has learned",
 "Buchstabensuppe": "Alphabet soup",
 "Wird geladen …": "Loading …",
-"Das ließ sich gerade nicht laden. Gleich kommt von selbst der nächste Versuch.": "This could not be loaded just now. The next attempt follows by itself."
+"Das ließ sich gerade nicht laden. Gleich kommt von selbst der nächste Versuch.": "This could not be loaded just now. The next attempt follows by itself.",
+"Text der Mail": "Text of the email",
+"Wird aus dem Postfach geholt …": "Fetching it from the mailbox …",
+"Weiter liest der Filter nicht. Die ganze Mail zeigt dein Mailprogramm.": "The filter reads no further. Your mail program shows the whole email.",
+"Mehr anzeigen": "Show more",
+"Weniger anzeigen": "Show less",
+"In dieser Mail steht kein Text, höchstens Bilder oder Anhänge.": "This email contains no text, at most pictures or attachments.",
+"Die Mail liegt nicht mehr dort, wo der Filter nachsehen kann. Diese Wörter hat er sich aus ihr gemerkt:": "The email is no longer anywhere the filter can look. These are the words it remembers from it:",
+"Die Mail liegt nicht mehr dort, wo der Filter nachsehen kann. Ihr Text lässt sich deshalb nicht zeigen.": "The email is no longer anywhere the filter can look, so its text cannot be shown.",
+"Anhänge: {0}": "Attachments: {0}",
+"Links führen zu: {0}": "Links lead to: {0}",
+"{0} und {1} weiteren": "{0} and {1} more",
+"Gelernt als Spam. Dem Inhalt nach sieht sie eher erwünscht aus.": "Learned as spam. Going by its content it looks more like a wanted email.",
+"Gelernt als erwünscht. Dem Inhalt nach sieht sie eher nach Spam aus.": "Learned as wanted. Going by its content it looks more like spam."
 },
 "server": {
 "%d Postfächer sind nicht erreichbar": "%d mailboxes cannot be reached",
@@ -4077,7 +4090,10 @@
 "ähnelt gelerntem Spam": "resembles spam already learned",
 "ähnelt gelernten erwünschten Mails": "resembles wanted mail already learned",
 "„%s“": "“%s”",
-"„%s“ ist keine Adresse oder Domain.": "“%s” is not an address or domain."
+"„%s“ ist keine Adresse oder Domain.": "“%s” is not an address or domain.",
+"Von dieser Mail stehen Absender und Betreff nicht im Protokoll. Deshalb zeigt der Filter auch ihren Text nicht.": "The sender and subject of this email are not in the log. That is why the filter does not show its text either.",
+"Der Text ließ sich gerade nicht holen, dein Postfach ist nicht erreichbar.": "The text could not be fetched just now, your mailbox cannot be reached.",
+"Der Text ließ sich gerade nicht holen. %s": "The text could not be fetched just now. %s"
 },
 "terminal": {
 "           %d Spam, %d erwünscht aus dem Import": "           %d spam, %d wanted from the import",
@@ -4290,6 +4306,7 @@
 "zurückgeholt": "taken back",
 "zurückgelegt": "put back",
 "zusätzlich in diese Datei protokollieren (rotiert bei 1 MB)": "also log to this file (rotates at 1 MB)",
-"Übernommen: %d Spam, %d erwünscht, %d Kontakte": "Carried over: %d spam, %d wanted, %d contacts"
+"Übernommen: %d Spam, %d erwünscht, %d Kontakte": "Carried over: %d spam, %d wanted, %d contacts",
+"Weboberfläche: [%s] Text einer Mail nicht geholt: %s": "Web interface: [%s] text of an email not fetched: %s"
 }
 }

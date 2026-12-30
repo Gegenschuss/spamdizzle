@@ -222,7 +222,8 @@ names it when starting, and you have to take it out of the configuration.
 
 - **Overview:** every email of the last 30 days as a dot between wanted (blue), unsure (yellow) and spam (red), plus mail per
   day, the state of the mailboxes and where the spam comes from.
-- **Emails:** list and search, with the reasons in words. “Spam” and “Wanted” move the email in the mailbox, and both machines
+- **Emails:** list and search, with the reasons in words and the text of the email, shortened at first and in full if you like. It
+  comes straight from the mailbox and is not stored, and the filter loads no pictures. “Spam” and “Wanted” move the email in the mailbox, and both machines
   learn from it. The arrow keys, `S` and `W` make it faster. If a learned email does not fit its kind, the filter asks about
   it under “Doubts”. That is how you find what your provider or an earlier filter sorted wrongly.
   “Check an email” judges a single email you drop in, without keeping it.
@@ -259,8 +260,8 @@ unencrypted. For an encrypted connection use Tailscale or the reverse proxy, bot
 
 On a phone you can add it to the home screen; it then opens like an app. Android requires an encrypted connection (HTTPS) for that.
 
-Do not make it reachable from the internet: anyone with the password can see the senders and subjects of your mail. For other
-people's mailboxes this can be restricted, see [below](#mailboxes-of-family-and-colleagues).
+Do not make it reachable from the internet: anyone with the password can see the senders and subjects of your mail and
+read it. For other people's mailboxes this can be restricted, see [below](#mailboxes-of-family-and-colleagues).
 
 Too serious? The settings also offer a silly version with spammy games. [Try the games](https://gegenschuss.github.io/spamdizzle/game/).
 

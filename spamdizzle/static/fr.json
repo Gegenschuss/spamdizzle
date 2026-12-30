@@ -501,7 +501,7 @@
 "Dann muss der Chor weg, sonst erfahren wir nie, ob der Knopf hält.": "Alors le chœur doit partir, sinon on ne saura jamais si le bouton tient.",
 "Dann räumen wir weiter auf. Lad nach: Bei der Klopskanone kommt oben rein, was unten ankommen soll.": "Alors on continue à ranger. Recharge : dans le canon à boulettes, on met en haut ce qui doit arriver en bas.",
 "Dann schaut Dieter weg, und du siehst von diesem Postfach nur Zahlen. Absender und Betreff erwünschter Mails kommen in kein Protokoll, vorhandene werden dort gelöscht.": "Dieter regarde alors ailleurs, et tu ne vois que des chiffres pour cette boîte mail. L’expéditeur et l’objet des mails légitimes ne vont dans aucun journal, ceux déjà présents y sont effacés.",
-"Dann siehst du, von wem neue Mails in {0} kommen und worum es geht.": "Tu verras alors de qui viennent les nouveaux mails dans {0} et de quoi ils parlent.",
+"Dann siehst du, von wem neue Mails in {0} kommen und worum es geht, und kannst sie lesen.": "Tu verras alors de qui viennent les nouveaux mails dans {0} et de quoi ils parlent, et tu pourras les lire.",
 "Dann wird das Tagesgericht kalt. Bestellen kannst du es heute noch einmal.": "Le plat du jour va refroidir. Tu peux le recommander aujourd’hui.",
 "Dann wird es bunt, mit Maskottchen, Sprüchen und Medaillen. Am Filtern ändert sich nichts. Das gilt für alle Zugänge auf dieser Maschine.": "Tout devient coloré, avec mascotte, blagues et médailles. Le filtrage ne change pas. Cela vaut pour tous les accès de cette machine.",
 "Dann wirkt jeder Zauber normal stark, nie schwach und nie stark.": "Chaque sort a alors une force normale, jamais faible, jamais puissante.",
@@ -3763,7 +3763,20 @@
 "Was der Filter gelernt hat": "Ce que le filtre a appris",
 "Buchstabensuppe": "Soupe à l’alphabet",
 "Wird geladen …": "Chargement …",
-"Das ließ sich gerade nicht laden. Gleich kommt von selbst der nächste Versuch.": "Impossible de charger cela pour l’instant. Le prochain essai se fera tout seul."
+"Das ließ sich gerade nicht laden. Gleich kommt von selbst der nächste Versuch.": "Impossible de charger cela pour l’instant. Le prochain essai se fera tout seul.",
+"Text der Mail": "Texte du mail",
+"Wird aus dem Postfach geholt …": "Récupération dans la boîte …",
+"Weiter liest der Filter nicht. Die ganze Mail zeigt dein Mailprogramm.": "Le filtre ne lit pas plus loin. Ton logiciel de messagerie affiche le mail entier.",
+"Mehr anzeigen": "Afficher plus",
+"Weniger anzeigen": "Afficher moins",
+"In dieser Mail steht kein Text, höchstens Bilder oder Anhänge.": "Ce mail ne contient pas de texte, tout au plus des images ou des pièces jointes.",
+"Die Mail liegt nicht mehr dort, wo der Filter nachsehen kann. Diese Wörter hat er sich aus ihr gemerkt:": "Le mail n’est plus là où le filtre peut regarder. Voici les mots qu’il en a retenus :",
+"Die Mail liegt nicht mehr dort, wo der Filter nachsehen kann. Ihr Text lässt sich deshalb nicht zeigen.": "Le mail n’est plus là où le filtre peut regarder, son texte ne peut donc pas être affiché.",
+"Anhänge: {0}": "Pièces jointes : {0}",
+"Links führen zu: {0}": "Les liens mènent à : {0}",
+"{0} und {1} weiteren": "{0} et {1} autres",
+"Gelernt als Spam. Dem Inhalt nach sieht sie eher erwünscht aus.": "Appris comme spam. D’après son contenu, il a plutôt l’air légitime.",
+"Gelernt als erwünscht. Dem Inhalt nach sieht sie eher nach Spam aus.": "Appris comme légitime. D’après son contenu, il a plutôt l’air d’un spam."
 },
 "server": {
 "%d Postfächer sind nicht erreichbar": "%d boîtes mail sont injoignables",
@@ -4077,7 +4090,10 @@
 "ähnelt gelerntem Spam": "ressemble à du spam appris",
 "ähnelt gelernten erwünschten Mails": "ressemble à des mails légitimes appris",
 "„%s“": "« %s »",
-"„%s“ ist keine Adresse oder Domain.": "« %s » n’est ni une adresse ni un domaine."
+"„%s“ ist keine Adresse oder Domain.": "« %s » n’est ni une adresse ni un domaine.",
+"Von dieser Mail stehen Absender und Betreff nicht im Protokoll. Deshalb zeigt der Filter auch ihren Text nicht.": "L’expéditeur et l’objet de ce mail ne figurent pas dans le journal. C’est pourquoi le filtre n’affiche pas non plus son texte.",
+"Der Text ließ sich gerade nicht holen, dein Postfach ist nicht erreichbar.": "Impossible de récupérer le texte pour l’instant, ta boîte est injoignable.",
+"Der Text ließ sich gerade nicht holen. %s": "Impossible de récupérer le texte pour l’instant. %s"
 },
 "terminal": {
 "           %d Spam, %d erwünscht aus dem Import": "           %d spams, %d légitimes issus de l’import",
@@ -4290,6 +4306,7 @@
 "zurückgeholt": "récupéré",
 "zurückgelegt": "remis en place",
 "zusätzlich in diese Datei protokollieren (rotiert bei 1 MB)": "journaliser aussi dans ce fichier (rotation à 1 Mo)",
-"Übernommen: %d Spam, %d erwünscht, %d Kontakte": "Repris : %d spams, %d légitimes, %d contacts"
+"Übernommen: %d Spam, %d erwünscht, %d Kontakte": "Repris : %d spams, %d légitimes, %d contacts",
+"Weboberfläche: [%s] Text einer Mail nicht geholt: %s": "Interface web : [%s] texte d’un mail non récupéré : %s"
 }
 }

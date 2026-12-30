@@ -1082,14 +1082,31 @@ class Filter:
             return "there"
         return "moved" if [place for place in [box.move(uid, target) for uid in uids] if place] else "gone"
 
-    def locate(self, box, key, received):
-        """UIDs dieser Zustellung im offenen Ordner"""
-        day = datetime.datetime(*(imaplib.Internaldate2tuple(b'INTERNALDATE "%s"' % received.encode("ascii"))
-                                  or time.localtime())[:3])
-        near = box.search("UNDELETED", "SINCE", imap_day(day - datetime.timedelta(days=2)),
-                          "BEFORE", imap_day(day + datetime.timedelta(days=3)))
+    def look_up(self, box, key, received="", sender=""):
+        """Holt eine Mail zum Lesen. An ihr ändert sich dabei nichts, auch nicht, ob sie als gelesen gilt. -> ihr Rohtext, leer, wenn sie
+        nirgends mehr liegt. received und sender, soweit bekannt: Damit muss der Server nicht den ganzen Ordner durchgehen"""
+        near = [self.account.inbox, self.spam_folder, self.maybe_folder, self.news_folder]
+        ways = [lambda: self.locate(box, key, received)] if received else []
+        if re.fullmatch(r"[^\s\"\\\x7f-\U0010ffff]+@[^\s\"\\\x7f-\U0010ffff]+", sender):
+            ways.insert(0, lambda: self.locate(box, key, received, sender))
+        for way, places in zip(ways, (near + self.ham_folders + [self.archive], near)):
+            for folder in dict.fromkeys(filter(None, places)):
+                box.select(folder)
+                for message in box.fetch(way()[:1], WHOLE, tokenizer.MAX_BYTES):
+                    return message.raw
+        return b""
+
+    def locate(self, box, key, received, sender=""):
+        """UIDs dieser Zustellung im offenen Ordner. Mit sender genügt jede Kopie, auch eine später einsortierte"""
+        if sender:
+            near = box.search("UNDELETED", "FROM", '"%s"' % sender)[-2000:]
+        else:
+            day = datetime.datetime(*(imaplib.Internaldate2tuple(b'INTERNALDATE "%s"' % received.encode("ascii"))
+                                      or time.localtime())[:3])
+            near = box.search("UNDELETED", "SINCE", imap_day(day - datetime.timedelta(days=2)),
+                              "BEFORE", imap_day(day + datetime.timedelta(days=3)))
         return [m.uid for i in range(0, len(near), 500) for m in box.fetch(near[i:i + 500], KEY_FIELDS)
-                if m.received == received and tokenizer.message_key(tokenizer.parse(m.raw)) == key]
+                if (sender or m.received == received) and tokenizer.message_key(tokenizer.parse(m.raw)) == key]
 
 
 def auth_advice(names, configured):
