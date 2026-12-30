@@ -2,7 +2,7 @@
 
 Deutsch zuerst, English below.
 
-## Noch nicht veröffentlicht / Unreleased
+## 1.3.0 (2026-12-30)
 
 - **Übersicht:** Ganz unten zeigt ein Bild, was der Filter gelernt hat: jedes Wort eine Blase, links aus erwünschten Mails, rechts aus Spam.
   Wörter aus Postfächern, die jemand anderem gehören, kommen darin nicht vor.
