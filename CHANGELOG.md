@@ -2,7 +2,7 @@
 
 Deutsch zuerst, English below.
 
-## Noch nicht veröffentlicht / Unreleased
+## 1.3.1 (2026-12-30)
 
 - **Text der Mail:** Neben jeder Entscheidung steht jetzt der Text der Mail, erst gekürzt und mit „Mehr anzeigen“ ganz, dazu, wohin die Links
   führen und wie die Anhänge heißen. Er kommt beim Öffnen frisch aus dem Postfach, die Mail bleibt dabei ungelesen, und gespeichert wird er nicht.
