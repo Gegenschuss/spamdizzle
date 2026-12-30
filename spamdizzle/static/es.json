@@ -3761,7 +3761,9 @@
 "Das schmeckt Dieter aus der gelernten Post heraus. Jede Blase ist ein Wort: links aus erwünschten Mails, rechts aus Spam, dazwischen aus beiden. Je größer, desto häufiger.": "A esto le sabe a Dieter el correo aprendido. Cada burbuja es una palabra: a la izquierda, de correos deseados; a la derecha, de spam; en medio, de ambos. Cuanto más grande, más frecuente.",
 "Jede Blase ist ein Wort: links aus erwünschten Mails, rechts aus Spam, dazwischen aus beiden. Je größer, desto häufiger.": "Cada burbuja es una palabra: a la izquierda, de correos deseados; a la derecha, de spam; en medio, de ambos. Cuanto más grande, más frecuente.",
 "Was der Filter gelernt hat": "Lo que ha aprendido el filtro",
-"Buchstabensuppe": "Sopa de letras"
+"Buchstabensuppe": "Sopa de letras",
+"Wird geladen …": "Cargando …",
+"Das ließ sich gerade nicht laden. Gleich kommt von selbst der nächste Versuch.": "No se ha podido cargar ahora mismo. El siguiente intento viene solo."
 },
 "server": {
 "%d Postfächer sind nicht erreichbar": "%d buzones no están accesibles",

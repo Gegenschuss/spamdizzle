@@ -488,21 +488,27 @@ class Store:
             db.executemany("INSERT INTO doubts VALUES(?,?,?)", found[:MODEL_DOUBTS])
             db.execute("INSERT OR REPLACE INTO meta VALUES('doubts', ?)", ("%d %d" % (time.time(), len(rows)),))
 
-    def doubts(self):
+    def doubts(self, tokens=False):
         """Offene Zweifel, die größten zuerst: [{key, label, layer, doubt, id, sender, subject, ts, places}]. id bis ts aus dem
-        Protokoll, falls dort noch etwas steht; places: {postfach: received oder None}, soweit bekannt"""
-        out = []
-        for key, label, layer, doubt in self._rows(
-                "SELECT d.key, d.label, l.layer, d.doubt FROM doubts d JOIN learned l ON l.key=d.key AND l.label=d.label "
-                "WHERE d.key NOT IN (SELECT key FROM settled) AND NOT EXISTS (SELECT 1 FROM verdicts v WHERE v.key=d.key AND v.fixed IS NOT NULL) "
-                "ORDER BY d.doubt DESC, d.key"):
-            log = self._rows("SELECT id, sender, subject, ts, account, received FROM verdicts WHERE key=? ORDER BY id DESC", (key,))
-            places = {account: None for account, in self._rows("SELECT account FROM wanted WHERE key=?", (key,))}
-            places.update(self._rows("SELECT account, received FROM junked WHERE key=?", (key,)))
-            places.update((row[4], row[5]) for row in log)
-            out.append(dict(zip(("id", "sender", "subject", "ts"), log[0] if log else (None, "", "", None)),
-                            key=key, label=label, layer=layer, doubt=doubt, places=places))
-        return out
+        Protokoll, falls dort noch etwas steht; places: {postfach: received oder None}, soweit bekannt. tokens: auch die Merkmale"""
+        found = self._rows(
+            "SELECT d.key, d.label, l.layer, d.doubt, l.tokens FROM doubts d JOIN learned l ON l.key=d.key AND l.label=d.label "
+            "WHERE d.key NOT IN (SELECT key FROM settled) AND NOT EXISTS (SELECT 1 FROM verdicts v WHERE v.key=d.key AND v.fixed IS NOT NULL) "
+            "ORDER BY d.doubt DESC, d.key")
+        if not found:
+            return []
+        # Alles in einem Zug statt für jede Mail einzeln: Rechnet nebenher das Modell, muss jede Abfrage darauf warten.
+        logs, places = {}, {}
+        for key, account in self._rows("SELECT key, account FROM wanted WHERE key IN (SELECT key FROM doubts)"):
+            places.setdefault(key, {})[account] = None
+        for key, account, received in self._rows("SELECT key, account, received FROM junked WHERE key IN (SELECT key FROM doubts) ORDER BY account, key, received"):
+            places.setdefault(key, {})[account] = received
+        for key, account, received, *log in self._rows(
+                "SELECT key, account, received, id, sender, subject, ts FROM verdicts WHERE key IN (SELECT key FROM doubts) ORDER BY id DESC"):
+            places.setdefault(key, {})[account] = received
+            logs.setdefault(key, log)
+        return [dict(zip(("id", "sender", "subject", "ts"), logs.get(key, (None, "", "", None))), key=key, label=label, layer=layer, doubt=doubt,
+                     places=places.get(key, {}), **({"tokens": _unpack(blob)} if tokens else {})) for key, label, layer, doubt, blob in found]
 
     def learned_tokens(self, key):
         rows = self._rows("SELECT tokens FROM learned WHERE key=?", (key,))

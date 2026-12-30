@@ -7,6 +7,7 @@ const PAGE = 50;
 const known = new Map();   // id -> Mail mit Begründung
 let mails = [];
 let kind = "";
+let shown = "";            // zu welchem Reiter gehört, was gerade dasteht? Bis die Antwort da ist, zum vorigen
 let picked = null;
 let round = 0;             // nur die Antwort auf die letzte Suche zählt
 let stamp = "";
@@ -36,7 +37,7 @@ const EMPTY = {
 /** all: auch eine offene Riechprobe schließen, etwa nach der Anmeldung */
 export function resetMails(all) {
   mails = [];
-  kind = "";
+  kind = shown = "";
   picked = null;
   stamp = "";
   fresh ||= all;
@@ -117,7 +118,27 @@ export function drawDoubts() {
   const count = state.account ? 0 : doubts ? doubts.length : state.overview.doubts;   // Gelerntes gehört zu keinem Postfach
   $("kind-doubt").hidden = !count && kind !== "doubt";
   $("count-doubt").textContent = count ? number.format(count) : "";
-  $("doubt-help").hidden = kind !== "doubt" || !count;
+  $("doubt-help").hidden = kind !== "doubt" || !count || !doubts;
+}
+
+/** Was schon entschieden und nur noch nicht umsortiert ist, wartet auf niemanden mehr. */
+export function drawOpen() {
+  const count = chosen().filter(dot => isOpen(dot) && !deciding.has(dot.id)).length;
+  $("count-open").textContent = count ? number.format(count) : "";
+}
+
+/** Statt der Liste. Bliebe der Satz des vorigen Reiters stehen, hieße es unter „Zweifel“, dass nichts wartet. */
+function blank(text) {
+  $("list").hidden = $("kind-help").hidden = $("more").hidden = $("end").hidden = true;
+  $("empty").hidden = false;
+  $("empty").textContent = text;
+}
+function failed(error) {
+  if (kind !== shown) {
+    blank(t("Das ließ sich gerade nicht laden. Gleich kommt von selbst der nächste Versuch."));
+    stamp = "";   // sonst hielte der nächste Abgleich die Liste für aktuell
+  }
+  complain(error);
 }
 
 $("kinds").addEventListener("click", event => {
@@ -147,6 +168,7 @@ async function load(more, quiet = false) {
   if (quiet && $("list").classList.contains("loading")) return;   // was gerade geholt wird, ist frisch genug
   const mine = ++round, then = now();
   if (!quiet) $("list").classList.add("loading");
+  if (kind !== shown) setTimeout(() => { if (mine === round && kind !== shown && $("list").classList.contains("loading")) blank(t("Wird geladen …")); }, 250);   // meist ist die Antwort schneller
   if (kind === "doubt") return loadDoubts(mine, then);
   doubts = null;
   if (!more && !quiet) $("end").hidden = true;
@@ -158,13 +180,15 @@ async function load(more, quiet = false) {
     stamp = then;
     if (quiet && mails.length > PAGE) return;   // wer weiter unten liest, behält seine Liste
     $("more").hidden = found.length < PAGE;
-    mails = more ? mails.concat(found) : found;
+    const left = kind === "open" ? found.filter(mail => !deciding.has(mail.id)) : found;
+    mails = more ? mails.concat(left) : left;
+    shown = kind;
     $("more").textContent = t("Ältere anzeigen, {0} stehen schon da", number.format(mails.length));
     $("end").hidden = !more || found.length === PAGE;
     drawList();
     remember();
   } catch (error) {
-    complain(error);
+    if (mine === round) failed(error);
   } finally {
     if (mine === round) $("list").classList.remove("loading");
   }
@@ -176,10 +200,11 @@ async function loadDoubts(mine, then) {
     if (mine !== round) return;
     stamp = then;
     doubts = found;
+    shown = kind;
     $("more").hidden = $("end").hidden = true;
     drawDoubtList();
   } catch (error) {
-    complain(error);
+    if (mine === round) failed(error);
   } finally {
     if (mine === round) $("list").classList.remove("loading");
   }
@@ -267,6 +292,7 @@ export function mailRow(mail, { dated = false, buttons = false } = {}) {
 }
 
 function drawList() {
+  if (kind !== shown) return;   // die Liste ist noch unterwegs
   if (kind === "doubt") return doubts && drawDoubtList();
   const sparse = kind === "open" || kind === "wrong";
   const rows = [];
@@ -318,6 +344,7 @@ function decide(mail, spam, byKey = false) {
   };
   set(wanted);
   deciding.set(mail.id, wanted);
+  drawOpen();
   commit();
   const taken = byKey ? new Promise(done => { const timer = setTimeout(done, 4500); commit = (back = false) => { clearTimeout(timer); done(back); }; }) : false;
   toast(serious ? t("Wird umsortiert …") : spam ? t("Happs …") : t("Wird ausgespuckt …"), false, byKey ? { label: t("Rückgängig"), run: () => commit(true) } : null);

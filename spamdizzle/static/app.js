@@ -1,8 +1,8 @@
 // Anmeldung, Bereiche und der regelmäßige Abgleich mit dem Filter
 
-import { $, api, ask, busy, called, chosen, clock, complain, el, isOpen, isWrong, longDay, moved, number, playful, serious, squeezed, state, t, toast, tone } from "./core.js";
+import { $, api, ask, busy, called, chosen, clock, complain, el, isWrong, longDay, moved, number, playful, serious, squeezed, state, t, toast, tone } from "./core.js";
 import { drawOverview, drawSieve } from "./overview.js";
-import { drawDoubts, drawMails, resetMails } from "./mails.js";
+import { drawDoubts, drawMails, drawOpen, resetMails } from "./mails.js";
 import { drawMailboxes, openMailboxes, resetMailboxes } from "./mailboxes.js";
 import { openSettings, undress } from "./settings.js";
 import { chomp, dress, hop, placeDieter, refuse, say, surface } from "./dieter.js";
@@ -176,7 +176,7 @@ function drawBar() {
   }
   document.documentElement.classList.toggle("guest", Boolean(state.overview.who));
   const count = (id, test) => { const n = chosen().filter(test).length; $(id).textContent = n ? number.format(n) : ""; };
-  count("count-open", isOpen);
+  drawOpen();
   count("count-wrong", dot => isWrong(dot) && !dot.hidden);
   drawDoubts();
 }

@@ -7,11 +7,17 @@ Deutsch zuerst, English below.
 - **Übersicht:** Ganz unten zeigt ein Bild, was der Filter gelernt hat: jedes Wort eine Blase, links aus erwünschten Mails, rechts aus Spam.
   Wörter aus Postfächern, die jemand anderem gehören, kommen darin nicht vor.
 - **Auf dem Handy:** Auf dem Startbildschirm und im Browser-Tab hat der Filter jetzt dasselbe Symbol wie auf der Synology.
+- **Zweifel:** Ließ die Liste auf sich warten, stand unter „Zweifel“ noch der Satz des vorigen Reiters, es warte keine Mail. Jetzt steht dort,
+  dass sie geladen wird, und nach einem Fehler folgt von selbst der nächste Versuch. Sie kommt auch schneller, während der Filter lernt.
+- **Mails:** Was schon entschieden ist und nur noch umsortiert wird, zählt nicht mehr als unsicher.
 - **Demo:** Filter und Spiel lassen sich auf iPhone, iPad und Android als App installieren, dazu gibt es ein Impressum.
 
 - **Overview:** at the very bottom a picture shows what the filter has learned: each word a bubble, from wanted emails on the left, from spam
   on the right. Words from mailboxes that belong to someone else do not appear in it.
 - **On your phone:** on the home screen and in the browser tab the filter now has the same icon as on the Synology.
+- **Doubts:** while the list was still on its way, “Doubts” kept the sentence of the previous tab, saying that no email was waiting. Now it says
+  that it is loading, and after an error the next attempt follows by itself. It also arrives faster while the filter is learning.
+- **Emails:** what you have already decided and is only being moved no longer counts as unsure.
 - **Demo:** the filter and the games can be installed as apps on iPhone, iPad and Android, and there is a legal notice.
 
 ## 1.2.2 (2026-12-29)

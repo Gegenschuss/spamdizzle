@@ -3761,7 +3761,9 @@
 "Das schmeckt Dieter aus der gelernten Post heraus. Jede Blase ist ein Wort: links aus erwünschten Mails, rechts aus Spam, dazwischen aus beiden. Je größer, desto häufiger.": "Selon Dieter, voilà le goût du courrier appris. Chaque bulle est un mot : à gauche ceux des mails légitimes, à droite ceux du spam, au milieu ceux des deux. Plus elle est grosse, plus il est fréquent.",
 "Jede Blase ist ein Wort: links aus erwünschten Mails, rechts aus Spam, dazwischen aus beiden. Je größer, desto häufiger.": "Chaque bulle est un mot : à gauche ceux des mails légitimes, à droite ceux du spam, au milieu ceux des deux. Plus elle est grosse, plus il est fréquent.",
 "Was der Filter gelernt hat": "Ce que le filtre a appris",
-"Buchstabensuppe": "Soupe à l’alphabet"
+"Buchstabensuppe": "Soupe à l’alphabet",
+"Wird geladen …": "Chargement …",
+"Das ließ sich gerade nicht laden. Gleich kommt von selbst der nächste Versuch.": "Impossible de charger cela pour l’instant. Le prochain essai se fera tout seul."
 },
 "server": {
 "%d Postfächer sind nicht erreichbar": "%d boîtes mail sont injoignables",

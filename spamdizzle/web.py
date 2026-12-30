@@ -488,15 +488,15 @@ class Site:
 
     # --- Zweifel an Gelerntem ---
 
-    def _doubts(self):
+    def _doubts(self, tokens=False):
         """Ohne Mails, die zu einem Postfach von jemand anderem gehören oder gehören könnten"""
         hidden = set(self._hidden(""))
-        return [d for d in self.store.doubts() if not hidden & set(d["places"]) and (d["places"] or d["layer"] == CORPUS or not hidden)]
+        return [d for d in self.store.doubts(tokens) if not hidden & set(d["places"]) and (d["places"] or d["layer"] == CORPUS or not hidden)]
 
     def doubts(self):
         out = []
-        for doubt in self._doubts():
-            sender, subject = _remembered(self.store.learned_tokens(doubt["key"]))
+        for doubt in self._doubts(tokens=True):
+            sender, subject = _remembered(doubt["tokens"])
             out.append({"key": doubt["key"], "label": doubt["label"], "sender": doubt["sender"] or sender,
                         "subject": doubt["subject"] or subject, "ts": doubt["ts"]})
         return out

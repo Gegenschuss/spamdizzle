@@ -3761,7 +3761,9 @@
 "Das schmeckt Dieter aus der gelernten Post heraus. Jede Blase ist ein Wort: links aus erwünschten Mails, rechts aus Spam, dazwischen aus beiden. Je größer, desto häufiger.": "Segundo Dieter, é esse o gosto dos e-mails aprendidos. Cada bolha é uma palavra: à esquerda, de e-mails desejados; à direita, de spam; no meio, de ambos. Quanto maior, mais frequente.",
 "Jede Blase ist ein Wort: links aus erwünschten Mails, rechts aus Spam, dazwischen aus beiden. Je größer, desto häufiger.": "Cada bolha é uma palavra: à esquerda, de e-mails desejados; à direita, de spam; no meio, de ambos. Quanto maior, mais frequente.",
 "Was der Filter gelernt hat": "O que o filtro aprendeu",
-"Buchstabensuppe": "Sopa de letrinhas"
+"Buchstabensuppe": "Sopa de letrinhas",
+"Wird geladen …": "A carregar …",
+"Das ließ sich gerade nicht laden. Gleich kommt von selbst der nächste Versuch.": "Não foi possível carregar agora. A próxima tentativa acontece sozinha."
 },
 "server": {
 "%d Postfächer sind nicht erreichbar": "%d contas estão inacessíveis",

@@ -822,6 +822,26 @@ class ModelTest(TempCase):
             self.assertTrue(store.renew_model())
         self.assertEqual(store.doubts(), [])      # einmal bestätigt, nie wieder gefragt
 
+    def test_doubts_know_where_the_mail_lies_and_ask_only_once(self):
+        """Jede Abfrage wartet, solange nebenher das Modell gerechnet wird. Es dürfen nicht mehr werden, nur weil es mehr Zweifel gibt."""
+        store = self.store()
+        with store.transaction() as db:
+            for n in range(30):
+                db.execute("INSERT INTO learned VALUES(?,'spam',?,?)", ("k%02d" % n, LIVE, zlib.compress(json.dumps(["wort%d" % n]).encode())))
+                db.execute("INSERT INTO doubts VALUES(?,'spam',?)", ("k%02d" % n, .99 - n / 1000))
+            db.executemany("INSERT INTO wanted VALUES(?,?)", [("a", "k00"), ("b", "k00"), ("a", "k01"), ("a", "fremd")])
+            db.executemany("INSERT INTO junked VALUES(?,?,?,1,?,0,0)", [("b", "k00", "gestern", 1), ("c", "k02", "heute", 2)])
+            db.executemany("INSERT INTO verdicts(ts,account,sender,subject,label,key,received) VALUES(?,?,?,?,'spam',?,?)",
+                           [(1, "a", "alt@y.example", "Alt", "k01", "früh"), (2, "b", "neu@y.example", "Neu", "k01", "spät")])
+        asked, real = [], Store._rows
+        with mock.patch.object(Store, "_rows", lambda self, sql, args=(): asked.append(sql) or real(self, sql, args)):
+            found = store.doubts(tokens=True)
+        self.assertLessEqual(len(asked), 4)
+        self.assertEqual([d["key"] for d in found], ["k%02d" % n for n in range(30)])
+        self.assertEqual([d["places"] for d in found[:4]], [{"a": None, "b": "gestern"}, {"a": "früh", "b": "spät"}, {"c": "heute"}, {}])
+        self.assertEqual([(d["id"] is None, d["sender"], d["subject"], d["ts"]) for d in found[:2]], [(True, "", "", None), (False, "neu@y.example", "Neu", 2)])
+        self.assertEqual((found[7]["tokens"], "tokens" in store.doubts()[7]), (["wort7"], False))
+
     def test_answers_outlast_a_new_import_and_an_update(self):
         s = self.store()
         s.learn_all([("a", {"x"}, "spam"), ("b", {"y"}, "spam")], CORPUS)

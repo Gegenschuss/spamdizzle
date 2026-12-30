@@ -3761,7 +3761,9 @@
 "Das schmeckt Dieter aus der gelernten Post heraus. Jede Blase ist ein Wort: links aus erwünschten Mails, rechts aus Spam, dazwischen aus beiden. Je größer, desto häufiger.": "This is what Dieter tastes in the mail it has learned from. Each bubble is a word: from wanted emails on the left, from spam on the right, from both in between. The bigger, the more frequent.",
 "Jede Blase ist ein Wort: links aus erwünschten Mails, rechts aus Spam, dazwischen aus beiden. Je größer, desto häufiger.": "Each bubble is a word: from wanted emails on the left, from spam on the right, from both in between. The bigger, the more frequent.",
 "Was der Filter gelernt hat": "What the filter has learned",
-"Buchstabensuppe": "Alphabet soup"
+"Buchstabensuppe": "Alphabet soup",
+"Wird geladen …": "Loading …",
+"Das ließ sich gerade nicht laden. Gleich kommt von selbst der nächste Versuch.": "This could not be loaded just now. The next attempt follows by itself."
 },
 "server": {
 "%d Postfächer sind nicht erreichbar": "%d mailboxes cannot be reached",
