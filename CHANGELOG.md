@@ -2,7 +2,7 @@
 
 Deutsch zuerst, English below.
 
-## Noch nicht veröffentlicht / Unreleased
+## 1.3.2 (2027-01-01)
 
 - **Auf dem iPhone:** Als App vom Home-Bildschirm verblasste unter iOS 27 die oberste Zeile. Jetzt ist sie scharf, und die Statusleiste hat die
   Farbe der Seite. Auf schmalen Geräten passt die Hilfe wieder in die Leiste.
