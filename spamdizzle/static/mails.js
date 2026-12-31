@@ -299,7 +299,7 @@ export const title = mail => !mail.hushed ? mail.subject || t("(ohne Betreff)") 
 /** Wird es eng, kürzt sich der Name und nicht die Domain: An ihr sieht man, ob eine Mail echt ist. */
 function parted(sender) {
   const at = sender.lastIndexOf("@");
-  return at > 0 && !sender.includes(" ") ? [el("span", { textContent: sender.slice(0, at) }), el("span", { textContent: sender.slice(at) })] : [el("span", { textContent: sender })];
+  return at > 0 && !sender.includes(" ") ? [el("span", { className: at < 4 ? "short" : "", textContent: sender.slice(0, at) }), el("span", { textContent: sender.slice(at) })] : [el("span", { textContent: sender })];
 }
 
 /** Eine Zeile, auch für die Übersicht. dated: Datum statt Uhrzeit, wenn darüber kein Tag steht */

@@ -52,7 +52,7 @@
   "Als App": "As an app",
   "Auf dem Startbildschirm hat das Spiel ein eigenes Symbol und öffnet sich ohne Browserleiste.": "On your home screen the game has its own icon and opens without the browser bar.",
   "Installieren": "Install",
-  "Tippe auf „Teilen“, dann auf „Zum Home-Bildschirm“. Dort beginnt ein eigener Spielstand, den bisherigen nimmst du als Datei mit.": "Tap Share, then “Add to Home Screen”. A separate saved game starts there; take your current one along as a file."
+  "Tippe neben der Adresse auf „Teilen“, bei neueren iPhones dort im Menü. Dann auf „Zum Home-Bildschirm“, oft erst nach „Mehr anzeigen“. Dort beginnt ein eigener Spielstand, den bisherigen nimmst du als Datei mit.": "Tap Share next to the address; newer iPhones have it in the menu there. Then “Add to Home Screen”, often only after “View More”. A separate saved game starts there; take your current one along as a file."
  },
  "es": {
   "Anderer Hut": "Otro sombrero",
@@ -94,7 +94,7 @@
   "Als App": "Como app",
   "Auf dem Startbildschirm hat das Spiel ein eigenes Symbol und öffnet sich ohne Browserleiste.": "En la pantalla de inicio, el juego tiene su propio icono y se abre sin la barra del navegador.",
   "Installieren": "Instalar",
-  "Tippe auf „Teilen“, dann auf „Zum Home-Bildschirm“. Dort beginnt ein eigener Spielstand, den bisherigen nimmst du als Datei mit.": "Toca «Compartir» y luego «Añadir a pantalla de inicio». Allí empieza una partida aparte; la actual te la llevas como archivo."
+  "Tippe neben der Adresse auf „Teilen“, bei neueren iPhones dort im Menü. Dann auf „Zum Home-Bildschirm“, oft erst nach „Mehr anzeigen“. Dort beginnt ein eigener Spielstand, den bisherigen nimmst du als Datei mit.": "Toca «Compartir» junto a la dirección; en los iPhone nuevos está allí en el menú. Luego «Añadir a pantalla de inicio», a veces tras desplegar la lista. Allí empieza una partida aparte; la actual te la llevas como archivo."
  },
  "fr": {
   "Anderer Hut": "Autre chapeau",
@@ -136,7 +136,7 @@
   "Als App": "En appli",
   "Auf dem Startbildschirm hat das Spiel ein eigenes Symbol und öffnet sich ohne Browserleiste.": "Sur l’écran d’accueil, le jeu a sa propre icône et s’ouvre sans la barre du navigateur.",
   "Installieren": "Installer",
-  "Tippe auf „Teilen“, dann auf „Zum Home-Bildschirm“. Dort beginnt ein eigener Spielstand, den bisherigen nimmst du als Datei mit.": "Touche « Partager », puis « Sur l’écran d’accueil ». Une partie séparée y commence ; emporte l’actuelle sous forme de fichier."
+  "Tippe neben der Adresse auf „Teilen“, bei neueren iPhones dort im Menü. Dann auf „Zum Home-Bildschirm“, oft erst nach „Mehr anzeigen“. Dort beginnt ein eigener Spielstand, den bisherigen nimmst du als Datei mit.": "Touche « Partager » à côté de l’adresse ; sur les iPhone récents, c’est là, dans le menu. Puis « Sur l’écran d’accueil », parfois après avoir déplié la liste. Une partie séparée y commence ; emporte l’actuelle sous forme de fichier."
  },
  "pt": {
   "Anderer Hut": "Outro chapéu",
@@ -178,6 +178,6 @@
   "Als App": "Como app",
   "Auf dem Startbildschirm hat das Spiel ein eigenes Symbol und öffnet sich ohne Browserleiste.": "Na tela de início, o jogo tem ícone próprio e abre sem a barra do navegador.",
   "Installieren": "Instalar",
-  "Tippe auf „Teilen“, dann auf „Zum Home-Bildschirm“. Dort beginnt ein eigener Spielstand, den bisherigen nimmst du als Datei mit.": "Toque em “Compartilhar” e depois em “Adicionar à Tela de Início”. Lá começa um jogo salvo separado; leve o atual como arquivo."
+  "Tippe neben der Adresse auf „Teilen“, bei neueren iPhones dort im Menü. Dann auf „Zum Home-Bildschirm“, oft erst nach „Mehr anzeigen“. Dort beginnt ein eigener Spielstand, den bisherigen nimmst du als Datei mit.": "Toque em “Compartilhar” ao lado do endereço; nos iPhones mais novos fica ali no menu. Depois em “Adicionar à Tela de Início”, às vezes só ao abrir a lista inteira. Lá começa um jogo salvo separado; leve o atual como arquivo."
  }
 }

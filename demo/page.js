@@ -14,7 +14,7 @@ document.title = t("Dosenrausch");
 $("nav").querySelector(`[lang="${lang}"]`).setAttribute("aria-current", "page");
 $("manifest").href = `app-${lang}.webmanifest`;
 installable($("app-offer"), $("install"), () => {
-  $("how").textContent = t("Tippe auf „Teilen“, dann auf „Zum Home-Bildschirm“. Dort beginnt ein eigener Spielstand, den bisherigen nimmst du als Datei mit.");
+  $("how").textContent = t("Tippe neben der Adresse auf „Teilen“, bei neueren iPhones dort im Menü. Dann auf „Zum Home-Bildschirm“, oft erst nach „Mehr anzeigen“. Dort beginnt ein eigener Spielstand, den bisherigen nimmst du als Datei mit.");
 });
 $("filter").href = lang === "en" ? "../" : `../${lang}.html`;
 if ($("imprint")) $("imprint").href = `../impressum-${lang}.html`;

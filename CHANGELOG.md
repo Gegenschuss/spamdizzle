@@ -2,6 +2,18 @@
 
 Deutsch zuerst, English below.
 
+## Noch nicht veröffentlicht / Unreleased
+
+- **Auf dem iPhone:** Als App vom Home-Bildschirm verblasste unter iOS 27 die oberste Zeile. Jetzt ist sie scharf, und die Statusleiste hat die
+  Farbe der Seite. Auf schmalen Geräten passt die Hilfe wieder in die Leiste.
+- **Auf den Home-Bildschirm legen:** Hilfe und Demo beschreiben den Weg, wie er seit iOS 26 ist: „Teilen“ steckt dort im Menü neben der Adresse.
+- **Mails:** Im Text hat jeder Absatz seine eigene Leserichtung, etwa bei Deutsch und Arabisch in einer Mail. Kurze Absender stehen ohne Lücke da.
+
+- **On the iPhone:** opened as an app from the home screen, the top line faded under iOS 27. It is sharp now, and the status bar takes the colour
+  of the page. On narrow devices the help fits into the bar again.
+- **Adding it to the home screen:** the help and the demo describe the way as it has been since iOS 26: Share is in the menu next to the address.
+- **Emails:** in the text every paragraph has its own reading direction, as with English and Arabic in one email. Short senders have no gap.
+
 ## 1.3.1 (2026-12-30)
 
 - **Text der Mail:** Neben jeder Entscheidung steht jetzt der Text der Mail, erst gekürzt und mit „Mehr anzeigen“ ganz, dazu, wohin die Links

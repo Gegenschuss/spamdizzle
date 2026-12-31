@@ -290,6 +290,7 @@ class AppDemoTest(unittest.TestCase):
                                 one.pop(key)
                             for year in one["years"].values():
                                 year.pop("decided", None)   # zeigt niemand an
+                            one["years"] = {year: counts for year, counts in one["years"].items() if counts}   # am Neujahrstag hat das neue noch nichts
                     if look == "settings":
                         for one in (body, real):
                             for key in ("address", "file"):
